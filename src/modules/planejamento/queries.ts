@@ -23,6 +23,7 @@ import { ehEtapaDeTerceiro, ROTULO_PAPEL } from "@/modules/planejamento/recursos
 import { percentualDaCapacidade } from "@/modules/planejamento/heatmap-recursos";
 import { projetosSemCronogramaPorPessoa } from "@/modules/planejamento/recursos-filtros";
 import { semDatasDaLinha } from "@/modules/planejamento/visao-sem-datas";
+import { lerPausas, type Trecho } from "@/modules/planejamento/pausas";
 import { contextoDeArquivos, sugerirProgresso } from "@/modules/planejamento/progresso-sugerido";
 import { terminosPendentes, type PontoDaLinha, type TerminoPendente } from "@/modules/planejamento/termino-pendente";
 import { minutosSessao } from "@/modules/ponto/format";
@@ -296,6 +297,18 @@ function mapearTarefaDTO(
     // reagendado a cada mudança, mas feriado cadastrado depois também move o calendário.
     inicioPrevisto: agendada?.inicio ?? iso(t.inicioPrevisto),
     fimPrevisto: agendada?.fim ?? iso(t.fimPrevisto),
+    /**
+     * Dividir tarefa: as pausas gravadas e os pedaços de trabalho do MOTOR (sem plano, um pedaço só). O 1º pedaço pode
+     * começar depois do início (atividade começada empurrada pela Data de Status): o Gantt desenha pelos pedaços.
+     */
+    pausas: lerPausas(t.pausas),
+    trechos: agendada?.trechos ?? ([{ inicio: iso(t.inicioPrevisto), fim: iso(t.fimPrevisto) }] satisfies Trecho[]),
+    /** Pausas que não abriram buraco (o trabalho antes delas já chega na retomada). */
+    pausasAbsorvidas: agendada?.pausasAbsorvidas ?? 0,
+    /** Pausas que caem em trabalho já feito: ficam guardadas, o motor as ignora, só se removem. */
+    pausasPassadas: agendada?.pausasPassadas ?? 0,
+    /** O `updatedAt` lido: a pausa grava condicionada a ele (outra gravação no meio = recusa). */
+    atualizadaEm: t.updatedAt.toISOString(),
     inicioBaseline: t.inicioBaseline ? iso(t.inicioBaseline) : null,
     fimBaseline: t.fimBaseline ? iso(t.fimBaseline) : null,
     disciplinaId: t.disciplinaId,

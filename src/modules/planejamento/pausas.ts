@@ -71,3 +71,15 @@ export function textoDaPausa(p: Pausa): string {
   const dias = p.aposDias === 1 ? "1 dia" : `${p.aposDias} dias`;
   return `Depois de ${dias} · continua em ${p.retomaEm.slice(8, 10)}/${p.retomaEm.slice(5, 7)}`;
 }
+
+/** A pausa que não abriu buraco e a que ficou no trabalho já feito: a mesma frase no Gantt e no painel da linha. */
+export const AVISO_PAUSA_ABSORVIDA = "Pausa absorvida: o trabalho antes dela já passa da retomada.";
+export const AVISO_PAUSA_PASSADA = "Pausa já passou.";
+
+/** As frases de aviso das pausas de uma linha, pelas contagens do motor (vazio = nenhuma). */
+export function avisosDasPausas(l: { pausasAbsorvidas: number; pausasPassadas: number }): string[] {
+  const avisos: string[] = [];
+  if (l.pausasAbsorvidas > 0) avisos.push(AVISO_PAUSA_ABSORVIDA);
+  if (l.pausasPassadas > 0) avisos.push(AVISO_PAUSA_PASSADA);
+  return avisos;
+}

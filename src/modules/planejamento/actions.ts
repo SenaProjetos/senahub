@@ -6,6 +6,7 @@ import { defineAction, ActionError } from "@/lib/with-action";
 import { can, podeVerFinanceiro } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
 import { paraDataUtc, paraDia } from "@/modules/planejamento/agenda";
+import { lerPausas, pausasSchema } from "@/modules/planejamento/pausas";
 import { fotoDaExecucao, registrarExecucaoSchema, statusAoDesbloquear } from "@/modules/planejamento/execucao";
 import { registrarExecucaoNaLinha } from "@/modules/planejamento/execucao-service";
 import { inicioDoDiaUtc } from "@/lib/data";
@@ -33,7 +34,8 @@ import { colarBloco } from "@/modules/planejamento/colar-bloco-service";
 import { gerarEapDasDisciplinasNoProjeto } from "@/modules/planejamento/modelos/disciplina-service";
 import { apagarEapDoProjeto } from "@/modules/planejamento/apagar-eap-service";
 import { aposMudarEap } from "@/modules/planejamento/pos-eap";
-import { avisarCascata, fotoAntesDaDataReal, fotoAntesDaDataStatus } from "@/modules/planejamento/cascata-service";
+import { avisarCascata, fotoAntesDaDataReal, fotoAntesDaDataStatus, fotoAntesDaPausa } from "@/modules/planejamento/cascata-service";
+import { avisarCoordenacaoDaMudanca } from "@/modules/planejamento/planejador-service";
 import { comPassoDaAction, projetoDaLinha, rotuloDaLinha } from "@/modules/planejamento/desfazer/passo";
 import { noEscopoDoProjeto } from "@/modules/planejamento/escopo";
 import { lerDataDigitada } from "@/modules/planejamento/datas-linha";
@@ -1328,6 +1330,9 @@ export const salvarLinhaEap = defineAction(
       predecessoras: predecessorasSchema.shape.vinculos.optional(),
       /** 6a: a tela confirmou quantas linhas de dentro do agrupamento mudam de disciplina junto. */
       propagarDisciplina: z.object({ esperadas: z.number().int().min(0).max(MAX_LINHAS, `Limite de ${MAX_LINHAS} linhas de dentro por vez.`) }).optional(),
+      /** Dividir tarefa: a lista inteira de pausas (só quando mudou), condicionada ao `updatedAt` que a tela leu. */
+      pausas: pausasSchema.optional(),
+      lidoEm: z.coerce.date().optional(),
     }),
     entidadeId: (_d, i) => i.id,
     // Decimal não vai para o JSON da auditoria: a duração sai como número.
@@ -1343,6 +1348,7 @@ export const salvarLinhaEap = defineAction(
           progresso: true,
           restricaoTipo: true,
           restricaoData: true,
+          pausas: true,
           predecessoras: { select: { predecessoraId: true, tipo: true, lagDias: true } },
         },
       });
@@ -1351,6 +1357,7 @@ export const salvarLinhaEap = defineAction(
             ...t,
             duracaoDias: Number(t.duracaoDias),
             restricaoData: t.restricaoData ? paraDia(t.restricaoData) : null,
+            pausas: lerPausas(t.pausas),
             predecessoras: t.predecessoras.map((p) => ({ ...p, lagDias: Number(p.lagDias) })),
           }
         : null;
@@ -1360,9 +1367,24 @@ export const salvarLinhaEap = defineAction(
     // O nome lido ANTES: numa renomeação, o Ctrl+Z diz qual linha era.
     { projetoDe: (i) => projetoDaLinha(i.id), rotulo: rotuloDaLinha("Editar") },
     async (i, { user }) => {
+      // Dividir tarefa (a pausa vem junto no "Salvar" do painel): os mesmos avisos da pausa pela tela por pessoa — a
+      // coordenação de quem não coordena e a cascata (só no aprovado) —, com a lista e a carga de ANTES.
+      const pausasAntes = i.pausas
+        ? lerPausas((await prisma.eapTarefa.findUnique({ where: { id: i.id }, select: { pausas: true } }))?.pausas)
+        : null;
+      const antes = i.pausas ? await fotoAntesDaPausa(i.id, i.pausas) : null;
       const r = await salvarLinhaNoBanco(i, user.id, await opcoesDoPercentual(user));
+      let cascata: Awaited<ReturnType<typeof avisarCascata>> = null;
+      if (i.pausas && pausasAntes && JSON.stringify(pausasAntes) !== JSON.stringify(lerPausas(i.pausas))) {
+        await avisarCoordenacaoDaMudanca({ projetoId: r.projetoId, autorId: user.id, mudanca: { tipo: "pausa", tarefa: i.nome, pausas: i.pausas } });
+        cascata = await avisarCascata({ antes, origem: "pausa", autorId: user.id, verCargaDaEquipe: () => can(user, "recursos", "ver") });
+      }
       revProjeto(r.projetoId);
-      return { inicio: r.inicio, fim: r.fim, conclusao: r.conclusao };
+      if (i.pausas) {
+        revalidatePath("/recursos/por-pessoa");
+        revalidatePath("/recursos");
+      }
+      return { inicio: r.inicio, fim: r.fim, conclusao: r.conclusao, cascata };
     },
   ),
 );

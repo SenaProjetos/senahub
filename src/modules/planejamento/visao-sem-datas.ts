@@ -27,6 +27,11 @@ type LinhaComDatas = {
   duracaoRestante: number | null;
   /** O "falta o término real" traz o dia em que a sucessora começou e a data sugerida. */
   terminoPendente: unknown;
+  /** Dividir tarefa: a retomada é data, e os pedaços são as datas da barra. */
+  pausas?: readonly unknown[];
+  trechos?: readonly unknown[];
+  pausasAbsorvidas?: number;
+  pausasPassadas?: number;
 };
 
 /**
@@ -53,5 +58,9 @@ export function semDatasDaLinha<T extends LinhaComDatas>(linha: T): T {
     duracaoReal: null,
     duracaoRestante: null,
     terminoPendente: null,
+    pausas: [],
+    trechos: [],
+    pausasAbsorvidas: 0,
+    pausasPassadas: 0,
   };
 }

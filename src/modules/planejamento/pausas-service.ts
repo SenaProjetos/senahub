@@ -69,7 +69,7 @@ export async function definirPausasDaLinha(
  * aprovado fechado elas ficam, e a resposta lista as que ficaram antes do novo término (`fixadasQueFicaram`) para a tela
  * avisar "ficam na data fixada". Tudo numa transação.
  */
-export async function gravarPausas(p: { id: string; pausas: Pausa[]; moverSeguintes: boolean }): Promise<{
+export async function gravarPausas(p: { id: string; pausas: Pausa[]; moverSeguintes: boolean; lidoEm?: Date }): Promise<{
   projetoId: string;
   nome: string;
   antes: Pausa[];
@@ -120,7 +120,7 @@ export async function gravarPausas(p: { id: string; pausas: Pausa[]; moverSeguin
   }
 
   const r = await prisma.$transaction(async (tx) => {
-    const gravada = await definirPausasDaLinha({ id: p.id, pausas: p.pausas }, tx);
+    const gravada = await definirPausasDaLinha({ id: p.id, pausas: p.pausas, lidoEm: p.lidoEm }, tx);
     if (novas.length > 0) {
       // A pausa não passa pela trava; mover o alfinete das seguintes sim (é plano). Recusa aqui desfaz a pausa junto.
       await exigirPlanoEditavel(gravada.projetoId, tx);

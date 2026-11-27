@@ -1148,6 +1148,7 @@ export function EapWorkspace({
           onAlteracoes={(n) => {
             alteracoesNoPainel.current = n;
           }}
+          onCascata={setAvisoCascata}
         />
       )}
     </div>

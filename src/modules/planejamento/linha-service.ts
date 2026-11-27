@@ -22,6 +22,8 @@ import { trocarPredecessoras } from "./dependencias-service";
 import { definirInicioDaLinha, definirTerminoDaLinha } from "./datas-linha-service";
 import { aposMudarEap } from "./pos-eap";
 import { fotoDoPlano, voltarAFoto } from "./desfazer/service";
+import { definirPausasDaLinha, MOTIVO_PAUSA_MUDOU } from "./pausas-service";
+import type { Pausa } from "./pausas";
 import type { Vinculo } from "./gantt-linhas";
 
 /**
@@ -227,6 +229,13 @@ export type SalvarLinha = EdicaoLinha & {
   restricao?: { tipo: TipoRestricao | null; data?: Dia };
   /** O conjunto INTEIRO de predecessoras (só quando mudou). */
   predecessoras?: Vinculo[];
+  /**
+   * Dividir tarefa: a lista INTEIRA de pausas (só quando mudou; vazia = tira todas). É acompanhamento: livre também no plano
+   * aprovado (nunca passa pela trava), mas entra no tudo ou nada (a foto do plano a inclui).
+   */
+  pausas?: Pausa[];
+  /** O `updatedAt` da linha que a tela leu: com `pausas`, outra gravação no meio recusa (`MOTIVO_PAUSA_MUDOU`). */
+  lidoEm?: Date;
 };
 
 export async function salvarLinhaNoBanco(
@@ -236,10 +245,13 @@ export async function salvarLinhaNoBanco(
 ): Promise<{ projetoId: string; inicio: Dia; fim: Dia; conclusao: ConclusaoPeloPlanejado | null }> {
   const linha = await prisma.eapTarefa.findUnique({
     where: { id: i.id },
-    select: { ...SELECT_CONCLUSAO, projetoId: true, _count: { select: { filhas: true } } },
+    select: { ...SELECT_CONCLUSAO, projetoId: true, updatedAt: true, _count: { select: { filhas: true } } },
   });
   if (!linha) throw new ActionError("Tarefa não encontrada.");
   const { projetoId } = linha;
+  // A pausa vale sobre a linha que a tela leu: as etapas de cima gravam a linha (e mudam o `updatedAt`) antes dela, então a
+  // conferência com o que a tela leu é aqui, antes de gravar qualquer coisa.
+  if (i.pausas && i.lidoEm && i.lidoEm.getTime() !== linha.updatedAt.getTime()) throw new ActionError(MOTIVO_PAUSA_MUDOU);
   const ehResumo = linha._count.filhas > 0;
   // Antes de gravar qualquer coisa: a recusa do % não pode deixar o resto da linha gravado pela metade.
   const progresso = percentualPedido(i, linha.progresso, ehResumo);
@@ -253,7 +265,8 @@ export async function salvarLinhaNoBanco(
   if (mexeNoPlano) await exigirPlanoEditavel(projetoId);
   // Só uma gravação em várias etapas precisa da foto para voltar. A foto do desfazer é só do PLANO (o % é acompanhamento
   // e fica de fora dela): o % vai por último, quando todo o resto já passou — uma recusa no meio nunca deixa % gravado.
-  const foto = mexeNoPlano ? await fotoDoPlano(projetoId) : null;
+  // A pausa não entra em `mexeNoPlano` (não pede plano editável), mas está na foto: uma falha depois dela a desfaz.
+  const foto = mexeNoPlano || i.pausas ? await fotoDoPlano(projetoId) : null;
   try {
     await editarLinhaNoBanco({ ...i, progresso: linha.progresso, progressoMostrado: undefined }, autorId);
     if (i.predecessoras) {
@@ -270,6 +283,11 @@ export async function salvarLinhaNoBanco(
     // Por último: o término conta os dias úteis a partir do início que o motor dá DEPOIS das mudanças de cima.
     if (i.termino) {
       await definirTerminoDaLinha({ id: i.id, data: i.termino });
+    }
+    // Depois da duração (o término digitado a muda: a pausa vale sobre a duração nova) e antes do % (que vai por último).
+    // O `updatedAt` já foi conferido no começo; aqui o escritor confere o que ele mesmo lê.
+    if (i.pausas) {
+      await definirPausasDaLinha({ id: i.id, pausas: i.pausas });
     }
     if (progresso !== linha.progresso) {
       // Relê a linha: o tipo (virou marco) pode ter mudado nas etapas de cima, nesta mesma gravação. As datas previstas

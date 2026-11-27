@@ -54,3 +54,37 @@ export function geometriaDoAgrupamento(modo: ModoBarra, rowH: number): Geometria
   const barraAltura = 4;
   return { barraTop: execTop, barraAltura, pontaTop: execTop + barraAltura, pontaAltura: execAltura - barraAltura };
 }
+
+export type FaixaHorizontal = { x: number; largura: number };
+
+/**
+ * Dividir tarefa: os pedaços da barra (um por trecho de trabalho do motor) e os vãos entre eles (a pausa, desenhada como
+ * um tracejado fino). Cada pedaço vai do canto esquerdo do 1º dia ao canto direito do último; o vão vai do fim de um
+ * pedaço ao começo do seguinte.
+ */
+export function segmentosDaBarra(
+  trechos: readonly { inicio: string; fim: string }[],
+  escala: { xDe(dia: string): number; pxPorDia: number },
+): { pedacos: FaixaHorizontal[]; pausas: FaixaHorizontal[] } {
+  const pedacos = trechos.map((t) => {
+    const x = escala.xDe(t.inicio);
+    return { x, largura: Math.max(escala.pxPorDia, escala.xDe(t.fim) + escala.pxPorDia - x) };
+  });
+  const pausas: FaixaHorizontal[] = [];
+  for (let i = 1; i < pedacos.length; i++) {
+    const de = pedacos[i - 1].x + pedacos[i - 1].largura;
+    pausas.push({ x: de, largura: Math.max(0, pedacos[i].x - de) });
+  }
+  return { pedacos, pausas };
+}
+
+/** Quanto de cada pedaço o avanço pinta: o % vale sobre a soma das larguras e enche os pedaços na ordem. */
+export function avancoNosPedacos(pedacos: readonly FaixaHorizontal[], progresso: number): number[] {
+  const total = pedacos.reduce((s, p) => s + p.largura, 0);
+  let resta = (total * Math.min(100, Math.max(0, progresso))) / 100;
+  return pedacos.map((p) => {
+    const pinta = Math.min(p.largura, resta);
+    resta -= pinta;
+    return pinta;
+  });
+}

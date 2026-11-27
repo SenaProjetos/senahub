@@ -3,7 +3,9 @@
 import type { EapTarefaDTO } from "@/modules/planejamento/queries";
 import { textoRecursos, type LinhaGrade } from "@/modules/planejamento/gantt-linhas";
 import type { EscalaGantt } from "@/modules/planejamento/gantt-escala";
-import { geometriaDasBarras, geometriaDoAgrupamento } from "@/modules/planejamento/gantt-geometria";
+import { avancoNosPedacos, geometriaDasBarras, geometriaDoAgrupamento, segmentosDaBarra } from "@/modules/planejamento/gantt-geometria";
+import { avisosDasPausas, textoDaPausa } from "@/modules/planejamento/pausas";
+import { Pause } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { dataCurta } from "@/lib/dias-iso";
 
@@ -59,6 +61,7 @@ export function BarraDaLinha({
       t.reprogramada && "reprogramada para depois da Data de Status",
       t.folgaTotal > 0 && `folga ${t.folgaTotal}d`,
       critica && "caminho crítico (folga 0)",
+      ...t.pausas.map((p) => `pausa: ${textoDaPausa(p)}`),
     ]
       .filter(Boolean)
       .join(" · ") || undefined;
@@ -67,6 +70,20 @@ export function BarraDaLinha({
   const grupo = geometriaDoAgrupamento(modo, ROW_H);
   const baseIni = t.inicioBaseline ? escala.x(t.inicioBaseline) : null;
   const baseFim = t.fimBaseline ? escala.xFim(t.fimBaseline) : null;
+  // Dividir tarefa: a barra se desenha pelos pedaços de trabalho do motor quando eles não são a barra inteira (pausa, ou
+  // o restante empurrado pela Data de Status). O 1º pedaço pode começar depois do início (começada, empurrada): esse vão
+  // inicial também é tracejado.
+  const { pedacos, pausas: vaos } = segmentosDaBarra(t.trechos, { xDe: escala.x, pxPorDia: escala.pxPorDia });
+  const emPedacos =
+    !!geo && pedacos.length > 0 && (pedacos.length > 1 || Math.abs(pedacos[0].x - geo.x) > 0.5 || Math.abs(pedacos[0].largura - geo.w) > 0.5);
+  if (emPedacos && geo && pedacos[0].x - geo.x > 0.5) vaos.unshift({ x: geo.x, largura: pedacos[0].x - geo.x });
+  const avancos = emPedacos ? avancoNosPedacos(pedacos, t.progresso) : [];
+  const avisos = avisosDasPausas(t);
+  const classeBarra = bloqueada
+    ? "border-destructive [background-image:repeating-linear-gradient(45deg,transparent,transparent_3px,color-mix(in_srgb,var(--color-destructive)_35%,transparent)_3px,color-mix(in_srgb,var(--color-destructive)_35%,transparent)_6px)]"
+    : critica
+      ? "border-destructive bg-destructive/20"
+      : "border-primary/50 bg-primary/25";
 
   return (
     <div
@@ -96,16 +113,30 @@ export function BarraDaLinha({
                 />
               ))}
             </div>
+          ) : emPedacos ? (
+            <div title={titulo}>
+              {/* O vão da pausa: um tracejado fino no meio da faixa, ligando um pedaço ao seguinte. */}
+              {vaos.map((v) => (
+                <div
+                  key={`v${v.x}`}
+                  aria-hidden
+                  className={cn("absolute border-t border-dashed", critica ? "border-destructive" : "border-primary/70")}
+                  style={{ left: v.x, width: v.largura, top: barras.execTop + Math.floor(barras.execAltura / 2) }}
+                />
+              ))}
+              {pedacos.map((p, k) => (
+                <div
+                  key={`p${p.x}`}
+                  className={cn("absolute overflow-hidden rounded-sm border", classeBarra)}
+                  style={{ left: p.x, width: p.largura, top: barras.execTop, height: barras.execAltura }}
+                >
+                  {!bloqueada && avancos[k] > 0 && <div className={cn("h-full", critica ? "bg-destructive" : "bg-primary")} style={{ width: avancos[k] }} />}
+                </div>
+              ))}
+            </div>
           ) : (
             <div
-              className={cn(
-                "absolute overflow-hidden rounded-sm border",
-                bloqueada
-                  ? "border-destructive [background-image:repeating-linear-gradient(45deg,transparent,transparent_3px,color-mix(in_srgb,var(--color-destructive)_35%,transparent)_3px,color-mix(in_srgb,var(--color-destructive)_35%,transparent)_6px)]"
-                  : critica
-                    ? "border-destructive bg-destructive/20"
-                    : "border-primary/50 bg-primary/25",
-              )}
+              className={cn("absolute overflow-hidden rounded-sm border", classeBarra)}
               style={{ left: geo.x, width: geo.w, top: barras.execTop, height: barras.execAltura }}
               title={titulo}
             >
@@ -125,9 +156,15 @@ export function BarraDaLinha({
             />
           )}
           <span
-            className="absolute top-1/2 -translate-y-1/2 whitespace-nowrap text-[11px] text-muted-foreground"
+            className="absolute top-1/2 flex -translate-y-1/2 items-center gap-1 whitespace-nowrap text-[11px] text-muted-foreground"
             style={{ left: geo.x + geo.w + (t.marco ? MARCO : 6) }}
           >
+            {avisos.length > 0 && (
+              // Pausa que não abriu buraco ou que ficou no trabalho feito: o motor a ignora, e a barra não mostra por quê.
+              <span role="img" aria-label={avisos.join(" ")} title={avisos.join(" ")} className="inline-flex text-warning">
+                <Pause className="size-3" aria-hidden />
+              </span>
+            )}
             {modo === "controle" ? `${t.progresso}%` : l.temFilhos ? "" : textoRecursos(t.atribuicoes, t.deTerceiro)}
           </span>
         </>

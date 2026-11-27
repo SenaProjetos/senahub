@@ -57,6 +57,20 @@ describe("semDatasDaLinha (decisão #3)", () => {
     expect(semDatasDaLinha(linha).terminoPendente).toBeNull();
   });
 
+  it("tira as pausas e os pedaços da barra (a retomada é data)", () => {
+    const r = semDatasDaLinha({
+      ...linha,
+      pausas: [{ aposDias: 2, retomaEm: "2026-10-15" }],
+      trechos: [{ inicio: "2026-10-05", fim: "2026-10-06" }],
+      pausasAbsorvidas: 1,
+      pausasPassadas: 1,
+    });
+    expect(r.pausas).toEqual([]);
+    expect(r.trechos).toEqual([]);
+    expect(r.pausasAbsorvidas).toBe(0);
+    expect(r.pausasPassadas).toBe(0);
+  });
+
   it("mantém a estrutura: nome, duração, avanço, situação, pessoas", () => {
     const r = semDatasDaLinha(linha);
     expect(r).toMatchObject({

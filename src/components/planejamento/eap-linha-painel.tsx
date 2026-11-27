@@ -3,20 +3,34 @@
 import { useEffect, useState, useTransition, type KeyboardEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { ChevronDown, ChevronUp, ListTree, Lock, Pin, Plus, Trash2, Unlock, X } from "lucide-react";
+import { ChevronDown, ChevronUp, ListTree, Lock, Pause, Pin, Plus, Trash2, Unlock, X } from "lucide-react";
 import { criarEapTarefa, definirBloqueio, desbloquear, excluirEapTarefa, salvarLinhaEap } from "@/modules/planejamento/actions";
 import type { EapTarefaDTO } from "@/modules/planejamento/queries";
 import type { Vinculo } from "@/modules/planejamento/gantt-linhas";
 import { rotuloHoras } from "@/modules/planejamento/progresso-sugerido";
 import { disciplinaParaLinhaNova, propagacaoDeDisciplina } from "@/modules/planejamento/disciplina-linha";
 import { MOTIVO_PLANO_TRAVADO } from "@/modules/planejamento/trava-plano";
+import type { AvisoCascata } from "@/modules/planejamento/cascata";
+import { diasFeitos } from "@/modules/planejamento/motor";
+import {
+  MAX_PAUSAS,
+  MOTIVO_PAUSA_FORA,
+  MOTIVO_PAUSA_MAX,
+  avisosDasPausas,
+  motivoParaNaoPausarLinha,
+  motivoPausasInvalidas,
+  type Pausa,
+  type Trecho,
+} from "@/modules/planejamento/pausas";
+import { diasOcupados } from "@/lib/calendario-trabalho";
 import { EapAtribuicoes, type ParceiroParaEscolha } from "@/components/planejamento/eap-atribuicoes";
 import { DedicacaoDaDisciplina, type ResponsavelComDedicacao } from "@/components/planejamento/dedicacao-disciplina";
 import { textoConcluidaPeloPlanejado } from "@/components/planejamento/execucao-dialog";
 import { PredecessorasDialog } from "@/components/planejamento/predecessoras-dialog";
-import { dataCurta } from "@/lib/dias-iso";
+import { dataCurta, diaDaSemana, somarDias } from "@/lib/dias-iso";
 import { cn, formatarData } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
+import { CollapsibleSection } from "@/components/ui/collapsible";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -61,6 +75,8 @@ type Form = {
   restricaoTipo: string;
   restricaoData: string;
   predecessoras: Vinculo[];
+  /** Dividir tarefa: a lista inteira de pausas da linha. */
+  pausas: Pausa[];
   /** Só na linha nova. */
   parentId: string;
 };
@@ -77,6 +93,7 @@ const deLinha = (t: EapTarefaDTO): Form => ({
   restricaoTipo: t.restricaoTipo ?? "",
   restricaoData: t.restricaoData ?? "",
   predecessoras: t.predecessoras.map((p) => ({ predecessoraId: p.predecessoraId, tipo: p.tipo as Vinculo["tipo"], lagDias: p.lagDias })),
+  pausas: t.pausas,
   parentId: t.parentId ?? "",
 });
 
@@ -92,10 +109,29 @@ const NOVA: Form = {
   restricaoTipo: "",
   restricaoData: "",
   predecessoras: [],
+  pausas: [],
   parentId: "",
 };
 
 const igual = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
+/**
+ * O dia do k-ésimo dia de trabalho pelos pedaços do motor, contando segunda a sexta (sem os feriados, que a tela não tem):
+ * só serve para sugerir a retomada de uma pausa nova, que a pessoa ajusta.
+ */
+function diaDeTrabalhoAproximado(trechos: readonly Trecho[], k: number): string | null {
+  let n = 0;
+  for (const t of trechos) {
+    for (let d = t.inicio; d <= t.fim; d = somarDias(d, 1)) {
+      const sem = diaDaSemana(d);
+      if (sem === 0 || sem === 6) continue;
+      if (++n === k) return d;
+    }
+  }
+  return trechos.at(-1)?.fim ?? null;
+}
+
+const rotuloPausas = (n: number) => (n === 0 ? "Sem pausa" : n === 1 ? "1 pausa" : `${n} pausas`);
 
 function Secao({ titulo, children, className }: { titulo: string; children: ReactNode; className?: string }) {
   return (
@@ -128,6 +164,7 @@ export function EapLinhaPainel({
   linhasDaArvore,
   dependenciasDaArvore,
   onAlteracoes,
+  onCascata,
 }: {
   aberto: boolean;
   /** A linha editada (`null` com `nova`). */
@@ -155,6 +192,8 @@ export function EapLinhaPainel({
   dependenciasDaArvore: readonly { tarefaId: string; predecessoraId: string }[];
   /** Quantas alterações não salvas há (quem abre outra linha pergunta antes de descartar). */
   onAlteracoes?: (n: number) => void;
+  /** A pausa gravada criou conflito de recurso novo (aviso em cascata): quem abriu o painel mostra o aviso. */
+  onCascata?: (aviso: AvisoCascata) => void;
 }) {
   const router = useRouter();
   const confirm = useConfirm();
@@ -207,6 +246,38 @@ export function EapLinhaPainel({
   const bloqueada = linha?.status === "blq";
   const terminoDigitado = mudou.includes("termino");
 
+  // Dividir tarefa: a seção só existe onde a pausa cabe (nunca em agrupamento, marco ou concluída — o servidor recusa com a
+  // mesma frase). Valida pela MESMA regra do servidor: a duração do painel (com o término digitado, a gravada) e o % gravado.
+  const podePausar =
+    !!linha &&
+    motivoParaNaoPausarLinha({
+      ehResumo,
+      tipoEap: form.marco ? "mrc" : linha.tipoEap,
+      status: linha.progresso >= 100 ? "con" : linha.status,
+      fimReal: linha.fimReal,
+    }) === null;
+  const duracaoParaPausa = Number((terminoDigitado ? base.duracao : form.duracao).replace(",", ".")) || 0;
+  const ocupadosParaPausa = diasOcupados(duracaoParaPausa);
+  const feitos = linha ? diasFeitos(ocupadosParaPausa, linha.progresso) : 0;
+  const mudouPausas = mudou.includes("pausas");
+  const motivoPausas =
+    podePausar && mudouPausas && linha ? motivoPausasInvalidas(form.pausas, { duracaoDias: duracaoParaPausa, feitos, antes: linha.pausas }) : null;
+  /** Pausa já passada (cai no trabalho feito) e já gravada: fica, mas só se remove. */
+  const pausaPassada = (p: Pausa) => p.aposDias < feitos && !!linha?.pausas.some((a) => a.aposDias === p.aposDias && a.retomaEm === p.retomaEm);
+  const ultimaPausa = form.pausas.at(-1);
+  const proximoAposDias = Math.max((ultimaPausa?.aposDias ?? 0) + 1, feitos, 1);
+  const motivoNaoAdicionar = form.pausas.length >= MAX_PAUSAS ? MOTIVO_PAUSA_MAX : proximoAposDias >= ocupadosParaPausa ? MOTIVO_PAUSA_FORA : null;
+
+  function adicionarPausa() {
+    if (!linha || motivoNaoAdicionar) return;
+    // Sugestão: uma semana depois do dia em que o trabalho para (e depois da retomada anterior). A pessoa ajusta.
+    const parada = diaDeTrabalhoAproximado(linha.trechos, proximoAposDias) ?? linha.inicioPrevisto;
+    let retomaEm = somarDias(parada, 7);
+    if (ultimaPausa && retomaEm <= ultimaPausa.retomaEm) retomaEm = somarDias(ultimaPausa.retomaEm, 7);
+    set({ pausas: [...form.pausas, { aposDias: proximoAposDias, retomaEm }] });
+  }
+  const mudarPausa = (idx: number, campos: Partial<Pausa>) => set({ pausas: form.pausas.map((p, j) => (j === idx ? { ...p, ...campos } : p)) });
+
   async function podeSair(): Promise<boolean> {
     if (mudou.length === 0) return true;
     return confirm({
@@ -241,6 +312,10 @@ export function EapLinhaPainel({
     }
     if (form.restricaoTipo && !form.restricaoData) {
       toast.error("Informe a data da restrição.");
+      return;
+    }
+    if (motivoPausas) {
+      toast.error(motivoPausas);
       return;
     }
     // 6a: trocar a disciplina de um agrupamento leva as linhas de dentro junto — a pessoa vê quantas ANTES de gravar
@@ -306,8 +381,12 @@ export function EapLinhaPainel({
         restricao: mudouRestricao ? { tipo: (form.restricaoTipo || null) as never, data: form.restricaoData || undefined } : undefined,
         predecessoras: mudou.includes("predecessoras") ? form.predecessoras : undefined,
         propagarDisciplina: propagadas > 0 ? { esperadas: propagadas } : undefined,
+        // A pausa grava condicionada à linha que a tela leu (outra gravação no meio = recusa, nunca sobrescreve).
+        pausas: mudouPausas && podePausar ? form.pausas : undefined,
+        lidoEm: mudouPausas && podePausar ? new Date(linha.atualizadaEm) : undefined,
       });
       if (!r.ok) return void toast.error(r.error);
+      if (r.data.cascata) onCascata?.(r.data.cascata);
       const textoPropagadas = propagadas === 1 ? "1 linha de dentro mudou" : `${propagadas} linhas de dentro mudaram`;
       if (mudou.includes("inicio") && form.inicio && r.data.inicio !== form.inicio && !mudouRestricao) {
         // A contagem da propagação vai junto no aviso: o toast de sucesso não aparece neste caminho.
@@ -741,6 +820,90 @@ export function EapLinhaPainel({
                 </>
               )}
             </Secao>
+          )}
+
+          {/* Dividir tarefa: pausas (acompanhamento — livres também no cronograma aprovado) */}
+          {linha && podePausar && (
+            <CollapsibleSection
+              key={linha.id}
+              titulo="Pausas"
+              descricao="A atividade para depois de N dias de trabalho e continua na data escolhida. Horas e duração não mudam."
+              resumo={rotuloPausas(form.pausas.length)}
+              defaultOpen={form.pausas.length > 0}
+            >
+              <div className="space-y-2 px-3 pb-3">
+                {form.pausas.length === 0 ? (
+                  <p className="text-xs text-muted-foreground">Sem pausa: a atividade corre direto do início ao término.</p>
+                ) : (
+                  <ul className="space-y-1.5">
+                    {form.pausas.map((p, idx) => {
+                      const passada = pausaPassada(p);
+                      const dias = p.aposDias === 1 ? "dia" : "dias";
+                      return (
+                        // Índice como chave: a pausa não tem id, e editar o "depois de" mudaria qualquer outra chave.
+                        <li key={idx} className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-sm border px-2 py-1.5 text-xs">
+                          <Pause className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
+                          <Label htmlFor={`pausa-apos-${idx}`} className="text-xs font-normal">
+                            Depois de
+                          </Label>
+                          <Input
+                            id={`pausa-apos-${idx}`}
+                            type="number"
+                            min={1}
+                            inputMode="numeric"
+                            className="h-7 w-16 px-1 font-mono text-xs"
+                            disabled={passada}
+                            value={String(p.aposDias)}
+                            onChange={(e) => mudarPausa(idx, { aposDias: Math.trunc(Number(e.target.value)) || 0 })}
+                          />
+                          <span>{dias} · continua em</span>
+                          <Label htmlFor={`pausa-retoma-${idx}`} className="sr-only">
+                            Continua em
+                          </Label>
+                          <Input
+                            id={`pausa-retoma-${idx}`}
+                            type="date"
+                            className="h-7 w-auto min-w-0 font-mono text-xs"
+                            disabled={passada}
+                            value={p.retomaEm}
+                            onChange={(e) => e.target.value && mudarPausa(idx, { retomaEm: e.target.value })}
+                          />
+                          <span className="flex-1" />
+                          {passada && <span className="text-muted-foreground">Pausa já passou.</span>}
+                          <Button
+                            size="icon-sm"
+                            variant="ghost"
+                            aria-label={`Remover a pausa depois de ${p.aposDias} ${dias}`}
+                            onClick={() => set({ pausas: form.pausas.filter((_, j) => j !== idx) })}
+                          >
+                            <X className="size-3.5" />
+                          </Button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+                {motivoPausas ? (
+                  <p className="text-xs text-destructive" role="alert">
+                    {motivoPausas}
+                  </p>
+                ) : (
+                  // O que o motor fez com as pausas GRAVADAS: some enquanto a lista está sendo editada.
+                  !mudouPausas &&
+                  avisosDasPausas(linha).map((a) => (
+                    <p key={a} className="text-xs text-warning">
+                      {a}
+                    </p>
+                  ))
+                )}
+                <span title={motivoNaoAdicionar ?? undefined}>
+                  <Button size="sm" variant="outline" disabled={!!motivoNaoAdicionar} onClick={adicionarPausa}>
+                    <Plus className="size-3.5" /> Adicionar pausa
+                  </Button>
+                </span>
+                {motivoNaoAdicionar && <p className="text-xs text-muted-foreground">{motivoNaoAdicionar}</p>}
+              </div>
+            </CollapsibleSection>
           )}
 
           {/* Predecessoras: só os vínculos desta linha */}

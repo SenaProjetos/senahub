@@ -14,6 +14,7 @@ import {
   motivoParaNaoPausarLinha,
   pausasSchema,
   textoDaPausa,
+  avisosDasPausas,
 } from "./pausas";
 
 const linha = (o: Partial<{ duracaoDias: number; feitos: number; antes: { aposDias: number; retomaEm: string }[] }> = {}) => ({
@@ -145,5 +146,18 @@ describe("textoDaPausa", () => {
   it("singular e plural", () => {
     expect(textoDaPausa({ aposDias: 1, retomaEm: "2026-09-24" })).toBe("Depois de 1 dia · continua em 24/09");
     expect(textoDaPausa({ aposDias: 2, retomaEm: "2026-09-24" })).toBe("Depois de 2 dias · continua em 24/09");
+  });
+});
+
+describe("avisosDasPausas", () => {
+  it("sem pausa absorvida nem passada: nada", () => {
+    expect(avisosDasPausas({ pausasAbsorvidas: 0, pausasPassadas: 0 })).toEqual([]);
+  });
+
+  it("as frases exatas, absorvida antes de passada", () => {
+    expect(avisosDasPausas({ pausasAbsorvidas: 2, pausasPassadas: 1 })).toEqual([
+      "Pausa absorvida: o trabalho antes dela já passa da retomada.",
+      "Pausa já passou.",
+    ]);
   });
 });

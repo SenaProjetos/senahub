@@ -3,7 +3,8 @@
  *   - tudo o que mudou na linha numa chamada só vira UM passo de desfazer, e o Ctrl+Z volta tudo;
  *   - o término digitado vence a duração; o início digitado vira "não iniciar antes de"; a restrição escolhida vence o início;
  *   - tudo ou nada: uma etapa recusada depois de outras já gravadas volta o plano inteiro;
- *   - plano aprovado: nome e % passam, duração e predecessoras não.
+ *   - plano aprovado: nome e % passam, duração e predecessoras não;
+ *   - pausas (dividir tarefa): entram no tudo ou nada, recusam a linha lida velha (`lidoEm`) e passam no plano aprovado.
  *
  * Uso: npm run smoke:salvar-linha-eap
  */
@@ -13,6 +14,8 @@ import { reagendarProjeto } from "../src/modules/planejamento/agenda";
 import { salvarLinhaNoBanco, type SalvarLinha } from "../src/modules/planejamento/linha-service";
 import { comPasso, desfazerUltimoPasso } from "../src/modules/planejamento/desfazer/service";
 import { reservarIdsParaLinhas } from "../src/modules/planejamento/id-corporativo";
+import { MOTIVO_PAUSA_FORA } from "../src/modules/planejamento/pausas";
+import { MOTIVO_PAUSA_MUDOU } from "../src/modules/planejamento/pausas-service";
 
 let falhas = 0;
 function check(nome: string, ok: boolean, detalhe?: unknown) {
@@ -109,6 +112,23 @@ async function main() {
     );
     check("recusa não gera passo", (await passos()) === p1);
 
+    // ── pausas no "Salvar": tudo ou nada e a linha lida ──────────────────────
+    const antesPausa = await linha(A.id);
+    const erroPausa = await erroDe(() =>
+      salvar(base(A, { nome: "A que não fica", duracaoDias: 5, predecessoras: [{ predecessoraId: C.id, tipo: "fs", lagDias: 0 }], pausas: [{ aposDias: 9, retomaEm: "2026-10-26" }] })),
+    );
+    const depoisPausa = await prisma.eapTarefa.findUniqueOrThrow({ where: { id: A.id }, select: { nome: true, pausas: true, predecessoras: { select: { predecessoraId: true } } } });
+    check("pausa fora da atividade recusada com a frase da tela", erroPausa === MOTIVO_PAUSA_FORA, erroPausa);
+    check(
+      "tudo ou nada: com a pausa recusada, nome e predecessora voltaram",
+      depoisPausa.nome === antesPausa.nome && depoisPausa.predecessoras.length === antesPausa.predecessoras.length && depoisPausa.pausas === null,
+      depoisPausa,
+    );
+    const erroSoNome = await erroDe(() => salvar(base(A, { nome: "A só nome", duracaoDias: 5, pausas: [{ aposDias: 9, retomaEm: "2026-10-26" }] })));
+    check("só nome + pausa recusada: a foto existe e o nome volta", !!erroSoNome && (await linha(A.id)).nome === antesPausa.nome, { erroSoNome, nome: (await linha(A.id)).nome });
+    const erroLido = await erroDe(() => salvar(base(A, { duracaoDias: 5, pausas: [{ aposDias: 2, retomaEm: "2026-10-26" }], lidoEm: new Date(0) })));
+    check("linha lida velha (lidoEm) recusa a pausa", erroLido === MOTIVO_PAUSA_MUDOU, erroLido);
+
     // ── Ctrl+Z volta a gravação inteira ──────────────────────────────────────
     await salvar(base(A, { nome: "A renomeada", duracaoDias: 7, progresso: 10 }));
     const desfeito = await desfazerUltimoPasso(projeto.id, admin.id);
@@ -126,6 +146,26 @@ async function main() {
     const travadoPred = await erroDe(() => salvar(base(B, { nome: "B acompanhado", duracaoDias: Number(b2.duracaoDias), progresso: 60, predecessoras: [] })));
     check("aprovado: duração e predecessoras recusadas", !!travadoDur?.includes("aprovado") && !!travadoPred?.includes("aprovado"), { travadoDur, travadoPred });
     check("aprovado: a recusa não mexeu em nada", (await linha(B.id)).predecessoras.length === 1 && Number((await linha(B.id)).duracaoDias) === Number(b2.duracaoDias));
+
+    // Pausa é acompanhamento (D3): passa no aprovado, sem revisão, e o motor grava os pedaços.
+    const a2 = await prisma.eapTarefa.findUniqueOrThrow({ where: { id: A.id }, select: { nome: true, duracaoDias: true, progresso: true, updatedAt: true } });
+    const pausas = [{ aposDias: 2, retomaEm: "2026-10-26" }];
+    const erroAprovado = await erroDe(() =>
+      salvar(base(A, { nome: a2.nome, duracaoDias: Number(a2.duracaoDias), progresso: a2.progresso, pausas, lidoEm: a2.updatedAt })),
+    );
+    const a3 = await prisma.eapTarefa.findUniqueOrThrow({ where: { id: A.id }, select: { pausas: true, trechosPrevistos: true } });
+    const crono = await prisma.cronogramaProjeto.findUniqueOrThrow({ where: { projetoId: projeto.id }, select: { aprovado: true, emRevisao: true } });
+    check("aprovado: a pausa passa pelo Salvar do painel", erroAprovado === null && JSON.stringify(a3.pausas) === JSON.stringify(pausas), { erroAprovado, a3 });
+    check(
+      "aprovado: o motor quebra a barra em 2 pedaços (05–06/10 e 26–28/10)",
+      JSON.stringify((a3.trechosPrevistos as { inicio: string; fim: string }[] | null)?.map((t) => ({ inicio: t.inicio, fim: t.fim }))) ===
+        JSON.stringify([
+          { inicio: "2026-10-05", fim: "2026-10-06" },
+          { inicio: "2026-10-26", fim: "2026-10-28" },
+        ]),
+      a3.trechosPrevistos,
+    );
+    check("aprovado: a pausa não abre revisão", crono.aprovado && !crono.emRevisao, crono);
   } finally {
     await prisma.eapPassoDesfazer.deleteMany({ where: { projetoId: projeto.id } });
     await prisma.eapTarefa.deleteMany({ where: { projetoId: projeto.id } });

@@ -52,6 +52,12 @@ export function linhasDoGantt(
       progressoDerivado: a?.ehResumo ?? false,
       inicioPrevisto: a?.inicio ?? inicio,
       fimPrevisto: a?.fim ?? inicio,
+      // Modelo não tem pausa (é acompanhamento de um projeto): um pedaço só, do motor.
+      pausas: [],
+      trechos: a?.trechos ?? [{ inicio: a?.inicio ?? inicio, fim: a?.fim ?? inicio }],
+      pausasAbsorvidas: 0,
+      pausasPassadas: 0,
+      atualizadaEm: "",
       inicioBaseline: null,
       fimBaseline: null,
       disciplinaId: l.disciplinaCatalogoId,
