@@ -80,7 +80,7 @@ projeto**. O projeto A avança até certo ponto, pausa, a pessoa faz o projeto B
 - Consequência deliberada (chamada minha): o salto que a Data de Status já cria numa atividade em andamento passa a
   aparecer como pedaço também — hoje as horas dela caem em dias do passado em que ninguém trabalhou.
 - **Trabalho feito nunca anda** (chamada minha, após a revisão do builder): os dias feitos (`feitos`, pelo %)
-  ficam a partir do início, sem piso de pausa. Pausa com `aposDias ≤ feitos` é **passada**: o motor a ignora, ela
+  ficam a partir do início, sem piso de pausa. Pausa com `aposDias < feitos` é **passada** (`aposDias = feitos` é o caso central — "avançou até aqui, pausa" — e vale): o motor a ignora, ela
   fica guardada, a tela mostra "pausa já passou" e só permite removê-la. O % não é limitado pela pausa.
 - Concluída pelo **término real**: as datas reais vencem (D6) → um trecho `[inicioReal, fimReal]`, pausas ignoradas.
 - Resumo: início/fim pelo rollup como hoje; trechos de resumo = um trecho (o resumo não é dividido).
@@ -108,8 +108,9 @@ Leitores de início/término (atrasada, sinais, Saúde, portal/agenda, EVM, BL, 
 
 ## Telas
 
-**Tela por pessoa (Recursos).** Menu da barra (ADR-0002, `itensDe…` puro, mesma lista no ⋯ e no clique direito):
-- "Pausar aqui…" — o dia clicado vira o começo da pausa (`aposDias` = dias úteis de trabalho antes dele); diálogo
+**Tela por pessoa (Recursos).** No painel da barra que já existe (`PainelDaBarra`, aberto pelo clique — a tela não tem
+menu de contexto; o painel é o caminho de teclado e toque):
+- "Pausar a partir de [dia clicado]…" — o dia clicado vira o começo da pausa (`aposDias` = dias úteis de trabalho antes dele); diálogo
   pede "Continua em" (data). Recusado se o dia clicado não é de trabalho futuro da linha.
 - Em pedaço depois de pausa: "Mudar retomada…", "Tirar esta pausa". Arrastar o pedaço = mudar `retomaEm` (o
   arrasto de barra existente continua movendo o início, como hoje).
@@ -132,7 +133,8 @@ entra no "Salvar" do painel (um passo de desfazer, tudo ou nada, `salvarLinhaNoB
   pausa seja trabalho ainda não feito (depois da Data de Status). Pausa que já ficou no passado continua guardada e
   só é removível.
 - **Sucessoras** (chamada minha, mesmo padrão do arrasto): as ligadas por vínculo andam sozinhas pelo motor; as com
-  data fixada (alfinete) recebem a mesma pergunta "Mover também as seguintes?" do arrasto (`seguintesFixadas`).
+  data fixada (alfinete) recebem a mesma pergunta "Mover também as seguintes?" do arrasto (`seguintesFixadas`) — só
+  com o plano editável, porque a restrição é plano. No aprovado fechado elas ficam e a tela avisa quais ficaram.
 - **Aviso em cascata** (D3): pausa gravada num aprovado entra no
   `cascata-service.ts` como a data real e a Data de Status: conflito NOVO criado em outro aprovado avisa a
   coordenação dele.
