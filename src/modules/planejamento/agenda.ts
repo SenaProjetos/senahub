@@ -1,11 +1,13 @@
 import "server-only";
 
+import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { criarCalendario, type Calendario, type Dia } from "@/lib/calendario-trabalho";
 import { feriadosParaCalculo } from "@/modules/rh/feriados/queries";
 import { agendar, type LinhaEntrada, type ResultadoMotor } from "./motor";
 import { calcularCodigos, diferencaDeCodigos } from "./codigo-eap";
 import { ehEtapaDeTerceiro, horasDaLinha } from "./recursos";
+import { lerPausas, type Trecho } from "./pausas";
 
 /**
  * Adaptador entre o motor puro e o banco.
@@ -113,6 +115,7 @@ export async function planoDoProjeto(projetoId: string): Promise<PlanoDoProjeto 
         fimReal: true,
         restricaoTipo: true,
         restricaoData: true,
+        pausas: true,
         atribuicoes: { select: { papel: true, horasPrevistas: true } },
         predecessoras: { select: { predecessoraId: true, tipo: true, lagDias: true } },
       },
@@ -143,6 +146,7 @@ export async function planoDoProjeto(projetoId: string): Promise<PlanoDoProjeto 
     ),
     restricaoTipo: t.restricaoTipo,
     restricaoData: t.restricaoData ? paraDia(t.restricaoData) : null,
+    pausas: lerPausas(t.pausas),
     // L1 (D6): o realizado entra no motor — concluída fica nas datas reais, iniciada começa no início
     // real, e o atraso real empurra as sucessoras.
     inicioReal: t.inicioReal ? paraDia(t.inicioReal) : null,
@@ -181,6 +185,12 @@ export async function planoDoProjeto(projetoId: string): Promise<PlanoDoProjeto 
   };
 }
 
+/** Forma comparável dos pedaços gravados ou calculados: só vale com mais de um; qualquer outra coisa é "um pedaço só" (`null`). */
+function chaveDosTrechos(v: unknown): string {
+  if (!Array.isArray(v) || v.length < 2) return "null";
+  return JSON.stringify(v.map((t: { inicio?: unknown; fim?: unknown }) => [t?.inicio, t?.fim]));
+}
+
 export type ResumoReagendamento = {
   reagendadas: number;
   codigosAtualizados: number;
@@ -217,7 +227,7 @@ export async function reagendarProjeto(
 
   const atuais = await prisma.eapTarefa.findMany({
     where: { projetoId },
-    select: { id: true, inicioPrevisto: true, fimPrevisto: true, codigoEap: true, ordem: true, parentId: true, progresso: true },
+    select: { id: true, inicioPrevisto: true, fimPrevisto: true, codigoEap: true, ordem: true, parentId: true, progresso: true, trechosPrevistos: true },
   });
 
   const codigos = calcularCodigos(
@@ -229,7 +239,7 @@ export async function reagendarProjeto(
   );
   const codigoPorId = new Map(codigos.map((c) => [c.id, c.codigo]));
 
-  const escritas: { id: string; inicio?: Date; fim?: Date; codigo?: string; progresso?: number }[] = [];
+  const escritas: { id: string; inicio?: Date; fim?: Date; codigo?: string; progresso?: number; trechos?: Trecho[] | null }[] = [];
   for (const t of atuais) {
     const agendada = plano.resultado.linhas.get(t.id);
     if (!agendada) continue;
@@ -238,7 +248,10 @@ export async function reagendarProjeto(
     const codigoNovo = codigoPorId.get(t.id);
     const mudouCodigo = codigoNovo != null && codigoNovo !== t.codigoEap;
     const mudouAvanco = agendada.ehResumo && agendada.progresso !== t.progresso;
-    if (!mudouData && !mudouCodigo && !mudouAvanco) continue;
+    // Os pedaços só vão para o banco quando há mais de um: sem pausa a coluna fica nula e a linha não ganha escrita por isso.
+    const trechosNovos = agendada.trechos.length > 1 ? agendada.trechos : null;
+    const mudouTrechos = chaveDosTrechos(trechosNovos) !== chaveDosTrechos(t.trechosPrevistos);
+    if (!mudouData && !mudouCodigo && !mudouAvanco && !mudouTrechos) continue;
     escritas.push({
       id: t.id,
       ...(mudouData
@@ -246,6 +259,7 @@ export async function reagendarProjeto(
         : {}),
       ...(mudouCodigo ? { codigo: codigoNovo } : {}),
       ...(mudouAvanco ? { progresso: agendada.progresso } : {}),
+      ...(mudouTrechos ? { trechos: trechosNovos } : {}),
     });
   }
 
@@ -258,6 +272,7 @@ export async function reagendarProjeto(
             ...(e.inicio ? { inicioPrevisto: e.inicio, fimPrevisto: e.fim } : {}),
             ...(e.codigo ? { codigoEap: e.codigo } : {}),
             ...(e.progresso != null ? { progresso: e.progresso } : {}),
+            ...(e.trechos !== undefined ? { trechosPrevistos: e.trechos ?? Prisma.DbNull } : {}),
           },
         }),
       ),

@@ -1,11 +1,12 @@
 import "server-only";
 
-import type { Prisma } from "@/generated/prisma/client";
+import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { ActionError } from "@/lib/action-error";
 import { exigirPlanoEditavel } from "../trava-plano-service";
 import { MOTIVO_PLANO_TRAVADO, planoTravado } from "../trava-plano";
 import {
+  CAMPOS_JSON_DO_PLANO,
   impressaoDoPlano,
   planoDeRestauracao,
   type AtribuicaoFoto,
@@ -106,6 +107,10 @@ export async function comPasso<R>(p: { projetoId: string; userId: string; rotulo
 }
 
 const dataDoBanco = (v: unknown): unknown => (typeof v === "string" ? new Date(v) : v);
+/** Coluna JSON da linha para o Prisma: `null` precisa de `DbNull`, não de `null`. `trechosPrevistos` (saída do motor) vem na foto das linhas recriadas. */
+const CAMPOS_JSON_DA_LINHA = [...CAMPOS_JSON_DO_PLANO, "trechosPrevistos"];
+const valorDaLinha = (k: string, v: unknown): unknown =>
+  DATAS_DA_LINHA.includes(k) ? dataDoBanco(v) : CAMPOS_JSON_DA_LINHA.includes(k) ? (v ?? Prisma.DbNull) : v;
 const ultimoPasso = (projetoId: string, userId: string) =>
   prisma.eapPassoDesfazer.findFirst({ where: { projetoId, userId }, orderBy: [{ createdAt: "desc" }, { id: "desc" }] });
 
@@ -204,7 +209,7 @@ async function restaurar(tx: Prisma.TransactionClient, projetoId: string, plano:
   }
   // Linhas: criar (pais primeiro) → atualizar (reparenta quem estava sob uma linha que vai sair) → apagar.
   for (const l of plano.criarLinhas) {
-    const dados = Object.fromEntries(Object.entries(l).map(([k, v]) => [k, DATAS_DA_LINHA.includes(k) ? dataDoBanco(v) : v]));
+    const dados = Object.fromEntries(Object.entries(l).map(([k, v]) => [k, valorDaLinha(k, v)]));
     await tx.eapTarefa.create({ data: dados as Prisma.EapTarefaUncheckedCreateInput });
   }
   for (const r of plano.criarProgressos) {
@@ -222,7 +227,7 @@ async function restaurar(tx: Prisma.TransactionClient, projetoId: string, plano:
     });
   }
   for (const u of plano.atualizarLinhas) {
-    const campos = Object.fromEntries(Object.entries(u.campos).map(([k, v]) => [k, DATAS_DA_LINHA.includes(k) ? dataDoBanco(v) : v]));
+    const campos = Object.fromEntries(Object.entries(u.campos).map(([k, v]) => [k, valorDaLinha(k, v)]));
     await tx.eapTarefa.update({ where: { id: u.id }, data: campos as Prisma.EapTarefaUncheckedUpdateInput });
   }
   if (plano.apagarLinhas.length > 0) await tx.eapTarefa.deleteMany({ where: { id: { in: plano.apagarLinhas } } });

@@ -5235,6 +5235,12 @@ model EapTarefa {
   restricaoTipo RestricaoEap?
   restricaoData DateTime?     @db.Date
 
+  /// ── Pausa na atividade (dividir tarefa) ───────────────────────────────────────
+  /// Pausas da atividade: `[{ aposDias, retomaEm }]` (validado por `planejamento/pausas.ts`, nunca por constraint). Nulo = sem pausa. É acompanhamento, não plano de linha de base.
+  pausas           Json?
+  /// Pedaços (`[{ inicio, fim }]`) que o motor calculou para a barra: SAÍDA do motor, gravada só em `reagendarProjeto` e só quando há mais de um pedaço (nulo = um pedaço só).
+  trechosPrevistos Json?
+
   /// ── Bloqueio (Doc 03 §27, D40) ─────────────────────────────────────────────────
   /// `status = blq` marca a linha bloqueada; estes dois campos guardam o PORQUÊ. Sem eles,
   /// bloqueado e atrasado seriam indistinguíveis — e são coisas diferentes: bloqueado é

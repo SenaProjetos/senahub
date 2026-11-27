@@ -52,13 +52,16 @@ describe("clonarEap", () => {
   });
 
   it("zera avanço e não leva nada do que é do projeto de origem", () => {
-    const { linhas } = clonarEap([linha("A", { inicioPrevisto: dia("2026-03-02"), fimPrevisto: dia("2026-03-06") })], contexto(["A"]));
+    const comPausa = linha("A", { inicioPrevisto: dia("2026-03-02"), fimPrevisto: dia("2026-03-06") });
+    // A origem pode trazer pausas (acompanhamento da EAP de origem): a cópia nunca leva.
+    Object.assign(comPausa, { pausas: [{ aposDias: 2, retomaEm: "2026-03-10" }], trechosPrevistos: [{ inicio: "2026-03-02", fim: "2026-03-03" }] });
+    const { linhas } = clonarEap([comPausa], contexto(["A"]));
     const l = linhas[0] as Record<string, unknown>;
     expect(l.progresso).toBe(0);
     expect(l.inicioPrevisto).toEqual(dia("2026-03-02"));
     for (const campo of [
       "status", "inicioReal", "fimReal", "inicioBaseline", "fimBaseline",
-      "restricaoTipo", "restricaoData", "motivoBloqueio", "previsaoDesbloqueio", "codigoEap", "custoRealTerceiro",
+      "restricaoTipo", "restricaoData", "pausas", "trechosPrevistos", "motivoBloqueio", "previsaoDesbloqueio", "codigoEap", "custoRealTerceiro",
     ]) {
       expect(l, campo).not.toHaveProperty(campo);
     }

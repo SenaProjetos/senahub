@@ -27,7 +27,15 @@ export const CAMPOS_DO_PLANO = [
   "prioridade",
   "restricaoTipo",
   "restricaoData",
+  "pausas",
 ] as const;
+
+/**
+ * Campos do plano que são JSON: comparados pelo conteúdo (a foto e o banco trazem objetos diferentes para a mesma lista)
+ * e gravados de volta como JSON (o `null` precisa de `Prisma.DbNull` na restauração). `trechosPrevistos` NÃO está em
+ * `CAMPOS_DO_PLANO`: é saída do motor, como as datas previstas.
+ */
+export const CAMPOS_JSON_DO_PLANO: readonly string[] = ["pausas"];
 
 /** Linha inteira, já em formato JSON (datas ISO, decimais em texto). */
 export type LinhaFoto = { id: string } & Record<string, unknown>;
@@ -77,6 +85,8 @@ const CAMPOS_NUMERICOS = new Set<string>(["duracaoDias"]);
 function norm(campo: string, v: unknown): unknown {
   if (v === undefined) return null;
   if (CAMPOS_NUMERICOS.has(campo) && v !== null) return Number(v);
+  // Lista vazia = sem pausa: a mesma coisa que `null` para o plano.
+  if (CAMPOS_JSON_DO_PLANO.includes(campo)) return Array.isArray(v) && v.length === 0 ? null : v === null ? null : JSON.stringify(v);
   return v;
 }
 const num = (v: string) => Number(v);
@@ -86,7 +96,11 @@ const porId = <T extends { id: string }>(xs: readonly T[]) => [...xs].sort((a, b
 export function impressaoDoPlano(e: EstadoPlano): string {
   return JSON.stringify({
     inicio: e.inicioProjeto,
-    linhas: porId(e.linhas).map((l) => [l.id, ...CAMPOS_DO_PLANO.map((c) => norm(c, l[c]))]),
+    // `pausas` só entra quando há uma (por último): a impressão das linhas sem pausa — e dos passos de antes do campo — não muda.
+    linhas: porId(e.linhas).map((l) => {
+      const valores = CAMPOS_DO_PLANO.map((c) => norm(c, l[c]));
+      return [l.id, ...(valores[valores.length - 1] === null ? valores.slice(0, -1) : valores)];
+    }),
     deps: porId(e.dependencias).map((d) => [d.id, d.tarefaId, d.predecessoraId, d.tipo, num(d.lagDias)]),
     // A marca de horas automáticas só entra quando ligada: a impressão das fotos de antes dela (todas desligadas) não muda.
     // O parceiro idem: só entra quando há um, e as fotos de antes dele seguem com a mesma impressão.

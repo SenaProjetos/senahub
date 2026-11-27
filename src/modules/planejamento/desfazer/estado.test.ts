@@ -25,6 +25,7 @@ const linha = (id: string, parentId: string | null, extra: Record<string, unknow
   prioridade: "med",
   restricaoTipo: null,
   restricaoData: null,
+  pausas: null,
   // fora do plano:
   progresso: 0,
   status: "nin",
@@ -77,6 +78,24 @@ describe("impressaoDoPlano", () => {
     expect(impressaoDoPlano(estado({ ...base(), inicioProjeto: "2026-10-12" }))).not.toBe(i);
   });
 
+  it("pausas entram na impressão (lista nova ou diferente muda); sem pausa a impressão é a de antes do campo", () => {
+    const comPausa = (retomaEm: string | null) => estado({ ...base(), linhas: [linha("A", null, { pausas: retomaEm ? [{ aposDias: 2, retomaEm }] : null }), linha("B", "A")] });
+    expect(impressaoDoPlano(comPausa("2026-10-20"))).not.toBe(impressaoDoPlano(comPausa(null)));
+    expect(impressaoDoPlano(comPausa("2026-10-20"))).not.toBe(impressaoDoPlano(comPausa("2026-10-21")));
+    // mesma lista, objeto novo: mesma impressão
+    expect(impressaoDoPlano(comPausa("2026-10-20"))).toBe(impressaoDoPlano(comPausa("2026-10-20")));
+    // foto de antes do campo (chave ausente) = sem pausa
+    const antiga = linha("A", null);
+    delete (antiga as Record<string, unknown>).pausas;
+    expect(impressaoDoPlano(estado({ ...base(), linhas: [antiga, linha("B", "A")] }))).toBe(impressaoDoPlano(base()));
+  });
+
+  it("trechosPrevistos (saída do motor) não entra na impressão", () => {
+    const i = impressaoDoPlano(base());
+    const mexido = estado({ ...base(), linhas: [linha("A", null, { trechosPrevistos: [{ inicio: "2026-10-05", fim: "2026-10-06" }] }), linha("B", "A")] });
+    expect(impressaoDoPlano(mexido)).toBe(i);
+  });
+
   it("não muda com campo fora do plano: progresso, status, código, datas previstas", () => {
     const i = impressaoDoPlano(base());
     const mexido = estado({
@@ -115,6 +134,15 @@ describe("planoDeRestauracao", () => {
     expect(impressaoDoPlano(estado({ linhas: [linha("A", null)], atribuicoes: [ext(undefined)] }))).toBe(impressaoDoPlano(semParceiro));
     expect(planoDeRestauracao(semParceiro, comParceiro).atualizarAtribuicoes).toEqual([{ id: "te", campos: { parceiroId: "clima" } }]);
     expect(planoDeRestauracao(comParceiro, semParceiro).atualizarAtribuicoes).toEqual([{ id: "te", campos: { parceiroId: null } }]);
+  });
+
+  it("pausas: o desfazer volta a lista da foto (ou nenhuma), e a mesma lista não conta como diferença", () => {
+    const p1 = [{ aposDias: 2, retomaEm: "2026-10-20" }];
+    const com = estado({ linhas: [linha("A", null, { pausas: p1 })] });
+    const sem = estado({ linhas: [linha("A", null)] });
+    expect(planoDeRestauracao(sem, com).atualizarLinhas).toEqual([{ id: "A", campos: { pausas: p1 } }]);
+    expect(planoDeRestauracao(com, sem).atualizarLinhas).toEqual([{ id: "A", campos: { pausas: null } }]);
+    expect(semMudanca(planoDeRestauracao(com, estado({ linhas: [linha("A", null, { pausas: [{ aposDias: 2, retomaEm: "2026-10-20" }] })] })))).toBe(true);
   });
 
   it("atualiza só os campos do plano que diferem", () => {
