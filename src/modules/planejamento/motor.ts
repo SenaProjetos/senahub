@@ -41,6 +41,7 @@ import {
   proximoDiaUtil,
   somarDiasUteis,
 } from "@/lib/calendario-trabalho";
+import type { Pausa, Trecho } from "./pausas";
 
 export type TipoVinculo = "fs" | "ss" | "ff" | "sf";
 
@@ -82,6 +83,11 @@ export type LinhaEntrada = {
   inicioReal?: Dia | null;
   /** Término real (L1): a linha está concluída nestas datas. */
   fimReal?: Dia | null;
+  /**
+   * Pausas (dividir tarefa): depois de `aposDias` dias de trabalho a linha só continua em `retomaEm`.
+   * Ignoradas em resumo, marco e concluída pelo término real; a que cai no trabalho já feito é "passada".
+   */
+  pausas?: Pausa[];
 };
 
 /** Onde a linha está na execução, pelo realizado (ou pelo %, na regra do MS Project). */
@@ -121,6 +127,15 @@ export type LinhaAgendada = {
   situacao: SituacaoExecucao;
   /** A Data de Status empurrou o trabalho não feito desta linha para depois dela. */
   reprogramada: boolean;
+  /**
+   * Pedaços da barra: corridas de dias úteis seguidos em que há trabalho (sempre ≥ 1). Linha sem pausa e
+   * sem salto da Data de Status = um trecho `[inicio, fim]`; resumo e marco também.
+   */
+  trechos: Trecho[];
+  /** Pausas que não abriram buraco: o trabalho antes delas já chegava na retomada. */
+  pausasAbsorvidas: number;
+  /** Pausas que caem no trabalho já feito (`aposDias < feitos`): o motor as ignora. */
+  pausasPassadas: number;
 };
 
 export type ResultadoMotor = {
@@ -303,6 +318,62 @@ function aplicarRestricao(
 }
 
 /**
+ * Separa as pausas da linha: ATIVAS (moldam as datas), PASSADAS (`aposDias < feitos`, ignoradas e contadas) e as que
+ * caem além da duração (`aposDias ≥ ocupados`), ignoradas sem contar.
+ */
+function separarPausas(pausas: readonly Pausa[] | undefined, ocupados: number, feitos: number): { ativas: Pausa[]; passadas: number } {
+  const ativas: Pausa[] = [];
+  let passadas = 0;
+  for (const p of pausas ?? []) {
+    if (!Number.isFinite(p.aposDias) || p.aposDias >= ocupados) continue;
+    if (p.aposDias < feitos) passadas++;
+    else ativas.push(p);
+  }
+  return { ativas, passadas };
+}
+
+/**
+ * Posiciona os `ocupados` dias de trabalho um a um. O dia `k` (1-based) é o primeiro dia útil depois do dia `k-1`
+ * (o 1º: o próprio início, normalizado) e não antes do PISO de `k`: a retomada (normalizada ao dia útil) de toda pausa
+ * ativa com `aposDias < k` e, para o trabalho não feito (`k > feitos`), o dia útil após a Data de Status.
+ *
+ * Absorvida = pausa ativa cujo piso, no dia `aposDias + 1`, não empurrou nada que o resto já não empurrasse.
+ * `trechos` = corridas de dias úteis seguidos (fim de semana/feriado no meio não quebra o trecho); o 1º começa em
+ * `inicio` quando o 1º dia não foi empurrado (pode não ser dia útil: início real num sábado é o `inicio` da linha).
+ */
+function posicionarDias(
+  inicio: Dia,
+  ocupados: number,
+  feitos: number,
+  aposStatus: Dia | null,
+  ativas: readonly Pausa[],
+  cal: Calendario,
+): { trechos: Trecho[]; fim: Dia; absorvidas: number } {
+  const pisos = ativas.map((p) => ({ aposDias: p.aposDias, piso: proximoDiaUtil(p.retomaEm, cal) }));
+  const absorvida = new Array<boolean>(pisos.length).fill(false);
+  const trechos: Trecho[] = [];
+  let anterior: Dia | null = null;
+  for (let k = 1; k <= ocupados; k++) {
+    let candidato: Dia = anterior ? diaUtilApos(anterior, cal) : proximoDiaUtil(inicio, cal);
+    if (k > feitos && aposStatus && aposStatus > candidato) candidato = aposStatus;
+    // Piso das pausas; a que entra exatamente neste dia (aposDias = k-1) é absorvida se os outros pisos já bastam.
+    let dia = candidato;
+    for (const p of pisos) if (p.aposDias < k && p.piso > dia) dia = p.piso;
+    pisos.forEach((p, i) => {
+      if (p.aposDias !== k - 1) return;
+      let semEla = candidato;
+      for (const o of pisos) if (o !== p && o.aposDias < k && o.piso > semEla) semEla = o.piso;
+      absorvida[i] = p.piso <= semEla;
+    });
+    const ultimo = trechos[trechos.length - 1];
+    if (ultimo && anterior && dia === diaUtilApos(anterior, cal)) ultimo.fim = dia;
+    else trechos.push({ inicio: k === 1 && dia === proximoDiaUtil(inicio, cal) ? inicio : dia, fim: dia });
+    anterior = dia;
+  }
+  return { trechos, fim: anterior ?? inicio, absorvidas: absorvida.filter(Boolean).length };
+}
+
+/**
  * Agenda a EAP inteira.
  *
  * `inicioProjeto` é a âncora: linha sem predecessora e sem restrição começa aí. Sem âncora
@@ -342,7 +413,23 @@ export function agendar(
   const conflito = new Map<string, boolean>();
   const reprogramada = new Map<string, boolean>();
   const situacao = new Map<string, SituacaoExecucao>();
+  const trechos = new Map<string, Trecho[]>();
+  const absorvidas = new Map<string, number>();
+  const passadas = new Map<string, number>();
+  // Linhas com pausa ativa que abriu buraco: a retomada é fixa, então o passe de volta não pode derivar o início
+  // tardio pela duração (a volta "esqueceria" a pausa) — usa o início calculado como âncora.
+  const retomadaFixa = new Set<string>();
   const ancora = proximoDiaUtil(inicioProjeto, cal);
+  /** Grava trechos e contagens a partir das pausas; devolve o fim pelos dias posicionados. */
+  const moldar = (id: string, l: LinhaEntrada, ini: Dia, ocupados: number, feitos: number, status: Dia | null): Dia => {
+    const { ativas, passadas: np } = separarPausas(l.pausas, ocupados, feitos);
+    const p = posicionarDias(ini, ocupados, feitos, status, ativas, cal);
+    trechos.set(id, p.trechos);
+    absorvidas.set(id, p.absorvidas);
+    passadas.set(id, np);
+    if (p.absorvidas < ativas.length) retomadaFixa.add(id);
+    return p.fim;
+  };
 
   // ── Passe para frente: cada linha no mais cedo que pode ──────────────────
   for (const id of ordem) {
@@ -356,6 +443,7 @@ export function agendar(
       const ini = l.inicioReal && l.inicioReal <= l.fimReal ? l.inicioReal : l.fimReal;
       inicio.set(id, ini);
       fim.set(id, l.fimReal);
+      trechos.set(id, [{ inicio: ini, fim: l.fimReal }]); // as datas reais vencem (D6): pausas ignoradas
       conflito.set(id, false);
       reprogramada.set(id, false);
       continue;
@@ -377,8 +465,13 @@ export function agendar(
     if (sit === "concluida") {
       // 100% sem término real: concluída nas datas do plano (Project). Não se reprograma o que acabou.
       const ini = l.inicioReal ?? r.inicio;
+      const f = fimPorDuracao(ini, l.duracaoDias, cal);
       inicio.set(id, ini);
-      fim.set(id, fimPorDuracao(ini, l.duracaoDias, cal));
+      fim.set(id, f);
+      // Tudo feito: toda pausa dentro da duração é passada, nenhuma molda as datas.
+      const ocupados = diasOcupados(l.duracaoDias);
+      if (ocupados === 0) trechos.set(id, [{ inicio: ini, fim: f }]);
+      else moldar(id, l, ini, ocupados, ocupados, null);
       conflito.set(id, l.inicioReal ? false : r.conflito);
       reprogramada.set(id, false);
       continue;
@@ -393,6 +486,7 @@ export function agendar(
         // Marco "em andamento" (% parcial num marco) é dado estranho: fica no dia em que começou.
         inicio.set(id, ini);
         fim.set(id, ini);
+        trechos.set(id, [{ inicio: ini, fim: ini }]);
         conflito.set(id, false);
         reprogramada.set(id, false);
         continue;
@@ -405,8 +499,11 @@ export function agendar(
         inicioRestante = aposStatus;
         empurrou = true;
       }
+      const fimSemPausa = fimPorDuracao(inicioRestante, ocupados - feitos, cal);
+      const fimMoldado = moldar(id, l, ini, ocupados, feitos, aposStatus);
       inicio.set(id, ini);
-      fim.set(id, fimPorDuracao(inicioRestante, ocupados - feitos, cal));
+      // Sem pausa que abriu buraco, o término é exatamente o de antes (a conta por duração).
+      fim.set(id, retomadaFixa.has(id) ? fimMoldado : fimSemPausa);
       conflito.set(id, l.inicioReal ? false : r.conflito);
       reprogramada.set(id, empurrou);
       continue;
@@ -419,8 +516,17 @@ export function agendar(
       ini = aposStatus;
       empurrou = true;
     }
+    const ocupados = diasOcupados(l.duracaoDias);
+    const fimSemPausa = fimPorDuracao(ini, l.duracaoDias, cal);
     inicio.set(id, ini);
-    fim.set(id, fimPorDuracao(ini, l.duracaoDias, cal));
+    if (ocupados === 0) {
+      // Marco ignora pausas.
+      trechos.set(id, [{ inicio: ini, fim: fimSemPausa }]);
+      fim.set(id, fimSemPausa);
+    } else {
+      const fimMoldado = moldar(id, l, ini, ocupados, 0, aposStatus);
+      fim.set(id, retomadaFixa.has(id) ? fimMoldado : fimSemPausa);
+    }
     conflito.set(id, r.conflito || (empurrou && !!l.restricaoTipo && RESTRICAO_RIGIDA.has(l.restricaoTipo)));
     reprogramada.set(id, empurrou);
   }
@@ -484,7 +590,9 @@ export function agendar(
       if (!sInicioTardio || !sFimTardio) continue;
       const l = porId.get(sid)!;
       // O mais tarde que ESTA linha pode terminar sem empurrar a sucessora.
-      const sIniTardio = inicioPorDuracao(sFimTardio, l.duracaoDias, cal);
+      // Sucessora com pausa que abriu buraco: a retomada é data fixa (como um "não iniciar antes de" no meio da
+      // linha), e voltar pela duração ignoraria o buraco — o início calculado dela é a âncora.
+      const sIniTardio = retomadaFixa.has(sid) ? sInicioTardio : inicioPorDuracao(sFimTardio, l.duracaoDias, cal);
       let limite: Dia;
       switch (v.tipo) {
         case "fs": {
@@ -562,6 +670,9 @@ export function agendar(
       ehResumo: resumo,
       situacao: resumo ? "nao_iniciada" : (situacao.get(l.id) ?? "nao_iniciada"),
       reprogramada: reprogramada.get(l.id) ?? false,
+      trechos: resumo ? [{ inicio: ini, fim: f }] : (trechos.get(l.id) ?? [{ inicio: ini, fim: f }]),
+      pausasAbsorvidas: resumo ? 0 : (absorvidas.get(l.id) ?? 0),
+      pausasPassadas: resumo ? 0 : (passadas.get(l.id) ?? 0),
     });
   }
 
