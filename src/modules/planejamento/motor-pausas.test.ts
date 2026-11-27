@@ -41,10 +41,17 @@ describe("pausa quebra a atividade em pedaços", () => {
     expect(linha(r, "a").pausasAbsorvidas).toBe(1);
   });
 
-  it("retomada no próprio dia seguinte de trabalho não abre buraco: absorvida", () => {
+  it("retomada no dia útil seguinte não abre buraco, mas também não é absorvida (D1)", () => {
     const r = agendar([folha("a", 5, { pausas: [{ aposDias: 1, retomaEm: "2026-09-15" }] })], ANCORA, cal);
     expect(pedacos(r, "a")).toEqual(["2026-09-14..2026-09-18"]);
-    expect(linha(r, "a").pausasAbsorvidas).toBe(1);
+    expect(linha(r, "a").pausasAbsorvidas).toBe(0);
+  });
+
+  it("retomada no fim de semana logo depois do dia de trabalho: sem buraco, não absorvida", () => {
+    // 5º dia = sexta 18; retomada no sábado 19 → segunda 21, que já é o dia seguinte de trabalho.
+    const r = agendar([folha("a", 7, { pausas: [{ aposDias: 5, retomaEm: "2026-09-19" }] })], ANCORA, cal);
+    expect(pedacos(r, "a")).toEqual(["2026-09-14..2026-09-22"]);
+    expect(linha(r, "a").pausasAbsorvidas).toBe(0);
   });
 
   it("retomada em sábado vira segunda", () => {
@@ -87,7 +94,7 @@ describe("pausa quebra a atividade em pedaços", () => {
     expect(pedacos(r, "b")).toEqual(["2026-09-30..2026-10-01"]);
   });
 
-  it("predecessora de uma sucessora pausada usa o início da sucessora como limite (retomada fixa)", () => {
+  it("pausa da sucessora é só um piso no meio: a predecessora mantém a folga pela duração", () => {
     // a (2 dias) → b (5 dias, pausa até 24) ; c (15 dias) define o fim do projeto.
     const r = agendar(
       [
@@ -99,8 +106,37 @@ describe("pausa quebra a atividade em pedaços", () => {
       cal,
     );
     expect(datas(r, "b")).toBe("2026-09-16..2026-09-28");
-    // Sem a âncora, a volta pela duração daria folga a "a"; com a retomada fixa o limite é o início de b.
-    expect(linha(r, "a").folgaTotal).toBe(0);
+    // Fim do projeto = 02/10 (c). b pode começar até 28/09 e terminar em 02/10 sem furar a retomada de 24/09,
+    // então a pode terminar até 25/09: 8 dias de folga, fora do caminho crítico.
+    expect(linha(r, "a").folgaTotal).toBe(8);
+    expect(linha(r, "a").critica).toBe(false);
+  });
+
+  it("não iniciada empurrada pela Data de Status e com pausa", () => {
+    const r = agendar([folha("a", 5, { pausas: [{ aposDias: 2, retomaEm: "2026-09-24" }] })], ANCORA, cal, {
+      dataStatus: "2026-09-15",
+    });
+    expect(datas(r, "a")).toBe("2026-09-16..2026-09-28");
+    expect(pedacos(r, "a")).toEqual(["2026-09-16..2026-09-17", "2026-09-24..2026-09-28"]);
+    expect(linha(r, "a").reprogramada).toBe(true);
+  });
+
+  it("restrição de término deriva o início pela duração, ignorando a pausa", () => {
+    // terminar_em 25/09 com 5 dias → começa 21/09 (a pausa não entra nessa conta); depois a pausa estica a barra.
+    const r = agendar(
+      [
+        folha("a", 5, {
+          restricaoTipo: "terminar_em",
+          restricaoData: "2026-09-25",
+          pausas: [{ aposDias: 2, retomaEm: "2026-09-28" }],
+        }),
+      ],
+      ANCORA,
+      cal,
+    );
+    expect(linha(r, "a").inicio).toBe("2026-09-21");
+    expect(pedacos(r, "a")).toEqual(["2026-09-21..2026-09-22", "2026-09-28..2026-09-30"]);
+    expect(linha(r, "a").fim).toBe("2026-09-30");
   });
 });
 
@@ -122,6 +158,25 @@ describe("pausa com o realizado e a Data de Status", () => {
     expect(pedacos(r, "a")).toEqual(["2026-09-14..2026-09-15", "2026-09-18..2026-09-18", "2026-09-28..2026-09-29"]);
     expect(linha(r, "a").fim).toBe("2026-09-29");
     expect(linha(r, "a").reprogramada).toBe(true);
+  });
+
+  it("salto da Data de Status que já passou da retomada: sem buraco da pausa, não absorvida (D1)", () => {
+    // 2 dias feitos (14, 15); pausa depois de 2 com retomada 17; o status (17) já leva o resto para 18.
+    const r = agendar([andamento({ pausas: [{ aposDias: 2, retomaEm: "2026-09-17" }] })], ANCORA, cal, {
+      dataStatus: "2026-09-17",
+    });
+    expect(pedacos(r, "a")).toEqual(["2026-09-14..2026-09-15", "2026-09-18..2026-09-22"]);
+    expect(linha(r, "a").pausasAbsorvidas).toBe(0);
+    expect(linha(r, "a").pausasPassadas).toBe(0);
+  });
+
+  it("pausa cuja retomada o status já alcançou no dia dela é absorvida", () => {
+    // dia 3 = 18 (pelo status) já está depois da retomada 17 → pedaços colam.
+    const r = agendar([andamento({ pausas: [{ aposDias: 3, retomaEm: "2026-09-17" }] })], ANCORA, cal, {
+      dataStatus: "2026-09-17",
+    });
+    expect(pedacos(r, "a")).toEqual(["2026-09-14..2026-09-15", "2026-09-18..2026-09-22"]);
+    expect(linha(r, "a").pausasAbsorvidas).toBe(1);
   });
 
   it("pausa passada (antes do que já foi feito) é ignorada e contada", () => {

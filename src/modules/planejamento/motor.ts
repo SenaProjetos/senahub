@@ -337,7 +337,9 @@ function separarPausas(pausas: readonly Pausa[] | undefined, ocupados: number, f
  * (o 1º: o próprio início, normalizado) e não antes do PISO de `k`: a retomada (normalizada ao dia útil) de toda pausa
  * ativa com `aposDias < k` e, para o trabalho não feito (`k > feitos`), o dia útil após a Data de Status.
  *
- * Absorvida = pausa ativa cujo piso, no dia `aposDias + 1`, não empurrou nada que o resto já não empurrasse.
+ * Absorvida (D1 do spec) = pausa ativa cujo último dia de trabalho antes dela (o dia `aposDias`) já cai em/depois da
+ * retomada normalizada — os pedaços colam. Retomada no dia útil seguinte, fim de semana logo depois ou salto da Data
+ * de Status que já passou da retomada NÃO são absorção: não há buraco da pausa, e ela não conta.
  * `trechos` = corridas de dias úteis seguidos (fim de semana/feriado no meio não quebra o trecho); o 1º começa em
  * `inicio` quando o 1º dia não foi empurrado (pode não ser dia útil: início real num sábado é o `inicio` da linha).
  */
@@ -356,14 +358,11 @@ function posicionarDias(
   for (let k = 1; k <= ocupados; k++) {
     let candidato: Dia = anterior ? diaUtilApos(anterior, cal) : proximoDiaUtil(inicio, cal);
     if (k > feitos && aposStatus && aposStatus > candidato) candidato = aposStatus;
-    // Piso das pausas; a que entra exatamente neste dia (aposDias = k-1) é absorvida se os outros pisos já bastam.
     let dia = candidato;
     for (const p of pisos) if (p.aposDias < k && p.piso > dia) dia = p.piso;
+    // O dia `aposDias` de cada pausa: se ele já chegou na retomada, a pausa foi absorvida.
     pisos.forEach((p, i) => {
-      if (p.aposDias !== k - 1) return;
-      let semEla = candidato;
-      for (const o of pisos) if (o !== p && o.aposDias < k && o.piso > semEla) semEla = o.piso;
-      absorvida[i] = p.piso <= semEla;
+      if (p.aposDias === k) absorvida[i] = dia >= p.piso;
     });
     const ultimo = trechos[trechos.length - 1];
     if (ultimo && anterior && dia === diaUtilApos(anterior, cal)) ultimo.fim = dia;
@@ -416,19 +415,26 @@ export function agendar(
   const trechos = new Map<string, Trecho[]>();
   const absorvidas = new Map<string, number>();
   const passadas = new Map<string, number>();
-  // Linhas com pausa ativa que abriu buraco: a retomada é fixa, então o passe de volta não pode derivar o início
-  // tardio pela duração (a volta "esqueceria" a pausa) — usa o início calculado como âncora.
-  const retomadaFixa = new Set<string>();
   const ancora = proximoDiaUtil(inicioProjeto, cal);
-  /** Grava trechos e contagens a partir das pausas; devolve o fim pelos dias posicionados. */
-  const moldar = (id: string, l: LinhaEntrada, ini: Dia, ocupados: number, feitos: number, status: Dia | null): Dia => {
+  /**
+   * Grava trechos e contagens a partir das pausas e devolve o término: o dos dias posicionados só quando há pausa
+   * ativa e ele DIFERE do término pela duração (`fimSemPausa`); senão, exatamente o de antes.
+   */
+  const moldar = (
+    id: string,
+    l: LinhaEntrada,
+    ini: Dia,
+    ocupados: number,
+    feitos: number,
+    status: Dia | null,
+    fimSemPausa: Dia,
+  ): Dia => {
     const { ativas, passadas: np } = separarPausas(l.pausas, ocupados, feitos);
     const p = posicionarDias(ini, ocupados, feitos, status, ativas, cal);
     trechos.set(id, p.trechos);
     absorvidas.set(id, p.absorvidas);
     passadas.set(id, np);
-    if (p.absorvidas < ativas.length) retomadaFixa.add(id);
-    return p.fim;
+    return ativas.length > 0 && p.fim !== fimSemPausa ? p.fim : fimSemPausa;
   };
 
   // ── Passe para frente: cada linha no mais cedo que pode ──────────────────
@@ -471,7 +477,7 @@ export function agendar(
       // Tudo feito: toda pausa dentro da duração é passada, nenhuma molda as datas.
       const ocupados = diasOcupados(l.duracaoDias);
       if (ocupados === 0) trechos.set(id, [{ inicio: ini, fim: f }]);
-      else moldar(id, l, ini, ocupados, ocupados, null);
+      else moldar(id, l, ini, ocupados, ocupados, null, f);
       conflito.set(id, l.inicioReal ? false : r.conflito);
       reprogramada.set(id, false);
       continue;
@@ -500,10 +506,8 @@ export function agendar(
         empurrou = true;
       }
       const fimSemPausa = fimPorDuracao(inicioRestante, ocupados - feitos, cal);
-      const fimMoldado = moldar(id, l, ini, ocupados, feitos, aposStatus);
       inicio.set(id, ini);
-      // Sem pausa que abriu buraco, o término é exatamente o de antes (a conta por duração).
-      fim.set(id, retomadaFixa.has(id) ? fimMoldado : fimSemPausa);
+      fim.set(id, moldar(id, l, ini, ocupados, feitos, aposStatus, fimSemPausa));
       conflito.set(id, l.inicioReal ? false : r.conflito);
       reprogramada.set(id, empurrou);
       continue;
@@ -524,8 +528,7 @@ export function agendar(
       trechos.set(id, [{ inicio: ini, fim: fimSemPausa }]);
       fim.set(id, fimSemPausa);
     } else {
-      const fimMoldado = moldar(id, l, ini, ocupados, 0, aposStatus);
-      fim.set(id, retomadaFixa.has(id) ? fimMoldado : fimSemPausa);
+      fim.set(id, moldar(id, l, ini, ocupados, 0, aposStatus, fimSemPausa));
     }
     conflito.set(id, r.conflito || (empurrou && !!l.restricaoTipo && RESTRICAO_RIGIDA.has(l.restricaoTipo)));
     reprogramada.set(id, empurrou);
@@ -590,9 +593,9 @@ export function agendar(
       if (!sInicioTardio || !sFimTardio) continue;
       const l = porId.get(sid)!;
       // O mais tarde que ESTA linha pode terminar sem empurrar a sucessora.
-      // Sucessora com pausa que abriu buraco: a retomada é data fixa (como um "não iniciar antes de" no meio da
-      // linha), e voltar pela duração ignoraria o buraco — o início calculado dela é a âncora.
-      const sIniTardio = retomadaFixa.has(sid) ? sInicioTardio : inicioPorDuracao(sFimTardio, l.duracaoDias, cal);
+      // Pausa é um "não iniciar antes de" no meio da linha: começar no início tardio pela duração nunca fura o piso
+      // (o dia k tardio = fim tardio − (n − k) ≥ o dia k mais cedo ≥ o piso), então nada especial aqui.
+      const sIniTardio = inicioPorDuracao(sFimTardio, l.duracaoDias, cal);
       let limite: Dia;
       switch (v.tipo) {
         case "fs": {
