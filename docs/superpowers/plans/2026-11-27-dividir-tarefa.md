@@ -93,8 +93,8 @@ com `aposDias < k`, e, para `k > feitos`, `aposStatus` (como hoje). Pausa ativa 
 `aposDias < ocupados`. Absorvida = ativa cujo piso não empurrou nada (dia `aposDias` já ≥ `retomaEm`). `trechos` = corridas
 de dias úteis consecutivos no calendário (dois dias úteis seguidos com só fim de semana/feriado entre eles = mesmo trecho).
 `fim` = último dia; `reprogramada` segue só pela Data de Status. Linha **sem pausa** precisa dar `inicio/fim` idênticos aos de
-hoje (o `fimPorDuracao` atual). Passe de volta: sucessora com pausa ativa não absorvida usa `sIniTardio = inicio.get(sid)`
-(retomada fixa = âncora; chamada do planejador do plano).
+hoje (o `fimPorDuracao` atual). Passe de volta: `inicioPorDuracao(sFimTardio, …)` para toda sucessora — a pausa é só um piso no meio e o início
+tardio pela duração nunca fura o piso (ruling da revisão da Task 2, substitui a âncora no início cedo).
 
 - [ ] **Step 1: Write the failing tests** (âncora `2026-09-14`, segunda; `cal = criarCalendario()`):
   - `5 dias, pausa {2, "2026-09-24"}` → `inicio..fim = 2026-09-14..2026-09-28`, `trechos = [14..15, 24..28]`.
