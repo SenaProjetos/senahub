@@ -149,7 +149,7 @@ export function sugerirAtraso(alvo: Sobrecarga, e: EntradaSugestoes): SugestaoAt
   let melhor: SugestaoAtraso | null = null;
   for (const { ctx, linha, agendada } of candidatas.slice(0, MAX_CANDIDATAS)) {
     // Último dia da linha dentro da semana estourada → começa na segunda seguinte.
-    const diasNaSemana = [...distribuirHoras(agendada.inicio, agendada.fim, 1, e.cal).keys()].filter(
+    const diasNaSemana = [...distribuirHoras(agendada.inicio, agendada.fim, 1, e.cal, agendada.trechos).keys()].filter(
       (d) => chaveSemanaIso(d) === alvo.semana,
     );
     if (diasNaSemana.length === 0) continue;
@@ -166,7 +166,7 @@ export function sugerirAtraso(alvo: Sobrecarga, e: EntradaSugestoes): SugestaoAt
 
     const novasLinhas = ctx.linhasCarga.map((l) => {
       const a = novo.linhas.get(l.id);
-      return a ? { ...l, inicio: a.inicio, fim: a.fim } : l;
+      return a ? { ...l, inicio: a.inicio, fim: a.fim, trechos: a.trechos } : l;
     });
     const parcelas = [
       ...e.parcelas.filter((p) => !(p.projetoId === ctx.projetoId && p.linhaId != null)),

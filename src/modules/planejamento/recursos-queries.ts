@@ -266,6 +266,7 @@ export async function cargaDaEquipe(
       status: l.status,
       inicio: agendada.inicio,
       fim: agendada.fim,
+      trechos: agendada.trechos,
       atribuicoes: l.atribuicoes.map((a) => ({ id: a.id, userId: a.userId, papel: a.papel, horas: Number(a.horasPrevistas) })),
     });
   }

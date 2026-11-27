@@ -11,6 +11,7 @@
  */
 import { ehDiaUtil, type Calendario, type Dia } from "@/lib/calendario-trabalho";
 import { chaveSemanaIso } from "./disponibilidade";
+import type { Trecho } from "./pausas";
 
 export type Papel = "dir" | "ger" | "coo" | "eng" | "pro" | "mod" | "rev" | "apr" | "est" | "ext";
 export type TipoLinha = "prj" | "fas" | "pct" | "disc" | "loc" | "sis" | "res" | "atv" | "mrc";
@@ -303,16 +304,26 @@ export function diasEntre(inicio: Dia, fim: Dia): Dia[] {
  * Espalha as horas por igual nos dias ÚTEIS da linha (D23). É a hipótese do MS Project
  * para trabalho sem curva: 40 h em 5 dias são 8 h por dia.
  *
+ * Com `trechos` (linha com pausa), só os dias úteis DENTRO dos trechos recebem hora: o dia de
+ * pausa não carrega ninguém. Sem trechos (ausente, `null` ou vazio) vale `[inicio..fim]`.
+ *
  * Linha sem dia útil dentro dela (restrição que prendeu o início num feriado, dado ruim)
- * joga tudo no primeiro dia em vez de sumir com as horas — hora que some é sobrecarga que
- * ninguém vê.
+ * joga tudo no primeiro dia (no do 1º trecho, quando há) em vez de sumir com as horas — hora
+ * que some é sobrecarga que ninguém vê.
  */
-export function distribuirHoras(inicio: Dia, fim: Dia, horas: number, cal: Calendario): Map<Dia, number> {
+export function distribuirHoras(
+  inicio: Dia,
+  fim: Dia,
+  horas: number,
+  cal: Calendario,
+  trechos?: readonly Trecho[] | null,
+): Map<Dia, number> {
   const out = new Map<Dia, number>();
   if (!Number.isFinite(horas) || horas <= 0 || fim < inicio) return out;
-  const uteis = diasEntre(inicio, fim).filter((d) => ehDiaUtil(d, cal));
+  const faixas: readonly Trecho[] = trechos && trechos.length > 0 ? trechos : [{ inicio, fim }];
+  const uteis = faixas.flatMap((t) => diasEntre(t.inicio, t.fim)).filter((d) => ehDiaUtil(d, cal));
   if (uteis.length === 0) {
-    out.set(inicio, horas);
+    out.set(faixas[0].inicio, horas);
     return out;
   }
   const porDia = horas / uteis.length;
@@ -373,6 +384,8 @@ export type LinhaCarga = LinhaForma & {
   status: StatusLinha;
   inicio: Dia;
   fim: Dia;
+  /** Pedaços da linha quando há pausa (motor); ausente = `[inicio..fim]` inteiro. */
+  trechos?: readonly Trecho[];
   atribuicoes: readonly { id: string; userId: string | null; papel: Papel; horas: number }[];
 };
 
@@ -403,7 +416,7 @@ export function parcelasDasLinhas(linhas: readonly LinhaCarga[], cal: Calendario
     for (const a of l.atribuicoes) {
       if (a.userId == null || !(a.horas > 0)) continue;
       const porSemana = new Map<string, number>();
-      for (const [dia, h] of distribuirHoras(l.inicio, l.fim, a.horas, cal)) {
+      for (const [dia, h] of distribuirHoras(l.inicio, l.fim, a.horas, cal, l.trechos)) {
         const s = chaveSemanaIso(dia);
         porSemana.set(s, (porSemana.get(s) ?? 0) + h);
       }
@@ -466,7 +479,7 @@ export function parcelasDePerfis(linhas: readonly LinhaCarga[], cal: Calendario)
       // a prefeitura. O banco já garante zero hora; o filtro deixa a intenção escrita.
       if (a.userId != null || a.papel === "ext" || !(a.horas > 0)) continue;
       const porSemana = new Map<string, number>();
-      for (const [dia, h] of distribuirHoras(l.inicio, l.fim, a.horas, cal)) {
+      for (const [dia, h] of distribuirHoras(l.inicio, l.fim, a.horas, cal, l.trechos)) {
         const s = chaveSemanaIso(dia);
         porSemana.set(s, (porSemana.get(s) ?? 0) + h);
       }
@@ -580,7 +593,7 @@ export function parcelasDiariasDasLinhas(linhas: readonly LinhaCarga[], cal: Cal
     if (!linhaAceitaHoras(l) || ENCERRADA.has(l.status)) continue;
     for (const a of l.atribuicoes) {
       if (a.userId == null || !(a.horas > 0)) continue;
-      for (const [dia, horas] of distribuirHoras(l.inicio, l.fim, a.horas, cal)) {
+      for (const [dia, horas] of distribuirHoras(l.inicio, l.fim, a.horas, cal, l.trechos)) {
         out.push({ userId: a.userId, dia, projetoId: l.projetoId, linhaId: l.id, atribuicaoId: a.id, horas, rascunho });
       }
     }

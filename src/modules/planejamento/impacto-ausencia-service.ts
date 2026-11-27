@@ -122,7 +122,7 @@ export async function impactoNaJanela(userId: string, janela: Periodo): Promise<
       if (!agendada) continue;
       const forma = { tipoEap: a.tarefa.tipoEap, ehResumo: agendada.ehResumo, duracaoDias: Number(a.tarefa.duracaoDias) };
       if (!linhaAceitaHoras(forma) || ENCERRADA.has(a.tarefa.status as StatusLinha)) continue;
-      for (const [dia, h] of distribuirHoras(agendada.inicio, agendada.fim, Number(a.horasPrevistas), plano.calendario)) {
+      for (const [dia, h] of distribuirHoras(agendada.inicio, agendada.fim, Number(a.horasPrevistas), plano.calendario, agendada.trechos)) {
         porDia.set(dia, (porDia.get(dia) ?? 0) + h);
       }
     }

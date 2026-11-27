@@ -335,6 +335,65 @@ describe("distribuirHoras", () => {
   });
 });
 
+describe("distribuirHoras com pausas (trechos)", () => {
+  const trechos = [
+    { inicio: "2026-09-14", fim: "2026-09-15" },
+    { inicio: "2026-09-24", fim: "2026-09-28" },
+  ];
+
+  it("espalha só nos dias úteis dos trechos: dia de pausa fica sem hora", () => {
+    const d = distribuirHoras("2026-09-14", "2026-09-28", 40, cal, trechos);
+    expect([...d.keys()]).toEqual(["2026-09-14", "2026-09-15", "2026-09-24", "2026-09-25", "2026-09-28"]);
+    expect([...d.values()]).toEqual([8, 8, 8, 8, 8]);
+    expect(d.has("2026-09-21")).toBe(false);
+  });
+
+  it("as horas nunca somem, com ou sem trechos", () => {
+    const soma = (m: Map<string, number>) => [...m.values()].reduce((a, b) => a + b, 0);
+    expect(soma(distribuirHoras("2026-09-14", "2026-09-28", 40, cal, trechos))).toBeCloseTo(40);
+    expect(soma(distribuirHoras("2026-09-14", "2026-09-28", 40, cal))).toBeCloseTo(40);
+    // trechos só com dia não útil (sábado e domingo): tudo no início do 1º trecho
+    const fds = distribuirHoras("2026-09-19", "2026-09-27", 6, cal, [{ inicio: "2026-09-19", fim: "2026-09-20" }, { inicio: "2026-09-26", fim: "2026-09-27" }]);
+    expect([...fds]).toEqual([["2026-09-19", 6]]);
+  });
+
+  it("sem trechos (ausente, null ou vazio) mantém o comportamento por [inicio..fim]", () => {
+    const base = [...distribuirHoras("2026-09-14", "2026-09-18", 40, cal)];
+    expect([...distribuirHoras("2026-09-14", "2026-09-18", 40, cal, null)]).toEqual(base);
+    expect([...distribuirHoras("2026-09-14", "2026-09-18", 40, cal, [])]).toEqual(base);
+  });
+
+  it("parcelasDiariasDasLinhas, parcelasDasLinhas e parcelasDePerfis respeitam os trechos", () => {
+    const l: LinhaCarga = {
+      id: "l1",
+      projetoId: "p1",
+      tipoEap: "atv",
+      ehResumo: false,
+      duracaoDias: 7,
+      status: "nin",
+      inicio: "2026-09-14",
+      fim: "2026-09-28",
+      trechos,
+      atribuicoes: [
+        { id: "a1", userId: "maria", papel: "pro", horas: 40 },
+        { id: "a2", userId: null, papel: "pro", horas: 40 },
+      ],
+    };
+    const dias = parcelasDiariasDasLinhas([l], cal).map((p) => p.dia);
+    expect(dias).toEqual(["2026-09-14", "2026-09-15", "2026-09-24", "2026-09-25", "2026-09-28"]);
+    expect(parcelasDasLinhas([l], cal).map((p) => [p.semana, p.horas])).toEqual([
+      ["2026-W38", 16],
+      ["2026-W39", 16],
+      ["2026-W40", 8],
+    ]);
+    expect(parcelasDePerfis([l], cal).map((p) => [p.semana, p.horas])).toEqual([
+      ["2026-W38", 16],
+      ["2026-W39", 16],
+      ["2026-W40", 8],
+    ]);
+  });
+});
+
 describe("capacidade", () => {
   it("jornada do dia × multiplicador", () => {
     expect(capacidadeHorasNoDia("2026-09-14", pessoa("u", { multiplicador: 0.5 }), cal)).toBe(4);
