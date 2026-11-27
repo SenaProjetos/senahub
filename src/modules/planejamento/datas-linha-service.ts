@@ -3,9 +3,11 @@ import "server-only";
 import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { ActionError } from "@/lib/action-error";
-import type { Dia } from "@/lib/calendario-trabalho";
+import { diasOcupados, type Dia } from "@/lib/calendario-trabalho";
 import { paraDataUtc, paraDia, planoDoProjeto } from "./agenda";
-import { duracaoPeloTermino, moverRestricoes } from "./datas-linha";
+import { moverRestricoes } from "./datas-linha";
+import { diasFeitos, trechosDaLinha } from "./motor";
+import { duracaoPeloTerminoComPausas, lerPausas, motivoPausasInvalidas, type Pausa } from "./pausas";
 
 /**
  * Datas digitadas na tabela da EAP (I/O sobre `datas-linha.ts`). O INÍCIO vira a restrição "não iniciar antes de" (o
@@ -19,7 +21,10 @@ export const MOTIVO_TERMINO_FIXADO = "Esta linha tem o término fixado por uma r
 type Db = Prisma.TransactionClient | typeof prisma;
 
 async function carregarLinha(id: string, db: Db = prisma) {
-  const t = await db.eapTarefa.findUnique({ where: { id }, select: { projetoId: true, tipoEap: true, restricaoTipo: true, _count: { select: { filhas: true } } } });
+  const t = await db.eapTarefa.findUnique({
+    where: { id },
+    select: { projetoId: true, tipoEap: true, restricaoTipo: true, duracaoDias: true, progresso: true, pausas: true, _count: { select: { filhas: true } } },
+  });
   if (!t) throw new ActionError("Tarefa não encontrada.");
   if (t._count.filhas > 0) throw new ActionError(MOTIVO_DATA_DE_AGRUPAMENTO);
   return t;
@@ -38,7 +43,15 @@ export async function definirInicioDaLinha(p: { id: string; data: Dia }, db: Db 
  * Marco é uma data só (pedido do planejamento, 2026-11-25: o término não pode ser recusado): o término digitado é a
  * MESMA data do início — vira o alfinete "não iniciar antes de", e a duração segue zero.
  */
-export async function definirTerminoDaLinha(p: { id: string; data: Dia }): Promise<{ projetoId: string; duracaoDias: number }> {
+export async function definirTerminoDaLinha(p: {
+  id: string;
+  data: Dia;
+  /**
+   * A lista de pausas que vai valer (o "Salvar" do painel grava pausas e término juntos; quem grava a lista confere ela
+   * depois, contra a duração nova). Ausente = as gravadas, conferidas aqui contra a duração nova.
+   */
+  pausas?: Pausa[];
+}): Promise<{ projetoId: string; duracaoDias: number }> {
   const t = await carregarLinha(p.id);
   if (t.tipoEap === "mrc") {
     const r = await definirInicioDaLinha(p);
@@ -49,8 +62,22 @@ export async function definirTerminoDaLinha(p: { id: string; data: Dia }): Promi
   const plano = await planoDoProjeto(t.projetoId);
   const linha = plano?.resultado.linhas.get(p.id);
   if (!plano || !linha) throw new ActionError("Não foi possível calcular o início desta tarefa. Reagende o projeto e tente de novo.");
-  const r = duracaoPeloTermino({ inicio: linha.inicio, fim: p.data, cal: plano.calendario });
+  // Dividir tarefa: com pausa, os dias dos vãos não são trabalho (a duração não muda por causa da pausa) e o término não
+  // pode cair num vão. Os pedaços são os da lista que vai valer, na conta do motor.
+  const gravadas = lerPausas(t.pausas);
+  const pausas = p.pausas ?? gravadas;
+  const progresso = t.progresso;
+  const trechos =
+    pausas.length > 0
+      ? trechosDaLinha({ inicio: linha.inicio, duracaoDias: Number(t.duracaoDias), progresso, pausas }, plano.calendario, plano.dataStatus)
+      : undefined;
+  const r = duracaoPeloTerminoComPausas({ inicio: linha.inicio, fim: p.data, cal: plano.calendario, trechos });
   if (!r.ok) throw new ActionError(r.motivo);
+  if (!p.pausas && gravadas.length > 0) {
+    // Término antes de uma pausa gravada: ela ficaria fora da atividade.
+    const motivo = motivoPausasInvalidas(gravadas, { duracaoDias: r.dias, feitos: diasFeitos(diasOcupados(r.dias), progresso), antes: gravadas });
+    if (motivo) throw new ActionError(motivo);
+  }
   await prisma.eapTarefa.update({ where: { id: p.id }, data: { duracaoDias: r.dias } });
   return { projetoId: t.projetoId, duracaoDias: r.dias };
 }

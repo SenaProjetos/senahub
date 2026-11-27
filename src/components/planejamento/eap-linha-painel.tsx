@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useTransition, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useState, useTransition, type KeyboardEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { ChevronDown, ChevronUp, ListTree, Lock, Pause, Pin, Plus, Trash2, Unlock, X } from "lucide-react";
@@ -11,18 +11,21 @@ import { rotuloHoras } from "@/modules/planejamento/progresso-sugerido";
 import { disciplinaParaLinhaNova, propagacaoDeDisciplina } from "@/modules/planejamento/disciplina-linha";
 import { MOTIVO_PLANO_TRAVADO } from "@/modules/planejamento/trava-plano";
 import type { AvisoCascata } from "@/modules/planejamento/cascata";
-import { diasFeitos } from "@/modules/planejamento/motor";
+import { diasFeitos, trechosDaLinha } from "@/modules/planejamento/motor";
+import type { CalendarioGantt } from "@/modules/planejamento/gantt-escala";
 import {
   MAX_PAUSAS,
   MOTIVO_PAUSA_FORA,
   MOTIVO_PAUSA_MAX,
+  MOTIVO_TERMINO_NA_PAUSA,
   avisosDasPausas,
+  duracaoPeloTerminoComPausas,
   motivoParaNaoPausarLinha,
   motivoPausasInvalidas,
   type Pausa,
   type Trecho,
 } from "@/modules/planejamento/pausas";
-import { diasOcupados } from "@/lib/calendario-trabalho";
+import { criarCalendario, diasOcupados } from "@/lib/calendario-trabalho";
 import { EapAtribuicoes, type ParceiroParaEscolha } from "@/components/planejamento/eap-atribuicoes";
 import { DedicacaoDaDisciplina, type ResponsavelComDedicacao } from "@/components/planejamento/dedicacao-disciplina";
 import { textoConcluidaPeloPlanejado } from "@/components/planejamento/execucao-dialog";
@@ -165,6 +168,8 @@ export function EapLinhaPainel({
   dependenciasDaArvore,
   onAlteracoes,
   onCascata,
+  calendario,
+  dataStatus,
 }: {
   aberto: boolean;
   /** A linha editada (`null` com `nova`). */
@@ -194,6 +199,9 @@ export function EapLinhaPainel({
   onAlteracoes?: (n: number) => void;
   /** A pausa gravada criou conflito de recurso novo (aviso em cascata): quem abriu o painel mostra o aviso. */
   onCascata?: (aviso: AvisoCascata) => void;
+  /** O calendário do motor e a Data de Status: o término digitado numa linha com pausa vira duração pela conta do servidor. */
+  calendario: CalendarioGantt;
+  dataStatus: string | null;
 }) {
   const router = useRouter();
   const confirm = useConfirm();
@@ -256,12 +264,33 @@ export function EapLinhaPainel({
       status: linha.progresso >= 100 ? "con" : linha.status,
       fimReal: linha.fimReal,
     }) === null;
-  const duracaoParaPausa = Number((terminoDigitado ? base.duracao : form.duracao).replace(",", ".")) || 0;
+  // O término digitado vira a duração no servidor pela MESMA conta (`duracaoPeloTerminoComPausas`, com os pedaços da lista
+  // de pausas que vai valer): a tela confere as pausas contra essa duração, e recusa o término que cai numa pausa.
+  const cal = useMemo(() => criarCalendario({ diasSemana: calendario.diasUteis, feriados: calendario.feriados }), [calendario]);
+  const duracaoGravada = Number(base.duracao.replace(",", ".")) || 0;
+  const peloTermino =
+    linha && terminoDigitado && form.termino && !form.marco && !ehResumo
+      ? duracaoPeloTerminoComPausas({
+          inicio: linha.inicioPrevisto,
+          fim: form.termino,
+          cal,
+          trechos:
+            form.pausas.length > 0
+              ? trechosDaLinha({ inicio: linha.inicioPrevisto, duracaoDias: duracaoGravada, progresso: linha.progresso, pausas: form.pausas }, cal, dataStatus)
+              : undefined,
+        })
+      : null;
+  const motivoTermino = peloTermino && !peloTermino.ok && peloTermino.motivo === MOTIVO_TERMINO_NA_PAUSA ? peloTermino.motivo : null;
+  const duracaoParaPausa = peloTermino?.ok ? peloTermino.dias : terminoDigitado ? duracaoGravada : Number(form.duracao.replace(",", ".")) || 0;
   const ocupadosParaPausa = diasOcupados(duracaoParaPausa);
   const feitos = linha ? diasFeitos(ocupadosParaPausa, linha.progresso) : 0;
   const mudouPausas = mudou.includes("pausas");
+  // Com o término digitado o servidor confere também as pausas que não mudaram (o término pode deixá-las fora da atividade).
   const motivoPausas =
-    podePausar && mudouPausas && linha ? motivoPausasInvalidas(form.pausas, { duracaoDias: duracaoParaPausa, feitos, antes: linha.pausas }) : null;
+    motivoTermino ??
+    (podePausar && linha && (mudouPausas || (peloTermino?.ok && form.pausas.length > 0))
+      ? motivoPausasInvalidas(form.pausas, { duracaoDias: duracaoParaPausa, feitos, antes: linha.pausas })
+      : null);
   /** Pausa já passada (cai no trabalho feito) e já gravada: fica, mas só se remove. */
   const pausaPassada = (p: Pausa) => p.aposDias < feitos && !!linha?.pausas.some((a) => a.aposDias === p.aposDias && a.retomaEm === p.retomaEm);
   const ultimaPausa = form.pausas.at(-1);
@@ -728,6 +757,11 @@ export function EapLinhaPainel({
                     ? "Mudar o término muda a duração. Digitar o início prende a tarefa nele (o alfinete). As datas se recalculam ao salvar."
                     : "Sem início, a tarefa começa quando as predecessoras deixarem — ou no início do projeto. Com início, ela fica presa nele (o alfinete)."}
                 </p>
+                {motivoTermino && (
+                  <p className="text-xs text-destructive" role="alert">
+                    {motivoTermino}
+                  </p>
+                )}
                 {linha && (
                   <div className="space-y-2 rounded-sm border border-dashed px-2.5 py-2 text-xs">
                     <div className="flex flex-wrap items-center gap-2">
@@ -884,7 +918,8 @@ export function EapLinhaPainel({
                   </ul>
                 )}
                 {motivoPausas ? (
-                  <p className="text-xs text-destructive" role="alert">
+                  // O término na pausa já aparece no Prazo; aqui, sem repetir o alerta para o leitor de tela.
+                  <p className="text-xs text-destructive" role={motivoTermino ? undefined : "alert"}>
                     {motivoPausas}
                   </p>
                 ) : (

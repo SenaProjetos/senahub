@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { criarCalendario } from "@/lib/calendario-trabalho";
+import { duracaoPeloTermino } from "./datas-linha";
 import {
   MAX_PAUSAS,
   MOTIVO_PAUSA_AGRUPAMENTO,
@@ -15,6 +17,8 @@ import {
   pausasSchema,
   textoDaPausa,
   avisosDasPausas,
+  duracaoPeloTerminoComPausas,
+  MOTIVO_TERMINO_NA_PAUSA,
 } from "./pausas";
 
 const linha = (o: Partial<{ duracaoDias: number; feitos: number; antes: { aposDias: number; retomaEm: string }[] }> = {}) => ({
@@ -159,5 +163,47 @@ describe("avisosDasPausas", () => {
       "Pausa absorvida: o trabalho antes dela já passa da retomada.",
       "Pausa já passou.",
     ]);
+  });
+});
+
+describe("duracaoPeloTerminoComPausas (término digitado numa linha com pausa)", () => {
+  const cal = criarCalendario();
+  // 05/10/2026 é segunda. Linha de 5 dias, pausa depois de 2, retoma 26/10: pedaços 05–06/10 e 26–28/10.
+  const trechos = [
+    { inicio: "2026-10-05", fim: "2026-10-06" },
+    { inicio: "2026-10-26", fim: "2026-10-28" },
+  ];
+
+  it("sem pedaços (linha sem pausa): o mesmo resultado de hoje", () => {
+    expect(duracaoPeloTerminoComPausas({ inicio: "2026-10-05", fim: "2026-10-29", cal })).toEqual(duracaoPeloTermino({ inicio: "2026-10-05", fim: "2026-10-29", cal }));
+    expect(duracaoPeloTerminoComPausas({ inicio: "2026-10-05", fim: "2026-10-29", cal, trechos: [{ inicio: "2026-10-05", fim: "2026-10-09" }] })).toEqual({ ok: true, dias: 19 });
+  });
+
+  it("término depois da pausa: os dias do vão não contam como trabalho", () => {
+    // 05–29/10 = 19 dias úteis; o vão 07–23/10 tem 13 → 6 dias de trabalho (05, 06, 26, 27, 28, 29).
+    expect(duracaoPeloTerminoComPausas({ inicio: "2026-10-05", fim: "2026-10-29", cal, trechos })).toEqual({ ok: true, dias: 6 });
+  });
+
+  it("término antes da pausa: só os dias até ele", () => {
+    expect(duracaoPeloTerminoComPausas({ inicio: "2026-10-05", fim: "2026-10-06", cal, trechos })).toEqual({ ok: true, dias: 2 });
+  });
+
+  it("término dentro da pausa (inclusive o fim de semana antes da retomada): recusado com a frase", () => {
+    for (const fim of ["2026-10-07", "2026-10-16", "2026-10-23", "2026-10-25"]) {
+      expect(duracaoPeloTerminoComPausas({ inicio: "2026-10-05", fim, cal, trechos })).toEqual({ ok: false, motivo: MOTIVO_TERMINO_NA_PAUSA });
+    }
+  });
+
+  it("o sábado logo depois de um pedaço que acaba na sexta não é pausa", () => {
+    const t = [
+      { inicio: "2026-10-05", fim: "2026-10-09" },
+      { inicio: "2026-10-19", fim: "2026-10-20" },
+    ];
+    expect(duracaoPeloTerminoComPausas({ inicio: "2026-10-05", fim: "2026-10-10", cal, trechos: t })).toEqual({ ok: true, dias: 5 });
+  });
+
+  it("os erros de sempre continuam (término antes do início)", () => {
+    const r = duracaoPeloTerminoComPausas({ inicio: "2026-10-05", fim: "2026-10-01", cal, trechos });
+    expect(r.ok).toBe(false);
   });
 });

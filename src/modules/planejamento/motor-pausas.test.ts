@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { criarCalendario } from "@/lib/calendario-trabalho";
-import { agendar, diasFeitos, type LinhaEntrada, type Vinculo } from "./motor";
+import { agendar, diasFeitos, trechosDaLinha, type LinhaEntrada, type Vinculo } from "./motor";
 
 /**
  * Pausa na atividade (dividir tarefa): o motor posiciona os dias de trabalho um a um e devolve os pedaços
@@ -263,5 +263,25 @@ describe("diasFeitos (a mesma conta do motor e da validação da pausa)", () => 
   it("marco (0 dia) e % fora da faixa não quebram", () => {
     expect(diasFeitos(0, 50)).toBe(0);
     expect(diasFeitos(4, -10)).toBe(0);
+  });
+});
+
+describe("trechosDaLinha (os pedaços de uma linha sem rodar o projeto)", () => {
+  it("bate com o motor numa linha não iniciada com pausa", () => {
+    const l = folha("a", 5, { pausas: [{ aposDias: 2, retomaEm: "2026-09-24" }] });
+    const r = agendar([l], ANCORA, cal);
+    expect(trechosDaLinha({ inicio: linha(r, "a").inicio, duracaoDias: 5, progresso: 0, pausas: l.pausas! }, cal, null)).toEqual(linha(r, "a").trechos);
+  });
+
+  it("bate com o motor numa linha começada empurrada pela Data de Status, com pausa", () => {
+    const l = folha("a", 6, { progresso: 50, inicioReal: "2026-09-14", pausas: [{ aposDias: 4, retomaEm: "2026-10-05" }] });
+    const r = agendar([l], ANCORA, cal, { dataStatus: "2026-09-22" });
+    expect(trechosDaLinha({ inicio: linha(r, "a").inicio, duracaoDias: 6, progresso: 50, pausas: l.pausas! }, cal, "2026-09-22")).toEqual(linha(r, "a").trechos);
+  });
+
+  it("lista nova de pausas: os pedaços que o motor daria com ela", () => {
+    const pausas = [{ aposDias: 3, retomaEm: "2026-10-01" }];
+    const r = agendar([folha("a", 5, { pausas })], ANCORA, cal);
+    expect(trechosDaLinha({ inicio: ANCORA, duracaoDias: 5, progresso: 0, pausas }, cal, null)).toEqual(linha(r, "a").trechos);
   });
 });

@@ -5,8 +5,8 @@
  * custo) não muda; só o calendário da barra ganha um buraco. É acompanhamento — não é plano.
  */
 import { z } from "zod";
-import { diasOcupados, type Dia } from "@/lib/calendario-trabalho";
-import { lerDataDigitada } from "./datas-linha";
+import { diaUtilApos, diasOcupados, diasUteisEntre, type Calendario, type Dia } from "@/lib/calendario-trabalho";
+import { duracaoPeloTermino, lerDataDigitada } from "./datas-linha";
 
 export type Pausa = { aposDias: number; retomaEm: Dia };
 export type Trecho = { inicio: Dia; fim: Dia };
@@ -20,6 +20,7 @@ export const MOTIVO_PAUSA_FORA = "A pausa precisa cair entre o 1º e o último d
 export const MOTIVO_PAUSA_ORDEM = "Cada pausa vem depois da anterior, com retomada mais tarde.";
 export const MOTIVO_PAUSA_FEITO = "A pausa cairia em trabalho já feito.";
 export const MOTIVO_PAUSA_MAX = `No máximo ${MAX_PAUSAS} pausas por atividade.`;
+export const MOTIVO_TERMINO_NA_PAUSA = "O término cai dentro de uma pausa: escolha um dia de trabalho ou mude a pausa.";
 
 const diaIso = z.string().refine((s) => /^\d{4}-\d{2}-\d{2}$/.test(s) && lerDataDigitada(s, "2000-01-01").ok, "Data inválida.");
 
@@ -82,4 +83,30 @@ export function avisosDasPausas(l: { pausasAbsorvidas: number; pausasPassadas: n
   if (l.pausasAbsorvidas > 0) avisos.push(AVISO_PAUSA_ABSORVIDA);
   if (l.pausasPassadas > 0) avisos.push(AVISO_PAUSA_PASSADA);
   return avisos;
+}
+
+/**
+ * O término digitado → a duração, numa linha com pausa: os dias úteis do início ao término (`duracaoPeloTermino`, a regra
+ * de sempre) MENOS os dias úteis dos vãos entre pedaços seguidos que ficam antes dele — senão a pausa viraria trabalho e o
+ * motor ainda abriria o vão de novo. Término dentro de um vão (do 1º dia útil depois de um pedaço até a véspera do
+ * seguinte) é recusado. Sem `trechos` (ou um pedaço só) = exatamente a regra de sempre.
+ */
+export function duracaoPeloTerminoComPausas(p: {
+  inicio: Dia;
+  fim: Dia;
+  cal: Calendario;
+  trechos?: readonly Trecho[];
+}): { ok: true; dias: number } | { ok: false; motivo: string } {
+  const r = duracaoPeloTermino(p);
+  if (!r.ok || !p.trechos) return r;
+  let dias = r.dias;
+  for (let k = 1; k < p.trechos.length; k++) {
+    const de = diaUtilApos(p.trechos[k - 1].fim, p.cal);
+    const proximo = p.trechos[k].inicio;
+    if (de >= proximo) continue; // pedaços colados (fim de semana ou feriado no meio): não há vão
+    if (p.fim < de) break;
+    if (p.fim < proximo) return { ok: false, motivo: MOTIVO_TERMINO_NA_PAUSA };
+    dias -= diasUteisEntre(de, proximo, p.cal) - 1; // do 1º dia útil do vão até a véspera da retomada
+  }
+  return { ok: true, dias };
 }

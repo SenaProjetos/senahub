@@ -1149,6 +1149,8 @@ export function EapWorkspace({
             alteracoesNoPainel.current = n;
           }}
           onCascata={setAvisoCascata}
+          calendario={calendario}
+          dataStatus={cronograma?.dataStatus ?? null}
         />
       )}
     </div>

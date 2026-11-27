@@ -384,6 +384,23 @@ function posicionarDias(
 }
 
 /**
+ * Os pedaços de UMA folha não concluída, a partir do início que o motor já deu a ela — a mesma conta do passe para frente
+ * (`moldar`), sem rodar o projeto. Serve ao término digitado: com uma lista de pausas nova (o "Salvar" do painel), os vãos
+ * são os que essa lista vai abrir. `inicio` é o `LinhaAgendada.inicio`; `dataStatus` a do projeto.
+ */
+export function trechosDaLinha(
+  l: { inicio: Dia; duracaoDias: number; progresso: number; pausas: readonly Pausa[] },
+  cal: Calendario,
+  dataStatus: Dia | null,
+): Trecho[] {
+  const ocupados = diasOcupados(l.duracaoDias);
+  if (ocupados === 0) return [{ inicio: l.inicio, fim: l.inicio }];
+  const feitos = diasFeitos(ocupados, l.progresso);
+  const { ativas } = separarPausas(l.pausas, ocupados, feitos);
+  return posicionarDias(l.inicio, ocupados, feitos, dataStatus ? diaUtilApos(dataStatus, cal) : null, ativas, cal).trechos;
+}
+
+/**
  * Agenda a EAP inteira.
  *
  * `inicioProjeto` é a âncora: linha sem predecessora e sem restrição começa aí. Sem âncora

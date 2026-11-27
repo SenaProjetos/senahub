@@ -35,7 +35,6 @@ import { gerarEapDasDisciplinasNoProjeto } from "@/modules/planejamento/modelos/
 import { apagarEapDoProjeto } from "@/modules/planejamento/apagar-eap-service";
 import { aposMudarEap } from "@/modules/planejamento/pos-eap";
 import { avisarCascata, fotoAntesDaDataReal, fotoAntesDaDataStatus, fotoAntesDaPausa } from "@/modules/planejamento/cascata-service";
-import { avisarCoordenacaoDaMudanca } from "@/modules/planejamento/planejador-service";
 import { comPassoDaAction, projetoDaLinha, rotuloDaLinha } from "@/modules/planejamento/desfazer/passo";
 import { noEscopoDoProjeto } from "@/modules/planejamento/escopo";
 import { lerDataDigitada } from "@/modules/planejamento/datas-linha";
@@ -1367,18 +1366,12 @@ export const salvarLinhaEap = defineAction(
     // O nome lido ANTES: numa renomeação, o Ctrl+Z diz qual linha era.
     { projetoDe: (i) => projetoDaLinha(i.id), rotulo: rotuloDaLinha("Editar") },
     async (i, { user }) => {
-      // Dividir tarefa (a pausa vem junto no "Salvar" do painel): os mesmos avisos da pausa pela tela por pessoa — a
-      // coordenação de quem não coordena e a cascata (só no aprovado) —, com a lista e a carga de ANTES.
-      const pausasAntes = i.pausas
-        ? lerPausas((await prisma.eapTarefa.findUnique({ where: { id: i.id }, select: { pausas: true } }))?.pausas)
-        : null;
+      // Dividir tarefa (a pausa vem junto no "Salvar" do painel): a cascata (só no aprovado), com a lista e a carga de ANTES.
+      // O aviso à coordenação de quem não coordena é só da tela por pessoa; a edição pela EAP não avisa ninguém.
+      // `fotoAntesDaPausa` é nula com a mesma lista já gravada ou fora do aprovado — e aí a cascata não faz nada.
       const antes = i.pausas ? await fotoAntesDaPausa(i.id, i.pausas) : null;
       const r = await salvarLinhaNoBanco(i, user.id, await opcoesDoPercentual(user));
-      let cascata: Awaited<ReturnType<typeof avisarCascata>> = null;
-      if (i.pausas && pausasAntes && JSON.stringify(pausasAntes) !== JSON.stringify(lerPausas(i.pausas))) {
-        await avisarCoordenacaoDaMudanca({ projetoId: r.projetoId, autorId: user.id, mudanca: { tipo: "pausa", tarefa: i.nome, pausas: i.pausas } });
-        cascata = await avisarCascata({ antes, origem: "pausa", autorId: user.id, verCargaDaEquipe: () => can(user, "recursos", "ver") });
-      }
+      const cascata = await avisarCascata({ antes, origem: "pausa", autorId: user.id, verCargaDaEquipe: () => can(user, "recursos", "ver") });
       revProjeto(r.projetoId);
       if (i.pausas) {
         revalidatePath("/recursos/por-pessoa");

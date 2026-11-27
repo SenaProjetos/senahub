@@ -14,7 +14,8 @@ import { reagendarProjeto } from "../src/modules/planejamento/agenda";
 import { salvarLinhaNoBanco, type SalvarLinha } from "../src/modules/planejamento/linha-service";
 import { comPasso, desfazerUltimoPasso } from "../src/modules/planejamento/desfazer/service";
 import { reservarIdsParaLinhas } from "../src/modules/planejamento/id-corporativo";
-import { MOTIVO_PAUSA_FORA } from "../src/modules/planejamento/pausas";
+import { MOTIVO_PAUSA_FORA, MOTIVO_TERMINO_NA_PAUSA } from "../src/modules/planejamento/pausas";
+import { definirTerminoDaLinha } from "../src/modules/planejamento/datas-linha-service";
 import { MOTIVO_PAUSA_MUDOU } from "../src/modules/planejamento/pausas-service";
 
 let falhas = 0;
@@ -128,6 +129,22 @@ async function main() {
     check("só nome + pausa recusada: a foto existe e o nome volta", !!erroSoNome && (await linha(A.id)).nome === antesPausa.nome, { erroSoNome, nome: (await linha(A.id)).nome });
     const erroLido = await erroDe(() => salvar(base(A, { duracaoDias: 5, pausas: [{ aposDias: 2, retomaEm: "2026-10-26" }], lidoEm: new Date(0) })));
     check("linha lida velha (lidoEm) recusa a pausa", erroLido === MOTIVO_PAUSA_MUDOU, erroLido);
+
+    // ── término digitado numa linha com pausa: a pausa não vira trabalho ─────
+    // C (3d, 05/10) pausa depois de 1 dia e retoma 26/10: pedaços 05/10 e 26–27/10.
+    await salvar(base(C, { duracaoDias: 3, pausas: [{ aposDias: 1, retomaEm: "2026-10-26" }] }));
+    await salvar(base(C, { duracaoDias: 3, termino: "2026-10-28" }));
+    const c4 = await linha(C.id);
+    check("término 28/10 com a pausa: 4 dias de trabalho (05/10 + 26–28/10), termina em 28/10", Number(c4.duracaoDias) === 4 && dia(c4.fimPrevisto) === "2026-10-28", c4);
+    const naPausa = await erroDe(() => salvar(base(C, { duracaoDias: 4, termino: "2026-10-14" })));
+    const naPausaCelula = await erroDe(() => definirTerminoDaLinha({ id: C.id, data: "2026-10-16" }));
+    check("término dentro da pausa recusado com a frase (painel e célula)", naPausa === MOTIVO_TERMINO_NA_PAUSA && naPausaCelula === MOTIVO_TERMINO_NA_PAUSA, { naPausa, naPausaCelula });
+    const antesDaPausa = await erroDe(() => salvar(base(C, { duracaoDias: 4, termino: "2026-10-05" })));
+    check("término antes da pausa gravada: ela ficaria fora da atividade, recusado", antesDaPausa === MOTIVO_PAUSA_FORA, antesDaPausa);
+    check("as recusas não mexeram na duração", Number((await linha(C.id)).duracaoDias) === 4);
+    await salvar(base(C, { duracaoDias: 4, termino: "2026-10-07", pausas: [] }));
+    const c5 = await linha(C.id);
+    check("término e 'tirar a pausa' no mesmo Salvar: conta sem vão (05–07/10 = 3 dias)", Number(c5.duracaoDias) === 3 && dia(c5.fimPrevisto) === "2026-10-07", c5);
 
     // ── Ctrl+Z volta a gravação inteira ──────────────────────────────────────
     await salvar(base(A, { nome: "A renomeada", duracaoDias: 7, progresso: 10 }));

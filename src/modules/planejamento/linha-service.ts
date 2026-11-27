@@ -282,7 +282,8 @@ export async function salvarLinhaNoBanco(
     }
     // Por último: o término conta os dias úteis a partir do início que o motor dá DEPOIS das mudanças de cima.
     if (i.termino) {
-      await definirTerminoDaLinha({ id: i.id, data: i.termino });
+      // Com pausas no mesmo "Salvar", os vãos são os da lista nova (conferida logo abaixo contra a duração nova).
+      await definirTerminoDaLinha({ id: i.id, data: i.termino, pausas: i.pausas });
     }
     // Depois da duração (o término digitado a muda: a pausa vale sobre a duração nova) e antes do % (que vai por último).
     // O `updatedAt` já foi conferido no começo; aqui o escritor confere o que ele mesmo lê.
