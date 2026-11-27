@@ -11,6 +11,7 @@
  */
 import type { Dia } from "@/lib/calendario-trabalho";
 import { MOTIVO_PLANO_TRAVADO } from "./trava-plano";
+import { textoDaPausa, type Pausa } from "./pausas";
 
 export const MOTIVO_SEM_PERMISSAO_NO_PROJETO = "Sem permissão neste projeto.";
 export const MOTIVO_APROVADO_SEM_REVISAO =
@@ -138,9 +139,19 @@ export function textoDasSeguintes(s: SeguintesDaBarra): string {
 export function textoDoAvisoDeMudanca(
   p:
     | { tipo: "data"; autor: string; projeto: string; tarefa: string; inicio: Dia }
-    | { tipo: "pessoa"; autor: string; projeto: string; tarefa: string; de: string | null; para: string },
+    | { tipo: "pessoa"; autor: string; projeto: string; tarefa: string; de: string | null; para: string }
+    | { tipo: "pausa"; autor: string; projeto: string; tarefa: string; pausas: readonly Pausa[] },
 ): { titulo: string; corpo: string } {
   const dm = (d: Dia) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
+  if (p.tipo === "pausa") {
+    // A lista inteira gravada: vazia = a pausa saiu. Pode vir da tela por pessoa ou da EAP, por isso não diz de onde.
+    return p.pausas.length === 0
+      ? { titulo: `Cronograma ${p.projeto}: pausa retirada`, corpo: `${p.autor} tirou a pausa de "${p.tarefa}".` }
+      : {
+          titulo: `Cronograma ${p.projeto}: atividade pausada`,
+          corpo: `${p.autor} pausou "${p.tarefa}" (${p.pausas.map((x) => textoDaPausa(x).toLowerCase()).join("; ")}).`,
+        };
+  }
   if (p.tipo === "data") {
     return {
       titulo: `Cronograma ${p.projeto}: data mudada`,

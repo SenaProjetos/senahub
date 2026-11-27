@@ -11,7 +11,7 @@ const linkDaPessoa = (c: Pick<ConflitoEmCascata, "userId" | "dias">) =>
   `/recursos/por-pessoa?pessoa=${encodeURIComponent(c.userId)}&de=${c.dias[0]}`;
 
 /**
- * O aviso em cascata para quem gravou (pool de recursos, decisões C–F e 8): a data real ou a Data de Status que acabou de
+ * O aviso em cascata para quem gravou (pool de recursos, decisões C–F e 8): a data real, a Data de Status ou a pausa que acabou de
  * entrar pôs alguém acima da jornada num dia em que já estava em outro cronograma. Só informa — nada muda de data — e
  * lista também os rascunhos afetados, sem dizer que alguém foi avisado (a coordenação do rascunho não recebe nada).
  */
@@ -27,7 +27,12 @@ export function AvisoCascataDialog({
   onClose: () => void;
 }) {
   const conflitos = aviso?.conflitos ?? [];
-  const titulo = aviso?.origem === "data_status" ? "Data de Status registrada: conflito de recurso" : "Data real registrada: conflito de recurso";
+  const titulo =
+    aviso?.origem === "data_status"
+      ? "Data de Status registrada: conflito de recurso"
+      : aviso?.origem === "pausa"
+        ? "Pausa registrada: conflito de recurso"
+        : "Data real registrada: conflito de recurso";
   const pessoas = new Set(conflitos.map((c) => c.userId)).size;
   const resumo =
     pessoas === 1

@@ -1,5 +1,5 @@
 /**
- * Aviso em cascata (pool de recursos, decisões C, D, E, F, 8 e 9): quando uma DATA REAL ou a DATA DE STATUS de um projeto
+ * Aviso em cascata (pool de recursos, decisões C, D, E, F, 8 e 9): quando uma DATA REAL, a DATA DE STATUS ou uma PAUSA de um projeto
  * empurra alguém para cima de outro cronograma, quem gravou vê na hora e a coordenação do outro projeto, se ele estiver
  * aprovado, é avisada. O % concluído e a revisão não disparam (decisão 9).
  *
@@ -130,7 +130,7 @@ export type ConflitoEmCascata = {
 };
 
 /** O que a action devolve para a tela (`null` = nada novo). */
-export type AvisoCascata = { origem: "data_real" | "data_status"; conflitos: ConflitoEmCascata[] };
+export type AvisoCascata = { origem: "data_real" | "data_status" | "pausa"; conflitos: ConflitoEmCascata[] };
 
 export function paraTela(
   novos: readonly ConflitoNovo[],
@@ -171,13 +171,15 @@ export function diasDoConflito(dias: readonly Dia[], curta: (d: Dia) => string):
 }
 
 /**
- * O aviso à coordenação do projeto afetado. `origem` = rótulo do projeto onde a data foi registrada, só para quem vê a
+ * O aviso à coordenação do projeto afetado. `origem` = rótulo do projeto onde a data (ou a pausa) foi registrada, só para quem vê a
  * carga da equipe; sem ele, "outro cronograma" (o escopo de quem recebe pode não incluí-lo).
  */
 export function textoDoAvisoDeCascata(p: {
   afetado: string;
   origem: string | null;
   pessoas: readonly { nome: string; dias: string }[];
+  /** O que foi registrado: uma data (real ou de status, o padrão) ou uma pausa na atividade. */
+  registro?: "data" | "pausa";
 }): { titulo: string; corpo: string } {
   const quem =
     p.pessoas.length === 1
@@ -189,6 +191,6 @@ export function textoDoAvisoDeCascata(p: {
   const onde = p.origem ? `no ${p.origem}` : "em outro cronograma";
   return {
     titulo: `Conflito de recurso no ${p.afetado}`,
-    corpo: `${quem} depois de uma data registrada ${onde}. Nenhuma data do ${p.afetado} mudou: veja se é caso de abrir "Revisar planejamento".`,
+    corpo: `${quem} depois de ${p.registro === "pausa" ? "uma pausa registrada" : "uma data registrada"} ${onde}. Nenhuma data do ${p.afetado} mudou: veja se é caso de abrir "Revisar planejamento".`,
   };
 }

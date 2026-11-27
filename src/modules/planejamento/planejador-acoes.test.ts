@@ -106,4 +106,26 @@ describe("textoDoAvisoDeMudanca", () => {
       "Cronograma X: pessoa atribuída",
     );
   });
+
+  it("pausa: pausou (com a lista) e tirou a pausa", () => {
+    expect(
+      textoDoAvisoDeMudanca({
+        tipo: "pausa",
+        autor: "Ana",
+        projeto: "X",
+        tarefa: "Modelagem",
+        pausas: [
+          { aposDias: 2, retomaEm: "2027-01-18" },
+          { aposDias: 3, retomaEm: "2027-02-01" },
+        ],
+      }),
+    ).toEqual({
+      titulo: "Cronograma X: atividade pausada",
+      corpo: 'Ana pausou "Modelagem" (depois de 2 dias · continua em 18/01; depois de 3 dias · continua em 01/02).',
+    });
+    expect(textoDoAvisoDeMudanca({ tipo: "pausa", autor: "Ana", projeto: "X", tarefa: "Modelagem", pausas: [] })).toEqual({
+      titulo: "Cronograma X: pausa retirada",
+      corpo: 'Ana tirou a pausa de "Modelagem".',
+    });
+  });
 });

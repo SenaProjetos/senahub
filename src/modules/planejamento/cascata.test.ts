@@ -138,4 +138,10 @@ describe("textos", () => {
     });
     expect(dois.corpo).toMatch(/^Mireli \(26\/11\) e João \(27\/11\) passaram da jornada depois de uma data registrada em outro cronograma\./);
   });
+
+  it("pausa: o texto diz que foi uma pausa registrada", () => {
+    expect(
+      textoDoAvisoDeCascata({ afetado: "Y", origem: "X — Projeto X", pessoas: [{ nome: "Mireli", dias: "18/01" }], registro: "pausa" }).corpo,
+    ).toBe('Mireli passou da jornada em 18/01 depois de uma pausa registrada no X — Projeto X. Nenhuma data do Y mudou: veja se é caso de abrir "Revisar planejamento".');
+  });
 });

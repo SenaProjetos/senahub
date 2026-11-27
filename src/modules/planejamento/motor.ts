@@ -267,6 +267,17 @@ function inicioMinimoPor(
 const RESTRICAO_RIGIDA = new Set<Restricao>(["iniciar_em", "iniciar_nao_depois_de", "terminar_em", "terminar_nao_depois_de"]);
 
 /**
+ * Dias de trabalho já FEITOS de uma linha não concluída, pelo % (duração × %, arredondado para baixo, sempre deixando ao
+ * menos um dia por fazer). 0% = nada feito. A mesma conta molda as datas aqui e valida a pausa (`pausas-service.ts`):
+ * pausa com `aposDias` abaixo disto cai em trabalho feito.
+ */
+export function diasFeitos(ocupados: number, progresso: number): number {
+  if (ocupados <= 0) return 0;
+  const pct = Math.min(99, Math.max(0, progresso));
+  return Math.min(ocupados - 1, Math.floor((ocupados * pct) / 100));
+}
+
+/**
  * Situação da linha pelo realizado. Percentual sem data real segue o MS Project: informar % > 0 grava
  * o início real no início agendado, e 100% grava o término real no término agendado — aqui isso não é
  * gravado, só lido assim. É o que evita que uma linha com 40% informado e sem data real vá inteira
@@ -497,8 +508,7 @@ export function agendar(
         reprogramada.set(id, false);
         continue;
       }
-      const pct = Math.min(99, Math.max(0, l.progresso ?? 0));
-      const feitos = Math.min(ocupados - 1, Math.floor((ocupados * pct) / 100));
+      const feitos = diasFeitos(ocupados, l.progresso ?? 0);
       let inicioRestante = feitos > 0 ? somarDiasUteis(fimPorDuracao(ini, feitos, cal), 1, cal) : proximoDiaUtil(ini, cal);
       let empurrou = false;
       if (aposStatus && inicioRestante < aposStatus) {

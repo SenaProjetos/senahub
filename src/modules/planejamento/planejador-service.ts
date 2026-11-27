@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { ActionError } from "@/lib/action-error";
 import { notificarMuitos } from "@/lib/notificar";
 import type { Dia } from "@/lib/calendario-trabalho";
+import type { Pausa } from "./pausas";
 import { paraDataUtc, paraDia, planoDoProjeto } from "./agenda";
 import { moverRestricoes } from "./datas-linha";
 import { agendar } from "./motor";
@@ -28,8 +29,8 @@ import {
  * AQUI, dentro da transação e depois das validações — uma recusa não deixa a revisão marcada como alterada.
  */
 
-/** As linhas e os vínculos de um projeto, no formato de `seguintesDaLinha`. */
-async function seguintesDoProjeto(projetoId: string) {
+/** As linhas e os vínculos de um projeto, no formato de `seguintesDaLinha` (também a pausa, em `pausas-service.ts`). */
+export async function seguintesDoProjeto(projetoId: string) {
   const [vinculos, linhas] = await Promise.all([
     prisma.eapDependencia.findMany({ where: { tarefa: { projetoId } }, select: { tarefaId: true, predecessoraId: true } }),
     prisma.eapTarefa.findMany({
@@ -162,10 +163,14 @@ export async function trocarPessoaNoPlanejador(p: { tarefaId: string; de: string
 }
 
 type Enviar = typeof notificarMuitos;
-type Mudanca = { tipo: "data"; tarefa: string; inicio: Dia } | { tipo: "pessoa"; tarefa: string; de: string | null; para: string };
+type Mudanca =
+  | { tipo: "data"; tarefa: string; inicio: Dia }
+  | { tipo: "pessoa"; tarefa: string; de: string | null; para: string }
+  /** A lista inteira de pausas gravada (vazia = a pausa saiu). */
+  | { tipo: "pausa"; tarefa: string; pausas: Pausa[] };
 
 /**
- * Decisão 4 do Ryan: quem NÃO coordena o projeto (Gerência, administrativo) arrastou uma barra ou trocou a pessoa → a
+ * Decisão 4 do Ryan: quem NÃO coordena o projeto (Gerência, administrativo) arrastou uma barra, trocou a pessoa ou pausou → a
  * coordenação do projeto recebe aviso. Coordenador que mexe no próprio projeto não avisa ninguém; quem fez não recebe.
  * Devolve quantas pessoas estavam na audiência. Nunca lança: a mudança já foi gravada.
  */
@@ -186,7 +191,9 @@ export async function avisarCoordenacaoDaMudanca(
     const texto =
       p.mudanca.tipo === "data"
         ? textoDoAvisoDeMudanca({ tipo: "data", ...base, inicio: p.mudanca.inicio })
-        : textoDoAvisoDeMudanca({ tipo: "pessoa", ...base, de: nome(p.mudanca.de), para: nome(p.mudanca.para) ?? "outra pessoa" });
+        : p.mudanca.tipo === "pausa"
+          ? textoDoAvisoDeMudanca({ tipo: "pausa", ...base, pausas: p.mudanca.pausas })
+          : textoDoAvisoDeMudanca({ tipo: "pessoa", ...base, de: nome(p.mudanca.de), para: nome(p.mudanca.para) ?? "outra pessoa" });
     await enviar(ids, { ...texto, href: `/planejamento/${p.projetoId}`, tag: `alteracao-cronograma-${p.projetoId}` }, { categoria: "alteracao_cronograma" });
     return ids.length;
   } catch (e) {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { criarCalendario } from "@/lib/calendario-trabalho";
-import { agendar, type LinhaEntrada, type Vinculo } from "./motor";
+import { agendar, diasFeitos, type LinhaEntrada, type Vinculo } from "./motor";
 
 /**
  * Pausa na atividade (dividir tarefa): o motor posiciona os dias de trabalho um a um e devolve os pedaços
@@ -248,5 +248,20 @@ describe("linhas sem pedaço", () => {
     expect(pedacos(r, "g")).toEqual(["2026-09-14..2026-09-28"]);
     expect(linha(r, "g").pausasAbsorvidas).toBe(0);
     expect(linha(r, "g").pausasPassadas).toBe(0);
+  });
+});
+
+describe("diasFeitos (a mesma conta do motor e da validação da pausa)", () => {
+  it("duração × % para baixo, sempre deixando um dia por fazer", () => {
+    expect(diasFeitos(4, 0)).toBe(0);
+    expect(diasFeitos(4, 50)).toBe(2);
+    expect(diasFeitos(4, 74)).toBe(2);
+    expect(diasFeitos(4, 99)).toBe(3);
+    expect(diasFeitos(4, 100)).toBe(3);
+    expect(diasFeitos(1, 80)).toBe(0);
+  });
+  it("marco (0 dia) e % fora da faixa não quebram", () => {
+    expect(diasFeitos(0, 50)).toBe(0);
+    expect(diasFeitos(4, -10)).toBe(0);
   });
 });

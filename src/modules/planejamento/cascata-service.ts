@@ -7,6 +7,7 @@ import { whereAudiencia, wherePermissao } from "@/lib/audiencias";
 import type { Dia } from "@/lib/calendario-trabalho";
 import { diaLocal } from "@/modules/ponto/engine";
 import { planoDoProjeto } from "./agenda";
+import { lerPausas, type Pausa } from "./pausas";
 import { cargaDaEquipe } from "./recursos-queries";
 import { semanasAteOFim } from "./conflitos-recursos";
 import { destinatariosDaConclusao } from "./conclusao-aviso";
@@ -22,8 +23,8 @@ import {
 import type { SobrecargaDia } from "./recursos";
 
 /**
- * Lado com I/O do aviso em cascata (`cascata.ts`). Quem chama tira uma FOTO da carga antes de gravar a data real ou a Data
- * de Status e outra depois; `avisarCascata` compara, avisa a coordenação dos projetos aprovados afetados e devolve o que a
+ * Lado com I/O do aviso em cascata (`cascata.ts`). Quem chama tira uma FOTO da carga antes de gravar a data real, a Data
+ * de Status ou a pausa e outra depois; `avisarCascata` compara, avisa a coordenação dos projetos aprovados afetados e devolve o que a
  * tela de quem gravou mostra. Só informa: nada aqui muda data (D18).
  *
  * Nunca derruba a gravação: as funções públicas engolem o erro (log) e devolvem `null` — a data já foi gravada, e o aviso
@@ -95,6 +96,25 @@ export async function fotoAntesDaDataReal(
   }
 }
 
+/**
+ * A foto de antes, para a pausa de uma linha (D3: pausa é acompanhamento, livre no aprovado, e entra na cascata como a data
+ * real). `null` = a lista é a mesma já gravada, o cronograma não está aprovado (rascunho não avisa ninguém) ou falhou.
+ */
+export async function fotoAntesDaPausa(linhaId: string, pausas: readonly Pausa[]): Promise<FotoDaCarga | null> {
+  try {
+    const l = await prisma.eapTarefa.findUnique({ where: { id: linhaId }, select: { projetoId: true, pausas: true } });
+    if (!l) return null;
+    const chave = (ps: readonly Pausa[]) => JSON.stringify([...ps].sort((a, b) => a.aposDias - b.aposDias).map((p) => [p.aposDias, p.retomaEm]));
+    if (chave(lerPausas(l.pausas)) === chave(pausas)) return null;
+    const c = await prisma.cronogramaProjeto.findUnique({ where: { projetoId: l.projetoId }, select: { aprovado: true } });
+    if (!c?.aprovado) return null;
+    return await fotografar(l.projetoId, diaLocal(new Date()));
+  } catch (e) {
+    console.error("[cascata] falha na foto antes da pausa", linhaId, e);
+    return null;
+  }
+}
+
 type Enviar = typeof notificarMuitos;
 
 /** Avisa a coordenação de UM projeto afetado. Devolve quantas pessoas receberam (depois do opt-out). */
@@ -104,6 +124,7 @@ async function avisarCoordenacao(
   depois: FotoDaCarga,
   autorId: string,
   enviar: Enviar,
+  registro: "data" | "pausa",
 ): Promise<number> {
   const [coord, gestores] = await Promise.all([
     // Só coordenador ativo (`coordenadoresDoProjeto` já filtra): um desligado não pode deixar o aviso sem os gestores.
@@ -136,11 +157,11 @@ async function avisarCoordenacao(
   const com = ativos.filter((u) => comRecursos.has(u.id)).map((u) => u.id);
   const sem = ativos.filter((u) => !comRecursos.has(u.id)).map((u) => u.id);
   if (com.length > 0) {
-    const t = textoDoAvisoDeCascata({ afetado, origem: origemP ? `${origemP.codigo} — ${origemP.nome}` : null, pessoas });
+    const t = textoDoAvisoDeCascata({ afetado, origem: origemP ? `${origemP.codigo} — ${origemP.nome}` : null, pessoas, registro });
     await enviar(com, { ...base, titulo: t.titulo, corpo: t.corpo }, { categoria: "conflito_recurso" });
   }
   if (sem.length > 0) {
-    const t = textoDoAvisoDeCascata({ afetado, origem: null, pessoas });
+    const t = textoDoAvisoDeCascata({ afetado, origem: null, pessoas, registro });
     await enviar(sem, { ...base, titulo: t.titulo, corpo: t.corpo }, { categoria: "conflito_recurso" });
   }
   return ativos.length;
@@ -171,7 +192,8 @@ export async function avisarCascata(p: {
     const porAfetado = new Map<string, ConflitoNovo[]>();
     for (const n of novos) if (n.avisarCoordenacao) porAfetado.set(n.outroId, [...(porAfetado.get(n.outroId) ?? []), n]);
     for (const [afetadoId, lista] of porAfetado) {
-      if ((await avisarCoordenacao(afetadoId, lista, depois, p.autorId, p.enviar ?? notificarMuitos)) > 0) avisados.add(afetadoId);
+      const registro = p.origem === "pausa" ? "pausa" : "data";
+      if ((await avisarCoordenacao(afetadoId, lista, depois, p.autorId, p.enviar ?? notificarMuitos, registro)) > 0) avisados.add(afetadoId);
     }
 
     return {

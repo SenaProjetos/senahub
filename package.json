@@ -49,6 +49,7 @@
     "smoke:completar-equipe-base": "tsx --tsconfig tsconfig.server.json scripts/smoke-completar-equipe-base.ts",
     "smoke:aviso-cascata": "tsx --tsconfig tsconfig.server.json scripts/smoke-aviso-cascata.ts",
     "smoke:arrasto-planejador": "tsx --tsconfig tsconfig.server.json scripts/smoke-arrasto-planejador.ts",
+    "smoke:pausa-tarefa": "tsx --tsconfig tsconfig.server.json scripts/smoke-pausa-tarefa.ts",
     "smoke:planejamento-geral": "tsx --tsconfig tsconfig.server.json scripts/smoke-planejamento-geral.ts",
     "smoke:parceiro-externo": "tsx --tsconfig tsconfig.server.json scripts/smoke-parceiro-externo.ts",
     "smoke:acompanhamento": "tsx --tsconfig tsconfig.server.json scripts/smoke-acompanhamento.ts",
