@@ -1,0 +1,73 @@
+/**
+ * Pausa numa atividade da EAP (a "divisão de tarefa" do MS Project) — PURO, sem I/O, roda no servidor e no navegador.
+ *
+ * Uma pausa diz: "depois de N dias de trabalho a atividade para e só continua em `retomaEm`". O trabalho (duração, horas,
+ * custo) não muda; só o calendário da barra ganha um buraco. É acompanhamento — não é plano.
+ */
+import { z } from "zod";
+import { diasOcupados, type Dia } from "@/lib/calendario-trabalho";
+import { lerDataDigitada } from "./datas-linha";
+
+export type Pausa = { aposDias: number; retomaEm: Dia };
+export type Trecho = { inicio: Dia; fim: Dia };
+
+export const MAX_PAUSAS = 10;
+
+export const MOTIVO_PAUSA_AGRUPAMENTO = "Agrupamento não tem pausa: pause as atividades dentro dele.";
+export const MOTIVO_PAUSA_MARCO = "Marco não tem pausa.";
+export const MOTIVO_PAUSA_CONCLUIDA = "A atividade já foi concluída.";
+export const MOTIVO_PAUSA_FORA = "A pausa precisa cair entre o 1º e o último dia de trabalho da atividade.";
+export const MOTIVO_PAUSA_ORDEM = "Cada pausa vem depois da anterior, com retomada mais tarde.";
+export const MOTIVO_PAUSA_FEITO = "A pausa cairia em trabalho já feito.";
+export const MOTIVO_PAUSA_MAX = `No máximo ${MAX_PAUSAS} pausas por atividade.`;
+
+const diaIso = z.string().refine((s) => /^\d{4}-\d{2}-\d{2}$/.test(s) && lerDataDigitada(s, "2000-01-01").ok, "Data inválida.");
+
+export const pausasSchema: z.ZodType<Pausa[]> = z
+  .array(z.object({ aposDias: z.number().int().min(1), retomaEm: diaIso }))
+  .max(MAX_PAUSAS);
+
+/** Lê o JSON gravado: qualquer coisa fora do formato (ou `null`) vira "sem pausa". Devolve ordenado por `aposDias`. */
+export function lerPausas(json: unknown): Pausa[] {
+  const r = pausasSchema.safeParse(json);
+  if (!r.success) return [];
+  return [...r.data].sort((a, b) => a.aposDias - b.aposDias);
+}
+
+const mesma = (a: Pausa, b: Pausa) => a.aposDias === b.aposDias && a.retomaEm === b.retomaEm;
+
+/**
+ * Por que a lista de pausas não vale (ou `null`). Ordem: máximo, fora da atividade, ordem, trabalho já feito.
+ * Pausa passada (`aposDias < feitos`) só é recusada se for NOVA ou alterada: a que já estava gravada pode ficar.
+ */
+export function motivoPausasInvalidas(
+  pausas: readonly Pausa[],
+  linha: { duracaoDias: number; feitos: number; antes: readonly Pausa[] },
+): string | null {
+  if (pausas.length > MAX_PAUSAS) return MOTIVO_PAUSA_MAX;
+  const ocupados = diasOcupados(linha.duracaoDias);
+  if (pausas.some((p) => !Number.isInteger(p.aposDias) || p.aposDias < 1 || p.aposDias >= ocupados)) return MOTIVO_PAUSA_FORA;
+  for (let i = 1; i < pausas.length; i++) {
+    if (pausas[i].aposDias <= pausas[i - 1].aposDias || pausas[i].retomaEm <= pausas[i - 1].retomaEm) return MOTIVO_PAUSA_ORDEM;
+  }
+  if (pausas.some((p) => p.aposDias < linha.feitos && !linha.antes.some((a) => mesma(a, p)))) return MOTIVO_PAUSA_FEITO;
+  return null;
+}
+
+/** Linha que não aceita pausa: agrupamento, marco ou atividade já concluída. */
+export function motivoParaNaoPausarLinha(l: { ehResumo: boolean; tipoEap: string; status: string; fimReal: Dia | null }): string | null {
+  if (l.ehResumo) return MOTIVO_PAUSA_AGRUPAMENTO;
+  if (l.tipoEap === "mrc") return MOTIVO_PAUSA_MARCO;
+  if (l.status === "con" || l.fimReal) return MOTIVO_PAUSA_CONCLUIDA;
+  return null;
+}
+
+/** O dia cai dentro de algum trecho (inclusive nas pontas)? */
+export function diaNosTrechos(trechos: readonly Trecho[], dia: Dia): boolean {
+  return trechos.some((t) => dia >= t.inicio && dia <= t.fim);
+}
+
+export function textoDaPausa(p: Pausa): string {
+  const dias = p.aposDias === 1 ? "1 dia" : `${p.aposDias} dias`;
+  return `Depois de ${dias} · continua em ${p.retomaEm.slice(8, 10)}/${p.retomaEm.slice(5, 7)}`;
+}
