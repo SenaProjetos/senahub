@@ -27,6 +27,7 @@ import {
 } from "./recursos";
 import { sugerirCorrecoes, type ContextoProjeto, type Sugestoes } from "./sugestoes-recursos";
 import { conflitosDoProjeto, semanasAteOFim, type ConflitoRecurso } from "./conflitos-recursos";
+import { lerPausas, type Pausa, type Trecho } from "./pausas";
 
 /**
  * Carga da equipe (F5 — D17, D18, D8): quanto cada pessoa tem de trabalho por semana,
@@ -122,6 +123,14 @@ export type LinhaAgendada = {
   parceiro: { id: string; nome: string } | null;
   /** Pessoas na linha (perfil e Externo fora). */
   pessoas: { userId: string; horas: number }[];
+  /** Pedaços de trabalho do motor (dividir tarefa): a tela por pessoa desenha a barra em pedaços. */
+  trechos: Trecho[];
+  /** Pausas gravadas (a tela por pessoa pausa, muda a retomada e tira). */
+  pausas: Pausa[];
+  /** 100% sem estar encerrada (não pausa). */
+  concluida: boolean;
+  /** `updatedAt` da linha (ISO): o `lidoEm` da pausa. */
+  atualizadaEm: string;
 };
 
 export type CargaDaEquipe = {
@@ -221,6 +230,9 @@ export async function cargaDaEquipe(
         duracaoDias: true,
         nome: true,
         inicioReal: true,
+        progresso: true,
+        pausas: true,
+        updatedAt: true,
         disciplinaId: true,
         disciplina: { select: { disciplinaId: true, disciplinaTextoLegado: true, catalogo: { select: { nome: true } } } },
         atribuicoes: { select: { id: true, userId: true, papel: true, horasPrevistas: true, parceiro: { select: { id: true, nome: true } } } },
@@ -254,6 +266,10 @@ export async function cargaDaEquipe(
         pessoas: l.atribuicoes
           .filter((a): a is typeof a & { userId: string } => a.userId != null && a.papel !== "ext")
           .map((a) => ({ userId: a.userId, horas: Number(a.horasPrevistas) })),
+        trechos: agendada.trechos,
+        pausas: lerPausas(l.pausas),
+        concluida: Number(l.progresso ?? 0) >= 100,
+        atualizadaEm: l.updatedAt.toISOString(),
       });
     }
     if (l.atribuicoes.length === 0) continue;

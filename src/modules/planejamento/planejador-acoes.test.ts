@@ -5,7 +5,14 @@ import {
   MOTIVO_JA_NA_TAREFA,
   MOTIVO_SEM_PERMISSAO_NO_PROJETO,
   MOTIVO_TIRAR_PESSOA,
+  aposDiasNoDia,
+  comPausa,
+  comRetomada,
   diasDoArrasto,
+  motivoDoDiaDaPausa,
+  motivoParaNaoPausar,
+  pausaDoPedacoNoDia,
+  semPausa,
   motivoParaNaoMoverData,
   motivoParaNaoTrocarPessoa,
   resumoDasSeguintes,
@@ -16,6 +23,8 @@ import {
   type LinhaParaSeguintes,
 } from "./planejador-acoes";
 import { MOTIVO_PLANO_TRAVADO } from "./trava-plano";
+import { MOTIVO_PAUSA_CONCLUIDA, MOTIVO_PAUSA_FORA, MOTIVO_PAUSA_MARCO } from "./pausas";
+import { criarCalendario } from "@/lib/calendario-trabalho";
 
 const rascunho = { editavel: true, aprovado: false, emRevisao: false, souCoordenador: true };
 
@@ -90,6 +99,59 @@ describe("seguintesDaLinha", () => {
     expect(textoDasSeguintes({ total: 1, fixadas: 0, nomes: ["Revisão interna"] })).toBe('"Revisão interna"');
     expect(textoDasSeguintes({ total: 2, fixadas: 0, nomes: ["A", "B"] })).toBe('"A" e "B"');
     expect(textoDasSeguintes({ total: 0, fixadas: 0, nomes: [] })).toBe("");
+  });
+});
+
+describe("pausar pela tela por pessoa (dividir tarefa)", () => {
+  const cal = criarCalendario();
+  const trechos = [
+    { inicio: "2026-09-14", fim: "2026-09-15" },
+    { inicio: "2026-09-24", fim: "2026-09-28" },
+  ];
+
+  it("motivoParaNaoPausar: livre no aprovado sem revisão e em tarefa começada; recusa sem permissão, marco e concluída", () => {
+    const aprovado = { ...rascunho, aprovado: true };
+    expect(motivoParaNaoPausar(aprovado, { marco: false, concluida: false })).toBeNull();
+    expect(motivoParaNaoPausar(rascunho, { marco: false, concluida: false })).toBeNull();
+    expect(motivoParaNaoPausar({ ...rascunho, editavel: false }, { marco: false, concluida: false })).toBe(MOTIVO_SEM_PERMISSAO_NO_PROJETO);
+    expect(motivoParaNaoPausar(null, { marco: false, concluida: false })).toBe(MOTIVO_SEM_PERMISSAO_NO_PROJETO);
+    expect(motivoParaNaoPausar(aprovado, { marco: true, concluida: false })).toBe(MOTIVO_PAUSA_MARCO);
+    expect(motivoParaNaoPausar(aprovado, { marco: false, concluida: true })).toBe(MOTIVO_PAUSA_CONCLUIDA);
+  });
+
+  it("aposDiasNoDia: dias de trabalho antes do dia clicado; null fora dos pedaços ou em dia não útil", () => {
+    expect(aposDiasNoDia(trechos, "2026-09-25", cal)).toBe(3);
+    expect(aposDiasNoDia(trechos, "2026-09-21", cal)).toBeNull();
+    expect(aposDiasNoDia(trechos, "2026-09-14", cal)).toBe(0);
+    expect(aposDiasNoDia(trechos, "2026-09-26", cal)).toBeNull();
+    expect(aposDiasNoDia(trechos, "2026-09-28", cal)).toBe(4);
+  });
+
+  it("motivoDoDiaDaPausa: o 1º dia de trabalho e o dia fora da linha são recusados com MOTIVO_PAUSA_FORA", () => {
+    expect(motivoDoDiaDaPausa(trechos, "2026-09-14", cal)).toBe(MOTIVO_PAUSA_FORA);
+    expect(motivoDoDiaDaPausa(trechos, "2026-09-21", cal)).toBe(MOTIVO_PAUSA_FORA);
+    expect(motivoDoDiaDaPausa(trechos, "", cal)).toBe(MOTIVO_PAUSA_FORA);
+    expect(motivoDoDiaDaPausa(trechos, "2026-09-25", cal)).toBeNull();
+  });
+
+  it("pausaDoPedacoNoDia: o dia num pedaço depois de pausa devolve a pausa que o abriu; 1º pedaço, vão e salto sem pausa = null", () => {
+    const pausas = [{ aposDias: 2, retomaEm: "2026-09-24" }];
+    expect(pausaDoPedacoNoDia(trechos, pausas, "2026-09-25", cal)).toEqual({ aposDias: 2, retomaEm: "2026-09-24" });
+    expect(pausaDoPedacoNoDia(trechos, pausas, "2026-09-15", cal)).toBeNull();
+    expect(pausaDoPedacoNoDia(trechos, pausas, "2026-09-21", cal)).toBeNull();
+    // Pedaço aberto pela Data de Status (nenhuma pausa com esse número de dias): o arrasto continua mudando o início.
+    expect(pausaDoPedacoNoDia(trechos, [], "2026-09-25", cal)).toBeNull();
+  });
+
+  it("comPausa: entra na ordem e substitui a do mesmo dia; semPausa tira; comRetomada muda só a retomada", () => {
+    const pausas = [{ aposDias: 2, retomaEm: "2026-09-24" }];
+    expect(comPausa(pausas, { aposDias: 1, retomaEm: "2026-09-20" })).toEqual([
+      { aposDias: 1, retomaEm: "2026-09-20" },
+      { aposDias: 2, retomaEm: "2026-09-24" },
+    ]);
+    expect(comPausa(pausas, { aposDias: 2, retomaEm: "2026-09-30" })).toEqual([{ aposDias: 2, retomaEm: "2026-09-30" }]);
+    expect(semPausa(pausas, 2)).toEqual([]);
+    expect(comRetomada(pausas, 2, "2026-10-01")).toEqual([{ aposDias: 2, retomaEm: "2026-10-01" }]);
   });
 });
 

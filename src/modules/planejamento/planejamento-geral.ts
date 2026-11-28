@@ -11,6 +11,7 @@ import { diasEntre, segundaDaSemana, somarDias } from "@/lib/dias-iso";
 import type { CorProjeto } from "./cor-projeto";
 import { montarGrade } from "./gantt-linhas";
 import { TOLERANCIA_HORAS, type SobrecargaDia } from "./recursos";
+import type { Trecho } from "./pausas";
 
 /** A mesma folga da detecção (`TOLERANCIA_HORAS`): 8,04 h em 8 h não é conflito. */
 const FOLGA = TOLERANCIA_HORAS;
@@ -100,6 +101,8 @@ export type LinhaGeral = {
   externo: boolean;
   /** O parceiro que dá nome à etapa de terceiro (pool de recursos, parte 6); nulo = Externo sem nome. */
   parceiro: string | null;
+  /** Pedaços de trabalho do motor (dividir tarefa); `null` = sem dado do motor (a barra é uma só). */
+  trechos: Trecho[] | null;
 };
 
 export type ProjetoGeral = {
@@ -127,6 +130,7 @@ export type LinhaBruta = {
   progresso: number;
   disciplina: string | null;
   atribuicoes: { userId: string | null; nome: string | null; papel: string; rotuloPapel: string; parceiro?: string | null }[];
+  trechos?: readonly Trecho[] | null;
 };
 
 /** As linhas de um projeto na ordem da árvore, com o EDT, as pessoas (e o conflito de cada uma) e as vagas sem pessoa. */
@@ -163,6 +167,8 @@ export function montarLinhasDoProjeto(linhas: readonly LinhaBruta[], conflitos: 
       perfis,
       externo: t.atribuicoes.some((a) => a.papel === "ext"),
       parceiro: t.atribuicoes.find((a) => a.papel === "ext")?.parceiro ?? null,
+      // Agrupamento e marco não se dividem: só a atividade leva os pedaços.
+      trechos: !g.temFilhos && !t.marco && t.trechos && t.trechos.length > 0 ? t.trechos.map((x) => ({ ...x })) : null,
     };
   });
 }

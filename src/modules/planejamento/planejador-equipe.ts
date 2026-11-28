@@ -10,6 +10,7 @@
 import type { Dia } from "@/lib/calendario-trabalho";
 import { corDoProjeto, type CorProjeto } from "./cor-projeto";
 import type { SobrecargaDia } from "./recursos";
+import type { Pausa, Trecho } from "./pausas";
 
 export type EscalaPlanejador = "dias" | "semanas";
 
@@ -29,6 +30,14 @@ export type LinhaDoPlanejador = {
   /** O parceiro da etapa de terceiro (pool de recursos, parte 6). Ausente ou nulo = Externo sem nome (sem faixa). */
   parceiro?: { id: string; nome: string } | null;
   pessoas: readonly { userId: string; horas: number }[];
+  /** Pedaços de trabalho do motor (dividir tarefa). Ausente = um pedaço só, de `inicio` a `fim`. */
+  trechos?: readonly Trecho[];
+  /** Pausas gravadas na linha (a lista inteira vai de volta a `definirPausas`). Ausente = nenhuma. */
+  pausas?: readonly Pausa[];
+  /** 100% sem estar encerrada: não pausa. Ausente = não. */
+  concluida?: boolean;
+  /** `updatedAt` da linha (ISO): a pausa grava condicionada a ele. Ausente = a tela não sabe (o servidor usa o que ler). */
+  atualizadaEm?: string;
 };
 
 /** Parceiro externo cadastrado (os ativos têm faixa mesmo sem tarefa na janela). */
@@ -67,6 +76,12 @@ export type BarraDoPlanejador = {
   cor: CorProjeto;
   /** Andar da barra dentro da faixa (0 = em cima). */
   nivel: number;
+  /** Pedaços de trabalho (≥ 1); o 1º pode começar depois de `inicio` (tarefa começada empurrada pela Data de Status). */
+  trechos: Trecho[];
+  pausas: Pausa[];
+  concluida: boolean;
+  /** `updatedAt` da linha (ISO), o `lidoEm` da pausa; `null` = desconhecido. */
+  atualizadaEm: string | null;
 };
 
 export type ParcelaDoDia = { projetoId: string; codigoProjeto: string; linha: string; horas: number; rascunho: boolean };
@@ -173,6 +188,10 @@ export function montarPlanejador(entrada: {
       horas,
       cor: corDoProjeto({ id: l.projetoId, cor: p.cor }),
       nivel: 0,
+      trechos: l.trechos && l.trechos.length > 0 ? l.trechos.map((t) => ({ ...t })) : [{ inicio: l.inicio, fim: l.fim }],
+      pausas: (l.pausas ?? []).map((x) => ({ ...x })),
+      concluida: l.concluida ?? false,
+      atualizadaEm: l.atualizadaEm ?? null,
     };
   };
 

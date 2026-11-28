@@ -78,6 +78,27 @@ describe("montarPlanejador", () => {
     expect(todas).not.toContain("t1");
   });
 
+  it("dividir tarefa: a barra leva os pedaços, as pausas, a concluída e o updatedAt da linha; sem pedaços = um pedaço só", () => {
+    const trechos = [
+      { inicio: "2026-11-23", fim: "2026-11-24" },
+      { inicio: "2026-12-01", fim: "2026-12-02" },
+    ];
+    const pausas = [{ aposDias: 2, retomaEm: "2026-12-01" }];
+    const p = montarPlanejador({
+      ...base,
+      linhas: [linha({ id: "x1", fim: "2026-12-02", trechos, pausas, atualizadaEm: "2026-11-20T10:00:00.000Z" }), linha({ id: "y1", projetoId: "Y", pessoas: [] })],
+    });
+    const b = p.faixas.find((f) => f.userId === "mireli")!.barras[0];
+    expect(b.trechos).toEqual(trechos);
+    expect(b.pausas).toEqual(pausas);
+    expect(b.atualizadaEm).toBe("2026-11-20T10:00:00.000Z");
+    expect(b.concluida).toBe(false);
+    const s = p.semNinguem.barras[0];
+    expect(s.trechos).toEqual([{ inicio: "2026-11-23", fim: "2026-11-26" }]);
+    expect(s.pausas).toEqual([]);
+    expect(s.atualizadaEm).toBeNull();
+  });
+
   it("tarefas sem ninguém vão para a faixa do fim", () => {
     expect(montarPlanejador(base).semNinguem.barras.map((b) => b.linhaId)).toEqual(["s1"]);
   });

@@ -71,7 +71,11 @@ export async function planejamentoGeral(periodo: Periodo, hoje: Dia): Promise<Pl
   const porProjeto = new Map<string, typeof linhasDb>();
   for (const l of linhasDb) porProjeto.set(l.projetoId, [...(porProjeto.get(l.projetoId) ?? []), l]);
 
-  const { calendario } = await montarCalendarioComNomes([Number(periodo.de.slice(0, 4)) - 1, Number(periodo.ate.slice(0, 4)) + 1]);
+  // A LISTA de anos (não um intervalo): do ano antes do período ao ano depois, com os do meio — senão os feriados do
+  // próprio ano do período ficavam de fora do sombreado.
+  const ano0 = Number(periodo.de.slice(0, 4)) - 1;
+  const anos = Array.from({ length: Number(periodo.ate.slice(0, 4)) + 1 - ano0 + 1 }, (_, i) => ano0 + i);
+  const { calendario } = await montarCalendarioComNomes(anos);
 
   return {
     periodo,
@@ -90,6 +94,8 @@ export async function planejamentoGeral(periodo: Periodo, hoje: Dia): Promise<Pl
             // Datas do MOTOR, como em todo cronograma: a gravada pode ter ficado para trás.
             inicio: a?.inicio ?? (l.inicioPrevisto ? paraDia(l.inicioPrevisto) : null),
             fim: a?.fim ?? (l.fimPrevisto ? paraDia(l.fimPrevisto) : null),
+            // Os pedaços de trabalho do motor (dividir tarefa): a barra se desenha em pedaços, como no Gantt da EAP.
+            trechos: a?.trechos ?? null,
             marco: l.tipoEap === "mrc",
             encerrada: ENCERRADA.has(l.status as StatusLinha),
             progresso: Math.round(a?.progresso ?? Number(l.progresso ?? 0)),

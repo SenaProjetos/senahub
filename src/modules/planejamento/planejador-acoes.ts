@@ -9,9 +9,17 @@
  *
  * Nada aqui grava: as escritas passam pelos mesmos serviços da EAP (`definirInicioDaLinha`, atribuições).
  */
-import type { Dia } from "@/lib/calendario-trabalho";
+import { diasUteisEntre, ehDiaUtil, type Calendario, type Dia } from "@/lib/calendario-trabalho";
 import { MOTIVO_PLANO_TRAVADO } from "./trava-plano";
-import { textoDaPausa, type Pausa } from "./pausas";
+import {
+  MOTIVO_PAUSA_CONCLUIDA,
+  MOTIVO_PAUSA_FORA,
+  MOTIVO_PAUSA_MARCO,
+  diaNosTrechos,
+  textoDaPausa,
+  type Pausa,
+  type Trecho,
+} from "./pausas";
 
 export const MOTIVO_SEM_PERMISSAO_NO_PROJETO = "Sem permissão neste projeto.";
 export const MOTIVO_APROVADO_SEM_REVISAO =
@@ -55,6 +63,71 @@ export function motivoParaNaoTrocarPessoa(
   if (para == null) return MOTIVO_TIRAR_PESSOA;
   if (pessoasDaLinha.includes(para)) return MOTIVO_JA_NA_TAREFA;
   return null;
+}
+
+// ─────────────────────────────────────────────────────────────
+// Pausar e retomar (dividir tarefa — D3: é acompanhamento, livre no aprovado)
+// ─────────────────────────────────────────────────────────────
+
+/** A retomada antes do começo da pausa não abre vão nenhum (a pausa seria absorvida): a tela nem oferece. */
+export const MOTIVO_RETOMADA_ANTES = "A retomada precisa ser depois do dia em que a pausa começa.";
+
+/**
+ * Pode pausar (ou mudar/tirar a pausa)? `null` = pode. NÃO recusa por aprovado sem revisão nem por tarefa começada (a pausa
+ * é acompanhamento, como a data real); a faixa do parceiro externo também pausa. As frases são as do servidor
+ * (`motivoParaNaoPausarLinha`).
+ */
+export function motivoParaNaoPausar(projeto: EdicaoDoProjeto | null | undefined, barra: { marco: boolean; concluida: boolean }): string | null {
+  if (!projeto?.editavel) return MOTIVO_SEM_PERMISSAO_NO_PROJETO;
+  if (barra.marco) return MOTIVO_PAUSA_MARCO;
+  if (barra.concluida) return MOTIVO_PAUSA_CONCLUIDA;
+  return null;
+}
+
+/**
+ * Os dias de trabalho da linha ANTES do dia clicado (o `aposDias` da pausa que começa nele). `null` = o dia não é de trabalho
+ * da linha (fora dos pedaços, ou fim de semana/feriado dentro de um pedaço).
+ */
+export function aposDiasNoDia(trechos: readonly Trecho[], dia: Dia, cal: Calendario): number | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dia) || !diaNosTrechos(trechos, dia) || !ehDiaUtil(dia, cal)) return null;
+  let n = 0;
+  for (const t of trechos) {
+    if (t.inicio > dia) break;
+    n += t.fim < dia ? diasUteisEntre(t.inicio, t.fim, cal) : diasUteisEntre(t.inicio, dia, cal) - 1;
+  }
+  return n;
+}
+
+/** O dia escolhido para começar a pausa vale? Fora da linha ou o 1º dia de trabalho: a frase do servidor. */
+export function motivoDoDiaDaPausa(trechos: readonly Trecho[], dia: Dia, cal: Calendario): string | null {
+  const n = aposDiasNoDia(trechos, dia, cal);
+  return n == null || n === 0 ? MOTIVO_PAUSA_FORA : null;
+}
+
+/**
+ * A pausa que abriu o pedaço em que o dia cai (o arrasto desse pedaço muda a retomada dela). `null` no 1º pedaço, no vão,
+ * e no pedaço aberto por outra coisa (o salto da Data de Status) — aí o arrasto segue mudando o início.
+ */
+export function pausaDoPedacoNoDia(trechos: readonly Trecho[], pausas: readonly Pausa[], dia: Dia, cal: Calendario): Pausa | null {
+  const k = trechos.findIndex((t) => dia >= t.inicio && dia <= t.fim);
+  if (k < 1) return null;
+  const antes = trechos.slice(0, k).reduce((s, t) => s + diasUteisEntre(t.inicio, t.fim, cal), 0);
+  return pausas.find((p) => p.aposDias === antes) ?? null;
+}
+
+const porDias = (a: Pausa, b: Pausa) => a.aposDias - b.aposDias;
+
+/** A lista com a pausa nova, na ordem; a do mesmo dia é substituída. */
+export function comPausa(pausas: readonly Pausa[], nova: Pausa): Pausa[] {
+  return [...pausas.filter((p) => p.aposDias !== nova.aposDias), nova].sort(porDias);
+}
+
+export function semPausa(pausas: readonly Pausa[], aposDias: number): Pausa[] {
+  return pausas.filter((p) => p.aposDias !== aposDias);
+}
+
+export function comRetomada(pausas: readonly Pausa[], aposDias: number, retomaEm: Dia): Pausa[] {
+  return pausas.map((p) => (p.aposDias === aposDias ? { ...p, retomaEm } : p));
 }
 
 /** A frase do servidor para o plano travado vira a da tela (mesma regra, texto que fala da barra). */

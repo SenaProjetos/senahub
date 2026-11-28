@@ -38,6 +38,8 @@ export type PlanejadorDaTela = Planejador & {
   hoje: Dia;
   /** Feriados e recesso da janela (fim de semana não entra: a grade da tela já o pinta). */
   feriados: { dia: Dia; nome: string }[];
+  /** O calendário do motor (dias úteis e feriados, um ano de folga em volta da janela): a pausa conta os dias de trabalho. */
+  calendario: { diasUteis: number[]; feriados: Dia[] };
   /** Só para quem monta a EAP (`planejamento:gerir`), e só das disciplinas de projetos que a pessoa enxerga. */
   dedicacoes: Record<string, DedicacaoNaTela[]> | null;
   /** Todas as pessoas da carga, para o filtro (a lista não encolhe quando uma está escolhida). */
@@ -81,8 +83,11 @@ export async function planejadorDaEquipe(
     parceiros,
   });
 
-  // O mesmo calendário que agenda as linhas (feriados importados + nacionais calculados + recesso).
-  const { nomes } = await montarCalendarioComNomes([Number(janela.de.slice(0, 4)), Number(janela.ate.slice(0, 4))]);
+  // O mesmo calendário que agenda as linhas (feriados importados + nacionais calculados + recesso). Um ano de folga para
+  // cada lado: a pausa conta os dias de trabalho da linha inteira, que pode começar antes da janela.
+  const ano0 = Number(janela.de.slice(0, 4)) - 1;
+  const anos = Array.from({ length: Number(janela.ate.slice(0, 4)) + 1 - ano0 + 1 }, (_, i) => ano0 + i);
+  const { calendario, nomes } = await montarCalendarioComNomes(anos);
   const feriados = [...nomes].filter(([d]) => d >= janela.de && d <= janela.ate).map(([d, nome]) => ({ dia: d, nome }));
 
   let dedicacoes: Record<string, DedicacaoNaTela[]> | null = null;
@@ -161,6 +166,7 @@ export async function planejadorDaEquipe(
     escala: opcoes.escala,
     hoje,
     feriados,
+    calendario: { diasUteis: [...calendario.diasSemana], feriados: [...calendario.feriados] },
     dedicacoes,
     pessoas: carga.pessoas.map((p) => ({ userId: p.userId, nome: p.nome })).sort((a, b) => a.nome.localeCompare(b.nome)),
   };

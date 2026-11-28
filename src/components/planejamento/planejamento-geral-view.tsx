@@ -17,6 +17,7 @@ import {
 } from "@/modules/planejamento/planejamento-geral";
 import { montarEscala, ZOOMS_GANTT, type EscalaGantt, type ZoomGantt } from "@/modules/planejamento/gantt-escala";
 import { FUNDO_COR_PROJETO } from "@/modules/planejamento/cor-projeto";
+import { cortarTrechos, pedacosNaBarra } from "@/modules/planejamento/gantt-geometria";
 import { rotuloDoExterno } from "@/modules/planejamento/parceiros/regras";
 import { CabecalhoEscala, HEAD_H, ROW_H } from "@/components/planejamento/gantt-barra";
 import { AbasPlanejamento } from "@/components/planejamento/abas-planejamento";
@@ -66,6 +67,7 @@ function geometria(escala: EscalaGantt, inicio: string | null, fim: string | nul
 /** O que a barra diz, para leitor de tela (a visão Gantt não tem as colunas). */
 function textoParaLeitor(l: LinhaGeral, periodo: { de: string; ate: string }): string {
   const partes = [`, ${quando(l.inicio, l.fim)}`];
+  if (l.trechos && l.trechos.length > 1) partes.push(`em ${l.trechos.length} pedaços: ${l.trechos.map((t) => quando(t.inicio, t.fim)).join(", ")}`);
   for (const r of l.responsaveis) {
     const dias = r.conflitos.filter((d) => d >= periodo.de && d <= periodo.ate);
     partes.push(dias.length > 0 ? `${r.nome}, acima da jornada em ${textoDosDias(dias)}` : r.nome);
@@ -479,11 +481,14 @@ function BarraDaLinhaGeral({ linha, escala, top, periodo }: { linha: Linha; esca
   }
   const l = linha.l;
   const g = geometria(escala, l.inicio, l.fim);
-  const dias = [...new Set(l.responsaveis.flatMap((r) => r.conflitos))].filter((d) => d >= periodo.de && d <= periodo.ate && escala.contem(d));
+  const divisao = g && l.trechos ? pedacosNaBarra(cortarTrechos(l.trechos, escala.inicio, escala.fim),{ xDe: escala.x, pxPorDia: escala.pxPorDia }, g) : null;
+  const emPedacos = l.trechos != null && l.trechos.length > 1;
+  const dias =[...new Set(l.responsaveis.flatMap((r) => r.conflitos))].filter((d) => d >= periodo.de && d <= periodo.ate && escala.contem(d));
   const titulo = [
     `${p.codigo} · ${l.nome}${l.marco ? " (marco)" : ""}`,
     p.aprovado ? "aprovado" : "rascunho",
     quando(l.inicio, l.fim),
+    emPedacos && l.trechos ? `em ${l.trechos.length} pedaços: ${l.trechos.map((t) => quando(t.inicio, t.fim)).join(", ")}` : null,
     dias.length > 0 ? `conflito em ${textoDosDias(dias.sort())}` : null,
   ]
     .filter(Boolean)
@@ -499,6 +504,25 @@ function BarraDaLinhaGeral({ linha, escala, top, periodo }: { linha: Linha; esca
           />
         ) : l.temFilhos ? (
           <div className={cn("absolute", p.aprovado ? "bg-foreground" : "bg-muted-foreground/60")} style={{ left: g.x, width: g.w, top: ROW_H / 2 - 2, height: 4 }} title={titulo} />
+        ) : divisao ? (
+          <div title={titulo}>
+            {/* Dividir tarefa: os pedaços de trabalho do motor, com o vão da pausa tracejado (como no Gantt da EAP). */}
+            {divisao.vaos.map((v) => (
+              <div
+                key={`v${v.x}`}
+                aria-hidden
+                className={cn("absolute border-t border-dashed", p.aprovado ? "border-foreground/60" : "border-muted-foreground")}
+                style={{ left: v.x, width: v.largura, top: ROW_H / 2 }}
+              />
+            ))}
+            {divisao.pedacos.map((pd) => (
+              <div
+                key={`p${pd.x}`}
+                className={cn("absolute rounded-sm", cheia, l.encerrada && "opacity-50")}
+                style={{ left: pd.x, width: pd.largura, top: 6, height: ROW_H - 12 }}
+              />
+            ))}
+          </div>
         ) : (
           <div className={cn("absolute rounded-sm", cheia, l.encerrada && "opacity-50")} style={{ left: g.x, width: g.w, top: 6, height: ROW_H - 12 }} title={titulo} />
         ))}

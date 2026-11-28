@@ -2,18 +2,27 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import type { Dia } from "@/lib/calendario-trabalho";
+import { diasUteisEntre, type Calendario, type Dia } from "@/lib/calendario-trabalho";
 import type { BarraDoPlanejador } from "@/modules/planejamento/planejador-equipe";
 import {
+  MOTIVO_RETOMADA_ANTES,
   MOTIVO_SEM_PERMISSAO_NO_PROJETO,
   MOTIVO_TAREFA_DE_PARCEIRO,
+  aposDiasNoDia,
+  comPausa,
+  comRetomada,
+  motivoDoDiaDaPausa,
   motivoParaNaoMoverData,
+  motivoParaNaoPausar,
   motivoParaNaoTrocarPessoa,
+  semPausa,
   textoDasSeguintes,
   type EdicaoDoProjeto,
   type SeguintesDaBarra,
 } from "@/modules/planejamento/planejador-acoes";
+import { motivoPausasInvalidas, textoDaPausa, type Pausa } from "@/modules/planejamento/pausas";
 import { dataCurta } from "@/lib/dias-iso";
+import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -23,7 +32,12 @@ import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, Dia
 /** A mudança que o arrasto (ou o painel da barra) pediu e a confirmação mostra antes de gravar. */
 export type MudancaPendente =
   | { tipo: "data"; barra: BarraDoPlanejador; inicio: Dia }
-  | { tipo: "pessoa"; barra: BarraDoPlanejador; de: { userId: string; nome: string } | null; para: { userId: string; nome: string } };
+  | { tipo: "pessoa"; barra: BarraDoPlanejador; de: { userId: string; nome: string } | null; para: { userId: string; nome: string } }
+  /** Dividir tarefa: a lista INTEIRA de pausas que vai para `definirPausas`, e a frase do que muda. */
+  | { tipo: "pausa"; barra: BarraDoPlanejador; acao: "pausar" | "retomada" | "tirar"; pausas: Pausa[]; resumo: string };
+
+/** Pode mexer nas datas fixadas das seguintes? Só com o plano editável (rascunho ou revisão aberta): a restrição é plano. */
+const planoEditavel = (e: EdicaoDoProjeto | undefined) => !!e && !(e.aprovado && !e.emRevisao);
 
 const horasTxt = (h: number) => `${String(Math.round(h * 10) / 10).replace(".", ",")} h`;
 const periodo = (b: Pick<BarraDoPlanejador, "inicio" | "fim">) => (b.inicio === b.fim ? dataCurta(b.inicio) : `${dataCurta(b.inicio)} a ${dataCurta(b.fim)}`);
@@ -39,6 +53,8 @@ export function PainelDaBarra({
   parceiro,
   edicao,
   pessoas,
+  diaClicado,
+  calendario,
   onMudar,
 }: {
   barra: BarraDoPlanejador;
@@ -49,6 +65,10 @@ export function PainelDaBarra({
   /** `undefined` = quem olha não monta cronograma (só leitura). */
   edicao: EdicaoDoProjeto | undefined;
   pessoas: readonly { userId: string; nome: string }[];
+  /** O dia em que a barra foi clicada: começa a pausa nele. Aberto pelo teclado (ou sem dia) = o campo vem vazio. */
+  diaClicado?: Dia;
+  /** O calendário do motor (dias úteis e feriados): conta os dias de trabalho antes da pausa. */
+  calendario: Calendario;
   onMudar: (m: MudancaPendente) => void;
 }) {
   const [inicio, setInicio] = useState(barra.inicio);
@@ -146,11 +166,149 @@ export function PainelDaBarra({
             )}
           </div>
           )}
+          <SecaoPausas barra={barra} edicao={edicao} diaClicado={diaClicado} calendario={calendario} idBase={idBase} onMudar={onMudar} />
           <p id={`${idBase}-dica`} className="text-xs text-muted-foreground pointer-coarse:hidden">
             {parceiro
               ? "Com o mouse, também dá para arrastar a barra para o lado: muda o início."
               : "Com o mouse, também dá para arrastar a barra: para o lado muda o início; para a faixa de outra pessoa, troca a pessoa."}
+            {barra.pausas.length > 0 && " Arrastar um pedaço depois de uma pausa muda a retomada dela."}
           </p>
+        </>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Pausas da barra (dividir tarefa): "Pausar a partir de [dia]" com "Continua em", e a lista com "Mudar retomada" e "Tirar".
+ * Livre também no aprovado (é acompanhamento); o que não pode aparece com a frase do servidor. Toda mudança manda a lista
+ * INTEIRA para a confirmação (e dali para `definirPausas`).
+ */
+function SecaoPausas({
+  barra,
+  edicao,
+  diaClicado,
+  calendario,
+  idBase,
+  onMudar,
+}: {
+  barra: BarraDoPlanejador;
+  edicao: EdicaoDoProjeto;
+  diaClicado?: Dia;
+  calendario: Calendario;
+  idBase: string;
+  onMudar: (m: MudancaPendente) => void;
+}) {
+  const [dia, setDia] = useState<string>(diaClicado ?? "");
+  const [retomaEm, setRetomaEm] = useState("");
+  const [retomadas, setRetomadas] = useState<Record<number, string>>({});
+  const motivo = motivoParaNaoPausar(edicao, barra);
+
+  const ocupados = barra.trechos.reduce((s, t) => s + diasUteisEntre(t.inicio, t.fim, calendario), 0);
+  const validar = (pausas: Pausa[]) => motivoPausasInvalidas(pausas, { duracaoDias: ocupados, feitos: 0, antes: barra.pausas });
+  const aposDias = dia ? aposDiasNoDia(barra.trechos, dia, calendario) : null;
+  const nova = aposDias != null && aposDias > 0 && retomaEm ? { aposDias, retomaEm } : null;
+  const motivoNova = !dia
+    ? null
+    : (motivoDoDiaDaPausa(barra.trechos, dia, calendario) ?? (retomaEm && retomaEm <= dia ? MOTIVO_RETOMADA_ANTES : nova ? validar(comPausa(barra.pausas, nova)) : null));
+  const curto = (p: Pausa) => textoDaPausa(p).toLowerCase();
+
+  return (
+    <div className="space-y-1.5 border-t pt-3">
+      <p className="text-sm font-medium" id={`${idBase}-pausas`}>
+        Pausas
+      </p>
+      {motivo ? (
+        <p className="text-xs text-muted-foreground">{motivo}</p>
+      ) : (
+        <>
+          {barra.pausas.length > 0 && (
+            <ul className="space-y-2" aria-labelledby={`${idBase}-pausas`}>
+              {barra.pausas.map((p) => {
+                const novaRetomada = retomadas[p.aposDias] ?? p.retomaEm;
+                const lista = comRetomada(barra.pausas, p.aposDias, novaRetomada);
+                const motivoMudar = novaRetomada === p.retomaEm ? null : validar(lista);
+                return (
+                  <li key={p.aposDias} className="space-y-1 rounded-sm border p-2">
+                    <p className="text-xs">{textoDaPausa(p)}</p>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Label htmlFor={`${idBase}-retomada-${p.aposDias}`} className="sr-only">
+                        Nova retomada da pausa ({curto(p)})
+                      </Label>
+                      <Input
+                        id={`${idBase}-retomada-${p.aposDias}`}
+                        type="date"
+                        className="w-40"
+                        value={novaRetomada}
+                        onChange={(e) => setRetomadas((r) => ({ ...r, [p.aposDias]: e.target.value }))}
+                      />
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={!novaRetomada || novaRetomada === p.retomaEm || motivoMudar != null}
+                        aria-label={`Mudar a retomada da pausa (${curto(p)})`}
+                        onClick={() =>
+                          onMudar({
+                            tipo: "pausa",
+                            barra,
+                            acao: "retomada",
+                            pausas: lista,
+                            resumo: `continua em ${dataCurta(novaRetomada)} (hoje continua em ${dataCurta(p.retomaEm)})`,
+                          })
+                        }
+                      >
+                        Mudar retomada
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        aria-label={`Tirar a pausa (${curto(p)})`}
+                        onClick={() =>
+                          onMudar({ tipo: "pausa", barra, acao: "tirar", pausas: semPausa(barra.pausas, p.aposDias), resumo: `a pausa (${curto(p)}) sai` })
+                        }
+                      >
+                        Tirar
+                      </Button>
+                    </div>
+                    {motivoMudar && <p className="text-xs text-destructive-text">{motivoMudar}</p>}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          <div className="grid grid-cols-2 gap-2">
+            <div className="space-y-1">
+              <Label htmlFor={`${idBase}-pausa-de`}>Pausar a partir de</Label>
+              <Input id={`${idBase}-pausa-de`} type="date" value={dia} onChange={(e) => setDia(e.target.value)} aria-describedby={`${idBase}-pausa-motivo`} />
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor={`${idBase}-pausa-ate`}>Continua em</Label>
+              <Input id={`${idBase}-pausa-ate`} type="date" value={retomaEm} onChange={(e) => setRetomaEm(e.target.value)} aria-describedby={`${idBase}-pausa-motivo`} />
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              size="sm"
+              variant="outline"
+              aria-label={`Pausar ${barra.nome}`}
+              disabled={!nova || motivoNova != null}
+              onClick={() => {
+                if (!nova) return;
+                onMudar({
+                  tipo: "pausa",
+                  barra,
+                  acao: "pausar",
+                  pausas: comPausa(barra.pausas, nova),
+                  resumo: `para em ${dataCurta(dia)} e continua em ${dataCurta(nova.retomaEm)}`,
+                });
+              }}
+            >
+              Pausar
+            </Button>
+            <p id={`${idBase}-pausa-motivo`} className={cn("text-xs", motivoNova ? "text-destructive-text" : "text-muted-foreground")} aria-live="polite">
+              {motivoNova ?? (dia ? "" : "Escolha o dia em que a pausa começa (um dia de trabalho da tarefa).")}
+            </p>
+          </div>
         </>
       )}
     </div>
@@ -179,7 +337,10 @@ export function ConfirmarMudancaDialog({
   const b = mudanca?.barra;
   const tarefa = b ? `"${b.codigoProjeto} · ${b.nome}"` : "";
   const avisaCoordenacao = edicao ? !edicao.souCoordenador : false;
-  const fixadas = mudanca?.tipo === "data" ? (seguintes?.fixadas ?? 0) : 0;
+  // A pausa só leva as datas fixadas das seguintes com o plano editável; no aprovado fechado elas ficam (aviso depois).
+  const fixadas =
+    mudanca?.tipo === "data" || (mudanca?.tipo === "pausa" && planoEditavel(edicao)) ? (seguintes?.fixadas ?? 0) : 0;
+  const botaoPausa = { pausar: "Pausar", retomada: "Mudar retomada", tirar: "Tirar a pausa" } as const;
 
   let titulo = "";
   let descricao = "";
@@ -208,6 +369,23 @@ export function ConfirmarMudancaDialog({
         : "As horas são preenchidas pela duração, como ao atribuir na EAP.",
     );
     if (!b.rascunho) itens.push("Trocar a pessoa não precisa de revisão e não muda a linha de base.");
+  } else if (mudanca?.tipo === "pausa" && b) {
+    titulo =
+      fixadas > 0 && seguintes
+        ? `Mover também ${textoDasSeguintes(seguintes)}?`
+        : { pausar: "Pausar a tarefa?", retomada: "Mudar a retomada?", tirar: "Tirar a pausa?" }[mudanca.acao];
+    descricao = `${tarefa}: ${mudanca.resumo}. As horas não mudam; só o calendário da barra.`;
+    if (seguintes && seguintes.total > 0) {
+      itens.push(`${textoDasSeguintes(seguintes)} ${seguintes.total === 1 ? "depende dela e anda" : "dependem dela e andam"} junto pelo vínculo.`);
+    }
+    if (fixadas > 0) {
+      itens.push(
+        `${fixadas === 1 ? "Uma das seguintes tem" : `${fixadas} das seguintes têm`} data fixada: "Mover também as seguintes" leva ${fixadas === 1 ? "essa data" : "essas datas"} o que o término andar; "Só esta tarefa" ${fixadas === 1 ? "deixa a data" : "deixa as datas"} onde está.`,
+      );
+    } else if ((seguintes?.fixadas ?? 0) > 0) {
+      itens.push("As seguintes com data fixada ficam onde estão: o cronograma está aprovado, e a data fixada é plano.");
+    }
+    if (!b.rascunho) itens.push("A pausa é acompanhamento: vale também no aprovado, sem revisão e sem mudar a linha de base.");
   }
   if (avisaCoordenacao) itens.push("Você não coordena este projeto: a coordenação dele vai ser avisada.");
 
@@ -242,7 +420,15 @@ export function ConfirmarMudancaDialog({
             </>
           ) : (
             <Button onClick={() => onConfirmar(false)} disabled={pendente}>
-              {pendente ? "Gravando…" : mudanca?.tipo === "pessoa" ? (mudanca.de ? "Trocar" : "Atribuir") : "Mover"}
+              {pendente
+                ? "Gravando…"
+                : mudanca?.tipo === "pessoa"
+                  ? mudanca.de
+                    ? "Trocar"
+                    : "Atribuir"
+                  : mudanca?.tipo === "pausa"
+                    ? botaoPausa[mudanca.acao]
+                    : "Mover"}
             </Button>
           )}
         </DialogFooter>

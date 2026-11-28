@@ -78,6 +78,32 @@ export function segmentosDaBarra(
   return { pedacos, pausas };
 }
 
+/**
+ * Os pedaços a desenhar DENTRO da barra inteira (`barra` = do início ao término, na mesma escala), ou `null` quando os
+ * trechos são a própria barra (um pedaço só, sem vão) — aí se desenha a barra de sempre. O 1º pedaço pode começar depois do
+ * início (tarefa começada empurrada pela Data de Status): esse vão inicial também entra nos `vaos`. A regra é uma só para o
+ * Gantt da EAP, a tela por pessoa e o Planejamento geral.
+ */
+export function pedacosNaBarra(
+  trechos: readonly { inicio: string; fim: string }[],
+  escala: { xDe(dia: string): number; pxPorDia: number },
+  barra: { x: number; w: number },
+): { pedacos: FaixaHorizontal[]; vaos: FaixaHorizontal[] } | null {
+  if (trechos.length === 0) return null;
+  const { pedacos, pausas: vaos } = segmentosDaBarra(trechos, escala);
+  const emPedacos = pedacos.length > 1 || Math.abs(pedacos[0].x - barra.x) > 0.5 || Math.abs(pedacos[0].largura - barra.w) > 0.5;
+  if (!emPedacos) return null;
+  if (pedacos[0].x - barra.x > 0.5) vaos.unshift({ x: barra.x, largura: pedacos[0].x - barra.x });
+  return { pedacos, vaos };
+}
+
+/** Os trechos cortados nas bordas da janela desenhada (o que fica todo fora some). */
+export function cortarTrechos<T extends { inicio: string; fim: string }>(trechos: readonly T[], de: string, ate: string): { inicio: string; fim: string }[] {
+  return trechos
+    .filter((t) => t.fim >= de && t.inicio <= ate)
+    .map((t) => ({ inicio: t.inicio < de ? de : t.inicio, fim: t.fim > ate ? ate : t.fim }));
+}
+
 /** Quanto de cada pedaço o avanço pinta: o % vale sobre a soma das larguras e enche os pedaços na ordem. */
 export function avancoNosPedacos(pedacos: readonly FaixaHorizontal[], progresso: number): number[] {
   const total = pedacos.reduce((s, p) => s + p.largura, 0);

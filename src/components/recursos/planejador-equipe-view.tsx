@@ -1,9 +1,10 @@
 "use client";
 
-import { useRef, useState, useTransition, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
+import { useMemo, useRef, useState, useTransition, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Building2, ChevronDown, ChevronLeft, ChevronRight, Percent, Users } from "lucide-react";
+import { criarCalendario, diasUteisEntre, type Dia } from "@/lib/calendario-trabalho";
 import type { PlanejadorDaTela } from "@/modules/planejamento/planejador-queries";
 import {
   deslocarJanela,
@@ -15,18 +16,26 @@ import {
   type EscalaPlanejador,
 } from "@/modules/planejamento/planejador-equipe";
 import { FUNDO_COR_PROJETO } from "@/modules/planejamento/cor-projeto";
+import { cortarTrechos, pedacosNaBarra } from "@/modules/planejamento/gantt-geometria";
+import { motivoPausasInvalidas, textoDaPausa, type Pausa } from "@/modules/planejamento/pausas";
+import type { AvisoCascata } from "@/modules/planejamento/cascata";
 import {
   FAIXA_PARCEIRO,
   MOTIVO_PASSAR_A_PARCEIRO,
   MOTIVO_TAREFA_DE_PARCEIRO,
   MOTIVO_TIRAR_PESSOA,
+  comRetomada,
   diasDoArrasto,
   motivoParaNaoMoverData,
+  motivoParaNaoPausar,
   motivoParaNaoTrocarPessoa,
+  pausaDoPedacoNoDia,
   traduzirMotivoDoServidor,
 } from "@/modules/planejamento/planejador-acoes";
 import { moverBarraNoPlanejador, trocarPessoaNoPlanejadorAction } from "@/modules/planejamento/planejador-actions";
+import { definirPausas } from "@/modules/planejamento/pausas-actions";
 import { ConfirmarMudancaDialog, PainelDaBarra, type MudancaPendente } from "@/components/recursos/planejador-barra";
+import { AvisoCascataDialog } from "@/components/planejamento/aviso-cascata-dialog";
 import { dataCurta } from "@/lib/dias-iso";
 import { useSetParams } from "@/lib/use-set-param";
 import { cn } from "@/lib/utils";
@@ -72,11 +81,18 @@ function textoDoDia(nome: string, c: DiaDeConflito): string {
   return [cabeca, ...linhas, ...motivo].join("\n");
 }
 
-type Arrasto = { chave: string; dx: number; dy: number; alvo: string | null };
+/**
+ * O arrasto em curso. `pausa` = o mouse pegou um pedaço DEPOIS de uma pausa (dividir tarefa): o arrasto muda a retomada dela
+ * e só o pedaço anda (`diaDoPedaco` acha o pedaço desenhado); sem ela, a barra inteira anda (muda o início ou a pessoa).
+ */
+type Arrasto = { chave: string; dx: number; dy: number; alvo: string | null; pausa: Pausa | null; diaDoPedaco: Dia | null };
+
+const periodoTxt = (i: Dia, f: Dia) => (i === f ? dataCurta(i) : `${dataCurta(i)} a ${dataCurta(f)}`);
 
 function tituloDaBarra(b: BarraDoPlanejador, pessoa: string | null): string {
-  const quando = b.inicio === b.fim ? dataCurta(b.inicio) : `${dataCurta(b.inicio)} a ${dataCurta(b.fim)}`;
-  const partes = [`${b.codigoProjeto} · ${b.nome}${b.marco ? " (marco)" : ""}`, b.rascunho ? "rascunho" : "aprovado", quando];
+  const partes = [`${b.codigoProjeto} · ${b.nome}${b.marco ? " (marco)" : ""}`, b.rascunho ? "rascunho" : "aprovado", periodoTxt(b.inicio, b.fim)];
+  if (b.trechos.length > 1) partes.push(`em ${b.trechos.length} pedaços: ${b.trechos.map((t) => periodoTxt(t.inicio, t.fim)).join(", ")}`);
+  for (const p of b.pausas) partes.push(`pausa: ${textoDaPausa(p)}`);
   if (pessoa) partes.push(b.horas > 0 ? `${horas(b.horas)} de ${pessoa}` : pessoa);
   if (b.disciplina) partes.push(b.disciplina);
   return partes.join(" — ");
@@ -102,9 +118,18 @@ export function PlanejadorEquipeView({
   const [aberta, setAberta] = useState<string | null>(null);
   const [arrasto, setArrasto] = useState<Arrasto | null>(null);
   const [mudanca, setMudanca] = useState<MudancaPendente | null>(null);
+  const [cascata, setCascata] = useState<AvisoCascata | null>(null);
+  /** O dia em que a barra aberta foi clicada (começo da pausa); aberta pelo teclado = nenhum. */
+  const [diaClicado, setDiaClicado] = useState<Dia | undefined>(undefined);
   const [gravando, startGravar] = useTransition();
   /** Depois de um arrasto o navegador ainda manda o clique: ele não pode abrir o painel da barra. */
   const suprimirClique = useRef(false);
+  /** O dia sob o ponteiro no último toque/clique numa barra: o painel que abre logo depois começa a pausa nele. */
+  const toque = useRef<{ chave: string; dia: Dia; em: number } | null>(null);
+  const calendario = useMemo(
+    () => criarCalendario({ diasSemana: dados.calendario.diasUteis, feriados: dados.calendario.feriados }),
+    [dados.calendario],
+  );
   const nomeDe = new Map(dados.pessoas.map((p) => [p.userId, p.nome]));
   const px = PX_DIA[dados.escala];
   const totalDias = Math.round((Date.parse(`${dados.janela.ate}T00:00:00Z`) - Date.parse(`${dados.janela.de}T00:00:00Z`)) / 86_400_000) + 1;
@@ -125,7 +150,7 @@ export function PlanejadorEquipeView({
   );
 
   /** O arrasto terminou: decide se é troca de pessoa (outra faixa) ou de data (mesma faixa) e pede confirmação. */
-  function aoSoltar(b: BarraDoPlanejador, origem: string, alvo: string | null, dias: number) {
+  function aoSoltar(b: BarraDoPlanejador, origem: string, alvo: string | null, dias: number, pausa: Pausa | null) {
     const projeto = dados.edicao?.[b.projetoId];
     if (alvo && alvo !== origem && origem.startsWith(FAIXA_PARCEIRO)) return void toast.error(MOTIVO_TAREFA_DE_PARCEIRO);
     if (alvo && alvo !== origem && alvo.startsWith(FAIXA_PARCEIRO)) return void toast.error(MOTIVO_PASSAR_A_PARCEIRO);
@@ -136,15 +161,46 @@ export function PlanejadorEquipeView({
       return setMudanca({ tipo: "pessoa", barra: b, de, para: { userId: alvo, nome: nomeDe.get(alvo) ?? "Pessoa" } });
     }
     if (dias === 0) return;
+    if (pausa) {
+      // Pedaço depois de uma pausa: muda a retomada dela (acompanhamento, livre no aprovado e em tarefa começada).
+      const motivoPausa = motivoParaNaoPausar(projeto, b);
+      if (motivoPausa) return void toast.error(motivoPausa);
+      const retomaEm = somarDias(pausa.retomaEm, dias);
+      const pausas = comRetomada(b.pausas, pausa.aposDias, retomaEm);
+      const ocupados = b.trechos.reduce((s, t) => s + diasUteisEntre(t.inicio, t.fim, calendario), 0);
+      const invalida = motivoPausasInvalidas(pausas, { duracaoDias: ocupados, feitos: 0, antes: b.pausas });
+      if (invalida) return void toast.error(invalida);
+      return setMudanca({
+        tipo: "pausa",
+        barra: b,
+        acao: "retomada",
+        pausas,
+        resumo: `continua em ${dataCurta(retomaEm)} (hoje continua em ${dataCurta(pausa.retomaEm)})`,
+      });
+    }
     const motivo = motivoParaNaoMoverData(projeto, b);
     if (motivo) return void toast.error(motivo);
     setMudanca({ tipo: "data", barra: b, inicio: somarDias(b.inicio, dias) });
   }
 
-  /** Arrasto com o mouse (no toque, o toque abre o painel da barra, que faz o mesmo sem arrastar). */
-  function iniciarArrasto(e: ReactPointerEvent<HTMLButtonElement>, b: BarraDoPlanejador, origem: string) {
+  /** O dia sob o ponteiro, pela régua da tela (px por dia), dentro da parte visível da barra. */
+  function diaNoPonteiro(e: ReactPointerEvent<HTMLButtonElement>, posInicio: number, posDias: number): Dia {
+    const x = e.clientX - e.currentTarget.getBoundingClientRect().left + 1;
+    const n = Math.min(posDias - 1, Math.max(0, Math.floor(x / px)));
+    return somarDias(dados.janela.de, posInicio + n);
+  }
+
+  /**
+   * Arrasto com o mouse (no toque, o toque abre o painel da barra, que faz o mesmo sem arrastar). Guarda antes, para
+   * qualquer ponteiro, o dia tocado: o painel que abre em seguida começa a pausa nele.
+   */
+  function iniciarArrasto(e: ReactPointerEvent<HTMLButtonElement>, b: BarraDoPlanejador, origem: string, pos: { inicio: number; dias: number }) {
     suprimirClique.current = false;
+    const diaTocado = diaNoPonteiro(e, pos.inicio, pos.dias);
+    toque.current = { chave: b.chave, dia: diaTocado, em: Date.now() };
     if (!dados.edicao || e.pointerType !== "mouse" || e.button !== 0) return;
+    // Pegou um pedaço depois de uma pausa? Então o arrasto muda a retomada dela (o 1º pedaço segue mudando o início).
+    const pausa = b.marco ? null : pausaDoPedacoNoDia(b.trechos, b.pausas, diaTocado, calendario);
     const x0 = e.clientX;
     const y0 = e.clientY;
     const faixas = [...document.querySelectorAll<HTMLElement>("[data-faixa]")].map((el) => ({ id: el.dataset.faixa ?? "", r: el.getBoundingClientRect() }));
@@ -160,16 +216,17 @@ export function PlanejadorEquipeView({
       const dy = ev.clientY - y0;
       if (!andou && Math.hypot(dx, dy) < LIMIAR_ARRASTO) return;
       andou = true;
-      setArrasto({ chave: b.chave, dx, dy, alvo: faixaEm(ev.clientY) });
+      setArrasto({ chave: b.chave, dx, dy, alvo: faixaEm(ev.clientY), pausa, diaDoPedaco: pausa ? diaTocado : null });
     };
     const soltar = (ev: PointerEvent) => {
       parar();
       if (!andou) return;
       // O clique que vem logo depois do soltar não abre o painel; se ele não vier (soltou fora da barra), a trava some.
       suprimirClique.current = true;
+      toque.current = null;
       setTimeout(() => (suprimirClique.current = false), 0);
       setArrasto(null);
-      aoSoltar(b, origem, faixaEm(ev.clientY), diasDoArrasto(ev.clientX - x0, px));
+      aoSoltar(b, origem, faixaEm(ev.clientY), diasDoArrasto(ev.clientX - x0, px), pausa);
     };
     const cancelar = () => {
       parar();
@@ -193,6 +250,27 @@ export function PlanejadorEquipeView({
         if (r.data.movidas > 0) {
           toast.info(r.data.movidas === 1 ? "1 data fixada das seguintes andou junto." : `${r.data.movidas} datas fixadas das seguintes andaram junto.`);
         }
+      } else if (m.tipo === "pausa") {
+        // A lista inteira, condicionada ao `updatedAt` que a tela leu (outra gravação no meio recusa).
+        const r = await definirPausas({
+          id: m.barra.linhaId,
+          pausas: m.pausas,
+          moverSeguintes,
+          lidoEm: m.barra.atualizadaEm ? new Date(m.barra.atualizadaEm) : undefined,
+        });
+        if (!r.ok) return void toast.error(r.error);
+        toast.success({ pausar: "Tarefa pausada.", retomada: "Retomada mudada.", tirar: "Pausa retirada." }[m.acao]);
+        if (r.data.movidas > 0) {
+          toast.info(r.data.movidas === 1 ? "1 data fixada das seguintes andou junto." : `${r.data.movidas} datas fixadas das seguintes andaram junto.`);
+        }
+        const ficaram = r.data.fixadasQueFicaram;
+        if (ficaram.length > 0) {
+          const nomes = ficaram.length <= 2 ? ficaram.map((f) => `"${f.nome}"`).join(" e ") : `"${ficaram[0].nome}" e mais ${ficaram.length - 1}`;
+          toast.warning(`${nomes} ${ficaram.length === 1 ? "fica" : "ficam"} na data fixada.`, {
+            description: "O cronograma está aprovado: a data fixada é plano e só muda com a revisão aberta.",
+          });
+        }
+        if (r.data.cascata) setCascata(r.data.cascata);
       } else {
         const r = await trocarPessoaNoPlanejadorAction({ tarefaId: m.barra.linhaId, de: m.de?.userId ?? null, para: m.para.userId });
         if (!r.ok) return void toast.error(traduzirMotivoDoServidor(r.error));
@@ -216,7 +294,30 @@ export function PlanejadorEquipeView({
       const origem = parceiro ? `${FAIXA_PARCEIRO}${parceiro.id}` : (pessoa?.userId ?? FAIXA_SEM);
       const edicao = dados.edicao?.[b.projetoId];
       const arrastando = arrasto?.chave === b.chave ? arrasto : null;
-      const diasNoArrasto = arrastando && (arrastando.alvo ?? origem) === origem ? diasDoArrasto(arrastando.dx, px) : 0;
+      const naMesmaFaixa = !!arrastando && (arrastando.alvo ?? origem) === origem;
+      const diasNoArrasto = arrastando && naMesmaFaixa ? diasDoArrasto(arrastando.dx, px) : 0;
+      // Arrastando um pedaço depois de pausa na própria faixa: só ele anda (a retomada); senão a barra inteira.
+      const soOPedaco = !!arrastando?.pausa && naMesmaFaixa;
+      const tracejada = (pessoa === null && !parceiro) || b.rascunho;
+      const corDaBarra = tracejada
+        ? "border border-dashed border-muted-foreground/70 bg-background text-muted-foreground"
+        : cn(FUNDO_COR_PROJETO[b.cor], "text-white");
+      // Dividir tarefa: os pedaços do motor na régua da janela, com o vão tracejado (a mesma regra do Gantt da EAP).
+      const barraX = pos.inicio * px;
+      const cortados = cortarTrechos(b.trechos, dados.janela.de, dados.janela.ate);
+      const divisao = pedacosNaBarra(
+        cortados,
+        { xDe: (d) => (Date.parse(`${d}T00:00:00Z`) - Date.parse(`${dados.janela.de}T00:00:00Z`)) / 86_400_000 * px, pxPorDia: px },
+        { x: barraX, w: pos.dias * px },
+      );
+      const rotulo = (
+        <span className="truncate">
+          {diasNoArrasto !== 0 && !soOPedaco && <strong>{dm(somarDias(b.inicio, diasNoArrasto))} · </strong>}
+          {b.marco && <span aria-hidden>◆ </span>}
+          {b.codigoProjeto} · {b.nome}
+          {b.rascunho && " (rascunho)"}
+        </span>
+      );
       return (
         <Popover
           key={b.chave}
@@ -226,6 +327,12 @@ export function PlanejadorEquipeView({
               suprimirClique.current = false;
               return;
             }
+            if (o) {
+              // O clique (ou toque) que abriu guardou o dia; o teclado não passa por lá e abre sem dia.
+              const t = toque.current;
+              toque.current = null;
+              setDiaClicado(t && t.chave === b.chave && Date.now() - t.em < 2000 ? t.dia : undefined);
+            }
             setAberta(o ? b.chave : null);
           }}
         >
@@ -234,40 +341,70 @@ export function PlanejadorEquipeView({
               <button
                 type="button"
                 title={titulo}
-                aria-label={`${titulo}. ${edicao?.editavel ? (parceiro ? "Abrir para mudar o início" : "Abrir para mudar o início ou a pessoa") : "Abrir detalhes"}`}
-                onPointerDown={(e) => iniciarArrasto(e, b, origem)}
+                aria-label={`${titulo}. ${edicao?.editavel ? (parceiro ? "Abrir para mudar o início ou pausar" : "Abrir para mudar o início, a pessoa ou pausar") : "Abrir detalhes"}`}
+                onPointerDown={(e) => iniciarArrasto(e, b, origem, pos)}
                 className={cn(
-                  "absolute z-10 flex items-center overflow-hidden rounded-sm px-1.5 text-left text-xs font-medium whitespace-nowrap select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1",
-                  (pessoa === null && !parceiro) || b.rascunho
-                    ? "border border-dashed border-muted-foreground/70 bg-background text-muted-foreground"
-                    : cn(FUNDO_COR_PROJETO[b.cor], "text-white"),
+                  "absolute z-10 flex items-center rounded-sm text-left text-xs font-medium whitespace-nowrap select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1",
+                  // Em pedaços a barra é só o contêiner (transparente): cada pedaço leva a cor; o arrasto de um pedaço
+                  // passa da borda, então não corta.
+                  divisao ? (tracejada ? "text-muted-foreground" : "text-white") : cn("overflow-hidden px-1.5", corDaBarra),
+                  divisao && !soOPedaco && "overflow-hidden",
                   edicao?.editavel && "pointer-fine:cursor-grab",
-                  arrastando && "z-40 cursor-grabbing opacity-90 shadow-lg ring-2 ring-primary",
+                  arrastando && "z-40 cursor-grabbing",
+                  arrastando && !soOPedaco && "opacity-90 shadow-lg ring-2 ring-primary",
                 )}
                 style={{
-                  left: pos.inicio * px + 1,
+                  left: barraX + 1,
                   width: Math.max(pos.dias * px - 3, 10),
                   top: 6 + b.nivel * ANDAR,
                   height: ALTURA_BARRA,
-                  ...(arrastando ? { transform: `translate(${arrastando.dx}px, ${arrastando.dy}px)` } : {}),
+                  ...(arrastando && !soOPedaco ? { transform: `translate(${arrastando.dx}px, ${arrastando.dy}px)` } : {}),
                 }}
               />
             }
           >
-            <span className="truncate">
-              {diasNoArrasto !== 0 && <strong>{dm(somarDias(b.inicio, diasNoArrasto))} · </strong>}
-              {b.marco && <span aria-hidden>◆ </span>}
-              {b.codigoProjeto} · {b.nome}
-              {b.rascunho && " (rascunho)"}
-            </span>
+            {divisao ? (
+              <>
+                {divisao.vaos.map((v) => (
+                  <span
+                    key={`v${v.x}`}
+                    aria-hidden
+                    className="absolute border-t border-dashed border-muted-foreground"
+                    style={{ left: v.x - barraX, width: v.largura, top: ALTURA_BARRA / 2 }}
+                  />
+                ))}
+                {divisao.pedacos.map((pd, k) => {
+                  const anda = soOPedaco && arrastando?.diaDoPedaco != null && arrastando.diaDoPedaco >= cortados[k].inicio && arrastando.diaDoPedaco <= cortados[k].fim;
+                  return (
+                    <span
+                      key={`p${pd.x}`}
+                      className={cn(
+                        "absolute inset-y-0 flex items-center overflow-hidden rounded-sm px-1.5",
+                        corDaBarra,
+                        anda && "z-10 opacity-90 shadow-lg ring-2 ring-primary",
+                      )}
+                      style={{ left: pd.x - barraX, width: Math.max(pd.largura - 3, 6), ...(anda && arrastando ? { transform: `translateX(${arrastando.dx}px)` } : {}) }}
+                    >
+                      {anda && arrastando?.pausa && diasNoArrasto !== 0 && <strong className="truncate">{dm(somarDias(arrastando.pausa.retomaEm, diasNoArrasto))}</strong>}
+                      {!anda && k === 0 && rotulo}
+                    </span>
+                  );
+                })}
+              </>
+            ) : (
+              rotulo
+            )}
           </PopoverTrigger>
           <PopoverContent align="start" className="w-80 max-w-[calc(100vw-2rem)] p-0" aria-label={`${b.codigoProjeto} · ${b.nome}`}>
             <PainelDaBarra
+              key={diaClicado ?? "-"}
               barra={b}
               pessoa={pessoa}
               parceiro={parceiro?.nome}
               edicao={dados.edicao ? edicao : undefined}
               pessoas={dados.pessoas}
+              diaClicado={diaClicado}
+              calendario={calendario}
               onMudar={(m) => {
                 setAberta(null);
                 setMudanca(m);
@@ -616,6 +753,7 @@ export function PlanejadorEquipeView({
         onConfirmar={confirmar}
         onCancelar={() => setMudanca(null)}
       />
+      <AvisoCascataDialog aviso={cascata} verRecursos onClose={() => setCascata(null)} />
     </div>
   );
 }

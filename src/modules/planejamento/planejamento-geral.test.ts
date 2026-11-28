@@ -109,6 +109,23 @@ describe("montarLinhasDoProjeto", () => {
     expect(linhas[1].externo).toBe(true);
     expect(linhas[2].fim).toBe("2026-12-10");
   });
+
+  it("dividir tarefa: a atividade leva os pedaços do motor; agrupamento e marco não", () => {
+    const trechos = [
+      { inicio: "2026-12-01", fim: "2026-12-01" },
+      { inicio: "2026-12-04", fim: "2026-12-04" },
+    ];
+    const linhas = montarLinhasDoProjeto(
+      [
+        linha({ id: "G", ordem: 0, trechos }),
+        linha({ id: "A", parentId: "G", ordem: 0, trechos }),
+        linha({ id: "M", parentId: "G", ordem: 1, marco: true, trechos: [{ inicio: "2026-12-10", fim: "2026-12-10" }] }),
+        linha({ id: "B", parentId: "G", ordem: 2 }),
+      ],
+      new Map(),
+    );
+    expect(linhas.map((l) => l.trechos)).toEqual([null, trechos, null, null]);
+  });
 });
 
 describe("filtrarPlanejamentoGeral", () => {

@@ -3,7 +3,7 @@
 import type { EapTarefaDTO } from "@/modules/planejamento/queries";
 import { textoRecursos, type LinhaGrade } from "@/modules/planejamento/gantt-linhas";
 import type { EscalaGantt } from "@/modules/planejamento/gantt-escala";
-import { avancoNosPedacos, geometriaDasBarras, geometriaDoAgrupamento, segmentosDaBarra } from "@/modules/planejamento/gantt-geometria";
+import { avancoNosPedacos, geometriaDasBarras, geometriaDoAgrupamento, pedacosNaBarra } from "@/modules/planejamento/gantt-geometria";
 import { avisosDasPausas, textoDaPausa } from "@/modules/planejamento/pausas";
 import { Pause } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -73,10 +73,10 @@ export function BarraDaLinha({
   // Dividir tarefa: a barra se desenha pelos pedaços de trabalho do motor quando eles não são a barra inteira (pausa, ou
   // o restante empurrado pela Data de Status). O 1º pedaço pode começar depois do início (começada, empurrada): esse vão
   // inicial também é tracejado.
-  const { pedacos, pausas: vaos } = segmentosDaBarra(t.trechos, { xDe: escala.x, pxPorDia: escala.pxPorDia });
-  const emPedacos =
-    !!geo && pedacos.length > 0 && (pedacos.length > 1 || Math.abs(pedacos[0].x - geo.x) > 0.5 || Math.abs(pedacos[0].largura - geo.w) > 0.5);
-  if (emPedacos && geo && pedacos[0].x - geo.x > 0.5) vaos.unshift({ x: geo.x, largura: pedacos[0].x - geo.x });
+  const divisao = geo ? pedacosNaBarra(t.trechos, { xDe: escala.x, pxPorDia: escala.pxPorDia }, geo) : null;
+  const emPedacos = divisao != null;
+  const pedacos = divisao?.pedacos ?? [];
+  const vaos = divisao?.vaos ?? [];
   const avancos = emPedacos ? avancoNosPedacos(pedacos, t.progresso) : [];
   const avisos = avisosDasPausas(t);
   const classeBarra = bloqueada
