@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  CAMPOS_DO_PLANO,
   impressaoDoPlano,
   planoDeRestauracao,
   semMudanca,
@@ -88,6 +89,10 @@ describe("impressaoDoPlano", () => {
     const antiga = linha("A", null);
     delete (antiga as Record<string, unknown>).pausas;
     expect(impressaoDoPlano(estado({ ...base(), linhas: [antiga, linha("B", "A")] }))).toBe(impressaoDoPlano(base()));
+  });
+
+  it("pausas é o ÚLTIMO campo do plano (a impressão corta o último quando é nulo)", () => {
+    expect(CAMPOS_DO_PLANO.at(-1)).toBe("pausas");
   });
 
   it("trechosPrevistos (saída do motor) não entra na impressão", () => {

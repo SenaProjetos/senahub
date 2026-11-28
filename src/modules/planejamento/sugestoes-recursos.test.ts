@@ -37,6 +37,8 @@ function cenario(linhas: LinhaCenario[], opcoes: { pessoas: string[]; qualificad
         status: l.status ?? "nin",
         inicio: a.inicio,
         fim: a.fim,
+        // Linha com pausa: só os pedaços carregam hora (como em `recursos-queries`).
+        trechos: a.trechos,
         atribuicoes: (l.atrib ?? []).map((x, i) => ({ id: `${l.id}-${i}`, userId: x.userId, papel: x.papel ?? "pro", horas: x.horas })),
       };
     });
@@ -115,6 +117,27 @@ describe("sugerirAtraso", () => {
     // Controle: sem o d do João, a mesma sugestão passa.
     const semD = cenario(linhas.slice(0, 4), { pessoas: ["maria", "joao"] });
     expect(sugerirAtraso(alvo(semD, "maria", "2026-W38"), semD)).toMatchObject({ linhaId: "b", resolve: true });
+  });
+
+  it("linha com pausa: a semana da pausa não conta como ocupada (empurrar outra linha para ela resolve)", () => {
+    // a (Maria, 10 dias, 80 h, presa no início) para depois de 5 dias e continua em 28/09: W38 e W40, livre na W39.
+    // b (Maria, 40 h na W38) cabe na W39. Sem os pedaços, a ocuparia a W39 e a sugestão criaria sobrecarga nova.
+    const e = cenario(
+      [
+        longa,
+        linha("a", 10, {
+          restricaoTipo: "iniciar_em",
+          restricaoData: ANCORA,
+          pausas: [{ aposDias: 5, retomaEm: "2026-09-28" }],
+          atrib: [{ userId: "maria", horas: 80 }],
+        }),
+        linha("b", 5, { atrib: [{ userId: "maria", horas: 40 }] }),
+      ],
+      { pessoas: ["maria"] },
+    );
+    const semanasDaA = new Set(e.parcelas.filter((p) => p.linhaId === "a").map((p) => p.semana));
+    expect(semanasDaA.has("2026-W39")).toBe(false);
+    expect(sugerirAtraso(alvo(e, "maria", "2026-W38"), e)).toMatchObject({ linhaId: "b", novoInicio: "2026-09-21", resolve: true });
   });
 
   it("não sugere o que atrasaria o término do projeto", () => {
