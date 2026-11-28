@@ -29,6 +29,15 @@ export const MARCO = 10;
 
 export type LinhaBarra = LinhaGrade<EapTarefaDTO>;
 
+/** Nome acessível da barra dividida: os pedaços de trabalho e cada pausa (o vão tracejado não diz nada ao leitor de tela). */
+function textoDaBarraEmPedacos(t: EapTarefaDTO): string {
+  const quando = (i: string, f: string) => (i === f ? dataCurta(i) : `${dataCurta(i)} a ${dataCurta(f)}`);
+  const datas = t.trechos.map((p) => quando(p.inicio, p.fim)).join(", ");
+  const partes = [t.trechos.length > 1 ? `${t.nome}: em ${t.trechos.length} pedaços, ${datas}` : `${t.nome}: trabalho em ${datas}`];
+  for (const p of t.pausas) partes.push(`pausa: ${textoDaPausa(p)}`);
+  return partes.join(" · ");
+}
+
 export function BarraDaLinha({
   l,
   modo,
@@ -114,7 +123,8 @@ export function BarraDaLinha({
               ))}
             </div>
           ) : emPedacos ? (
-            <div title={titulo}>
+            // O vão é só desenho (aria-hidden): os pedaços e as pausas vão no nome acessível da barra.
+            <div title={titulo} role="img" aria-label={textoDaBarraEmPedacos(t)}>
               {/* O vão da pausa: um tracejado fino no meio da faixa, ligando um pedaço ao seguinte. */}
               {vaos.map((v) => (
                 <div

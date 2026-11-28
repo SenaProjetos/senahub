@@ -67,7 +67,8 @@ function geometria(escala: EscalaGantt, inicio: string | null, fim: string | nul
 /** O que a barra diz, para leitor de tela (a visão Gantt não tem as colunas). */
 function textoParaLeitor(l: LinhaGeral, periodo: { de: string; ate: string }): string {
   const partes = [`, ${quando(l.inicio, l.fim)}`];
-  if (l.trechos && l.trechos.length > 1) partes.push(`em ${l.trechos.length} pedaços: ${l.trechos.map((t) => quando(t.inicio, t.fim)).join(", ")}`);
+  const pedacos = textoDosPedacos(l);
+  if (pedacos) partes.push(pedacos);
   for (const r of l.responsaveis) {
     const dias = r.conflitos.filter((d) => d >= periodo.de && d <= periodo.ate);
     partes.push(dias.length > 0 ? `${r.nome}, acima da jornada em ${textoDosDias(dias)}` : r.nome);
@@ -76,6 +77,12 @@ function textoParaLeitor(l: LinhaGeral, periodo: { de: string; ate: string }): s
 }
 
 const quando = (i: string | null, f: string | null) => (!i ? "sem data" : !f || f === i ? dataCurta(i) : `${dataCurta(i)} a ${dataCurta(f)}`);
+
+/** Linha com pausa: os pedaços de trabalho em texto (título da barra e leitor de tela); `null` = um pedaço só. */
+function textoDosPedacos(l: { trechos?: readonly { inicio: string; fim: string }[] | null }): string | null {
+  if (!l.trechos || l.trechos.length < 2) return null;
+  return `em ${l.trechos.length} pedaços: ${l.trechos.map((t) => quando(t.inicio, t.fim)).join(", ")}`;
+}
 
 function SeloCronograma({ p }: { p: { aprovado: boolean; emRevisao: boolean } }) {
   if (!p.aprovado) {
@@ -419,6 +426,8 @@ export function PlanejamentoGeralView({ dados }: { dados: PlanejamentoGeralDaTel
                         {!x.p.aprovado && <span className="sr-only"> (rascunho)</span>}
                         {/* Na visão Gantt as colunas somem e o gráfico é aria-hidden: as datas e o conflito vão em texto. */}
                         {!mostraTabela && <span className="sr-only">{textoParaLeitor(x.l, dados.periodo)}</span>}
+                        {/* Com a tabela, as datas estão nas colunas, mas a pausa (o gráfico é aria-hidden) só aqui. */}
+                        {mostraTabela && textoDosPedacos(x.l) && <span className="sr-only">, {textoDosPedacos(x.l)}</span>}
                       </div>
                       {mostraTabela && (
                         <>
@@ -482,13 +491,12 @@ function BarraDaLinhaGeral({ linha, escala, top, periodo }: { linha: Linha; esca
   const l = linha.l;
   const g = geometria(escala, l.inicio, l.fim);
   const divisao = g && l.trechos ? pedacosNaBarra(cortarTrechos(l.trechos, escala.inicio, escala.fim), { xDe: escala.x, pxPorDia: escala.pxPorDia }, g) : null;
-  const emPedacos = l.trechos != null && l.trechos.length > 1;
   const dias = [...new Set(l.responsaveis.flatMap((r) => r.conflitos))].filter((d) => d >= periodo.de && d <= periodo.ate && escala.contem(d));
   const titulo = [
     `${p.codigo} · ${l.nome}${l.marco ? " (marco)" : ""}`,
     p.aprovado ? "aprovado" : "rascunho",
     quando(l.inicio, l.fim),
-    emPedacos && l.trechos ? `em ${l.trechos.length} pedaços: ${l.trechos.map((t) => quando(t.inicio, t.fim)).join(", ")}` : null,
+    textoDosPedacos(l),
     dias.length > 0 ? `conflito em ${textoDosDias(dias.sort())}` : null,
   ]
     .filter(Boolean)

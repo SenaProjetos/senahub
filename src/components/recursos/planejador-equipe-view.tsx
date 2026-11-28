@@ -17,7 +17,7 @@ import {
 } from "@/modules/planejamento/planejador-equipe";
 import { FUNDO_COR_PROJETO } from "@/modules/planejamento/cor-projeto";
 import { cortarTrechos, pedacosNaBarra } from "@/modules/planejamento/gantt-geometria";
-import { motivoPausasInvalidas, textoDaPausa, type Pausa } from "@/modules/planejamento/pausas";
+import { MOTIVO_PAUSA_MUDOU, motivoPausasInvalidas, textoDaPausa, type Pausa } from "@/modules/planejamento/pausas";
 import type { AvisoCascata } from "@/modules/planejamento/cascata";
 import {
   FAIXA_PARCEIRO,
@@ -253,7 +253,15 @@ export function PlanejadorEquipeView({
       } else if (m.tipo === "pausa") {
         // A lista inteira, condicionada às pausas que a tela leu (outra gravação no meio recusa).
         const r = await definirPausas({ id: m.barra.linhaId, pausas: m.pausas, moverSeguintes, pausasLidas: m.barra.pausas });
-        if (!r.ok) return void toast.error(r.error);
+        if (!r.ok) {
+          toast.error(traduzirMotivoDoServidor(r.error));
+          // A lista gravada já é outra: fecha a confirmação e recarrega para a barra mostrar as pausas de agora.
+          if (r.error === MOTIVO_PAUSA_MUDOU) {
+            setMudanca(null);
+            router.refresh();
+          }
+          return;
+        }
         toast.success({ pausar: "Tarefa pausada.", retomada: "Retomada mudada.", tirar: "Pausa retirada." }[m.acao]);
         if (r.data.movidas > 0) {
           toast.info(r.data.movidas === 1 ? "1 data fixada das seguintes andou junto." : `${r.data.movidas} datas fixadas das seguintes andaram junto.`);

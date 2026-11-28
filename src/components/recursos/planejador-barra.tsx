@@ -246,7 +246,9 @@ function SecaoPausas({
                         size="sm"
                         variant="outline"
                         disabled={!novaRetomada || novaRetomada === p.retomaEm || motivoMudar != null}
-                        aria-label={`Mudar a retomada da pausa (${curto(p)})`}
+                        // Começa pelo texto visível (WCAG 2.5.3).
+                        aria-label={`Mudar retomada da pausa (${curto(p)})`}
+                        aria-describedby={motivoMudar ? `${idBase}-retomada-${p.aposDias}-motivo` : undefined}
                         onClick={() =>
                           onMudar({
                             tipo: "pausa",
@@ -270,7 +272,11 @@ function SecaoPausas({
                         Tirar
                       </Button>
                     </div>
-                    {motivoMudar && <p className="text-xs text-destructive-text">{motivoMudar}</p>}
+                    {motivoMudar && (
+                      <p id={`${idBase}-retomada-${p.aposDias}-motivo`} className="text-xs text-destructive-text">
+                        {motivoMudar}
+                      </p>
+                    )}
                   </li>
                 );
               })}
@@ -291,6 +297,7 @@ function SecaoPausas({
               size="sm"
               variant="outline"
               aria-label={`Pausar ${barra.nome}`}
+              aria-describedby={`${idBase}-pausa-motivo`}
               disabled={!nova || motivoNova != null}
               onClick={() => {
                 if (!nova) return;
