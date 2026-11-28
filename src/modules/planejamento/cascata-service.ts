@@ -191,8 +191,8 @@ export async function avisarCascata(p: {
     const avisados = new Set<string>();
     const porAfetado = new Map<string, ConflitoNovo[]>();
     for (const n of novos) if (n.avisarCoordenacao) porAfetado.set(n.outroId, [...(porAfetado.get(n.outroId) ?? []), n]);
+    const registro = p.origem === "pausa" ? "pausa" : "data";
     for (const [afetadoId, lista] of porAfetado) {
-      const registro = p.origem === "pausa" ? "pausa" : "data";
       if ((await avisarCoordenacao(afetadoId, lista, depois, p.autorId, p.enviar ?? notificarMuitos, registro)) > 0) avisados.add(afetadoId);
     }
 

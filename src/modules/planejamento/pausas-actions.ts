@@ -6,7 +6,7 @@ import { defineAction } from "@/lib/with-action";
 import { can } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
 import { aposMudarEap } from "./pos-eap";
-import { pausasSchema, lerPausas } from "./pausas";
+import { REFINE_PAUSAS_LIDAS, lerPausas, pausasComLidas, pausasSchema } from "./pausas";
 import { gravarPausas } from "./pausas-service";
 import { avisarCascata, fotoAntesDaPausa } from "./cascata-service";
 import { avisarCoordenacaoDaMudanca } from "./planejador-service";
@@ -26,6 +26,16 @@ const revisar = (projetoId: string) => {
   revalidatePath("/recursos");
 };
 
+const definirPausasSchema = z
+  .object({
+    id: z.string().min(1),
+    pausas: pausasSchema,
+    moverSeguintes: z.boolean().default(false),
+    /** As pausas que a tela mostrava (obrigatórias): se a lista gravada já é outra, recusa em vez de sobrescrever. */
+    pausasLidas: pausasSchema.optional(),
+  })
+  .refine(pausasComLidas, REFINE_PAUSAS_LIDAS);
+
 export const definirPausas = defineAction(
   {
     modulo: "planejamento",
@@ -33,13 +43,7 @@ export const definirPausas = defineAction(
     permissao: "gerir",
     acao: "definir-pausas",
     entidade: "EapTarefa",
-    schema: z.object({
-      id: z.string().min(1),
-      pausas: pausasSchema,
-      moverSeguintes: z.boolean().default(false),
-      /** As pausas que a tela mostrava: se a lista gravada já é outra, recusa em vez de sobrescrever. */
-      pausasLidas: pausasSchema.optional(),
-    }),
+    schema: definirPausasSchema,
     entidadeId: (_d, i) => i.id,
     capturarAntes: async (i) => {
       const t = await prisma.eapTarefa.findUnique({ where: { id: i.id }, select: { pausas: true } });

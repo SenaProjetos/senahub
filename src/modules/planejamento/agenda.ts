@@ -7,7 +7,7 @@ import { feriadosParaCalculo } from "@/modules/rh/feriados/queries";
 import { agendar, type LinhaEntrada, type ResultadoMotor } from "./motor";
 import { calcularCodigos, diferencaDeCodigos } from "./codigo-eap";
 import { ehEtapaDeTerceiro, horasDaLinha } from "./recursos";
-import { lerPausas, type Trecho } from "./pausas";
+import { lerPausas, trechosParaGravar, type Trecho } from "./pausas";
 
 /**
  * Adaptador entre o motor puro e o banco.
@@ -185,12 +185,6 @@ export async function planoDoProjeto(projetoId: string): Promise<PlanoDoProjeto 
   };
 }
 
-/** Forma comparável dos pedaços gravados ou calculados: só vale com mais de um; qualquer outra coisa é "um pedaço só" (`null`). */
-function chaveDosTrechos(v: unknown): string {
-  if (!Array.isArray(v) || v.length < 2) return "null";
-  return JSON.stringify(v.map((t: { inicio?: unknown; fim?: unknown }) => [t?.inicio, t?.fim]));
-}
-
 export type ResumoReagendamento = {
   reagendadas: number;
   codigosAtualizados: number;
@@ -249,8 +243,7 @@ export async function reagendarProjeto(
     const mudouCodigo = codigoNovo != null && codigoNovo !== t.codigoEap;
     const mudouAvanco = agendada.ehResumo && agendada.progresso !== t.progresso;
     // Os pedaços só vão para o banco quando há mais de um: sem pausa a coluna fica nula e a linha não ganha escrita por isso.
-    const trechosNovos = agendada.trechos.length > 1 ? agendada.trechos : null;
-    const mudouTrechos = chaveDosTrechos(trechosNovos) !== chaveDosTrechos(t.trechosPrevistos);
+    const { mudou: mudouTrechos, valor: trechosNovos } = trechosParaGravar(agendada.trechos, t.trechosPrevistos);
     if (!mudouData && !mudouCodigo && !mudouAvanco && !mudouTrechos) continue;
     escritas.push({
       id: t.id,

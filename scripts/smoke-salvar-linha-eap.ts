@@ -127,7 +127,7 @@ async function main() {
       depoisPausa,
     );
     const erroSoNome = await erroDe(() => salvar(base(A, { nome: "A só nome", duracaoDias: 5, pausas: [{ aposDias: 9, retomaEm: "2026-10-26" }] })));
-    check("só nome + pausa recusada: a foto existe e o nome volta", !!erroSoNome && (await linha(A.id)).nome === antesPausa.nome, { erroSoNome, nome: (await linha(A.id)).nome });
+    check("só nome + pausa recusada: recusa antes de gravar, o nome não muda", !!erroSoNome && (await linha(A.id)).nome === antesPausa.nome, { erroSoNome, nome: (await linha(A.id)).nome });
     const erroLido = await erroDe(() =>
       salvar(base(A, { duracaoDias: 5, pausas: [{ aposDias: 2, retomaEm: "2026-10-26" }], pausasLidas: [{ aposDias: 1, retomaEm: "2026-10-19" }] })),
     );
@@ -199,6 +199,21 @@ async function main() {
       a3.trechosPrevistos,
     );
     check("aprovado: a pausa não abre revisão", crono.aprovado && !crono.emRevisao, crono);
+
+    // Aprovado: a recusa da pausa vem antes de gravar qualquer coisa (nem o nome) — e sem foto do plano para voltar.
+    const nomeA = (await linha(A.id)).nome;
+    const lidaVelha = await erroDe(() =>
+      salvar(base(A, { nome: "A que não fica", duracaoDias: Number(a2.duracaoDias), progresso: a2.progresso, pausas: [], pausasLidas: [] })),
+    );
+    const foraAprovado = await erroDe(() =>
+      salvar(base(A, { nome: "A que não fica", duracaoDias: Number(a2.duracaoDias), progresso: a2.progresso, pausas: [{ aposDias: 99, retomaEm: "2026-10-26" }], pausasLidas: pausas })),
+    );
+    const a4 = await prisma.eapTarefa.findUniqueOrThrow({ where: { id: A.id }, select: { nome: true, pausas: true } });
+    check(
+      "aprovado: pausa recusada (lida velha, fora da atividade) não grava o nome nem mexe nas pausas",
+      lidaVelha === MOTIVO_PAUSA_MUDOU && foraAprovado === MOTIVO_PAUSA_FORA && a4.nome === nomeA && JSON.stringify(a4.pausas) === JSON.stringify(pausas),
+      { lidaVelha, foraAprovado, a4 },
+    );
   } finally {
     await prisma.eapPassoDesfazer.deleteMany({ where: { projetoId: projeto.id } });
     await prisma.eapTarefa.deleteMany({ where: { projetoId: projeto.id } });

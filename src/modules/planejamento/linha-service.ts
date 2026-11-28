@@ -2,7 +2,7 @@ import "server-only";
 
 import { prisma } from "@/lib/prisma";
 import { ActionError } from "@/lib/action-error";
-import { diasOcupados, type Dia } from "@/lib/calendario-trabalho";
+import type { Dia } from "@/lib/calendario-trabalho";
 import { paraDataUtc, paraDia } from "./agenda";
 import { regrasDeEdicao } from "./edicao-linha";
 import { mudaCampoDoPlano } from "./trava-plano";
@@ -23,8 +23,7 @@ import { definirInicioDaLinha, definirTerminoDaLinha } from "./datas-linha-servi
 import { aposMudarEap } from "./pos-eap";
 import { fotoDoPlano, voltarAFoto } from "./desfazer/service";
 import { definirPausasDaLinha, MOTIVO_PAUSA_MUDOU } from "./pausas-service";
-import { lerPausas, mesmasPausas, motivoPausasInvalidas, type Pausa } from "./pausas";
-import { diasFeitos } from "./motor";
+import { lerPausas, mesmasPausas, motivoParaGravarPausas, motivoPausasNaDuracaoNova, type Pausa } from "./pausas";
 import type { Vinculo } from "./gantt-linhas";
 
 /**
@@ -146,12 +145,9 @@ export async function editarLinhaNoBanco(
   if (exigePlano) await recusarSePlanoTravado(antes.projetoId);
   // Dividir tarefa: encurtar a duração não pode deixar uma pausa gravada fora da atividade — recusa com a mesma frase de
   // pausar (`definirTerminoDaLinha` faz o mesmo com o término digitado). Marco ignora pausa.
-  if (duracaoDias !== undefined && tipoEap !== "mrc" && duracaoDias !== Number(antes.duracaoDias) && !i.pausasConferidasDepois) {
-    const gravadas = lerPausas(antes.pausas);
-    if (gravadas.length > 0) {
-      const motivo = motivoPausasInvalidas(gravadas, { duracaoDias, feitos: diasFeitos(diasOcupados(duracaoDias), progresso), antes: gravadas });
-      if (motivo) throw new ActionError(motivo);
-    }
+  if (!i.pausasConferidasDepois) {
+    const motivo = motivoPausasNaDuracaoNova({ tipoEap, duracaoNova: duracaoDias, duracaoAntes: Number(antes.duracaoDias), progresso, gravadas: lerPausas(antes.pausas) });
+    if (motivo) throw new ActionError(motivo);
   }
   if (regra.virouMarco) {
     // Marco não tem dia para espalhar hora: as horas ficariam gravadas e fora de toda
@@ -247,7 +243,7 @@ export type SalvarLinha = EdicaoLinha & {
   predecessoras?: Vinculo[];
   /**
    * Dividir tarefa: a lista INTEIRA de pausas (só quando mudou; vazia = tira todas). É acompanhamento: livre também no plano
-   * aprovado (nunca passa pela trava), mas entra no tudo ou nada (a foto do plano a inclui).
+   * aprovado (nunca passa pela trava). Conferida antes de gravar qualquer coisa e gravada por último, na mesma transação do %.
    */
   pausas?: Pausa[];
   /** As pausas que a tela mostrava: com `pausas`, se a lista gravada já é outra, recusa (`MOTIVO_PAUSA_MUDOU`). */
@@ -261,14 +257,31 @@ export async function salvarLinhaNoBanco(
 ): Promise<{ projetoId: string; inicio: Dia; fim: Dia; conclusao: ConclusaoPeloPlanejado | null }> {
   const linha = await prisma.eapTarefa.findUnique({
     where: { id: i.id },
-    select: { ...SELECT_CONCLUSAO, projetoId: true, pausas: true, _count: { select: { filhas: true } } },
+    select: { ...SELECT_CONCLUSAO, projetoId: true, duracaoDias: true, pausas: true, _count: { select: { filhas: true } } },
   });
   if (!linha) throw new ActionError("Tarefa não encontrada.");
   const { projetoId } = linha;
-  // A pausa vale sobre a lista que a tela leu: recusa cedo, antes de gravar qualquer coisa. A conferência que vale é a do
-  // escritor (`definirPausasDaLinha`, com a linha travada); esta só poupa gravar e voltar a foto.
-  if (i.pausas && i.pausasLidas && !mesmasPausas(lerPausas(linha.pausas), i.pausasLidas)) throw new ActionError(MOTIVO_PAUSA_MUDOU);
   const ehResumo = linha._count.filhas > 0;
+  // A pausa vale sobre a lista que a tela leu e pela regra da pausa: recusa cedo, antes de gravar qualquer coisa. A
+  // conferência que vale é a do escritor (`definirPausasDaLinha`, com a linha travada, na transação do fim); esta poupa
+  // gravar o resto para depois recusar. Com término digitado a duração final só sai lá embaixo (e aí há a foto).
+  if (i.pausas) {
+    const gravadas = lerPausas(linha.pausas);
+    if (i.pausasLidas && !mesmasPausas(gravadas, i.pausasLidas)) throw new ActionError(MOTIVO_PAUSA_MUDOU);
+    const regra = regrasDeEdicao({ tipoEap: linha.tipoEap, duracaoDias: Number(linha.duracaoDias), ehResumo }, { marco: i.marco, duracaoDias: i.duracaoDias });
+    if (regra.ok && !i.termino) {
+      const motivo = motivoParaGravarPausas(i.pausas, {
+        ehResumo,
+        tipoEap: regra.tipoEap,
+        status: linha.status,
+        progresso: linha.progresso,
+        fimReal: linha.fimReal ? paraDia(linha.fimReal) : null,
+        duracaoDias: regra.duracaoDias ?? Number(linha.duracaoDias),
+        antes: gravadas,
+      });
+      if (motivo) throw new ActionError(motivo);
+    }
+  }
   // Antes de gravar qualquer coisa: a recusa do % não pode deixar o resto da linha gravado pela metade.
   const progresso = percentualPedido(i, linha.progresso, ehResumo);
   const motivoPct = motivoParaBaixarPercentual({ ehResumo, status: linha.status, progresso: linha.progresso }, progresso);
@@ -281,8 +294,10 @@ export async function salvarLinhaNoBanco(
   if (mexeNoPlano) await exigirPlanoEditavel(projetoId);
   // Só uma gravação em várias etapas precisa da foto para voltar. A foto do desfazer é só do PLANO (o % é acompanhamento
   // e fica de fora dela): o % vai por último, quando todo o resto já passou — uma recusa no meio nunca deixa % gravado.
-  // A pausa não entra em `mexeNoPlano` (não pede plano editável), mas está na foto: uma falha depois dela a desfaz.
-  const foto = mexeNoPlano || i.pausas ? await fotoDoPlano(projetoId) : null;
+  // A pausa NÃO tira foto: ela vai na transação do fim, junto com o % (uma recusa de qualquer um não grava nenhum dos dois).
+  // Assim, no plano aprovado (onde `mexeNoPlano` nunca passa) uma recusa da pausa não volta a foto do plano inteiro — que
+  // desfaria o que outras pessoas gravaram nesse meio-tempo.
+  const foto = mexeNoPlano ? await fotoDoPlano(projetoId) : null;
   try {
     // Com lista nova ou término digitado, as pausas são conferidas lá embaixo, contra a duração final.
     await editarLinhaNoBanco({ ...i, progresso: linha.progresso, progressoMostrado: undefined, pausasConferidasDepois: !!(i.pausas || i.termino) }, autorId);
@@ -302,18 +317,18 @@ export async function salvarLinhaNoBanco(
       // Com pausas no mesmo "Salvar", os vãos são os da lista nova (conferida logo abaixo contra a duração nova).
       await definirTerminoDaLinha({ id: i.id, data: i.termino, pausas: i.pausas });
     }
-    // Depois da duração (o término digitado a muda: a pausa vale sobre a duração nova) e antes do % (que vai por último).
-    // O escritor trava a linha e confere a lista gravada contra a que a tela leu.
-    if (i.pausas) {
-      await definirPausasDaLinha({ id: i.id, pausas: i.pausas, pausasLidas: i.pausasLidas });
-    }
-    if (progresso !== linha.progresso) {
+    // Por último, numa transação só: as pausas (depois da duração — o término digitado a muda e a pausa vale sobre a duração
+    // nova; o escritor trava a linha e confere a lista gravada contra a que a tela leu) e o %.
+    const mudaPct = progresso !== linha.progresso;
+    if (i.pausas || mudaPct) {
       // Relê a linha: o tipo (virou marco) pode ter mudado nas etapas de cima, nesta mesma gravação. As datas previstas
       // NÃO: só o reagendamento do fim (`aposMudarEap`) as recalcula — com linha de base, que é o caso do plano aprovado,
       // elas nem entram; no rascunho, um término digitado junto com o 100% conta o término previsto de antes.
-      const agora = await prisma.eapTarefa.findUniqueOrThrow({ where: { id: i.id }, select: SELECT_CONCLUSAO });
-      conclusao = conclusaoDoPercentual({ ...agora, progresso: linha.progresso }, ehResumo, progresso, opcoes);
+      const agora = mudaPct ? await prisma.eapTarefa.findUniqueOrThrow({ where: { id: i.id }, select: SELECT_CONCLUSAO }) : null;
+      conclusao = agora ? conclusaoDoPercentual({ ...agora, progresso: linha.progresso }, ehResumo, progresso, opcoes) : null;
       await prisma.$transaction(async (tx) => {
+        if (i.pausas) await definirPausasDaLinha({ id: i.id, pausas: i.pausas, pausasLidas: i.pausasLidas }, tx);
+        if (!agora) return;
         // Condicionado ao % lido: se outra pessoa mudou nesse meio-tempo, recusa em vez de sobrescrever.
         const r = await tx.eapTarefa.updateMany({ where: { id: i.id, progresso: linha.progresso }, data: { progresso } });
         if (r.count !== 1) throw new ActionError(MOTIVO_PCT_MUDOU);

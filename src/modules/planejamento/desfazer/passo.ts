@@ -9,7 +9,8 @@ import { exigirProjetoNoEscopo } from "../escopo";
 /**
  * Liga uma Server Action do plano ao desfazer (Ctrl+Z): embrulha o HANDLER do `defineAction` (sessão, permissão,
  * validação e auditoria seguem como estavam) para que a mudança vire um passo da pilha da pessoa. Se o projeto ou o
- * rótulo não se resolvem (a linha não existe), roda o handler puro — é ele quem responde o erro certo ao usuário.
+ * rótulo não se resolvem com uma recusa de negócio (`ActionError`: a linha não existe), roda o handler puro — é ele quem
+ * responde o erro certo ao usuário (e, sem linha, não há projeto a conferir). Outra falha sobe.
  */
 export function comPassoDaAction<I, R>(
   cfg: { projetoDe: (i: I) => Promise<string>; rotulo: (i: I) => string | Promise<string> },
@@ -21,7 +22,10 @@ export function comPassoDaAction<I, R>(
     try {
       projetoId = await cfg.projetoDe(i);
       rotulo = await cfg.rotulo(i);
-    } catch {
+    } catch (e) {
+      // Só a recusa de negócio ("Tarefa não encontrada.") cai no handler, que responde o erro certo. Qualquer outra falha
+      // sobe: rodar o handler aqui pularia `exigirProjetoNoEscopo`.
+      if (!(e instanceof ActionError)) throw e;
       return handler(i, ctx);
     }
     // Escopo de dados: toda action do plano com passo de desfazer passa por aqui — o projeto tem de ser um que a pessoa vê.

@@ -14,9 +14,12 @@ import type { AvisoCascata } from "@/modules/planejamento/cascata";
 import { diasFeitos } from "@/modules/planejamento/motor";
 import type { CalendarioGantt } from "@/modules/planejamento/gantt-escala";
 import {
+  AVISO_PAUSA_PASSADA,
   MAX_PAUSAS,
   MOTIVO_PAUSA_FORA,
   MOTIVO_PAUSA_MAX,
+  MOTIVO_PAUSA_MUDOU,
+  MOTIVO_PAUSA_SEM_DATA,
   MOTIVO_TERMINO_NA_PAUSA,
   avisosDasPausas,
   duracaoPeloTerminoDaLinha,
@@ -268,9 +271,11 @@ export function EapLinhaPainel({
   // de pausas que vai valer): a tela confere as pausas contra essa duração, e recusa o término que cai numa pausa.
   const cal = useMemo(() => criarCalendario({ diasSemana: calendario.diasUteis, feriados: calendario.feriados }), [calendario]);
   const duracaoGravada = Number(base.duracao.replace(",", ".")) || 0;
+  // Data da retomada apagada no campo: nada se calcula com ela até a pessoa escolher o dia.
+  const semDataDeRetomada = form.pausas.some((p) => !p.retomaEm);
   const peloTermino =
-    linha && terminoDigitado && form.termino && !form.marco && !ehResumo
-      ? duracaoPeloTerminoDaLinha({ inicio: linha.inicioPrevisto, fim: form.termino, progresso: linha.progresso, pausas: form.pausas, cal, dataStatus })
+    linha && terminoDigitado && form.termino && !form.marco && !ehResumo && !semDataDeRetomada
+      ? duracaoPeloTerminoDaLinha({ inicio: linha.inicioPrevisto, fim: form.termino, duracaoGravada, progresso: linha.progresso, pausas: form.pausas, cal, dataStatus })
       : null;
   const motivoTermino = peloTermino && !peloTermino.ok && peloTermino.motivo === MOTIVO_TERMINO_NA_PAUSA ? peloTermino.motivo : null;
   const duracaoParaPausa = peloTermino?.ok ? peloTermino.dias : terminoDigitado ? duracaoGravada : Number(form.duracao.replace(",", ".")) || 0;
@@ -281,6 +286,7 @@ export function EapLinhaPainel({
   // deixá-las fora da atividade).
   const motivoPausas =
     motivoTermino ??
+    (semDataDeRetomada ? MOTIVO_PAUSA_SEM_DATA : null) ??
     (podePausar && linha && (mudouPausas || (form.pausas.length > 0 && (peloTermino?.ok || mudou.includes("duracao"))))
       ? motivoPausasInvalidas(form.pausas, { duracaoDias: duracaoParaPausa, feitos, antes: linha.pausas })
       : null);
@@ -288,7 +294,14 @@ export function EapLinhaPainel({
   const pausaPassada = (p: Pausa) => p.aposDias < feitos && !!linha?.pausas.some((a) => a.aposDias === p.aposDias && a.retomaEm === p.retomaEm);
   const ultimaPausa = form.pausas.at(-1);
   const proximoAposDias = Math.max((ultimaPausa?.aposDias ?? 0) + 1, feitos, 1);
-  const motivoNaoAdicionar = form.pausas.length >= MAX_PAUSAS ? MOTIVO_PAUSA_MAX : proximoAposDias >= ocupadosParaPausa ? MOTIVO_PAUSA_FORA : null;
+  const motivoNaoAdicionar =
+    form.pausas.length >= MAX_PAUSAS
+      ? MOTIVO_PAUSA_MAX
+      : semDataDeRetomada
+        ? MOTIVO_PAUSA_SEM_DATA
+        : proximoAposDias >= ocupadosParaPausa
+          ? MOTIVO_PAUSA_FORA
+          : null;
 
   function adicionarPausa() {
     if (!linha || motivoNaoAdicionar) return;
@@ -407,7 +420,19 @@ export function EapLinhaPainel({
         pausas: mudouPausas && podePausar ? form.pausas : undefined,
         pausasLidas: mudouPausas && podePausar ? linha.pausas : undefined,
       });
-      if (!r.ok) return void toast.error(r.error);
+      if (!r.ok) {
+        toast.error(r.error);
+        if (r.error === MOTIVO_PAUSA_MUDOU) {
+          // A lista gravada já é outra: o painel volta a mostrar as pausas de agora (as outras mudanças ficam no formulário).
+          setAlteracoes((a) => {
+            const resto = { ...a };
+            delete resto.pausas;
+            return resto;
+          });
+          router.refresh();
+        }
+        return;
+      }
       if (r.data.cascata) onCascata?.(r.data.cascata);
       const textoPropagadas = propagadas === 1 ? "1 linha de dentro mudou" : `${propagadas} linhas de dentro mudaram`;
       if (mudou.includes("inicio") && form.inicio && r.data.inicio !== form.inicio && !mudouRestricao) {
@@ -871,7 +896,7 @@ export function EapLinhaPainel({
                         <li key={idx} className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-sm border px-2 py-1.5 text-xs">
                           <Pause className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
                           <Label htmlFor={`pausa-apos-${idx}`} className="text-xs font-normal">
-                            Depois de
+                            Depois de<span className="sr-only"> (dias de trabalho)</span>
                           </Label>
                           <Input
                             id={`pausa-apos-${idx}`}
@@ -879,7 +904,8 @@ export function EapLinhaPainel({
                             min={1}
                             inputMode="numeric"
                             className="h-7 w-16 px-1 font-mono text-xs"
-                            disabled={passada}
+                            disabled={passada || pending}
+                            aria-describedby={passada ? `pausa-passada-${idx}` : undefined}
                             value={String(p.aposDias)}
                             onChange={(e) => mudarPausa(idx, { aposDias: Math.trunc(Number(e.target.value)) || 0 })}
                           />
@@ -891,15 +917,22 @@ export function EapLinhaPainel({
                             id={`pausa-retoma-${idx}`}
                             type="date"
                             className="h-7 w-auto min-w-0 font-mono text-xs"
-                            disabled={passada}
+                            disabled={passada || pending}
+                            aria-describedby={passada ? `pausa-passada-${idx}` : undefined}
                             value={p.retomaEm}
-                            onChange={(e) => e.target.value && mudarPausa(idx, { retomaEm: e.target.value })}
+                            // Apagar a data fica no formulário (vazia): o aviso pede o dia e o Salvar não grava sem ele.
+                            onChange={(e) => mudarPausa(idx, { retomaEm: e.target.value })}
                           />
                           <span className="flex-1" />
-                          {passada && <span className="text-muted-foreground">Pausa já passou.</span>}
+                          {passada && (
+                            <span id={`pausa-passada-${idx}`} className="text-muted-foreground">
+                              {AVISO_PAUSA_PASSADA}
+                            </span>
+                          )}
                           <Button
                             size="icon-sm"
                             variant="ghost"
+                            disabled={pending}
                             aria-label={`Remover a pausa depois de ${p.aposDias} ${dias}`}
                             onClick={() => set({ pausas: form.pausas.filter((_, j) => j !== idx) })}
                           >
@@ -925,11 +958,21 @@ export function EapLinhaPainel({
                   ))
                 )}
                 <span title={motivoNaoAdicionar ?? undefined}>
-                  <Button size="sm" variant="outline" disabled={!!motivoNaoAdicionar} onClick={adicionarPausa}>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={!!motivoNaoAdicionar || pending}
+                    aria-describedby={motivoNaoAdicionar ? "pausa-nao-adicionar" : undefined}
+                    onClick={adicionarPausa}
+                  >
                     <Plus className="size-3.5" /> Adicionar pausa
                   </Button>
                 </span>
-                {motivoNaoAdicionar && <p className="text-xs text-muted-foreground">{motivoNaoAdicionar}</p>}
+                {motivoNaoAdicionar && (
+                  <p id="pausa-nao-adicionar" className="text-xs text-muted-foreground">
+                    {motivoNaoAdicionar}
+                  </p>
+                )}
               </div>
             </CollapsibleSection>
           )}

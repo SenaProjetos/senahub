@@ -12,6 +12,11 @@
  * desfazer não os reverte (a linha RECRIADA leva a foto inteira).
  */
 
+/**
+ * Os campos do PLANO de uma linha. `pausas` TEM de ser o ÚLTIMO: `impressaoDoPlano` corta o último valor quando é nulo,
+ * para a impressão das linhas sem pausa (e dos passos gravados antes do campo) não mudar. Campo novo entra ANTES dele
+ * (e muda a impressão de todos os passos guardados — trate como migração). Teste em `estado.test.ts`.
+ */
 export const CAMPOS_DO_PLANO = [
   "parentId",
   "ordem",

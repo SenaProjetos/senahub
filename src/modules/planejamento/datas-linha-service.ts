@@ -68,7 +68,7 @@ export async function definirTerminoDaLinha(p: {
   const gravadas = lerPausas(t.pausas);
   const pausas = p.pausas ?? gravadas;
   const progresso = t.progresso;
-  const r = duracaoPeloTerminoDaLinha({ inicio: linha.inicio, fim: p.data, progresso, pausas, cal: plano.calendario, dataStatus: plano.dataStatus });
+  const r = duracaoPeloTerminoDaLinha({ inicio: linha.inicio, fim: p.data, duracaoGravada: Number(t.duracaoDias), progresso, pausas, cal: plano.calendario, dataStatus: plano.dataStatus });
   if (!r.ok) throw new ActionError(r.motivo);
   if (!p.pausas && gravadas.length > 0) {
     // Término antes de uma pausa gravada: ela ficaria fora da atividade.

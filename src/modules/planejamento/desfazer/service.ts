@@ -1,12 +1,12 @@
 import "server-only";
 
-import { Prisma } from "@/generated/prisma/client";
+import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { ActionError } from "@/lib/action-error";
 import { exigirPlanoEditavel } from "../trava-plano-service";
+import { valorDaLinha } from "./valor-da-linha";
 import { MOTIVO_PLANO_TRAVADO, planoTravado } from "../trava-plano";
 import {
-  CAMPOS_JSON_DO_PLANO,
   impressaoDoPlano,
   planoDeRestauracao,
   type AtribuicaoFoto,
@@ -25,8 +25,6 @@ type Db = Prisma.TransactionClient | typeof prisma;
 
 /** Passos guardados por pessoa e por projeto. */
 export const MAX_PASSOS = 20;
-
-const DATAS_DA_LINHA = ["inicioPrevisto", "fimPrevisto", "inicioReal", "fimReal", "inicioBaseline", "fimBaseline", "restricaoData", "previsaoDesbloqueio", "createdAt", "updatedAt"];
 
 export const MOTIVO_NADA_A_DESFAZER = "Não há nada para desfazer.";
 export const MOTIVO_PLANO_MUDOU =
@@ -106,11 +104,6 @@ export async function comPasso<R>(p: { projetoId: string; userId: string; rotulo
   return resultado;
 }
 
-const dataDoBanco = (v: unknown): unknown => (typeof v === "string" ? new Date(v) : v);
-/** Coluna JSON da linha para o Prisma: `null` precisa de `DbNull`, não de `null`. `trechosPrevistos` (saída do motor) vem na foto das linhas recriadas. */
-const CAMPOS_JSON_DA_LINHA = [...CAMPOS_JSON_DO_PLANO, "trechosPrevistos"];
-const valorDaLinha = (k: string, v: unknown): unknown =>
-  DATAS_DA_LINHA.includes(k) ? dataDoBanco(v) : CAMPOS_JSON_DA_LINHA.includes(k) ? (v ?? Prisma.DbNull) : v;
 const ultimoPasso = (projetoId: string, userId: string) =>
   prisma.eapPassoDesfazer.findFirst({ where: { projetoId, userId }, orderBy: [{ createdAt: "desc" }, { id: "desc" }] });
 

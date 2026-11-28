@@ -6,7 +6,7 @@ import { defineAction, ActionError } from "@/lib/with-action";
 import { can, podeVerFinanceiro } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
 import { paraDataUtc, paraDia } from "@/modules/planejamento/agenda";
-import { lerPausas, pausasSchema } from "@/modules/planejamento/pausas";
+import { REFINE_PAUSAS_LIDAS, lerPausas, pausasComLidas, pausasSchema } from "@/modules/planejamento/pausas";
 import { fotoDaExecucao, registrarExecucaoSchema, statusAoDesbloquear } from "@/modules/planejamento/execucao";
 import { registrarExecucaoNaLinha } from "@/modules/planejamento/execucao-service";
 import { inicioDoDiaUtc } from "@/lib/data";
@@ -1310,6 +1310,22 @@ export const registrarExecucao = defineAction(
   }),
 );
 
+const salvarLinhaSchema = editarSchema
+  .extend({
+    inicio: diaIso.optional(),
+    termino: diaIso.optional(),
+    restricao: z
+      .object({ tipo: restricaoSchema.shape.tipo, data: diaIso.optional() })
+      .optional(),
+    predecessoras: predecessorasSchema.shape.vinculos.optional(),
+    /** 6a: a tela confirmou quantas linhas de dentro do agrupamento mudam de disciplina junto. */
+    propagarDisciplina: z.object({ esperadas: z.number().int().min(0).max(MAX_LINHAS, `Limite de ${MAX_LINHAS} linhas de dentro por vez.`) }).optional(),
+    /** Dividir tarefa: a lista inteira de pausas (só quando mudou), condicionada às pausas que a tela leu (obrigatórias junto). */
+    pausas: pausasSchema.optional(),
+    pausasLidas: pausasSchema.optional(),
+  })
+  .refine(pausasComLidas, REFINE_PAUSAS_LIDAS);
+
 /**
  * O "Salvar" do painel da linha: tudo o que mudou nela numa chamada — nome, tipo, disciplina, fase, duração, %,
  * predecessoras, início (o alfinete), término (a duração) e restrição. UM reagendamento e UM passo de desfazer; tudo ou
@@ -1320,19 +1336,7 @@ export const salvarLinhaEap = defineAction(
     ...plan,
     acao: "salvar-linha-eap",
     entidade: "EapTarefa",
-    schema: editarSchema.extend({
-      inicio: diaIso.optional(),
-      termino: diaIso.optional(),
-      restricao: z
-        .object({ tipo: restricaoSchema.shape.tipo, data: diaIso.optional() })
-        .optional(),
-      predecessoras: predecessorasSchema.shape.vinculos.optional(),
-      /** 6a: a tela confirmou quantas linhas de dentro do agrupamento mudam de disciplina junto. */
-      propagarDisciplina: z.object({ esperadas: z.number().int().min(0).max(MAX_LINHAS, `Limite de ${MAX_LINHAS} linhas de dentro por vez.`) }).optional(),
-      /** Dividir tarefa: a lista inteira de pausas (só quando mudou), condicionada às pausas que a tela leu (`pausasLidas`). */
-      pausas: pausasSchema.optional(),
-      pausasLidas: pausasSchema.optional(),
-    }),
+    schema: salvarLinhaSchema,
     entidadeId: (_d, i) => i.id,
     // Decimal não vai para o JSON da auditoria: a duração sai como número.
     capturarAntes: async (i) => {

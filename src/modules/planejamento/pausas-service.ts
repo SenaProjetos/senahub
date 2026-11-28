@@ -3,11 +3,10 @@ import "server-only";
 import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { ActionError } from "@/lib/action-error";
-import { diasOcupados, type Dia } from "@/lib/calendario-trabalho";
+import type { Dia } from "@/lib/calendario-trabalho";
 import { paraDataUtc, paraDia, planoDoProjeto } from "./agenda";
-import { moverRestricoes } from "./datas-linha";
-import { agendar, diasFeitos } from "./motor";
-import { lerPausas, mesmasPausas, motivoParaNaoPausarLinha, motivoPausasInvalidas, seguintesPresasPelaPausa, type Pausa } from "./pausas";
+import { agendar } from "./motor";
+import { MOTIVO_PAUSA_MUDOU, lerPausas, mesmasPausas, motivoParaGravarPausas, seguintesNaPausa, type Pausa } from "./pausas";
 import { seguintesDaLinha } from "./planejador-acoes";
 import { seguintesDoProjeto } from "./planejador-service";
 import { planoTravado } from "./trava-plano";
@@ -22,7 +21,8 @@ import { exigirPlanoEditavel } from "./trava-plano-service";
 
 type Db = Prisma.TransactionClient | typeof prisma;
 
-export const MOTIVO_PAUSA_MUDOU = "A tarefa mudou enquanto você editava. Recarregue e tente de novo.";
+// Mora na regra pura (a tela também a compara para recarregar); reexportada para quem já a importava daqui.
+export { MOTIVO_PAUSA_MUDOU };
 
 /**
  * O ESCRITOR ÚNICO de `EapTarefa.pausas`: recebe a lista inteira (vazia = sem pausa). Trava a linha (`FOR UPDATE`, numa
@@ -45,17 +45,15 @@ export async function definirPausasDaLinha(
   const antes = lerPausas(t.pausas);
   if (p.pausasLidas && !mesmasPausas(antes, p.pausasLidas)) throw new ActionError(MOTIVO_PAUSA_MUDOU);
   const filhas = await db.eapTarefa.count({ where: { parentId: p.id } });
-  const motivoLinha = motivoParaNaoPausarLinha({
+  const motivo = motivoParaGravarPausas(p.pausas, {
     ehResumo: filhas > 0,
     tipoEap: t.tipoEap,
-    // 100% sem término real também é concluída para o motor (`situacaoDe`).
-    status: t.progresso >= 100 ? "con" : t.status,
+    status: t.status,
+    progresso: t.progresso,
     fimReal: t.fimReal ? paraDia(t.fimReal) : null,
+    duracaoDias: Number(t.duracaoDias),
+    antes,
   });
-  if (motivoLinha) throw new ActionError(motivoLinha);
-
-  const duracaoDias = Number(t.duracaoDias);
-  const motivo = motivoPausasInvalidas(p.pausas, { duracaoDias, feitos: diasFeitos(diasOcupados(duracaoDias), t.progresso), antes });
   if (motivo) throw new ActionError(motivo);
 
   await db.eapTarefa.update({
@@ -83,7 +81,7 @@ export async function gravarPausas(p: { id: string; pausas: Pausa[]; moverSeguin
   const t = await prisma.eapTarefa.findUnique({ where: { id: p.id }, select: { projetoId: true } });
   if (!t) throw new ActionError("Tarefa não encontrada.");
 
-  let novas: { id: string; restricaoData: Dia }[] = [];
+  let novas: { id: string; restricaoData: Dia; lida: Dia | null }[] = [];
   let fixadasQueFicaram: { id: string; nome: string }[] = [];
   const { vinculos, linhas } = await seguintesDoProjeto(t.projetoId);
   const { fixadas } = seguintesDaLinha(p.id, vinculos, linhas);
@@ -101,25 +99,14 @@ export async function gravarPausas(p: { id: string; pausas: Pausa[]; moverSeguin
       );
       const para = simulado.linhas.get(p.id)?.fim ?? de;
       const cronograma = await prisma.cronogramaProjeto.findUnique({ where: { projetoId: t.projetoId }, select: { aprovado: true, emRevisao: true } });
-      if (!planoTravado(cronograma)) {
-        if (p.moverSeguintes) {
-          novas = moverRestricoes(
-            fixadas.map((id) => {
-              const l = linhas.get(id)!;
-              return { id, restricaoTipo: l.restricaoTipo, restricaoData: l.restricaoData };
-            }),
-            de,
-            para,
-            plano.calendario,
-          );
-        }
-      } else {
-        fixadasQueFicaram = seguintesPresasPelaPausa(
-          fixadas.map((id) => linhas.get(id)!),
-          de,
-          para,
-        ).map((l) => ({ id: l.id, nome: l.nome }));
-      }
+      ({ novas, fixadasQueFicaram } = seguintesNaPausa({
+        fixadas: fixadas.map((id) => linhas.get(id)!),
+        de,
+        para,
+        travado: planoTravado(cronograma),
+        moverSeguintes: p.moverSeguintes,
+        cal: plano.calendario,
+      }));
     }
   }
 
@@ -128,7 +115,14 @@ export async function gravarPausas(p: { id: string; pausas: Pausa[]; moverSeguin
     if (novas.length > 0) {
       // A pausa não passa pela trava; mover o alfinete das seguintes sim (é plano). Recusa aqui desfaz a pausa junto.
       await exigirPlanoEditavel(gravada.projetoId, tx);
-      for (const n of novas) await tx.eapTarefa.update({ where: { id: n.id }, data: { restricaoData: paraDataUtc(n.restricaoData) } });
+      // Condicionada à data lida: outra pessoa mudou o alfinete no meio = recusa (e a pausa volta junto), nunca sobrescreve.
+      for (const n of novas) {
+        const w = await tx.eapTarefa.updateMany({
+          where: { id: n.id, restricaoData: n.lida ? paraDataUtc(n.lida) : null },
+          data: { restricaoData: paraDataUtc(n.restricaoData) },
+        });
+        if (w.count !== 1) throw new ActionError(MOTIVO_PAUSA_MUDOU);
+      }
     }
     return gravada;
   });
