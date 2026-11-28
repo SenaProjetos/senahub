@@ -251,13 +251,8 @@ export function PlanejadorEquipeView({
           toast.info(r.data.movidas === 1 ? "1 data fixada das seguintes andou junto." : `${r.data.movidas} datas fixadas das seguintes andaram junto.`);
         }
       } else if (m.tipo === "pausa") {
-        // A lista inteira, condicionada ao `updatedAt` que a tela leu (outra gravação no meio recusa).
-        const r = await definirPausas({
-          id: m.barra.linhaId,
-          pausas: m.pausas,
-          moverSeguintes,
-          lidoEm: m.barra.atualizadaEm ? new Date(m.barra.atualizadaEm) : undefined,
-        });
+        // A lista inteira, condicionada às pausas que a tela leu (outra gravação no meio recusa).
+        const r = await definirPausas({ id: m.barra.linhaId, pausas: m.pausas, moverSeguintes, pausasLidas: m.barra.pausas });
         if (!r.ok) return void toast.error(r.error);
         toast.success({ pausar: "Tarefa pausada.", retomada: "Retomada mudada.", tirar: "Pausa retirada." }[m.acao]);
         if (r.data.movidas > 0) {
@@ -266,8 +261,8 @@ export function PlanejadorEquipeView({
         const ficaram = r.data.fixadasQueFicaram;
         if (ficaram.length > 0) {
           const nomes = ficaram.length <= 2 ? ficaram.map((f) => `"${f.nome}"`).join(" e ") : `"${ficaram[0].nome}" e mais ${ficaram.length - 1}`;
-          toast.warning(`${nomes} ${ficaram.length === 1 ? "fica" : "ficam"} na data fixada.`, {
-            description: "O cronograma está aprovado: a data fixada é plano e só muda com a revisão aberta.",
+          toast.warning(`${nomes} ${ficaram.length === 1 ? "fica presa" : "ficam presas"} na data fixada, antes do novo término.`, {
+            description: "O cronograma está aprovado: a data fixada é plano e só muda com a revisão aberta. Até lá, fica em conflito com a predecessora.",
           });
         }
         if (r.data.cascata) setCascata(r.data.cascata);

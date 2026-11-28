@@ -4,14 +4,15 @@
  *   - o término digitado vence a duração; o início digitado vira "não iniciar antes de"; a restrição escolhida vence o início;
  *   - tudo ou nada: uma etapa recusada depois de outras já gravadas volta o plano inteiro;
  *   - plano aprovado: nome e % passam, duração e predecessoras não;
- *   - pausas (dividir tarefa): entram no tudo ou nada, recusam a linha lida velha (`lidoEm`) e passam no plano aprovado.
+ *   - pausas (dividir tarefa): entram no tudo ou nada, recusam a lista lida velha (`pausasLidas`) e passam no plano aprovado;
+ *     encurtar a duração recusa a pausa gravada que ficaria fora; término + pausa nova contam o vão da pausa nova.
  *
  * Uso: npm run smoke:salvar-linha-eap
  */
 import "dotenv/config";
 import { prisma } from "../src/lib/prisma";
 import { reagendarProjeto } from "../src/modules/planejamento/agenda";
-import { salvarLinhaNoBanco, type SalvarLinha } from "../src/modules/planejamento/linha-service";
+import { editarLinhaNoBanco, salvarLinhaNoBanco, type SalvarLinha } from "../src/modules/planejamento/linha-service";
 import { comPasso, desfazerUltimoPasso } from "../src/modules/planejamento/desfazer/service";
 import { reservarIdsParaLinhas } from "../src/modules/planejamento/id-corporativo";
 import { MOTIVO_PAUSA_FORA, MOTIVO_TERMINO_NA_PAUSA } from "../src/modules/planejamento/pausas";
@@ -127,8 +128,10 @@ async function main() {
     );
     const erroSoNome = await erroDe(() => salvar(base(A, { nome: "A só nome", duracaoDias: 5, pausas: [{ aposDias: 9, retomaEm: "2026-10-26" }] })));
     check("só nome + pausa recusada: a foto existe e o nome volta", !!erroSoNome && (await linha(A.id)).nome === antesPausa.nome, { erroSoNome, nome: (await linha(A.id)).nome });
-    const erroLido = await erroDe(() => salvar(base(A, { duracaoDias: 5, pausas: [{ aposDias: 2, retomaEm: "2026-10-26" }], lidoEm: new Date(0) })));
-    check("linha lida velha (lidoEm) recusa a pausa", erroLido === MOTIVO_PAUSA_MUDOU, erroLido);
+    const erroLido = await erroDe(() =>
+      salvar(base(A, { duracaoDias: 5, pausas: [{ aposDias: 2, retomaEm: "2026-10-26" }], pausasLidas: [{ aposDias: 1, retomaEm: "2026-10-19" }] })),
+    );
+    check("lista lida velha (pausasLidas ≠ a gravada) recusa a pausa", erroLido === MOTIVO_PAUSA_MUDOU, erroLido);
 
     // ── término digitado numa linha com pausa: a pausa não vira trabalho ─────
     // C (3d, 05/10) pausa depois de 1 dia e retoma 26/10: pedaços 05/10 e 26–27/10.
@@ -142,9 +145,22 @@ async function main() {
     const antesDaPausa = await erroDe(() => salvar(base(C, { duracaoDias: 4, termino: "2026-10-05" })));
     check("término antes da pausa gravada: ela ficaria fora da atividade, recusado", antesDaPausa === MOTIVO_PAUSA_FORA, antesDaPausa);
     check("as recusas não mexeram na duração", Number((await linha(C.id)).duracaoDias) === 4);
+    // Encurtar a duração (sem mexer nas pausas) não pode deixar a pausa gravada (depois de 1 dia) fora da atividade.
+    const encurtar = await erroDe(() => salvar(base(C, { duracaoDias: 1 })));
+    const encurtarCelula = await erroDe(() => editarLinhaNoBanco({ id: C.id, nome: "C", progresso: 0, marco: false, duracaoDias: 1 }, admin.id));
+    check(
+      "encurtar a duração com a pausa ficando fora: recusado com a frase (painel e célula), duração intacta",
+      encurtar === MOTIVO_PAUSA_FORA && encurtarCelula === MOTIVO_PAUSA_FORA && Number((await linha(C.id)).duracaoDias) === 4,
+      { encurtar, encurtarCelula },
+    );
     await salvar(base(C, { duracaoDias: 4, termino: "2026-10-07", pausas: [] }));
     const c5 = await linha(C.id);
     check("término e 'tirar a pausa' no mesmo Salvar: conta sem vão (05–07/10 = 3 dias)", Number(c5.duracaoDias) === 3 && dia(c5.fimPrevisto) === "2026-10-07", c5);
+    // Término 30/10 + pausa NOVA depois de 4 dias (além do término gravado, 07/10), retomando 26/10: 05–08/10 + 26–30/10 = 9.
+    await salvar(base(C, { duracaoDias: 3, termino: "2026-10-30", pausas: [{ aposDias: 4, retomaEm: "2026-10-26" }], pausasLidas: [] }));
+    const c6 = await linha(C.id);
+    check("término + pausa nova além do término gravado: o vão não vira trabalho (9 dias, termina em 30/10)", Number(c6.duracaoDias) === 9 && dia(c6.fimPrevisto) === "2026-10-30", c6);
+    await salvar(base(C, { duracaoDias: 9, termino: "2026-10-07", pausas: [], pausasLidas: [{ aposDias: 4, retomaEm: "2026-10-26" }] }));
 
     // ── Ctrl+Z volta a gravação inteira ──────────────────────────────────────
     await salvar(base(A, { nome: "A renomeada", duracaoDias: 7, progresso: 10 }));
@@ -165,10 +181,10 @@ async function main() {
     check("aprovado: a recusa não mexeu em nada", (await linha(B.id)).predecessoras.length === 1 && Number((await linha(B.id)).duracaoDias) === Number(b2.duracaoDias));
 
     // Pausa é acompanhamento (D3): passa no aprovado, sem revisão, e o motor grava os pedaços.
-    const a2 = await prisma.eapTarefa.findUniqueOrThrow({ where: { id: A.id }, select: { nome: true, duracaoDias: true, progresso: true, updatedAt: true } });
+    const a2 = await prisma.eapTarefa.findUniqueOrThrow({ where: { id: A.id }, select: { nome: true, duracaoDias: true, progresso: true } });
     const pausas = [{ aposDias: 2, retomaEm: "2026-10-26" }];
     const erroAprovado = await erroDe(() =>
-      salvar(base(A, { nome: a2.nome, duracaoDias: Number(a2.duracaoDias), progresso: a2.progresso, pausas, lidoEm: a2.updatedAt })),
+      salvar(base(A, { nome: a2.nome, duracaoDias: Number(a2.duracaoDias), progresso: a2.progresso, pausas, pausasLidas: [] })),
     );
     const a3 = await prisma.eapTarefa.findUniqueOrThrow({ where: { id: A.id }, select: { pausas: true, trechosPrevistos: true } });
     const crono = await prisma.cronogramaProjeto.findUniqueOrThrow({ where: { projetoId: projeto.id }, select: { aprovado: true, emRevisao: true } });

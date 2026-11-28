@@ -129,8 +129,6 @@ export type LinhaAgendada = {
   pausas: Pausa[];
   /** 100% sem estar encerrada (não pausa). */
   concluida: boolean;
-  /** `updatedAt` da linha (ISO): o `lidoEm` da pausa. */
-  atualizadaEm: string;
 };
 
 export type CargaDaEquipe = {
@@ -232,7 +230,6 @@ export async function cargaDaEquipe(
         inicioReal: true,
         progresso: true,
         pausas: true,
-        updatedAt: true,
         disciplinaId: true,
         disciplina: { select: { disciplinaId: true, disciplinaTextoLegado: true, catalogo: { select: { nome: true } } } },
         atribuicoes: { select: { id: true, userId: true, papel: true, horasPrevistas: true, parceiro: { select: { id: true, nome: true } } } },
@@ -269,7 +266,6 @@ export async function cargaDaEquipe(
         trechos: agendada.trechos,
         pausas: lerPausas(l.pausas),
         concluida: Number(l.progresso ?? 0) >= 100,
-        atualizadaEm: l.updatedAt.toISOString(),
       });
     }
     if (l.atribuicoes.length === 0) continue;

@@ -7,6 +7,8 @@
 import { z } from "zod";
 import { diaUtilApos, diasOcupados, diasUteisEntre, type Calendario, type Dia } from "@/lib/calendario-trabalho";
 import { duracaoPeloTermino, lerDataDigitada } from "./datas-linha";
+// Só valor do motor aqui; o motor importa daqui apenas tipos (sem ciclo em tempo de execução).
+import { trechosDaLinha } from "./motor";
 
 export type Pausa = { aposDias: number; retomaEm: Dia };
 export type Trecho = { inicio: Dia; fim: Dia };
@@ -45,6 +47,17 @@ export function lerTrechos(json: unknown): Trecho[] | undefined {
 }
 
 const mesma = (a: Pausa, b: Pausa) => a.aposDias === b.aposDias && a.retomaEm === b.retomaEm;
+
+/**
+ * A trava da pausa: a lista gravada é a que a tela leu? Pelo CONTEÚDO (ordenado), não pelo `updatedAt` — o reagendamento
+ * regrava a linha a cada mudança de data e recusaria sem motivo.
+ */
+export function mesmasPausas(a: readonly Pausa[], b: readonly Pausa[]): boolean {
+  if (a.length !== b.length) return false;
+  const ord = (l: readonly Pausa[]) => [...l].sort((x, y) => x.aposDias - y.aposDias);
+  const [x, y] = [ord(a), ord(b)];
+  return x.every((p, i) => mesma(p, y[i]));
+}
 
 /**
  * Por que a lista de pausas não vale (ou `null`). Ordem: máximo, fora da atividade, ordem, trabalho já feito.
@@ -118,4 +131,49 @@ export function duracaoPeloTerminoComPausas(p: {
     dias -= diasUteisEntre(de, proximo, p.cal) - 1; // do 1º dia útil do vão até a véspera da retomada
   }
   return { ok: true, dias };
+}
+
+/**
+ * O término digitado → a duração, com a lista de pausas que VAI valer (o "Salvar" do painel grava término e pausas juntos;
+ * a célula usa as gravadas). Os pedaços dependem da duração — uma pausa nova além do término gravado só abre vão com a
+ * duração nova —, então a conta é um ponto fixo: parte da duração sem pausa, refaz os pedaços com a candidata e tira os
+ * vãos de novo, até parar (no máximo 3 passes; sem parar, vale a última). Servidor e painel chamam esta mesma função.
+ */
+export function duracaoPeloTerminoDaLinha(p: {
+  inicio: Dia;
+  fim: Dia;
+  progresso: number;
+  pausas: readonly Pausa[];
+  cal: Calendario;
+  dataStatus: Dia | null;
+}): { ok: true; dias: number } | { ok: false; motivo: string } {
+  const simples = duracaoPeloTermino(p);
+  if (!simples.ok || p.pausas.length === 0) return simples;
+  let r: { ok: true; dias: number } = simples;
+  for (let passe = 0; passe < 3; passe++) {
+    const trechos = trechosDaLinha({ inicio: p.inicio, duracaoDias: r.dias, progresso: p.progresso, pausas: p.pausas }, p.cal, p.dataStatus);
+    const prox = duracaoPeloTerminoComPausas({ inicio: p.inicio, fim: p.fim, cal: p.cal, trechos });
+    if (!prox.ok) return prox;
+    if (prox.dias === r.dias) return prox;
+    r = prox;
+  }
+  return r;
+}
+
+/** As restrições que PRENDEM o início (o motor não as empurra pelo vínculo): só nelas a seguinte fica na data fixada. */
+const INICIO_PRESO = new Set(["iniciar_em", "iniciar_nao_depois_de"]);
+
+/**
+ * As seguintes que ficam MESMO na data fixada quando a pausa empurra o término de `de` para `para` (plano aprovado, sem
+ * mover as datas): só as de início preso com a data depois do término antigo e até o novo — uma seguinte não começa no dia
+ * em que a anterior termina, então ela fica antes do término e em conflito. "Não iniciar antes de" é um piso: o motor a
+ * empurra pelo vínculo, não "fica". Data já antes do término antigo era conflito antes da pausa.
+ */
+export function seguintesPresasPelaPausa<T extends { restricaoTipo: string | null; restricaoData: Dia | null }>(
+  linhas: readonly T[],
+  de: Dia,
+  para: Dia,
+): T[] {
+  if (para <= de) return [];
+  return linhas.filter((l) => l.restricaoTipo != null && INICIO_PRESO.has(l.restricaoTipo) && l.restricaoData != null && l.restricaoData > de && l.restricaoData <= para);
 }

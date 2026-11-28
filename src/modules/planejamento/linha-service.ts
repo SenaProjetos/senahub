@@ -2,7 +2,7 @@ import "server-only";
 
 import { prisma } from "@/lib/prisma";
 import { ActionError } from "@/lib/action-error";
-import type { Dia } from "@/lib/calendario-trabalho";
+import { diasOcupados, type Dia } from "@/lib/calendario-trabalho";
 import { paraDataUtc, paraDia } from "./agenda";
 import { regrasDeEdicao } from "./edicao-linha";
 import { mudaCampoDoPlano } from "./trava-plano";
@@ -23,7 +23,8 @@ import { definirInicioDaLinha, definirTerminoDaLinha } from "./datas-linha-servi
 import { aposMudarEap } from "./pos-eap";
 import { fotoDoPlano, voltarAFoto } from "./desfazer/service";
 import { definirPausasDaLinha, MOTIVO_PAUSA_MUDOU } from "./pausas-service";
-import type { Pausa } from "./pausas";
+import { lerPausas, mesmasPausas, motivoPausasInvalidas, type Pausa } from "./pausas";
+import { diasFeitos } from "./motor";
 import type { Vinculo } from "./gantt-linhas";
 
 /**
@@ -72,6 +73,11 @@ export type EdicaoLinha = {
    * só a linha muda (scripts e chamadas antigas não propagam sem querer). Tirar a disciplina nunca propaga.
    */
   propagarDisciplina?: { esperadas: number };
+  /**
+   * Dividir tarefa: quem chama confere as pausas gravadas DEPOIS, contra a duração final (o "Salvar" com lista nova ou com
+   * término digitado). Ausente = a duração nova é conferida aqui contra as pausas gravadas.
+   */
+  pausasConferidasDepois?: boolean;
 };
 
 /** Quem não registra o executado não abre o "Atualizar tarefa": a frase de `motivoParaBaixarPercentual` não serve. */
@@ -108,6 +114,7 @@ export async function editarLinhaNoBanco(
       etapaId: true,
       projetoId: true,
       duracaoDias: true,
+      pausas: true,
       _count: { select: { filhas: true } },
     },
   });
@@ -137,6 +144,15 @@ export async function editarLinhaNoBanco(
   // transação, junto com a gravação: a recusa da contagem da propagação desfaz também a marca.
   const exigePlano = mudaPlano || pedePropagacao;
   if (exigePlano) await recusarSePlanoTravado(antes.projetoId);
+  // Dividir tarefa: encurtar a duração não pode deixar uma pausa gravada fora da atividade — recusa com a mesma frase de
+  // pausar (`definirTerminoDaLinha` faz o mesmo com o término digitado). Marco ignora pausa.
+  if (duracaoDias !== undefined && tipoEap !== "mrc" && duracaoDias !== Number(antes.duracaoDias) && !i.pausasConferidasDepois) {
+    const gravadas = lerPausas(antes.pausas);
+    if (gravadas.length > 0) {
+      const motivo = motivoPausasInvalidas(gravadas, { duracaoDias, feitos: diasFeitos(diasOcupados(duracaoDias), progresso), antes: gravadas });
+      if (motivo) throw new ActionError(motivo);
+    }
+  }
   if (regra.virouMarco) {
     // Marco não tem dia para espalhar hora: as horas ficariam gravadas e fora de toda
     // conta — carga, custo e rollup — sem ninguém ver.
@@ -234,8 +250,8 @@ export type SalvarLinha = EdicaoLinha & {
    * aprovado (nunca passa pela trava), mas entra no tudo ou nada (a foto do plano a inclui).
    */
   pausas?: Pausa[];
-  /** O `updatedAt` da linha que a tela leu: com `pausas`, outra gravação no meio recusa (`MOTIVO_PAUSA_MUDOU`). */
-  lidoEm?: Date;
+  /** As pausas que a tela mostrava: com `pausas`, se a lista gravada já é outra, recusa (`MOTIVO_PAUSA_MUDOU`). */
+  pausasLidas?: Pausa[];
 };
 
 export async function salvarLinhaNoBanco(
@@ -245,13 +261,13 @@ export async function salvarLinhaNoBanco(
 ): Promise<{ projetoId: string; inicio: Dia; fim: Dia; conclusao: ConclusaoPeloPlanejado | null }> {
   const linha = await prisma.eapTarefa.findUnique({
     where: { id: i.id },
-    select: { ...SELECT_CONCLUSAO, projetoId: true, updatedAt: true, _count: { select: { filhas: true } } },
+    select: { ...SELECT_CONCLUSAO, projetoId: true, pausas: true, _count: { select: { filhas: true } } },
   });
   if (!linha) throw new ActionError("Tarefa não encontrada.");
   const { projetoId } = linha;
-  // A pausa vale sobre a linha que a tela leu: as etapas de cima gravam a linha (e mudam o `updatedAt`) antes dela, então a
-  // conferência com o que a tela leu é aqui, antes de gravar qualquer coisa.
-  if (i.pausas && i.lidoEm && i.lidoEm.getTime() !== linha.updatedAt.getTime()) throw new ActionError(MOTIVO_PAUSA_MUDOU);
+  // A pausa vale sobre a lista que a tela leu: recusa cedo, antes de gravar qualquer coisa. A conferência que vale é a do
+  // escritor (`definirPausasDaLinha`, com a linha travada); esta só poupa gravar e voltar a foto.
+  if (i.pausas && i.pausasLidas && !mesmasPausas(lerPausas(linha.pausas), i.pausasLidas)) throw new ActionError(MOTIVO_PAUSA_MUDOU);
   const ehResumo = linha._count.filhas > 0;
   // Antes de gravar qualquer coisa: a recusa do % não pode deixar o resto da linha gravado pela metade.
   const progresso = percentualPedido(i, linha.progresso, ehResumo);
@@ -268,7 +284,8 @@ export async function salvarLinhaNoBanco(
   // A pausa não entra em `mexeNoPlano` (não pede plano editável), mas está na foto: uma falha depois dela a desfaz.
   const foto = mexeNoPlano || i.pausas ? await fotoDoPlano(projetoId) : null;
   try {
-    await editarLinhaNoBanco({ ...i, progresso: linha.progresso, progressoMostrado: undefined }, autorId);
+    // Com lista nova ou término digitado, as pausas são conferidas lá embaixo, contra a duração final.
+    await editarLinhaNoBanco({ ...i, progresso: linha.progresso, progressoMostrado: undefined, pausasConferidasDepois: !!(i.pausas || i.termino) }, autorId);
     if (i.predecessoras) {
       await trocarPredecessoras({ tarefaId: i.id, vinculos: i.predecessoras });
     }
@@ -286,9 +303,9 @@ export async function salvarLinhaNoBanco(
       await definirTerminoDaLinha({ id: i.id, data: i.termino, pausas: i.pausas });
     }
     // Depois da duração (o término digitado a muda: a pausa vale sobre a duração nova) e antes do % (que vai por último).
-    // O `updatedAt` já foi conferido no começo; aqui o escritor confere o que ele mesmo lê.
+    // O escritor trava a linha e confere a lista gravada contra a que a tela leu.
     if (i.pausas) {
-      await definirPausasDaLinha({ id: i.id, pausas: i.pausas });
+      await definirPausasDaLinha({ id: i.id, pausas: i.pausas, pausasLidas: i.pausasLidas });
     }
     if (progresso !== linha.progresso) {
       // Relê a linha: o tipo (virou marco) pode ter mudado nas etapas de cima, nesta mesma gravação. As datas previstas

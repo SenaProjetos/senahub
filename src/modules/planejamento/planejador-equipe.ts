@@ -36,8 +36,6 @@ export type LinhaDoPlanejador = {
   pausas?: readonly Pausa[];
   /** 100% sem estar encerrada: não pausa. Ausente = não. */
   concluida?: boolean;
-  /** `updatedAt` da linha (ISO): a pausa grava condicionada a ele. Ausente = a tela não sabe (o servidor usa o que ler). */
-  atualizadaEm?: string;
 };
 
 /** Parceiro externo cadastrado (os ativos têm faixa mesmo sem tarefa na janela). */
@@ -80,8 +78,6 @@ export type BarraDoPlanejador = {
   trechos: Trecho[];
   pausas: Pausa[];
   concluida: boolean;
-  /** `updatedAt` da linha (ISO), o `lidoEm` da pausa; `null` = desconhecido. */
-  atualizadaEm: string | null;
 };
 
 export type ParcelaDoDia = { projetoId: string; codigoProjeto: string; linha: string; horas: number; rascunho: boolean };
@@ -191,7 +187,6 @@ export function montarPlanejador(entrada: {
       trechos: l.trechos && l.trechos.length > 0 ? l.trechos.map((t) => ({ ...t })) : [{ inicio: l.inicio, fim: l.fim }],
       pausas: (l.pausas ?? []).map((x) => ({ ...x })),
       concluida: l.concluida ?? false,
-      atualizadaEm: l.atualizadaEm ?? null,
     };
   };
 

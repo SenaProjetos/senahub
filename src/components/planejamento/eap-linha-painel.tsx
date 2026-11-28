@@ -11,7 +11,7 @@ import { rotuloHoras } from "@/modules/planejamento/progresso-sugerido";
 import { disciplinaParaLinhaNova, propagacaoDeDisciplina } from "@/modules/planejamento/disciplina-linha";
 import { MOTIVO_PLANO_TRAVADO } from "@/modules/planejamento/trava-plano";
 import type { AvisoCascata } from "@/modules/planejamento/cascata";
-import { diasFeitos, trechosDaLinha } from "@/modules/planejamento/motor";
+import { diasFeitos } from "@/modules/planejamento/motor";
 import type { CalendarioGantt } from "@/modules/planejamento/gantt-escala";
 import {
   MAX_PAUSAS,
@@ -19,7 +19,7 @@ import {
   MOTIVO_PAUSA_MAX,
   MOTIVO_TERMINO_NA_PAUSA,
   avisosDasPausas,
-  duracaoPeloTerminoComPausas,
+  duracaoPeloTerminoDaLinha,
   motivoParaNaoPausarLinha,
   motivoPausasInvalidas,
   type Pausa,
@@ -264,31 +264,24 @@ export function EapLinhaPainel({
       status: linha.progresso >= 100 ? "con" : linha.status,
       fimReal: linha.fimReal,
     }) === null;
-  // O término digitado vira a duração no servidor pela MESMA conta (`duracaoPeloTerminoComPausas`, com os pedaços da lista
+  // O término digitado vira a duração no servidor pela MESMA conta (`duracaoPeloTerminoDaLinha`, com os pedaços da lista
   // de pausas que vai valer): a tela confere as pausas contra essa duração, e recusa o término que cai numa pausa.
   const cal = useMemo(() => criarCalendario({ diasSemana: calendario.diasUteis, feriados: calendario.feriados }), [calendario]);
   const duracaoGravada = Number(base.duracao.replace(",", ".")) || 0;
   const peloTermino =
     linha && terminoDigitado && form.termino && !form.marco && !ehResumo
-      ? duracaoPeloTerminoComPausas({
-          inicio: linha.inicioPrevisto,
-          fim: form.termino,
-          cal,
-          trechos:
-            form.pausas.length > 0
-              ? trechosDaLinha({ inicio: linha.inicioPrevisto, duracaoDias: duracaoGravada, progresso: linha.progresso, pausas: form.pausas }, cal, dataStatus)
-              : undefined,
-        })
+      ? duracaoPeloTerminoDaLinha({ inicio: linha.inicioPrevisto, fim: form.termino, progresso: linha.progresso, pausas: form.pausas, cal, dataStatus })
       : null;
   const motivoTermino = peloTermino && !peloTermino.ok && peloTermino.motivo === MOTIVO_TERMINO_NA_PAUSA ? peloTermino.motivo : null;
   const duracaoParaPausa = peloTermino?.ok ? peloTermino.dias : terminoDigitado ? duracaoGravada : Number(form.duracao.replace(",", ".")) || 0;
   const ocupadosParaPausa = diasOcupados(duracaoParaPausa);
   const feitos = linha ? diasFeitos(ocupadosParaPausa, linha.progresso) : 0;
   const mudouPausas = mudou.includes("pausas");
-  // Com o término digitado o servidor confere também as pausas que não mudaram (o término pode deixá-las fora da atividade).
+  // Com o término digitado ou a duração mudada o servidor confere também as pausas que não mudaram (a duração nova pode
+  // deixá-las fora da atividade).
   const motivoPausas =
     motivoTermino ??
-    (podePausar && linha && (mudouPausas || (peloTermino?.ok && form.pausas.length > 0))
+    (podePausar && linha && (mudouPausas || (form.pausas.length > 0 && (peloTermino?.ok || mudou.includes("duracao"))))
       ? motivoPausasInvalidas(form.pausas, { duracaoDias: duracaoParaPausa, feitos, antes: linha.pausas })
       : null);
   /** Pausa já passada (cai no trabalho feito) e já gravada: fica, mas só se remove. */
@@ -410,9 +403,9 @@ export function EapLinhaPainel({
         restricao: mudouRestricao ? { tipo: (form.restricaoTipo || null) as never, data: form.restricaoData || undefined } : undefined,
         predecessoras: mudou.includes("predecessoras") ? form.predecessoras : undefined,
         propagarDisciplina: propagadas > 0 ? { esperadas: propagadas } : undefined,
-        // A pausa grava condicionada à linha que a tela leu (outra gravação no meio = recusa, nunca sobrescreve).
+        // A pausa grava condicionada às pausas que a tela leu (outra gravação no meio = recusa, nunca sobrescreve).
         pausas: mudouPausas && podePausar ? form.pausas : undefined,
-        lidoEm: mudouPausas && podePausar ? new Date(linha.atualizadaEm) : undefined,
+        pausasLidas: mudouPausas && podePausar ? linha.pausas : undefined,
       });
       if (!r.ok) return void toast.error(r.error);
       if (r.data.cascata) onCascata?.(r.data.cascata);

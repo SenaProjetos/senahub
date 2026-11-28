@@ -57,7 +57,6 @@ export function linhasDoGantt(
       trechos: a?.trechos ?? [{ inicio: a?.inicio ?? inicio, fim: a?.fim ?? inicio }],
       pausasAbsorvidas: 0,
       pausasPassadas: 0,
-      atualizadaEm: "",
       inicioBaseline: null,
       fimBaseline: null,
       disciplinaId: l.disciplinaCatalogoId,

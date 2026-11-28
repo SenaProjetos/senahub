@@ -19,8 +19,12 @@ import {
   textoDaPausa,
   avisosDasPausas,
   duracaoPeloTerminoComPausas,
+  duracaoPeloTerminoDaLinha,
+  mesmasPausas,
+  seguintesPresasPelaPausa,
   MOTIVO_TERMINO_NA_PAUSA,
 } from "./pausas";
+import { trechosDaLinha } from "./motor";
 
 const linha = (o: Partial<{ duracaoDias: number; feitos: number; antes: { aposDias: number; retomaEm: string }[] }> = {}) => ({
   duracaoDias: 5,
@@ -229,5 +233,73 @@ describe("lerTrechos", () => {
     expect(lerTrechos("x")).toBeUndefined();
     expect(lerTrechos([{ inicio: "05/10", fim: "06/10" }])).toBeUndefined();
     expect(lerTrechos([{ inicio: "2026-10-06", fim: "2026-10-05" }])).toBeUndefined();
+  });
+});
+
+describe("duracaoPeloTerminoDaLinha (término + lista de pausas que vai valer, em ponto fixo)", () => {
+  const cal = criarCalendario();
+  // 14/09/2026 é segunda. Linha gravada com 5 dias (14–18/09).
+  const nova = [{ aposDias: 6, retomaEm: "2026-09-28" }];
+
+  it("pausa nova além do término gravado: a duração é a que a pessoa quis, e o motor termina no dia digitado", () => {
+    // 14–21/09 = 6 dias, vão 22–25/09, 28/09–02/10 = 5 dias → 11 (não 15: o vão não é trabalho).
+    const r = duracaoPeloTerminoDaLinha({ inicio: "2026-09-14", fim: "2026-10-02", progresso: 0, pausas: nova, cal, dataStatus: null });
+    expect(r).toEqual({ ok: true, dias: 11 });
+    const t = trechosDaLinha({ inicio: "2026-09-14", duracaoDias: 11, progresso: 0, pausas: nova }, cal, null);
+    expect(t.at(-1)?.fim).toBe("2026-10-02");
+  });
+
+  it("término dentro do vão da pausa nova: recusado com a frase", () => {
+    expect(duracaoPeloTerminoDaLinha({ inicio: "2026-09-14", fim: "2026-09-23", progresso: 0, pausas: nova, cal, dataStatus: null })).toEqual({
+      ok: false,
+      motivo: MOTIVO_TERMINO_NA_PAUSA,
+    });
+  });
+
+  it("sem pausa: exatamente a regra de sempre", () => {
+    for (const fim of ["2026-09-18", "2026-10-02", "2026-09-10"]) {
+      expect(duracaoPeloTerminoDaLinha({ inicio: "2026-09-14", fim, progresso: 0, pausas: [], cal, dataStatus: null })).toEqual(
+        duracaoPeloTermino({ inicio: "2026-09-14", fim, cal }),
+      );
+    }
+  });
+
+  it("pausa que já estava dentro da atividade: a mesma conta dos pedaços de hoje", () => {
+    // 05/10, 5 dias, pausa depois de 2 retomando 26/10 → término 29/10 = 6 dias (05, 06, 26–29).
+    const pausas = [{ aposDias: 2, retomaEm: "2026-10-26" }];
+    expect(duracaoPeloTerminoDaLinha({ inicio: "2026-10-05", fim: "2026-10-29", progresso: 0, pausas, cal, dataStatus: null })).toEqual({ ok: true, dias: 6 });
+  });
+});
+
+describe("mesmasPausas (a trava da pausa: a lista que a tela leu)", () => {
+  it("compara pelo conteúdo, sem ligar para a ordem", () => {
+    const a = { aposDias: 1, retomaEm: "2026-10-20" };
+    const b = { aposDias: 3, retomaEm: "2026-10-27" };
+    expect(mesmasPausas([a, b], [b, a])).toBe(true);
+    expect(mesmasPausas([], [])).toBe(true);
+    expect(mesmasPausas([a], [])).toBe(false);
+    expect(mesmasPausas([a], [{ ...a, retomaEm: "2026-10-21" }])).toBe(false);
+  });
+});
+
+describe("seguintesPresasPelaPausa (as que ficam MESMO na data fixada)", () => {
+  const l = (id: string, restricaoTipo: string | null, restricaoData: string | null) => ({ id, nome: id, restricaoTipo, restricaoData });
+  const linhas = [
+    l("piso", "iniciar_nao_antes_de", "2027-01-15"),
+    l("em", "iniciar_em", "2027-01-15"),
+    l("teto", "iniciar_nao_depois_de", "2027-01-19"),
+    l("jaAntes", "iniciar_em", "2027-01-14"),
+    l("depois", "iniciar_em", "2027-01-20"),
+    l("termino", "terminar_em", "2027-01-15"),
+    l("semData", null, null),
+  ];
+
+  it("só data presa de início, depois do término antigo e até o novo", () => {
+    expect(seguintesPresasPelaPausa(linhas, "2027-01-14", "2027-01-19").map((x) => x.id)).toEqual(["em", "teto"]);
+  });
+
+  it("término que não anda (ou volta) não prende ninguém", () => {
+    expect(seguintesPresasPelaPausa(linhas, "2027-01-19", "2027-01-19")).toEqual([]);
+    expect(seguintesPresasPelaPausa(linhas, "2027-01-19", "2027-01-14")).toEqual([]);
   });
 });

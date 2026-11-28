@@ -37,8 +37,8 @@ export const definirPausas = defineAction(
       id: z.string().min(1),
       pausas: pausasSchema,
       moverSeguintes: z.boolean().default(false),
-      /** O `updatedAt` da linha que a tela leu: outra gravação no meio recusa em vez de sobrescrever. */
-      lidoEm: z.coerce.date().optional(),
+      /** As pausas que a tela mostrava: se a lista gravada já é outra, recusa em vez de sobrescrever. */
+      pausasLidas: pausasSchema.optional(),
     }),
     entidadeId: (_d, i) => i.id,
     capturarAntes: async (i) => {
@@ -49,7 +49,7 @@ export const definirPausas = defineAction(
   comPassoDaAction({ projetoDe: (i) => projetoDaLinha(i.id), rotulo: rotuloDaLinha("Pausar") }, async (i, { user }) => {
     // Aviso em cascata: a carga de ANTES (só no aprovado e só se a lista muda), para saber que conflito a pausa criou.
     const antes = await fotoAntesDaPausa(i.id, i.pausas);
-    const r = await gravarPausas({ id: i.id, pausas: i.pausas, moverSeguintes: i.moverSeguintes, lidoEm: i.lidoEm });
+    const r = await gravarPausas({ id: i.id, pausas: i.pausas, moverSeguintes: i.moverSeguintes, pausasLidas: i.pausasLidas });
     // O motor quebra a linha em pedaços (`trechosPrevistos`); cards e previsões de recebimento acompanham.
     await aposMudarEap(r.projetoId, user.id);
     // A mesma lista de novo (duplo clique, "Salvar" sem mudança) não avisa ninguém.

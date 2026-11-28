@@ -8,10 +8,12 @@
  *   3. Aprovado: a pausa empurra a Mireli para cima de outro aprovado → aviso em cascata (origem "pausa") à coordenação do
  *      outro; a coordenação do projeto é avisada de quem não coordena ("pausou" / "tirou a pausa de").
  *   4. Recusas com a frase exata: agrupamento, marco, concluída, pausa em trabalho já feito (e `aposDias = feitos` vale).
- *   5. Corrida: duas gravações com o mesmo `updatedAt` lido → a segunda é recusada.
+ *   5. Corrida: duas gravações com a mesma lista lida (`pausasLidas`) → uma é recusada, também ao mesmo tempo; outra
+ *      gravação na linha (que muda o `updatedAt`, como o reagendamento) não recusa a pausa.
  *   6. Desfazer no rascunho volta as pausas ao anterior (inclusive ao "sem pausa"); duplicar o projeto não leva pausas.
  *   7. Sucessora com alfinete: rascunho + "Mover também as seguintes" → anda os dias úteis que o término andou; no aprovado
- *      ela fica e vem em `fixadasQueFicaram`.
+ *      a data fixada não muda: a de "não iniciar antes de" anda pelo vínculo (fora de `fixadasQueFicaram`), a de início
+ *      preso ("iniciar em") fica nela, em conflito, e vem em `fixadasQueFicaram`.
  *
  * Reagenda com `reagendarProjeto` (o que `aposMudarEap` faz de essencial aqui): o resto dele chama `revalidatePath`, que
  * fora do Next lança.
@@ -187,13 +189,26 @@ async function main() {
 
     // ── 5. Corrida ──────────────────────────────────────────────────────────────────────────────────────────────────
     const C = await linha(R.id, "Corrida", 4);
-    const lido = (await prisma.eapTarefa.findUniqueOrThrow({ where: { id: C.id }, select: { updatedAt: true } })).updatedAt;
-    const primeira = await erroDe(() => definirPausasDaLinha({ id: C.id, pausas: [{ aposDias: 1, retomaEm: "2027-01-20" }], lidoEm: lido }));
-    const segunda = await erroDe(() => definirPausasDaLinha({ id: C.id, pausas: [{ aposDias: 2, retomaEm: "2027-01-21" }], lidoEm: lido }));
+    const lido = lerPausas(await pausasDe(C.id));
+    // Outra gravação na linha depois da leitura (o reagendamento faz isso a cada data que anda): não é mudança na pausa.
+    await prisma.eapTarefa.update({ where: { id: C.id }, data: { nome: "Corrida (renomeada)" } });
+    const primeira = await erroDe(() => definirPausasDaLinha({ id: C.id, pausas: [{ aposDias: 1, retomaEm: "2027-01-20" }], pausasLidas: lido }));
+    const segunda = await erroDe(() => definirPausasDaLinha({ id: C.id, pausas: [{ aposDias: 2, retomaEm: "2027-01-21" }], pausasLidas: lido }));
     check(
-      "duas gravações com o mesmo updatedAt lido: a primeira vale, a segunda é recusada",
+      "duas gravações com a mesma lista lida: a primeira vale (a renomeação no meio não recusa), a segunda é recusada",
       primeira === null && segunda === MOTIVO_PAUSA_MUDOU && mesmo(lerPausas(await pausasDe(C.id)), [{ aposDias: 1, retomaEm: "2027-01-20" }]),
       { primeira, segunda },
+    );
+    // Ao mesmo tempo: a linha travada (FOR UPDATE) põe as duas em fila, e a segunda vê a primeira.
+    const lido2 = lerPausas(await pausasDe(C.id));
+    const juntas = await Promise.all([
+      erroDe(() => definirPausasDaLinha({ id: C.id, pausas: [{ aposDias: 2, retomaEm: "2027-01-22" }], pausasLidas: lido2 })),
+      erroDe(() => definirPausasDaLinha({ id: C.id, pausas: [{ aposDias: 3, retomaEm: "2027-01-25" }], pausasLidas: lido2 })),
+    ]);
+    check(
+      "duas gravações ao mesmo tempo com a mesma lista lida: uma vale, a outra é recusada",
+      juntas.filter((e) => e === null).length === 1 && juntas.filter((e) => e === MOTIVO_PAUSA_MUDOU).length === 1,
+      juntas,
     );
 
     // ── 6. Desfazer e duplicar ──────────────────────────────────────────────────────────────────────────────────────
@@ -227,13 +242,16 @@ async function main() {
     );
 
     // ── 2/3/7b. Aprovado ────────────────────────────────────────────────────────────────────────────────────────────
-    // A (aprovado): Detalhamento 11–14/01, 8 h/dia da Mireli → Fixada (vínculo + data fixada 15/01, sem pessoa).
+    // A (aprovado): Detalhamento 11–14/01, 8 h/dia da Mireli → Fixada ("não iniciar antes de" 15/01, sem pessoa) e Presa
+    // ("iniciar em" 15/01, sem pessoa), as duas pelo vínculo.
     // Q (aprovado): Compatibilização 15–21/01, 8 h/dia da Mireli. Sem conflito antes da pausa.
     await prisma.cronogramaProjeto.create({ data: { projetoId: A.id, inicioProjeto: d("2027-01-11"), aprovado: true } });
     const L = await linha(A.id, "Detalhamento", 4);
     await comPessoa(L.id, 32);
     const F = await linha(A.id, "Fixada", 1, { restricaoTipo: "iniciar_nao_antes_de", restricaoData: d("2027-01-15") });
     await prisma.eapDependencia.create({ data: { tarefaId: F.id, predecessoraId: L.id } });
+    const PR = await linha(A.id, "Presa", 1, { restricaoTipo: "iniciar_em", restricaoData: d("2027-01-15") });
+    await prisma.eapDependencia.create({ data: { tarefaId: PR.id, predecessoraId: L.id } });
     await reagendarProjeto(A.id, coord.id);
     await prisma.cronogramaProjeto.create({ data: { projetoId: Q.id, inicioProjeto: d("2027-01-15"), aprovado: true } });
     const LQ = await linha(Q.id, "Compatibilização", 5);
@@ -259,10 +277,18 @@ async function main() {
       cronA.aprovado && !cronA.emRevisao && !cronA.revisaoAlterada && (await prisma.eapBaseline.count({ where: { projetoId: A.id } })) === baselinesAntes,
       cronA,
     );
+    const planoA = await planoDoProjeto(A.id);
+    const fA = planoA?.resultado.linhas.get(F.id);
+    const prA = planoA?.resultado.linhas.get(PR.id);
     check(
-      "aprovado fechado: \"Mover também\" é ignorado, a Fixada fica em 15/01 e vem em fixadasQueFicaram",
-      (await alfineteDe(F.id)) === "2027-01-15" && ra.movidas === 0 && mesmo(ra.fixadasQueFicaram, [{ id: F.id, nome: "Fixada" }]),
-      { alfinete: await alfineteDe(F.id), ra },
+      "aprovado fechado: \"Mover também\" é ignorado, nenhuma data fixada muda",
+      (await alfineteDe(F.id)) === "2027-01-15" && (await alfineteDe(PR.id)) === "2027-01-15" && ra.movidas === 0,
+      { fixada: await alfineteDe(F.id), presa: await alfineteDe(PR.id), ra },
+    );
+    check(
+      "\"não iniciar antes de\" anda pelo vínculo (15 → 20/01) e não vem em fixadasQueFicaram; a de \"iniciar em\" fica em 15/01, em conflito, e vem",
+      fA?.inicio === "2027-01-20" && prA?.inicio === "2027-01-15" && prA.conflitoRestricao && mesmo(ra.fixadasQueFicaram, [{ id: PR.id, nome: "Presa" }]),
+      { fixada: fA?.inicio, presa: prA?.inicio, conflito: prA?.conflitoRestricao, ficaram: ra.fixadasQueFicaram },
     );
 
     const cascata = await avisarCascata({ antes: foto, origem: "pausa", autorId: gerencia.id, verCargaDaEquipe: async () => true, enviar });

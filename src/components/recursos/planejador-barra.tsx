@@ -383,7 +383,9 @@ export function ConfirmarMudancaDialog({
         `${fixadas === 1 ? "Uma das seguintes tem" : `${fixadas} das seguintes têm`} data fixada: "Mover também as seguintes" leva ${fixadas === 1 ? "essa data" : "essas datas"} o que o término andar; "Só esta tarefa" ${fixadas === 1 ? "deixa a data" : "deixa as datas"} onde está.`,
       );
     } else if ((seguintes?.fixadas ?? 0) > 0) {
-      itens.push("As seguintes com data fixada ficam onde estão: o cronograma está aprovado, e a data fixada é plano.");
+      itens.push(
+        "O cronograma está aprovado: as datas fixadas das seguintes não mudam (são plano). A de \"não iniciar antes de\" anda pelo vínculo mesmo assim; a de data presa (\"iniciar em\", \"não iniciar depois de\") fica nela.",
+      );
     }
     if (!b.rascunho) itens.push("A pausa é acompanhamento: vale também no aprovado, sem revisão e sem mudar a linha de base.");
   }

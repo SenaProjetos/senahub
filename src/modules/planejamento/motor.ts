@@ -329,6 +329,17 @@ function aplicarRestricao(
 }
 
 /**
+ * A pausa empurrou o término para depois de uma restrição de TÉRMINO que prende ("terminar em" / "não terminar depois
+ * de")? A restrição deriva o início pela duração (`aplicarRestricao`, sem a pausa); se a barra, com os vãos, passa do dia
+ * fixado (normalizado como lá: o dia útil de antes), é conflito — não um ajuste calado. Só quando a pausa mudou o término.
+ */
+function pausaEstourouTermino(l: LinhaEntrada, fim: Dia, fimSemPausa: Dia, cal: Calendario): boolean {
+  if (fim === fimSemPausa || !l.restricaoData) return false;
+  if (l.restricaoTipo !== "terminar_em" && l.restricaoTipo !== "terminar_nao_depois_de") return false;
+  return fim > diaUtilAnterior(l.restricaoData, cal);
+}
+
+/**
  * Separa as pausas da linha: ATIVAS (moldam as datas), PASSADAS (`aposDias < feitos`, ignoradas e contadas) e as que
  * caem além da duração (`aposDias ≥ ocupados`), ignoradas sem contar.
  */
@@ -533,9 +544,10 @@ export function agendar(
         empurrou = true;
       }
       const fimSemPausa = fimPorDuracao(inicioRestante, ocupados - feitos, cal);
+      const f = moldar(id, l, ini, ocupados, feitos, aposStatus, fimSemPausa);
       inicio.set(id, ini);
-      fim.set(id, moldar(id, l, ini, ocupados, feitos, aposStatus, fimSemPausa));
-      conflito.set(id, l.inicioReal ? false : r.conflito);
+      fim.set(id, f);
+      conflito.set(id, (l.inicioReal ? false : r.conflito) || pausaEstourouTermino(l, f, fimSemPausa, cal));
       reprogramada.set(id, empurrou);
       continue;
     }
@@ -550,14 +562,18 @@ export function agendar(
     const ocupados = diasOcupados(l.duracaoDias);
     const fimSemPausa = fimPorDuracao(ini, l.duracaoDias, cal);
     inicio.set(id, ini);
+    let f = fimSemPausa;
     if (ocupados === 0) {
       // Marco ignora pausas.
       trechos.set(id, [{ inicio: ini, fim: fimSemPausa }]);
-      fim.set(id, fimSemPausa);
     } else {
-      fim.set(id, moldar(id, l, ini, ocupados, 0, aposStatus, fimSemPausa));
+      f = moldar(id, l, ini, ocupados, 0, aposStatus, fimSemPausa);
     }
-    conflito.set(id, r.conflito || (empurrou && !!l.restricaoTipo && RESTRICAO_RIGIDA.has(l.restricaoTipo)));
+    fim.set(id, f);
+    conflito.set(
+      id,
+      r.conflito || (empurrou && !!l.restricaoTipo && RESTRICAO_RIGIDA.has(l.restricaoTipo)) || pausaEstourouTermino(l, f, fimSemPausa, cal),
+    );
     reprogramada.set(id, empurrou);
   }
 

@@ -1329,9 +1329,9 @@ export const salvarLinhaEap = defineAction(
       predecessoras: predecessorasSchema.shape.vinculos.optional(),
       /** 6a: a tela confirmou quantas linhas de dentro do agrupamento mudam de disciplina junto. */
       propagarDisciplina: z.object({ esperadas: z.number().int().min(0).max(MAX_LINHAS, `Limite de ${MAX_LINHAS} linhas de dentro por vez.`) }).optional(),
-      /** Dividir tarefa: a lista inteira de pausas (só quando mudou), condicionada ao `updatedAt` que a tela leu. */
+      /** Dividir tarefa: a lista inteira de pausas (só quando mudou), condicionada às pausas que a tela leu (`pausasLidas`). */
       pausas: pausasSchema.optional(),
-      lidoEm: z.coerce.date().optional(),
+      pausasLidas: pausasSchema.optional(),
     }),
     entidadeId: (_d, i) => i.id,
     // Decimal não vai para o JSON da auditoria: a duração sai como número.

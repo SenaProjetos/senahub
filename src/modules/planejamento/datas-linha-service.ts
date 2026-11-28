@@ -6,8 +6,8 @@ import { ActionError } from "@/lib/action-error";
 import { diasOcupados, type Dia } from "@/lib/calendario-trabalho";
 import { paraDataUtc, paraDia, planoDoProjeto } from "./agenda";
 import { moverRestricoes } from "./datas-linha";
-import { diasFeitos, trechosDaLinha } from "./motor";
-import { duracaoPeloTerminoComPausas, lerPausas, motivoPausasInvalidas, type Pausa } from "./pausas";
+import { diasFeitos } from "./motor";
+import { duracaoPeloTerminoDaLinha, lerPausas, motivoPausasInvalidas, type Pausa } from "./pausas";
 
 /**
  * Datas digitadas na tabela da EAP (I/O sobre `datas-linha.ts`). O INÍCIO vira a restrição "não iniciar antes de" (o
@@ -63,15 +63,12 @@ export async function definirTerminoDaLinha(p: {
   const linha = plano?.resultado.linhas.get(p.id);
   if (!plano || !linha) throw new ActionError("Não foi possível calcular o início desta tarefa. Reagende o projeto e tente de novo.");
   // Dividir tarefa: com pausa, os dias dos vãos não são trabalho (a duração não muda por causa da pausa) e o término não
-  // pode cair num vão. Os pedaços são os da lista que vai valer, na conta do motor.
+  // pode cair num vão. Os pedaços são os da lista que vai valer, com a duração que sai do término (ponto fixo: a pausa nova
+  // além do término gravado também abre o vão) — a mesma função do painel.
   const gravadas = lerPausas(t.pausas);
   const pausas = p.pausas ?? gravadas;
   const progresso = t.progresso;
-  const trechos =
-    pausas.length > 0
-      ? trechosDaLinha({ inicio: linha.inicio, duracaoDias: Number(t.duracaoDias), progresso, pausas }, plano.calendario, plano.dataStatus)
-      : undefined;
-  const r = duracaoPeloTerminoComPausas({ inicio: linha.inicio, fim: p.data, cal: plano.calendario, trechos });
+  const r = duracaoPeloTerminoDaLinha({ inicio: linha.inicio, fim: p.data, progresso, pausas, cal: plano.calendario, dataStatus: plano.dataStatus });
   if (!r.ok) throw new ActionError(r.motivo);
   if (!p.pausas && gravadas.length > 0) {
     // Término antes de uma pausa gravada: ela ficaria fora da atividade.

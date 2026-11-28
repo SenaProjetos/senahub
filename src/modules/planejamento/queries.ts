@@ -307,8 +307,6 @@ function mapearTarefaDTO(
     pausasAbsorvidas: agendada?.pausasAbsorvidas ?? 0,
     /** Pausas que caem em trabalho já feito: ficam guardadas, o motor as ignora, só se removem. */
     pausasPassadas: agendada?.pausasPassadas ?? 0,
-    /** O `updatedAt` lido: a pausa grava condicionada a ele (outra gravação no meio = recusa). */
-    atualizadaEm: t.updatedAt.toISOString(),
     inicioBaseline: t.inicioBaseline ? iso(t.inicioBaseline) : null,
     fimBaseline: t.fimBaseline ? iso(t.fimBaseline) : null,
     disciplinaId: t.disciplinaId,

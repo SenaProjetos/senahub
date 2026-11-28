@@ -7,7 +7,7 @@ import { diasOcupados, type Dia } from "@/lib/calendario-trabalho";
 import { paraDataUtc, paraDia, planoDoProjeto } from "./agenda";
 import { moverRestricoes } from "./datas-linha";
 import { agendar, diasFeitos } from "./motor";
-import { lerPausas, motivoParaNaoPausarLinha, motivoPausasInvalidas, type Pausa } from "./pausas";
+import { lerPausas, mesmasPausas, motivoParaNaoPausarLinha, motivoPausasInvalidas, seguintesPresasPelaPausa, type Pausa } from "./pausas";
 import { seguintesDaLinha } from "./planejador-acoes";
 import { seguintesDoProjeto } from "./planejador-service";
 import { planoTravado } from "./trava-plano";
@@ -25,20 +25,25 @@ type Db = Prisma.TransactionClient | typeof prisma;
 export const MOTIVO_PAUSA_MUDOU = "A tarefa mudou enquanto você editava. Recarregue e tente de novo.";
 
 /**
- * O ESCRITOR ÚNICO de `EapTarefa.pausas`: recebe a lista inteira (vazia = sem pausa). Lê a linha (plano, sem relação
- * aninhada — serve dentro de transação), recusa agrupamento/marco/concluída e a lista inválida com a frase da tela, e grava
- * com `updateMany` condicionado ao `updatedAt` lido (`lidoEm`, o que a tela leu; sem ele, o lido aqui): outra gravação no
- * meio → recusa, nunca sobrescreve.
+ * O ESCRITOR ÚNICO de `EapTarefa.pausas`: recebe a lista inteira (vazia = sem pausa). Trava a linha (`FOR UPDATE`, numa
+ * transação: a de quem chama ou uma própria), lê ela plana (sem relação aninhada), recusa quando a lista gravada não é a que
+ * a tela leu (`pausasLidas`; ausente = sem essa conferência, scripts), recusa agrupamento/marco/concluída e a lista inválida
+ * com a frase da tela, e grava. A trava é pelo CONTEÚDO das pausas, não pelo `updatedAt`: o reagendamento regrava a linha a
+ * cada data que anda e recusaria sem motivo. Duas gravações com a mesma lista lida ficam em fila e a segunda é recusada.
  */
 export async function definirPausasDaLinha(
-  p: { id: string; pausas: Pausa[]; lidoEm?: Date },
+  p: { id: string; pausas: Pausa[]; pausasLidas?: readonly Pausa[] },
   db: Db = prisma,
 ): Promise<{ projetoId: string; nome: string; antes: Pausa[] }> {
+  if (db === prisma) return prisma.$transaction((tx) => definirPausasDaLinha(p, tx));
+  await db.$queryRaw`SELECT id FROM eap_tarefa WHERE id = ${p.id} FOR UPDATE`;
   const t = await db.eapTarefa.findUnique({
     where: { id: p.id },
-    select: { projetoId: true, nome: true, tipoEap: true, status: true, fimReal: true, duracaoDias: true, progresso: true, pausas: true, updatedAt: true },
+    select: { projetoId: true, nome: true, tipoEap: true, status: true, fimReal: true, duracaoDias: true, progresso: true, pausas: true },
   });
   if (!t) throw new ActionError("Tarefa não encontrada.");
+  const antes = lerPausas(t.pausas);
+  if (p.pausasLidas && !mesmasPausas(antes, p.pausasLidas)) throw new ActionError(MOTIVO_PAUSA_MUDOU);
   const filhas = await db.eapTarefa.count({ where: { parentId: p.id } });
   const motivoLinha = motivoParaNaoPausarLinha({
     ehResumo: filhas > 0,
@@ -49,16 +54,14 @@ export async function definirPausasDaLinha(
   });
   if (motivoLinha) throw new ActionError(motivoLinha);
 
-  const antes = lerPausas(t.pausas);
   const duracaoDias = Number(t.duracaoDias);
   const motivo = motivoPausasInvalidas(p.pausas, { duracaoDias, feitos: diasFeitos(diasOcupados(duracaoDias), t.progresso), antes });
   if (motivo) throw new ActionError(motivo);
 
-  const r = await db.eapTarefa.updateMany({
-    where: { id: p.id, updatedAt: p.lidoEm ?? t.updatedAt },
+  await db.eapTarefa.update({
+    where: { id: p.id },
     data: { pausas: p.pausas.length > 0 ? (p.pausas as unknown as Prisma.InputJsonValue) : Prisma.DbNull },
   });
-  if (r.count !== 1) throw new ActionError(MOTIVO_PAUSA_MUDOU);
   return { projetoId: t.projetoId, nome: t.nome, antes };
 }
 
@@ -66,10 +69,11 @@ export async function definirPausasDaLinha(
  * A pausa vinda da tela (tela por pessoa; a EAP usa `definirPausasDaLinha` dentro do "Salvar" do painel). As seguintes
  * pelo vínculo andam sozinhas pelo motor; as com data fixada (alfinete) só andam com `moverSeguintes` E com o plano
  * editável (rascunho ou revisão aberta) — a restrição é PLANO, então mexer nela marca a revisão, como no arrasto. No
- * aprovado fechado elas ficam, e a resposta lista as que ficaram antes do novo término (`fixadasQueFicaram`) para a tela
- * avisar "ficam na data fixada". Tudo numa transação.
+ * aprovado fechado as datas fixadas não mudam, e a resposta lista as seguintes de início PRESO que ficam antes do novo
+ * término (`fixadasQueFicaram`, `seguintesPresasPelaPausa`) para a tela avisar — a de "não iniciar antes de" anda pelo
+ * vínculo e não entra. Tudo numa transação.
  */
-export async function gravarPausas(p: { id: string; pausas: Pausa[]; moverSeguintes: boolean; lidoEm?: Date }): Promise<{
+export async function gravarPausas(p: { id: string; pausas: Pausa[]; moverSeguintes: boolean; pausasLidas?: readonly Pausa[] }): Promise<{
   projetoId: string;
   nome: string;
   antes: Pausa[];
@@ -109,18 +113,18 @@ export async function gravarPausas(p: { id: string; pausas: Pausa[]; moverSeguin
             plano.calendario,
           );
         }
-      } else if (para > de) {
-        // Uma seguinte não começa no dia em que a anterior termina: a data fixada até o novo término "ficou para trás".
-        fixadasQueFicaram = fixadas
-          .map((id) => linhas.get(id)!)
-          .filter((l) => l.restricaoData != null && l.restricaoData <= para)
-          .map((l) => ({ id: l.id, nome: l.nome }));
+      } else {
+        fixadasQueFicaram = seguintesPresasPelaPausa(
+          fixadas.map((id) => linhas.get(id)!),
+          de,
+          para,
+        ).map((l) => ({ id: l.id, nome: l.nome }));
       }
     }
   }
 
   const r = await prisma.$transaction(async (tx) => {
-    const gravada = await definirPausasDaLinha({ id: p.id, pausas: p.pausas, lidoEm: p.lidoEm }, tx);
+    const gravada = await definirPausasDaLinha({ id: p.id, pausas: p.pausas, pausasLidas: p.pausasLidas }, tx);
     if (novas.length > 0) {
       // A pausa não passa pela trava; mover o alfinete das seguintes sim (é plano). Recusa aqui desfaz a pausa junto.
       await exigirPlanoEditavel(gravada.projetoId, tx);

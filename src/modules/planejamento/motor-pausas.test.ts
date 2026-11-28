@@ -137,6 +137,44 @@ describe("pausa quebra a atividade em pedaços", () => {
     expect(linha(r, "a").inicio).toBe("2026-09-21");
     expect(pedacos(r, "a")).toEqual(["2026-09-21..2026-09-22", "2026-09-28..2026-09-30"]);
     expect(linha(r, "a").fim).toBe("2026-09-30");
+    // A pausa levou o término para depois do fixado: é conflito, não ajuste calado.
+    expect(linha(r, "a").conflitoRestricao).toBe(true);
+  });
+
+  it("restrição de término que a pausa não estoura: sem conflito", () => {
+    // terminar_em 25/09 → 21/09; a pausa (retoma 22/09) é absorvida e a linha ainda fecha em 25/09.
+    const absorvida = agendar(
+      [folha("a", 5, { restricaoTipo: "terminar_em", restricaoData: "2026-09-25", pausas: [{ aposDias: 2, retomaEm: "2026-09-22" }] })],
+      ANCORA,
+      cal,
+    );
+    expect(linha(absorvida, "a").fim).toBe("2026-09-25");
+    expect(linha(absorvida, "a").conflitoRestricao).toBe(false);
+    // terminar_nao_depois_de 02/10: começa na âncora, a pausa leva o término a 23/09 — ainda antes do teto.
+    const folgada = agendar(
+      [folha("a", 5, { restricaoTipo: "terminar_nao_depois_de", restricaoData: "2026-10-02", pausas: [{ aposDias: 2, retomaEm: "2026-09-21" }] })],
+      ANCORA,
+      cal,
+    );
+    expect(linha(folgada, "a").fim).toBe("2026-09-23");
+    expect(linha(folgada, "a").conflitoRestricao).toBe(false);
+  });
+
+  it("terminar_nao_depois_de com a pausa estourando: conflito (não iniciada e começada)", () => {
+    const pausas = [{ aposDias: 2, retomaEm: "2026-10-05" }];
+    const nao = agendar([folha("a", 5, { restricaoTipo: "terminar_nao_depois_de", restricaoData: "2026-09-25", pausas })], ANCORA, cal);
+    expect(linha(nao, "a").fim > "2026-09-25").toBe(true);
+    expect(linha(nao, "a").conflitoRestricao).toBe(true);
+    const comecada = agendar(
+      [folha("a", 5, { inicioReal: "2026-09-14", progresso: 40, restricaoTipo: "terminar_nao_depois_de", restricaoData: "2026-09-25", pausas })],
+      ANCORA,
+      cal,
+    );
+    expect(linha(comecada, "a").fim).toBe("2026-10-07");
+    expect(linha(comecada, "a").conflitoRestricao).toBe(true);
+    // Sem a pausa ela fecharia (14–18/09): a linha começada sem pausa segue sem conflito, como sempre.
+    const semPausa = agendar([folha("a", 5, { inicioReal: "2026-09-14", progresso: 40, restricaoTipo: "terminar_nao_depois_de", restricaoData: "2026-09-25" })], ANCORA, cal);
+    expect(linha(semPausa, "a").conflitoRestricao).toBe(false);
   });
 });
 
