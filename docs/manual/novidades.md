@@ -20,6 +20,16 @@ funcionalidade, veja a seção correspondente no [manual](README.md).
 > automaticamente a partir dos commits a cada publicação e lista *todas* as mudanças —
 > inclusive as internas. Esta aqui é a leitura em linguagem do dia a dia.
 
+## Pausa numa atividade do cronograma (novembro/2026)
+
+- Agora dá para **dividir uma atividade com uma pausa**: "depois de 3 dias ela para e continua em 20/10". Faça isso no
+  painel da linha da **EAP** (seção **Pausas**) ou clicando na barra em **Recursos → Por pessoa** (**Pausar a partir de…**).
+- A barra aparece **em pedaços**, com um vão tracejado. As **horas da atividade não mudam**, mas nos dias de pausa a pessoa
+  não conta hora na carga nem nos conflitos, e a atividade **não é sugerida no ponto**.
+- Vale **também no cronograma aprovado**, sem abrir revisão e sem mexer na linha de base: o término se move e o desvio
+  mostra o atraso. Arrastar o segundo pedaço muda a data de retomada.
+- O **Excel da EAP** ganhou a coluna **Pausas**. Detalhes em [Planejamento](projetos/planejamento.md#dividir-uma-atividade-com-pausa).
+
 ## Equipe do projeto sem papel (novembro/2026)
 
 - A janela **Equipe do projeto** não pede mais o papel de cada pessoa: é só escolher quem faz parte.

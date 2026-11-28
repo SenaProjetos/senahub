@@ -7,6 +7,7 @@ import { eapDoProjeto, projetoVisivel } from "@/modules/planejamento/queries";
 import { podeVerDatasDoPlanejamento } from "@/modules/planejamento/acesso";
 import { calcularCodigos } from "@/modules/planejamento/codigo-eap";
 import { compararCodigos } from "@/modules/planejamento/gantt-linhas";
+import { textoDaPausa } from "@/modules/planejamento/pausas";
 
 const require = createRequire(import.meta.url);
 const ExcelJS = require("exceljs") as typeof import("exceljs");
@@ -55,6 +56,7 @@ export async function GET(
     { header: "Início previsto", key: "inicio", width: 16 },
     { header: "Fim previsto", key: "fim", width: 16 },
     { header: "Progresso (%)", key: "progresso", width: 14 },
+    { header: "Pausas", key: "pausas", width: 36 },
     ...(verCusto ? [{ header: "Custo previsto (R$)", key: "custo", width: 18 }] : []),
     ...(temLinhaBase
       ? [
@@ -88,6 +90,7 @@ export async function GET(
       inicio: t.inicioPrevisto,
       fim: t.fimPrevisto,
       progresso: t.progresso,
+      pausas: t.pausas.map(textoDaPausa).join("; "),
       // Desconhecido fica em branco, nunca 0 — o total de uma coluna com zeros mentiria.
       ...(verCusto ? { custo: t.custo ?? "" } : {}),
       ...(temLinhaBase ? { inicioBase: t.inicioBaseline ?? "", fimBase: t.fimBaseline ?? "", desvio: desvio ?? "" } : {}),

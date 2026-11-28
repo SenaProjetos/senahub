@@ -291,3 +291,39 @@ describe("herdarTarefasNaEdicao — corrigir o horário não pode apagar a taref
     expect(herdarTarefasNaEdicao([], [{ tipo: "entrada", projetoId: "p1" }])).toEqual([null]);
   });
 });
+
+describe("atividade em pausa no ponto", () => {
+  const trechos = [
+    { inicio: "2026-10-05", fim: "2026-10-06" },
+    { inicio: "2026-10-19", fim: "2026-10-23" },
+  ];
+  const janela = { inicio: "2026-10-05", fim: "2026-10-23" };
+  const comPausa = { ...janela, trechos };
+  const c = (id: string, extra: Partial<TarefaCandidata> = {}) => ({ ...t(id, extra), projetoId: "p1" });
+
+  it("hoje num dia de pausa: não sugere a atividade", () => {
+    expect(sugestaoDoPonto([c("a", { janela: comPausa })], "2026-10-12")).toBeNull();
+  });
+
+  it("no 2º pedaço: sugere", () => {
+    expect(sugestaoDoPonto([c("a", { janela: comPausa })], "2026-10-20")?.id).toBe("a");
+  });
+
+  it("no 1º pedaço: sugere", () => {
+    expect(sugestaoDoPonto([c("a", { janela: comPausa })], "2026-10-06")?.id).toBe("a");
+  });
+
+  it("sem trechos = pelo início e término, como sempre", () => {
+    expect(sugestaoDoPonto([c("a", { janela })], "2026-10-12")?.id).toBe("a");
+  });
+
+  it("a lista curta ainda a oferece em dia de pausa (janela ±7 por início e fim), atrás da que está no ar", () => {
+    const r = tarefasDoPeriodo([t("pausada", { janela: comPausa, prazo: "2026-10-01" }), t("no-ar", { janela, prazo: "2026-12-01" })], "2026-10-12");
+    expect(r.map((x) => x.id)).toEqual(["no-ar", "pausada"]);
+  });
+
+  it("atrasada aberta continua no topo e é sugerida mesmo com trechos", () => {
+    const r = sugestaoDoPonto([c("atrasada", { janela: comPausa })], "2026-10-30");
+    expect(r?.id).toBe("atrasada");
+  });
+});

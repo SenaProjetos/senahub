@@ -161,6 +161,13 @@ passa pelas mesmas regras da EAP (e o **Ctrl+Z** do cronograma desfaz).
   permissão neste projeto".
 - Quem **não coordena** o projeto (Gerência, administrativo) e muda uma data ou uma pessoa: a **coordenação** do projeto
   recebe uma notificação. Quem fez não recebe. Desliga em **Preferências → Mudança no cronograma por outra pessoa**.
+- **Pausar uma atividade.** Clique na barra e, no painel, use **Pausar a partir de [dia]…**: o dia clicado vira o começo da
+  pausa e você informa **Continua em** (a data da retomada). A atividade vira dois pedaços, com um vão tracejado. Livre
+  **também no aprovado**, sem revisão e sem mexer na linha de base; vale também no parceiro externo. Arrastar o **segundo
+  pedaço** muda a data de retomada; no painel dele há **Mudar retomada…** e **Tirar esta pausa**. As horas da atividade
+  não mudam e os **dias de pausa não contam hora** na carga nem nos conflitos. Mesmas regras e frases de
+  [Dividir uma atividade com pausa](planejamento.md#dividir-uma-atividade-com-pausa). Quem não coordena o projeto faz a
+  coordenação receber um aviso.
 - Sem mouse (teclado ou toque): o painel da barra faz o mesmo — **Início** + **Mover**, e **Trocar … por** + **Trocar**.
 - Na faixa de um **parceiro externo** só muda o início (mesmas regras). O parceiro se troca na EAP, e arrastar a barra
   para a faixa de uma pessoa (ou de uma pessoa para a faixa do parceiro) é recusado com o motivo.

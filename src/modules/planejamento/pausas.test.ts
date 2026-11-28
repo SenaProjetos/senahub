@@ -12,6 +12,7 @@ import {
   MOTIVO_PAUSA_ORDEM,
   diaNosTrechos,
   lerPausas,
+  lerTrechos,
   motivoPausasInvalidas,
   motivoParaNaoPausarLinha,
   pausasSchema,
@@ -205,5 +206,28 @@ describe("duracaoPeloTerminoComPausas (término digitado numa linha com pausa)",
   it("os erros de sempre continuam (término antes do início)", () => {
     const r = duracaoPeloTerminoComPausas({ inicio: "2026-10-05", fim: "2026-10-01", cal, trechos });
     expect(r.ok).toBe(false);
+  });
+});
+
+describe("lerTrechos", () => {
+  it("lê os pedaços gravados, em ordem", () => {
+    expect(
+      lerTrechos([
+        { inicio: "2026-10-19", fim: "2026-10-20" },
+        { inicio: "2026-10-05", fim: "2026-10-06" },
+      ]),
+    ).toEqual([
+      { inicio: "2026-10-05", fim: "2026-10-06" },
+      { inicio: "2026-10-19", fim: "2026-10-20" },
+    ]);
+  });
+
+  it("nulo, vazio ou fora do formato = sem pedaços (a linha é um pedaço só)", () => {
+    expect(lerTrechos(null)).toBeUndefined();
+    expect(lerTrechos(undefined)).toBeUndefined();
+    expect(lerTrechos([])).toBeUndefined();
+    expect(lerTrechos("x")).toBeUndefined();
+    expect(lerTrechos([{ inicio: "05/10", fim: "06/10" }])).toBeUndefined();
+    expect(lerTrechos([{ inicio: "2026-10-06", fim: "2026-10-05" }])).toBeUndefined();
   });
 });

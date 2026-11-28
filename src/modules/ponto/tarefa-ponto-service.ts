@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { ActionError } from "@/lib/action-error";
 import { diaLocal } from "@/modules/ponto/engine";
 import type { TipoAlocacaoPonto } from "@/modules/ponto/alocacao";
+import { lerTrechos } from "@/modules/planejamento/pausas";
 import { listaDoPonto, motivoTarefaInvalida, sugestaoDoPonto, type TarefaCandidata } from "@/modules/ponto/tarefa-ponto";
 
 /**
@@ -56,7 +57,7 @@ export async function candidatasDaPessoa(userId: string, projetoId?: string, db:
 
   const linhas = await db.eapTarefa.findMany({
     where: { id: { in: cards.map((c) => c.eapTarefaId).filter((id): id is string => id != null) } },
-    select: { id: true, inicioPrevisto: true, fimPrevisto: true, disciplinaId: true, etapaId: true },
+    select: { id: true, inicioPrevisto: true, fimPrevisto: true, trechosPrevistos: true, disciplinaId: true, etapaId: true },
   });
   const linhaPorId = new Map(linhas.map((l) => [l.id, l]));
 
@@ -67,7 +68,7 @@ export async function candidatasDaPessoa(userId: string, projetoId?: string, db:
       id: c.id,
       titulo: c.titulo,
       prazo: c.prazo ? iso(c.prazo) : null,
-      janela: l ? { inicio: iso(l.inicioPrevisto), fim: iso(l.fimPrevisto) } : null,
+      janela: l ? { inicio: iso(l.inicioPrevisto), fim: iso(l.fimPrevisto), trechos: lerTrechos(l.trechosPrevistos) } : null,
       etapa: l?.disciplinaId && l.etapaId ? `${l.disciplinaId}:${l.etapaId}` : null,
       projeto: c.projeto,
     } satisfies TarefaCandidata & { projeto: unknown };

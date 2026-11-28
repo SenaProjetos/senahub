@@ -7,6 +7,7 @@
  * Datas em `YYYY-MM-DD`.
  */
 import type { TipoAlocacaoPonto } from "@/modules/ponto/alocacao";
+import { diaNosTrechos, type Trecho } from "@/modules/planejamento/pausas";
 
 /** "Curta" de verdade: o ponto é um clique, não uma escolha entre 60 cards. */
 export const MAX_TAREFAS_NO_PONTO = 8;
@@ -18,8 +19,11 @@ export type TarefaCandidata = {
   id: string;
   titulo: string;
   prazo: string | null;
-  /** Janela da linha da EAP que gerou o card; `null` = card manual, sem cronograma. */
-  janela: { inicio: string; fim: string } | null;
+  /**
+   * Janela da linha da EAP que gerou o card; `null` = card manual, sem cronograma. `trechos` = os pedaços de trabalho de uma
+   * linha com pausa: "agora" é só dentro de um pedaço (a janela ±7 e o atraso seguem por início e término).
+   */
+  janela: { inicio: string; fim: string; trechos?: Trecho[] } | null;
   /**
    * Etapa da linha da EAP (`disciplinaId:etapaId`), para "outras da etapa"; `null` = card manual
    * ou linha sem fase.
@@ -57,7 +61,11 @@ export function estaAtrasada(janela: { inicio: string; fim: string } | null, hoj
   return janela != null && hoje > janela.fim;
 }
 
-const agoraExato = (t: TarefaCandidata, hoje: string) => t.janela != null && hoje >= t.janela.inicio && hoje <= t.janela.fim;
+const agoraExato = (t: TarefaCandidata, hoje: string) =>
+  t.janela != null &&
+  hoje >= t.janela.inicio &&
+  hoje <= t.janela.fim &&
+  (t.janela.trechos == null || diaNosTrechos(t.janela.trechos, hoje));
 
 /**
  * Lista curta do ponto (D20 + reunião de 08/10/2026, decisão 1 — o "híbrido"):

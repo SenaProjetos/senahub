@@ -229,6 +229,9 @@ direita — a tabela continua à vista. Quem tem só `planejamento:ver` não abr
 - **Pessoas e horas** — pessoas, papéis e horas (ver
   [Cronograma: equipe, horas e custo](cronograma-equipe-e-custo.md)).
 - **Bloqueio** — "Registrar bloqueio…" abre o motivo e a previsão; veja abaixo.
+- **Pausas** — para a atividade que para no meio e só continua depois (a "divisão de tarefa" do MS Project): **Depois de
+  [N] dias · continua em [data]**. Adicione ou remova no painel e clique em **Salvar** (um passo do Ctrl+Z). Veja
+  [Dividir uma atividade com pausa](#dividir-uma-atividade-com-pausa). Agrupamento e marco não têm essa seção.
 
 ### Desfazer (Ctrl+Z)
 
@@ -336,6 +339,29 @@ Fixa a data de uma linha, com a marca do **alfinete** em toda tela. São seis: *
 Se a restrição **contradiz** uma dependência, a linha ganha o aviso de **conflito de restrição**.
 Restrição demais tira do cronograma a capacidade de recalcular sozinho: o verificador avisa quando
 mais de 20% das linhas estão fixadas.
+
+### Dividir uma atividade com pausa
+
+Use quando a atividade avançou até certo ponto, parou (esperando o cliente, outra disciplina…) e só volta numa data
+combinada. Em vez de esticar a duração, você registra uma **pausa**: "depois de **N dias** de trabalho a atividade para e
+continua em **tal data**".
+
+- **Onde:** na EAP, seção **Pausas** do painel da linha; ou em [Recursos → Por pessoa](recursos.md), clicando na barra. No
+  Gantt da EAP a barra aparece **em pedaços**, com um vão tracejado entre eles.
+- **O trabalho não muda.** Duração, horas e custo continuam os mesmos: só o calendário da barra ganha um buraco, e o
+  **término se move** para depois. Nos dias de pausa a pessoa conta **zero hora** na carga e nos conflitos, e a atividade
+  **não é sugerida no ponto**.
+- **É acompanhamento, não plano:** vale **também no cronograma aprovado**, sem abrir revisão e sem mexer na linha de base
+  (o desvio mostra o atraso). Quem não coordena o projeto e pausa faz a **coordenação** receber um aviso, e a pausa que cria
+  conflito novo na agenda de outra pessoa avisa a coordenação do outro projeto.
+- **Pausa já passou:** se o % feito já passou do ponto da pausa, ela fica guardada como **"Pausa já passou"** e só se remove.
+- **Pausa absorvida:** se o trabalho antes da pausa já chega ou passa da data de retomada, a pausa não abre buraco e o
+  Gantt avisa **"Pausa absorvida"**.
+- **Término digitado dentro de uma pausa** é recusado: escolha um dia de trabalho ou mude a pausa.
+- **Seguintes com data fixada** só andam junto (pergunta **"Mover também as seguintes?"**) no rascunho ou com a revisão
+  aberta; no aprovado fechado elas ficam e a tela avisa quais.
+- **Duplicar o projeto** e **salvar como modelo** **não copiam** as pausas (são datas de um projeto só).
+- Máximo de **10 pausas** por atividade.
 
 ### Bloqueio
 
@@ -684,8 +710,8 @@ plano volta a travar. É o que responde, no fim do projeto, "por que o prazo and
 
 ## 5. Exportar e Planejamento geral
 
-- **Exportar Excel** — a EAP com código, datas, progresso e (com linha de base) desvio; quem vê o
-  financeiro recebe também a coluna de **custo previsto**.
+- **Exportar Excel** — a EAP com código, datas, progresso, **Pausas** (ex.: "Depois de 3 dias · continua em 20/10") e
+  (com linha de base) desvio; quem vê o financeiro recebe também a coluna de **custo previsto**.
 - **Exportar PDF** — versão para imprimir.
 - **Planejamento geral** (aba do Planejamento, `/planejamento/cronograma`) — todos os cronogramas numa só tabela e num só
   Gantt, aprovados e rascunhos, para **enxergar e sequenciar** projetos entre si. É só **leitura**: a data muda dentro do
@@ -696,7 +722,7 @@ plano volta a travar. É o que responde, no fim do projeto, "por que o prazo and
     os projetos de uma vez.
   - Escolha **Tabela**, **Gantt** ou **Tabela e Gantt**, e a escala em dias, semanas ou meses. As colunas são EDT, Nome
     da tarefa, Responsável, Início e Término.
-  - O rascunho aparece em cinza tracejado e o aprovado na cor do projeto.
+  - O rascunho aparece em cinza tracejado e o aprovado na cor do projeto. Atividade com pausa aparece **em pedaços**.
   - Quem passa da jornada num dia aparece em **vermelho com ●** na coluna Responsável, e o dia fica hachurado na barra.
     Na linha de um aprovado, só conta a carga dos aprovados. Na linha de um rascunho, contam também os outros rascunhos.
   - Clicar numa pessoa abre a faixa dela em Recursos → Por pessoa, no primeiro dia de conflito. O ícone ao lado do

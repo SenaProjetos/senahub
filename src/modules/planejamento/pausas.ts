@@ -35,6 +35,15 @@ export function lerPausas(json: unknown): Pausa[] {
   return [...r.data].sort((a, b) => a.aposDias - b.aposDias);
 }
 
+const trechosSchema = z.array(z.object({ inicio: diaIso, fim: diaIso }).refine((t) => t.inicio <= t.fim)).min(1);
+
+/** Lê `EapTarefa.trechosPrevistos`: nulo ou fora do formato = `undefined` (a linha é um pedaço só). Devolve ordenado. */
+export function lerTrechos(json: unknown): Trecho[] | undefined {
+  const r = trechosSchema.safeParse(json);
+  if (!r.success) return undefined;
+  return [...r.data].sort((a, b) => a.inicio.localeCompare(b.inicio));
+}
+
 const mesma = (a: Pausa, b: Pausa) => a.aposDias === b.aposDias && a.retomaEm === b.retomaEm;
 
 /**

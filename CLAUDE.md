@@ -70,6 +70,7 @@ npm run smoke:documentos-validade  # documento com validade: aviso 60/30/7/venci
 npm run smoke:prazos-certidoes     # prazos das certidões (ConfigSistema certidoes.prazos): sem config = 30 dias e 30/15/7, janela no badge/card, dias do job, aviso no dia certo, lista vazia desliga
 npm run smoke:avisos-dia-certo     # dia-alvo dos jobs (faixaDoDiaUtc): disciplina, inadimplência D+1, licitação, cotação (D-N e sem resposta), contrato, acesso — avisa hoje+N, nunca hoje+N+1
 npm run smoke:ponto-tarefa    # ponto com tarefa: lista curta (atrasada não some), sugestão da atividade de hoje, validação, edição do dia, apontado × previsto
+npm run smoke:pausa-tarefa   # pausa na atividade (dividir tarefa): grava em rascunho e no aprovado sem revisão/linha de base, motor em pedaços (término anda, dia de pausa sem hora), aviso em cascata e à coordenação, recusas com a frase, corrida pelo updatedAt, desfazer, duplicar não leva
 npm run ensaio:eap [-- --refazer]  # (só banco de dev) projeto de ensaio estilo Arapiraca: etapas, EAP com gente, cronograma aprovado, cards e 1 usuário por perfil (senha Demo@2026); `ensaio:conferir` lê o que cada perfil enxerga
 npm run smoke:desfazer-eap  # Ctrl+Z da EAP: foto do plano, passo só se o plano mudou, mesmos ids e idCorporativo ao restaurar (linha, vínculo, pessoa, parcela de contrato), recusa se outra pessoa editou, pilha de 20, plano aprovado
 npm run smoke:salvar-linha-eap  # "Salvar" do painel da linha: várias mudanças = um passo de desfazer, término vence duração, início = alfinete, tudo ou nada, plano aprovado só nome e %
@@ -678,6 +679,12 @@ Spec + 42 decisions: `docs/superpowers/specs/2026-09-23-planejamento-motor-crono
   `duplicarProjetoNoBanco` do it; a bare `prisma.eapTarefa.create` leaves the identity null and
   `verify:motor-cronograma` flags it. Duplicating a project copies the EAP *structure* only (`projetos/duplicar-eap.ts`,
   pure): not progress, real dates, restrictions (absolute dates), bloqueio, hours or people; the new schedule is a draft.
+- **Pausa numa atividade** (dividir tarefa, spec `docs/superpowers/specs/2026-11-27-dividir-tarefa-design.md`): é ACOMPANHAMENTO, não
+  plano — livre no cronograma aprovado (nunca `exigirPlanoEditavel`, nunca marca a revisão, nunca cria linha de base). `EapTarefa.pausas`
+  (JSON, `{ aposDias, retomaEm }`, `pausas.ts` puro) é a ENTRADA; `EapTarefa.trechosPrevistos` é a SAÍDA que `reagendarProjeto` grava
+  (nulo = um pedaço só). Horas e custo não mudam; o motor devolve `trechos` só para leitores dia a dia (carga e conflitos, ponto, Gantt) —
+  quem lê `inicio/fim` segue igual. Escritor único: `definirPausasDaLinha` (`pausas-service.ts`; `salvarLinhaNoBanco` e a tela por pessoa
+  passam por ele). Duplicar projeto e salvar modelo não copiam pausas. Smoke: `npm run smoke:pausa-tarefa`.
 
 **Etapas no card, ponto e avisos da EAP** (reunião de 08/10/2026, levantamento e decisões em
 `docs/superpowers/specs/2026-10-08-reuniao-eap-levantamento.md`):
