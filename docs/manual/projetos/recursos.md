@@ -164,7 +164,7 @@ passa pelas mesmas regras da EAP (e o **Ctrl+Z** do cronograma desfaz).
 - **Pausar uma atividade.** Clique na barra e, no painel, use **Pausar a partir de [dia]…**: o dia clicado vira o começo da
   pausa e você informa **Continua em** (a data da retomada). A atividade vira dois pedaços, com um vão tracejado. Livre
   **também no aprovado**, sem revisão e sem mexer na linha de base; vale também no parceiro externo. Arrastar o **segundo
-  pedaço** muda a data de retomada; no painel dele há **Mudar retomada…** e **Tirar esta pausa**. As horas da atividade
+  pedaço** muda a data de retomada; no painel dele há **Mudar retomada…** e **Tirar**. As horas da atividade
   não mudam e os **dias de pausa não contam hora** na carga nem nos conflitos. Mesmas regras e frases de
   [Dividir uma atividade com pausa](planejamento.md#dividir-uma-atividade-com-pausa). Quem não coordena o projeto faz a
   coordenação receber um aviso.

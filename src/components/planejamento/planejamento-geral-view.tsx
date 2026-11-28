@@ -481,9 +481,9 @@ function BarraDaLinhaGeral({ linha, escala, top, periodo }: { linha: Linha; esca
   }
   const l = linha.l;
   const g = geometria(escala, l.inicio, l.fim);
-  const divisao = g && l.trechos ? pedacosNaBarra(cortarTrechos(l.trechos, escala.inicio, escala.fim),{ xDe: escala.x, pxPorDia: escala.pxPorDia }, g) : null;
+  const divisao = g && l.trechos ? pedacosNaBarra(cortarTrechos(l.trechos, escala.inicio, escala.fim), { xDe: escala.x, pxPorDia: escala.pxPorDia }, g) : null;
   const emPedacos = l.trechos != null && l.trechos.length > 1;
-  const dias =[...new Set(l.responsaveis.flatMap((r) => r.conflitos))].filter((d) => d >= periodo.de && d <= periodo.ate && escala.contem(d));
+  const dias = [...new Set(l.responsaveis.flatMap((r) => r.conflitos))].filter((d) => d >= periodo.de && d <= periodo.ate && escala.contem(d));
   const titulo = [
     `${p.codigo} · ${l.nome}${l.marco ? " (marco)" : ""}`,
     p.aprovado ? "aprovado" : "rascunho",
