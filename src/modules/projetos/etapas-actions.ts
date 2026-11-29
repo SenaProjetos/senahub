@@ -4,25 +4,19 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { defineAction, ActionError } from "@/lib/with-action";
 import { prisma } from "@/lib/prisma";
-import { prazoEtapaValido, transicaoEtapaPermitida, validarPercentuais, type EtapaParaTela } from "./etapas";
+import { prazoEtapaValido, validarPercentuais, type EtapaParaTela } from "./etapas";
 import { sincronizarPrazoDisciplina } from "./etapas-service";
-import { motivoInicioDaEtapa } from "./etapas-padrao";
+import { salvarEtapaNoBanco } from "./salvar-etapa-service";
 import { can, podeVerFinanceiro } from "@/lib/permissions";
 import { notificarMuitos } from "@/lib/notificar";
 import { whereAudiencia } from "@/lib/audiencias";
 import { formatarCodigo } from "@/modules/projetos/numbering";
 import { liberarPagamentosDaFase, situacaoPagamento } from "@/modules/uploads/pagamento";
 import { bloqueioValorDisciplina, ehPagavel } from "@/modules/uploads/rateio";
-import { mensagemTransicaoDisciplina } from "./status";
 import { avisarSeDisciplinaEntregue, recalcularStatusDisciplina, travarDisciplina } from "./status-pelas-fases-service";
 import { documentosPendentesDePublicacao } from "@/modules/uploads/ciclo/service";
 import { motivoEntregaSemPublicacao } from "@/modules/uploads/ciclo/regras";
-import {
-  exigirDatasDaEtapaLivres,
-  exigirFaseExcluivel,
-  motivoDaEtapa,
-  travasDoProjeto,
-} from "@/modules/planejamento/card-eap/trava-service";
+import { exigirFaseExcluivel, motivoDaEtapa, travasDoProjeto } from "@/modules/planejamento/card-eap/trava-service";
 
 /**
  * Etapas de disciplina (F4 — par disciplina × fase, D30/D37). Mesma permissão de quem
@@ -75,7 +69,9 @@ async function resumoPercentuais(disciplinaId: string) {
 
 /**
  * Cria ou atualiza a etapa de uma disciplina (a fase é a chave: uma disciplina não tem dois
- * "Projeto Básico"). Recalcula o prazo da disciplina na mesma transação.
+ * "Projeto Básico"). Recalcula o prazo da disciplina na mesma transação. O miolo é
+ * `salvarEtapaNoBanco` (salvar-etapa-service.ts) — inclusive a fase nova que nasce com as datas
+ * do cronograma aprovado.
  *
  * Soma de percentuais diferente de 100 NÃO é recusada aqui — o editor salva rascunho que
  * ainda não fecha (igual `PropostaParcela`). Ela volta no resultado para a tela avisar, e a
@@ -92,108 +88,18 @@ export const salvarEtapaDisciplina = defineAction(
         select: { inicio: true, prazo: true, percentual: true, status: true },
       }),
   },
-  async (input, { user }): Promise<ResultadoEtapa> => {
-    const disciplina = await prisma.disciplina.findUnique({
-      where: { id: input.disciplinaId },
-      select: { projetoId: true, projeto: { select: { prazoPlanejado: true } } },
-    });
-    if (!disciplina) throw new ActionError("Disciplina não encontrada.");
+  async (input, { user }): Promise<ResultadoEtapa & { datasDoCronograma: { inicio: string; prazo: string } | null }> => {
+    const r = await salvarEtapaNoBanco(input, user.id);
+    await avisarSeDisciplinaEntregue(r.recalculo, input.disciplinaId, { autorId: user.id });
 
-    // A fase tem de ser do catálogo de fase de verdade, global ou deste projeto. Sem isso um
-    // id forjado de "folha" ou de outro projeto viraria etapa (mesmo papel de `disciplinasValidas`).
-    const fase = await prisma.pranchaCatalogo.findFirst({
-      where: {
-        id: input.etapaId,
-        categoria: "fase",
-        OR: [{ projetoId: null }, { projetoId: disciplina.projetoId }],
-      },
-      select: { id: true, ativo: true, nome: true },
-    });
-    if (!fase) throw new ActionError("Fase não encontrada no catálogo.");
-
-    // P-08 na ETAPA: se só o formulário da disciplina checasse, uma etapa levaria o prazo
-    // consolidado além do planejado por um caminho que nunca passa pela regra.
-    if (input.prazo && disciplina.projeto.prazoPlanejado) {
-      if (new Date(`${input.prazo}T00:00:00.000Z`) > disciplina.projeto.prazoPlanejado) {
-        throw new ActionError("O prazo da etapa não pode ultrapassar o prazo planejado do projeto.");
-      }
-    }
-
-    const existente = await prisma.disciplinaEtapa.findUnique({
-      where: { disciplinaId_etapaId: { disciplinaId: input.disciplinaId, etapaId: input.etapaId } },
-      select: { id: true, status: true, liberadaEm: true, percentual: true, inicio: true },
-    });
-    const inicioEfetivo = input.inicio !== undefined ? input.inicio : existente?.inicio ? existente.inicio.toISOString().slice(0, 10) : null;
-    const motivoInicio = motivoInicioDaEtapa(inicioEfetivo, input.prazo ?? null);
-    if (motivoInicio) throw new ActionError(motivoInicio);
-    // Spec 2026-11-27 §6.3: fase em execução com linha na linha de base tem as datas do cronograma aprovado.
-    // Só recusa quando início ou prazo MUDAM — o diálogo reenvia as datas junto com % e status.
-    await exigirDatasDaEtapaLivres(prisma, {
-      disciplinaId: input.disciplinaId,
-      etapaId: input.etapaId,
-      inicio: inicioEfetivo,
-      prazo: input.prazo ?? null,
-    });
-    if (!existente && !fase.ativo) {
-      throw new ActionError(`A fase "${fase.nome}" está inativa — não pode receber etapa nova.`);
-    }
-    // F7.4: o pool da fase foi congelado na liberação. Mudar o percentual depois não mudaria o
-    // pagamento — só faria a tela mentir sobre de onde ele veio.
-    if (existente?.liberadaEm && Math.round(Number(existente.percentual) * 100) !== Math.round(input.percentual * 100)) {
-      throw new ActionError("O pagamento desta fase já foi liberado — o percentual dela está fixado.");
-    }
-    if (existente && input.status && !transicaoEtapaPermitida(existente.status, input.status)) {
-      throw new ActionError(
-        input.status === "aprovado"
-          ? "Etapa não é aprovada por aqui: use \"Aprovar fase\" (quem aprova disciplinas) ou a aprovação da disciplina."
-          : mensagemTransicaoDisciplina(existente.status, input.status),
-      );
-    }
-
-    const prazo = input.prazo ? new Date(`${input.prazo}T00:00:00.000Z`) : null;
-    const { etapa, prazoDisciplina, recalculo } = await prisma.$transaction(async (tx) => {
-      // Disciplina antes da fase: a mesma ordem de travas de todo escritor de fase (status-pelas-fases-service).
-      await travarDisciplina(tx, input.disciplinaId);
-      const ordem =
-        input.ordem ??
-        (existente
-          ? undefined
-          : ((await tx.disciplinaEtapa.aggregate({
-              where: { disciplinaId: input.disciplinaId },
-              _max: { ordem: true },
-            }))._max.ordem ?? -1) + 1);
-      const etapa = await tx.disciplinaEtapa.upsert({
-        where: { disciplinaId_etapaId: { disciplinaId: input.disciplinaId, etapaId: input.etapaId } },
-        create: {
-          disciplinaId: input.disciplinaId,
-          etapaId: input.etapaId,
-          inicio: input.inicio ? new Date(`${input.inicio}T00:00:00.000Z`) : null,
-          prazo,
-          percentual: input.percentual,
-          status: input.status ?? "aguardando",
-          ordem: ordem ?? 0,
-        },
-        update: {
-          prazo,
-          ...(input.inicio !== undefined ? { inicio: input.inicio ? new Date(`${input.inicio}T00:00:00.000Z`) : null } : {}),
-          percentual: input.percentual,
-          ...(input.status ? { status: input.status } : {}),
-          ...(input.ordem !== undefined ? { ordem: input.ordem } : {}),
-        },
-        select: { id: true },
-      });
-      // Status da disciplina vem das fases (spec 2026-11-13): fase nova ou status mudado recalcula aqui.
-      const recalculo = await recalcularStatusDisciplina(tx, input.disciplinaId, {
-        autorId: user.id,
-        motivo: `fase ${fase.nome} salva no editor de etapas`,
-      });
-      return { etapa, prazoDisciplina: await sincronizarPrazoDisciplina(tx, input.disciplinaId), recalculo };
-    });
-    await avisarSeDisciplinaEntregue(recalculo, input.disciplinaId, { autorId: user.id });
-
-    revalidatePath(`/projetos/${disciplina.projetoId}`);
-    revalidatePath(`/planejamento/${disciplina.projetoId}`);
-    return { id: etapa.id, prazoDisciplina, percentuais: await resumoPercentuais(input.disciplinaId) };
+    revalidatePath(`/projetos/${r.projetoId}`);
+    revalidatePath(`/planejamento/${r.projetoId}`);
+    return {
+      id: r.id,
+      prazoDisciplina: r.prazoDisciplina,
+      percentuais: await resumoPercentuais(input.disciplinaId),
+      datasDoCronograma: r.datasDoCronograma,
+    };
   },
 );
 

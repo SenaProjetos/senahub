@@ -257,6 +257,12 @@ function EditorEtapas({
         percentual: percentualQueFalta(dadosRef.current.etapas),
       });
       if (!r.ok) toast.error(r.error);
+      else if (r.data.datasDoCronograma) {
+        // A fase já está no cronograma aprovado: nasce com o combinado dele (e travada).
+        toast.info(
+          `A fase entrou com as datas do cronograma aprovado: ${formatarData(r.data.datasDoCronograma.inicio)} a ${formatarData(r.data.datasDoCronograma.prazo)}.`,
+        );
+      }
     });
   }
 

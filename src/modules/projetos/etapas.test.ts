@@ -4,6 +4,7 @@ import {
   etapaQueDefineOPrazo,
   percentualQueFalta,
   prazoEtapaValido,
+  prazoPassaDoPlanejado,
   transicaoEtapaPermitida,
   validarPercentuais,
 } from "./etapas";
@@ -172,5 +173,22 @@ describe("prazoEtapaValido", () => {
     expect(prazoEtapaValido("")).toBe(false);
     expect(prazoEtapaValido("12/10/2026")).toBe(false);
     expect(prazoEtapaValido("2026-10-12T00:00:00Z")).toBe(false);
+  });
+});
+
+describe("prazoPassaDoPlanejado (P-08)", () => {
+  const planejado = new Date("2026-12-10T00:00:00.000Z");
+  it("prazo novo além do planejado: passa (recusa)", () => {
+    expect(prazoPassaDoPlanejado({ novo: "2026-12-11", gravado: "2026-12-01", planejado })).toBe(true);
+    expect(prazoPassaDoPlanejado({ novo: "2026-12-11", gravado: null, planejado })).toBe(true);
+  });
+  it("prazo igual ao gravado não é mudança, mesmo além do planejado (o cronograma gravou)", () => {
+    expect(prazoPassaDoPlanejado({ novo: "2026-12-20", gravado: "2026-12-20", planejado })).toBe(false);
+  });
+  it("dentro do planejado, sem prazo ou sem planejado: não passa", () => {
+    expect(prazoPassaDoPlanejado({ novo: "2026-12-10", gravado: null, planejado })).toBe(false);
+    expect(prazoPassaDoPlanejado({ novo: null, gravado: "2026-12-20", planejado })).toBe(false);
+    expect(prazoPassaDoPlanejado({ novo: undefined, gravado: null, planejado })).toBe(false);
+    expect(prazoPassaDoPlanejado({ novo: "2026-12-20", gravado: null, planejado: null })).toBe(false);
   });
 });

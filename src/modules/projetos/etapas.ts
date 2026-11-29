@@ -48,6 +48,17 @@ export function prazoEtapaValido(s: string): boolean {
 }
 
 /**
+ * P-08: o prazo (da fase ou da disciplina) não passa do prazo PLANEJADO do projeto — mas só quando ele MUDA. O formulário
+ * reenvia o prazo junto com %, status, nome e valor, e o cronograma aprovado pode gravar no card um prazo além do
+ * planejado (só avisa, `passa_prazo_projeto`): sem a comparação com o gravado, essa fase ou disciplina não salvaria mais
+ * nada. `novo`/`gravado` em `YYYY-MM-DD` (nulo/ausente = sem prazo); `planejado` como vem do banco.
+ */
+export function prazoPassaDoPlanejado(p: { novo: Dia | null | undefined; gravado: Dia | null; planejado: Date | null }): boolean {
+  if (!p.novo || p.novo === p.gravado || !p.planejado) return false;
+  return new Date(`${p.novo}T00:00:00.000Z`) > p.planejado;
+}
+
+/**
  * Prazo da disciplina a partir das etapas (F4.2): o MAIOR prazo entre as etapas que TÊM
  * prazo. Sem nenhuma etapa com prazo, devolve o prazo ATUAL, intocado.
  *

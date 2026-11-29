@@ -39,8 +39,7 @@ import {
   renomearCategoriaDisciplinasSchema,
   salvarLayoutPainelProjetoSchema,
 } from "@/modules/projetos/schemas";
-import { motivoDaDisciplina, travasDoProjeto } from "@/modules/planejamento/card-eap/trava-service";
-import { MOTIVO_PRAZO_DO_CRONOGRAMA } from "@/modules/planejamento/card-eap/trava";
+import { motivoDoPrazoDaDisciplina } from "@/modules/planejamento/card-eap/trava-service";
 import { notificarMuitos } from "@/lib/notificar";
 import { logAudit } from "@/lib/audit";
 import { sanitizeSvg } from "@/lib/sanitize-svg";
@@ -53,7 +52,7 @@ import {
   mensagemTransicaoDisciplina,
   motivoParaNaoConcluirProjeto,
 } from "@/modules/projetos/status";
-import { etapaQueDefineOPrazo } from "@/modules/projetos/etapas";
+import { etapaQueDefineOPrazo, prazoPassaDoPlanejado } from "@/modules/projetos/etapas";
 import { semearEtapasPadrao, sincronizarPrazoDisciplina } from "@/modules/projetos/etapas-service";
 import { semearPastasTemplate, projetoUsaTemplate } from "@/modules/projetos/pastas/seed";
 import { sincronizarPagamentosPorDisciplinaId } from "@/modules/uploads/pagamento";
@@ -773,21 +772,6 @@ export const editarDisciplinasEmMassa = defineAction(
           `${comEtapa.disciplinaTextoLegado} tem etapas — o prazo dela vem das etapas e não muda em massa.`,
         );
       }
-      // Spec 2026-11-27 §6.3: prazo de disciplina sem fase que vem do cronograma aprovado não muda em massa.
-      // Só recusa quem mudaria de dia (o mesmo prazo não é mudança).
-      const travas = await travasDoProjeto(prisma, input.projetoId);
-      if (travas.aprovado) {
-        const novo = input.prazo ?? null;
-        const lote = await prisma.disciplina.findMany({
-          where: { id: { in: input.disciplinaIds }, projetoId: input.projetoId },
-          orderBy: { id: "asc" },
-          select: { id: true, disciplinaTextoLegado: true, status: true, prazo: true },
-        });
-        const travada = lote.find(
-          (d) => (d.prazo ? d.prazo.toISOString().slice(0, 10) : null) !== novo && motivoDaDisciplina(travas, d) != null,
-        );
-        if (travada) throw new ActionError(`${travada.disciplinaTextoLegado}: ${MOTIVO_PRAZO_DO_CRONOGRAMA}`);
-      }
     }
 
     const data: Record<string, unknown> = {};
@@ -795,9 +779,26 @@ export const editarDisciplinasEmMassa = defineAction(
     if (input.prazo !== undefined) data.prazo = input.prazo ? new Date(input.prazo) : null;
 
     if (Object.keys(data).length > 0) {
-      await prisma.disciplina.updateMany({
-        where: { id: { in: input.disciplinaIds }, projetoId: input.projetoId },
-        data: data as Parameters<typeof prisma.disciplina.updateMany>[0]["data"],
+      await prisma.$transaction(async (tx) => {
+        // Spec 2026-11-27 §6.3: prazo de disciplina sem fase que vem do cronograma aprovado não muda em massa.
+        // Só recusa quem mudaria de dia (o mesmo prazo não é mudança). Conferido com cada disciplina travada, em
+        // ordem de id (a ordem da sincronização da linha de base): uma aprovação no meio não é desfeita.
+        if (input.prazo !== undefined) {
+          const lote = await tx.disciplina.findMany({
+            where: { id: { in: input.disciplinaIds }, projetoId: input.projetoId },
+            orderBy: { id: "asc" },
+            select: { id: true, disciplinaTextoLegado: true },
+          });
+          for (const d of lote) {
+            await travarDisciplina(tx, d.id);
+            const motivo = await motivoDoPrazoDaDisciplina(tx, { disciplinaId: d.id, prazo: input.prazo ?? null });
+            if (motivo) throw new ActionError(`${d.disciplinaTextoLegado}: ${motivo}`);
+          }
+        }
+        await tx.disciplina.updateMany({
+          where: { id: { in: input.disciplinaIds }, projetoId: input.projetoId },
+          data: data as Parameters<typeof prisma.disciplina.updateMany>[0]["data"],
+        });
       });
     }
 
@@ -980,26 +981,17 @@ export const editarDisciplina = defineAction(
     const escrevePrazo = !temEtapas;
 
     // Spec 2026-11-27 §6.3: sem fase, o prazo da disciplina em execução com linha na linha de base vem do
-    // cronograma aprovado. O formulário reenvia o prazo sempre: só recusa quando ele MUDA de dia.
-    if (escrevePrazo && input.prazo !== undefined) {
-      const atual = disciplina.prazo ? disciplina.prazo.toISOString().slice(0, 10) : null;
-      if ((input.prazo ?? null) !== atual) {
-        const motivo = motivoDaDisciplina(await travasDoProjeto(prisma, disciplina.projetoId), {
-          id: input.disciplinaId,
-          status: disciplina.status,
-        });
-        if (motivo) throw new ActionError(motivo);
-      }
-    }
+    // cronograma aprovado. O formulário reenvia o prazo sempre: só recusa quando ele MUDA de dia. Conferido
+    // DENTRO da transação, depois da trava da disciplina (uma aprovação no meio não é desfeita).
 
     // P-08: prazo da disciplina ≤ prazo PLANEJADO do projeto (ver `adicionarDisciplina`).
-    // Só quando o prazo vai ser gravado: com etapa, a P-08 já foi checada em cada etapa.
-    if (escrevePrazo && input.prazo && disciplina.projeto.prazoPlanejado) {
-      if (new Date(input.prazo) > disciplina.projeto.prazoPlanejado) {
-        throw new ActionError(
-          `O prazo da disciplina não pode ultrapassar o prazo planejado do projeto.`,
-        );
-      }
+    // Só quando o prazo vai ser gravado (com etapa, a P-08 já foi checada em cada etapa) e só quando MUDA: o
+    // cronograma aprovado pode ter gravado um prazo além do planejado, e o formulário o reenvia com nome e valor.
+    const prazoGravado = disciplina.prazo ? disciplina.prazo.toISOString().slice(0, 10) : null;
+    if (escrevePrazo && prazoPassaDoPlanejado({ novo: input.prazo, gravado: prazoGravado, planejado: disciplina.projeto.prazoPlanejado })) {
+      throw new ActionError(
+        `O prazo da disciplina não pode ultrapassar o prazo planejado do projeto.`,
+      );
     }
 
     const anteriorResp = await prisma.disciplinaResponsavel.findMany({
@@ -1019,6 +1011,12 @@ export const editarDisciplina = defineAction(
       input.responsaveisIds.some((id) => !anteriorIds.has(id));
 
     await prisma.$transaction(async (tx) => {
+      // Disciplina travada antes de conferir a trava do prazo: a sincronização da linha de base trava a mesma linha.
+      await travarDisciplina(tx, input.disciplinaId);
+      if (escrevePrazo && input.prazo !== undefined) {
+        const motivo = await motivoDoPrazoDaDisciplina(tx, { disciplinaId: input.disciplinaId, prazo: input.prazo ?? null });
+        if (motivo) throw new ActionError(motivo);
+      }
       await tx.disciplina.update({
         where: { id: input.disciplinaId },
         data: {
