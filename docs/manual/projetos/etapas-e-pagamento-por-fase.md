@@ -3,7 +3,7 @@ titulo: Etapas da disciplina e pagamento por fase
 descricao: Divida uma disciplina em fases (Básico, Executivo…), com prazo, situação e fatia do valor próprios, e libere o pagamento do projetista fase a fase.
 resumo: Cada disciplina pode ter etapas — uma por fase do catálogo — com prazo, situação e percentual do valor. Aprovar uma fase libera o pagamento dela para os projetistas PJ/freelancer; o valor liberado fica fixo e a soma das fases fecha no valor da disciplina.
 tags: [etapas, fase, disciplina, pagamento por fase, aprovar fase, básico, executivo, percentual, projetista, liberar pagamento, link por fase]
-palavras-chave: [etapa, fase, básico, executivo, as-built, percentual por fase, aprovar fase, liberar pagamento, pagamento por fase, disciplina · sigla, pool de pagamento, valor da fase, prazo por fase, link público por fase, marco da fase]
+palavras-chave: [etapa, fase, básico, executivo, as-built, percentual por fase, aprovar fase, liberar pagamento, pagamento por fase, disciplina · sigla, pool de pagamento, valor da fase, prazo por fase, link público por fase, marco da fase, datas pelo cronograma, data travada, gerar EAP pelas fases]
 sinonimos: [divisão da disciplina por fase, entrega por fase, pagamento parcial, medição por fase]
 ---
 
@@ -30,8 +30,9 @@ disciplina** abre o diálogo **Etapas — {disciplina}**. Exige `projetos:gerir`
 
 - **Adicionar fase** — os botões mostram as fases **ativas** do catálogo que a disciplina ainda não
   usa. A etapa nasce com o percentual que **falta** para fechar 100%.
-- **Prazo** — a data da entrega daquela fase. Grava ao sair do campo (ou com Enter). Não pode passar
-  do **prazo planejado do projeto**.
+- **Início** e **Prazo** — quando a fase começa e a data da entrega dela. Gravam ao sair do campo (ou com
+  Enter). O prazo não pode passar do **prazo planejado do projeto**. Depois que o cronograma é aprovado, essas
+  datas passam a vir da EAP (veja **Datas da fase e o cronograma**, abaixo).
 - **Situação** — Aguardando, Em andamento, Em revisão ou Entregue. **Aprovado** não se escolhe aqui:
   vem do botão **Aprovar** (que libera o pagamento) ou da aprovação da disciplina inteira.
 - **%** — a fatia do **valor da disciplina** que aquela fase representa. A tela mostra a soma
@@ -56,6 +57,23 @@ vai para a etapa que define o prazo.
 liberadas** deixa criar um link só com o Básico para a prefeitura e outro só com o Executivo para o
 cliente — dois links do mesmo projeto. Documentos **sem fase** só entram se você marcar **Incluir
 documentos sem fase**.
+
+## Datas da fase e o cronograma
+
+O card e o [Planejamento](planejamento.md) conversam em dois momentos (novembro/2026):
+
+- **Antes de aprovar**, o card alimenta a EAP: no Planejamento, **⋯ → Gerar EAP das disciplinas → Pelas fases dos
+  cards** monta a EAP **Fase › Disciplina** com as fases, o início, o prazo e os responsáveis de cada card.
+- **Ao aprovar o cronograma** (e a cada nova linha de base), a EAP devolve ao card: cada fase recebe o início e o
+  término **combinados** das linhas dela na EAP. A janela de aprovar mostra antes o que muda em cada card. Só fase
+  **Aguardando** ou **Em andamento** recebe data; fase entregue, aprovada ou em revisão fica como está.
+- **Depois de aprovado**, o início e o prazo da fase ficam **travados** no diálogo **Etapas**, com a frase "As datas
+  desta fase vêm do cronograma aprovado. Altere na EAP do projeto." e o link **Abrir planejamento**. Percentual e
+  situação continuam editáveis. A fase travada não se remove (o cadeado no lugar da lixeira explica). Para mudar
+  a data, abra a revisão do cronograma, mude a EAP e feche com nova linha de base. O mesmo vale para o **prazo** de
+  uma disciplina sem etapas no editor da disciplina e na edição em massa.
+- Fase **sem linha** na linha de base (acrescentada depois, ou que você não planejou na EAP) e fase **reaberta**
+  continuam editáveis à mão.
 
 ## Aprovar a fase e liberar o pagamento
 

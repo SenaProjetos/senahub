@@ -99,8 +99,8 @@ Se você usa o MS Project, isto será familiar:
 De cima para baixo, cinco coisas — o resto fica guardado até você pedir:
 
 1. **Cabeçalho** (na barra do topo): o código e o nome do projeto, **Nova tarefa** e o **⋯** com o resto das ações
-   (Novas tarefas, Exportar Excel/PDF, Gerar EAP das disciplinas, Reagendar, Herdar responsáveis, Aplicar ao
-   projeto, Salvar como modelo e, separado, Apagar EAP). Quem só consulta vê no **⋯** só os exportar. O que o estado
+   (Novas tarefas, Exportar Excel/PDF, Gerar EAP das disciplinas, Reagendar, Herdar responsáveis, Salvar como
+   modelo e, separado, Apagar EAP). Quem só consulta vê no **⋯** só os exportar. O que o estado
    impede aparece desabilitado com o motivo.
 2. **Faixa de status** (uma linha): a **saúde** (nota e achados — clique para abrir o painel **Saúde do
    cronograma**), a **situação** com a ação dela (**rascunho → Aprovar cronograma**; **aprovado · BL-xx → Revisar**),
@@ -126,12 +126,23 @@ As ações abaixo, menos **Nova tarefa**, ficam no **⋯** do cabeçalho.
 
 - **Nova tarefa** — abre o painel da linha, vazio. Para uma subtarefa, escolha a linha em **Subtarefa de**; a
   numeração em árvore (1, 1.2, 1.2.3) é recalculada sozinha.
-- **Gerar EAP das disciplinas** — abre uma janela com cada disciplina do projeto que ainda não tem
-  tarefa na EAP. Quem tem **modelo de disciplina** (veja [Modelos de EAP](modelos-de-eap.md)) vem com ele
-  escolhido e ganha o conteúdo do modelo: a linha da disciplina, as fases e as tarefas, com os vínculos.
-  Sem modelo (ou escolhendo **Linha única**), a disciplina entra como uma tarefa só, que termina no prazo
-  dela. É de **mão única**: disciplina nova entra na EAP, mas criar uma linha na EAP **não** cria
-  disciplina.
+- **Gerar EAP das disciplinas** — abre uma janela com dois **formatos**, escolhidos no topo:
+  - **Pelas fases dos cards** (já vem marcado quando alguma disciplina tem fase no card): a EAP nasce
+    **Fase › Disciplina**. Cada fase vira um agrupamento na raiz ("Projeto Básico", "Projeto Executivo", na ordem
+    do catálogo) e, dentro dele, cada disciplina que tem a fase vira uma linha, já com a **disciplina** e a
+    **fase** marcadas, os **responsáveis** do card e as **datas do card**: a duração é contada em dias úteis do
+    início ao prazo da fase, e o início entra como restrição **não iniciar antes de**. Nenhum vínculo é criado:
+    ligue as predecessoras depois. A janela mostra as datas de cada fase e avisa quando falta data no card
+    ("BS sem datas no card") ou quando o cronograma não consegue começar no dia do card (início antes do início
+    do cronograma ou num dia sem expediente). Só aparecem as fases que **ainda não têm linha** na EAP: uma fase
+    acrescentada ao card depois entra no agrupamento da fase que já existe. Disciplina sem fase no card entra como
+    uma linha só, até o prazo dela.
+  - **Por disciplina (modelos)** — o formato de sempre. Quem tem **modelo de disciplina** (veja
+    [Modelos de EAP](modelos-de-eap.md)) vem com ele escolhido e ganha o conteúdo do modelo: a linha da
+    disciplina, as fases e as tarefas, com os vínculos. Sem modelo (ou escolhendo **Linha única**), a
+    disciplina entra como uma tarefa só, que termina no prazo dela.
+
+  Criar uma linha na EAP **não** cria disciplina nem fase no card: as fases vêm dos cards.
 - **Salvar como modelo** — guarda a EAP **deste projeto** como um modelo para os próximos (veja
   [Modelos de EAP](modelos-de-eap.md#salvar-a-eap-de-um-projeto-como-modelo)).
 - **Apagar EAP** — apaga **todas** as linhas da EAP (tarefas, marcos, vínculos e pessoas atribuídas) para
@@ -379,7 +390,9 @@ arquitetura"), para separar "atrasado por nós" de "atrasado esperando o cliente
    (veja "Saúde e verificador" abaixo) — aprovar transforma estas datas no combinado com o cliente.
 3. **Aprovar cronograma.** Se o projeto tem **alocações digitadas**, atividades **sem nenhuma hora
    estimada** ou **conflitos de recurso**, o sistema **avisa antes** e pede confirmação (veja o que muda em
-   [Recursos](recursos.md)).
+   [Recursos](recursos.md)). Quando a aprovação muda datas nos **cards das disciplinas**, a janela mostra antes o
+   que muda em cada card e os avisos (veja "Cards das disciplinas" em
+   [Ligações com o resto do sistema](#4-ligações-com-o-resto-do-sistema)).
 
 **Conflito de recurso.** A faixa mostra **"N conflitos de recurso"** quando uma pessoa com horas neste projeto passa
 da **jornada do dia** somando os outros projetos — de hoje até o fim do projeto. A conta é **por dia**: o choque de um
@@ -693,9 +706,25 @@ plano volta a travar. É o que responde, no fim do projeto, "por que o prazo and
 
 ## 4. Ligações com o resto do sistema
 
-- **Aplicar ao projeto** — leva o fim previsto da EAP para o **prazo das disciplinas** (o maior fim
-  entre as tarefas de cada disciplina). Disciplina com **etapas** só recebe o prazo de linha que
-  tenha a **fase** da etapa.
+- **Cards das disciplinas** — o card e a EAP conversam em dois momentos (novembro/2026):
+  - **Ao gerar a EAP**, o card alimenta a EAP (formato **Pelas fases dos cards**, acima).
+  - **Ao aprovar o cronograma e a cada nova linha de base**, a EAP devolve ao card: cada fase recebe o **início e o
+    término combinados** (a linha de base) das linhas daquela disciplina e fase — o menor início e o maior término
+    quando há várias. Uma tarefa criada dentro da linha "Elétrico" do agrupamento "Projeto Básico" conta para o BS
+    do Elétrico sem marcar nada. Disciplina sem fase recebe o **prazo** (o maior término). Antes de confirmar, a
+    janela de aprovar (e a de fechar com nova linha de base) mostra o que muda em cada card ("Elétrico · BS:
+    27/11–04/12 → 27/11–05/12") e os **avisos**: alguém na EAP que não é responsável no card, fase na EAP que o card
+    não tem, linha sem fase, fase do card sem linha na EAP (fica com a data à mão) e término depois do prazo planejado
+    do projeto. Os avisos não corrigem nada: o responsável e as fases do card continuam sendo do card.
+  - Só a fase **em execução** (Aguardando ou Em andamento) recebe data. Fase **entregue**, **aprovada** ou
+    **reaberta** (em revisão) fica com a data que tem — o prazo do retrabalho gravado no **Reabrir** sobrevive à nova
+    linha de base. Situação, percentual, pagamento e responsável do card nunca mudam por aqui.
+  - Rascunho, revisão aberta, data real, Data de Status e % **não** mexem no card: ele mostra o combinado, e o atraso
+    aparece na EAP.
+  - **Depois de aprovado, a data do card fica travada**: no diálogo de etapas o início e o prazo da fase aparecem
+    desabilitados com "As datas desta fase vêm do cronograma aprovado. Altere na EAP do projeto." e o link **Abrir
+    planejamento**. Para mudar, abra a revisão, mude a EAP e feche com nova linha de base. A fase travada também não
+    se exclui enquanto a linha dela estiver no cronograma aprovado. Fase sem linha na linha de base continua editável.
 - **Tarefas (kanban)** — cada atividade da equipe com gente escalada vira um **card**, com a **sigla da
   fase antes do nome** (por exemplo, "BS · Modelagem" e "EX · Modelagem"), para a mesma disciplina em fases
   distintas não virar dois cards iguais. Cards de cronogramas já aprovados ganham a sigla na próxima
@@ -741,7 +770,7 @@ plano volta a travar. É o que responde, no fim do projeto, "por que o prazo and
 | Ver a lista de projetos e a **estrutura** da EAP (sem datas) | `planejamento:ver` |
 | Ver as **datas**: Gantt, prazos, linha de base, Saúde, Valor Agregado, exportar Excel e PDF | `planejamento:gerir`, `cronograma:ver`, `cronograma:executado` ou `cronograma:aprovar` |
 | Ver o **Planejamento geral** | `recursos:ver` e uma das permissões de datas acima |
-| Montar e editar a EAP (tarefas, dependências, restrição, bloqueio, recursos, reagendar, aplicar ao projeto) | `planejamento:gerir` |
+| Montar e editar a EAP (tarefas, dependências, restrição, bloqueio, recursos, reagendar, gerar a EAP das disciplinas) | `planejamento:gerir` |
 | Definir a Data de Status (**Apurar**) e **Atualizar tarefa** (datas reais e % concluído) | `cronograma:executado` |
 | **Aprovar** o cronograma, **Revisar planejamento** e criar **Nova linha de base** | `cronograma:aprovar` |
 | Ver a coluna **Custo** e o valor em R$ do Valor Agregado | acesso ao financeiro (`financeiro:ver` ou sócio) |

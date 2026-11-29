@@ -124,7 +124,10 @@
         "máscara",
         "CPF",
         "telefone",
-        "CEP"
+        "CEP",
+        "card e eap",
+        "gerar eap pelas fases dos cards",
+        "datas do card pelo cronograma"
       ],
       "sinonimos": [
         "release notes",
@@ -826,7 +829,12 @@
         "zoom",
         "escala de tempo",
         "duração zero",
-        "editar na tabela"
+        "editar na tabela",
+        "gerar eap pelas fases dos cards",
+        "fase › disciplina",
+        "datas do card",
+        "cards das disciplinas",
+        "aprovar atualiza os cards"
       ],
       "sinonimos": [
         "cronograma de projeto",
@@ -1054,7 +1062,11 @@
         "valor da fase",
         "prazo por fase",
         "link público por fase",
-        "marco da fase"
+        "marco da fase",
+        "datas pelo cronograma",
+        "data da fase travada",
+        "abrir planejamento",
+        "gerar eap pelas fases"
       ],
       "sinonimos": [
         "divisão da disciplina por fase",

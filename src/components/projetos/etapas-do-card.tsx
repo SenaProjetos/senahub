@@ -16,7 +16,8 @@ import { useConfirm } from "@/components/ui/confirm-dialog";
 
 /**
  * Etapas da disciplina no card (áudio do dono, 2026-10-10): TODAS, com início e fim, para o
- * projetista saber o prazo de cada uma — a coordenação preenche à mão, olhando a EAP. O
+ * projetista saber o prazo de cada uma — à mão até o cronograma ser aprovado; daí vêm do combinado da EAP
+ * (spec 2026-11-27, `card-eap/sincronizar-service.ts`). O
  * responsável da disciplina ainda tem o botão "Enviei os documentos desta etapa" (e o de
  * desfazer, até a coordenação aprovar). Sem etapa cadastrada, não ocupa lugar.
  */

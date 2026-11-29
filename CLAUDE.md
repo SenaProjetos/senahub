@@ -84,6 +84,8 @@ npm run smoke:inicio-pelo-ponto  # início real pela 1ª hora do ponto (só o va
 npm run eap:inicio-pelo-ponto [-- --gravar]  # carga (deploy): início real das linhas pelas horas apontadas antes da regra; só grava com --gravar
 npm run smoke:concluir-pelo-planejado  # 100% sem datas = concluída como planejado: célula e painel, linha de base × previsto, término limitado a hoje, sem cronograma:executado/bloqueada só o %, baixar % de concluída recusa
 npm run eap:concluir-pelo-planejado [-- --gravar]  # carga (deploy): atividades já em 100% sem término real ganham as datas pela mesma regra; só grava com --gravar
+npm run smoke:card-eap-fases  # card × EAP: gerar pelas fases (Fase › Disciplina, datas e restrição do card, agrupamento reaproveitado, dois cliques = uma linha), aprovar grava o combinado (rascunho/revisão/data real não), nova linha de base regrava, fase reaberta mantém o prazo do Reabrir, trava e destrava, avisos
+npm run card-eap:sincronizar [-- --gravar]  # carga (deploy): projetos já aprovados recebem nos cards as datas da linha de base vigente, mesma regra da aprovação; só grava com --gravar
 npm run smoke:conclusao-eap  # aviso ao gestor quando alguém conclui o card de uma atividade da EAP: coordenação (ou gestores), sem o autor, nunca card manual nem linha em 100%
 npm run smoke:etapas-card     # etapas padrão por tipo (EP/BS/EX, sem EP no unifamiliar, a 0%), "enviei para análise" só do responsável, desfazer até aprovar
 npm run smoke:etapa-proxima   # aviso da etapa que vem: só aprovado, 2 dias úteis antes, atividade + coordenação, uma vez por etapa e data, data nova rearma
@@ -690,8 +692,22 @@ Spec + 42 decisions: `docs/superpowers/specs/2026-09-23-planejamento-motor-crono
 
 **Etapas no card, ponto e avisos da EAP** (reunião de 08/10/2026, levantamento e decisões em
 `docs/superpowers/specs/2026-10-08-reuniao-eap-levantamento.md`):
-- **O card da disciplina NÃO é ligado à EAP** (decisão do dono, 2026-10-10): `DisciplinaEtapa.inicio/prazo` são preenchidos
-  à mão pela coordenação. Toda disciplina de projeto `particular`/`licitacao` nasce a 0% com as fases do TIPO DE EMPREENDIMENTO
+- **Card da disciplina × EAP** (spec `docs/superpowers/specs/2026-11-27-card-eap-fases-datas-design.md`, revoga o "card NÃO
+  é ligado à EAP" de 2026-10-10): cada sentido num momento. **Card → EAP ao gerar**: "Gerar EAP das disciplinas" → "Pelas fases
+  dos cards" (`modelos/pelas-fases.ts` puro + `pelas-fases-service.ts`, advisory lock por projeto) cria Fase › Disciplina (agrupamento
+  `fas` da fase na raiz, reaproveitado; linha `atv` com `disciplinaId`+`etapaId`, duração = dias úteis do card, restrição
+  `iniciar_nao_antes_de` no início do card, nenhum vínculo), só para pares disciplina+fase sem linha. **EAP → card na aprovação e
+  em cada nova linha de base**: `gravarDatasDosCardsNoTx` (`card-eap/sincronizar-service.ts`, regra pura `sincronizar.ts`) roda
+  DENTRO da transação de `congelarBaseline` e grava em cada alvo o menor início/maior término da linha de base por disciplina+fase
+  EFETIVAS (herdadas do ancestral, `card-eap/arvore.ts`); disciplina sem etapa recebe `Disciplina.prazo`. Só alvo em execução
+  (`aguardando`/`em_andamento`): entregue, aprovada e reaberta ficam como estão; nunca status, %, pagamento ou responsável
+  (responsável diferente, fase fora do card, linha sem fase, fase sem linha e prazo do projeto são AVISOS da prévia
+  `previaDatasDosCardsAction`, mostrada no aprovar/fechar revisão). Rascunho, revisão aberta, data real e Data de Status não mexem
+  no card. **Depois de aprovado o card trava** (`card-eap/trava.ts` + `trava-service.ts`): alvo em execução com linha na linha de
+  base vigente recusa MUDAR início/prazo (`MOTIVO_DATAS_DO_CRONOGRAMA`, `MOTIVO_PRAZO_DO_CRONOGRAMA`) e excluir a fase
+  (`MOTIVO_EXCLUIR_FASE_DO_CRONOGRAMA`), mesma frase no campo desabilitado; reenviar as mesmas datas com % ou status passa. O
+  "Aplicar ao projeto" saiu. Deploy roda `card-eap:sincronizar --gravar` (projetos já aprovados) depois de revisar a simulação.
+  Toda disciplina de projeto `particular`/`licitacao` nasce a 0% com as fases do TIPO DE EMPREENDIMENTO
   (`TipoEmpreendimento.etapasPadraoIds`, editado em Configurações → Tipos de empreendimento, `projetos/tipos-empreendimento/`;
   vazio = EP/BS/EX) via `semearEtapasPadrao`/`fasesParaNascer` (`etapas-padrao.ts`, puro) — em TODO caminho que cria disciplina. O
   pagamento por fase espera a soma dos % fechar 100%. Disciplinas anteriores à mudança não ganham etapa. Aplicar um modelo de EAP

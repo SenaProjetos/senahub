@@ -326,6 +326,11 @@ export const ACAO_LABEL: Record<string, string> = {
   "salvar-linhas-plano": "Salvou linhas do plano",
   "aplicar-plano": "Aplicou plano",
 
+  // Planejamento — card da disciplina × EAP (spec 2026-11-27). "aplicar-plano" acima fica para as linhas antigas
+  // do "Aplicar ao projeto", que saiu.
+  "gerar-eap-pelas-fases": "Gerou a EAP pelas fases dos cards",
+  "datas-do-card-pelo-cronograma": "Gravou no card as datas do cronograma aprovado",
+
   // Apontamentos (pendências de prancha)
   "exportar-bcf-pendencias": "Exportou apontamentos em BCF",
   "exportar-pdf-carimbado": "Exportou PDF carimbado da prancha",

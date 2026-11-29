@@ -89,7 +89,8 @@ async function main() {
   );
   check("desvio = +5 dias vs linha de base", desvioDias === 5);
 
-  // 4) Aplicar ao projeto: tarefa com disciplina grava prazo da disciplina
+  // 4) Prazo da disciplina pelo fim previsto da tarefa (o antigo "Aplicar ao projeto", que saiu em 2026-11-27;
+  //    hoje quem grava é gravarDatasDosCardsNoTx ao aprovar — este passo só simula a escrita direta)
   const comDisc = await prisma.eapTarefa.findMany({
     where: { projetoId: projeto.id, disciplinaId: { not: null } },
   });

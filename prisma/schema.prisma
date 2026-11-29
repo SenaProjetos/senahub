@@ -3329,14 +3329,19 @@ model AtividadeOportunidade {
 /// da disciplina fica como está.
 ///
 /// Os QUATRO escritores diretos de `Disciplina.prazo`, e o que cada um faz com etapa:
-///   `aplicarAoProjeto`   escreve na ETAPA que casa com o `etapaId` da linha da EAP; a
-///                        disciplina sai do rollup. Linha sem fase numa disciplina com etapa
-///                        é pulada e reportada — adivinhar a etapa seria inventar prazo.
+///   `gravarDatasDosCardsNoTx` (planejamento/card-eap/sincronizar-service.ts, dentro de
+///                        `congelarBaseline`: aprovar e nova linha de base — substituiu o
+///                        "Aplicar ao projeto") grava o combinado na ETAPA da disciplina + fase
+///                        efetivas da linha e reconsolida; disciplina sem etapa recebe o maior
+///                        término. Só alvo em execução (aguardando/em_andamento); linha sem
+///                        fase numa disciplina com etapa vira aviso — adivinhar seria inventar prazo.
 ///   `editarDisciplina`   o formulário reenvia o prazo sempre; prazo IGUAL é ignorado (quem
-///                        manda é a etapa), prazo DIFERENTE é recusado com o motivo.
+///                        manda é a etapa, ou o cronograma aprovado), prazo DIFERENTE é recusado
+///                        com o motivo (`MOTIVO_PRAZO_DO_CRONOGRAMA` na disciplina sem etapa travada).
 ///   `reabrirDisciplina`  grava o novo prazo na etapa que define o prazo da disciplina (a de
 ///                        maior prazo) e reconsolida — reabrir não pode travar por ter etapa.
-///   lote do kanban       recusa prazo em massa para disciplina com etapa, nomeando qual.
+///   lote do kanban       recusa prazo em massa para disciplina com etapa, nomeando qual, e o
+///                        prazo travado pelo cronograma aprovado que mudaria.
 /// Em nenhum dos quatro o próximo recálculo pode desfazer a escrita em silêncio.
 ///
 /// P-08 (prazo ≤ prazo planejado do projeto) é checada na escrita da ETAPA: se só o
@@ -3354,8 +3359,10 @@ model DisciplinaEtapa {
   etapaId String
   etapa   PranchaCatalogo @relation("DisciplinaEtapaFase", fields: [etapaId], references: [id], onDelete: Restrict)
 
-  /// Início da etapa no card (áudio do dono, 2026-10-10): o projetista vê início e fim de cada etapa. Preenchido À MÃO
-  /// pela coordenação olhando a EAP — o card não é ligado à EAP. Nulo = ainda não informado.
+  /// Início da etapa no card (áudio do dono, 2026-10-10): o projetista vê início e fim de cada etapa. Preenchido à mão
+  /// até o cronograma ser aprovado; aprovar e cada nova linha de base gravam aqui e em `prazo` o combinado da EAP
+  /// (`gravarDatasDosCardsNoTx`, só etapa aguardando/em_andamento), e daí a data fica travada no card
+  /// (`card-eap/trava-service.ts`). Spec docs/superpowers/specs/2026-11-27-card-eap-fases-datas-design.md. Nulo = ainda não informado.
   inicio     DateTime?        @db.Date
   prazo      DateTime?        @db.Date
   status     StatusDisciplina @default(aguardando)

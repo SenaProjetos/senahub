@@ -20,6 +20,21 @@ funcionalidade, veja a seção correspondente no [manual](README.md).
 > automaticamente a partir dos commits a cada publicação e lista *todas* as mudanças —
 > inclusive as internas. Esta aqui é a leitura em linguagem do dia a dia.
 
+## Card da disciplina e EAP conversam (novembro/2026)
+
+- **Gerar a EAP pelas fases dos cards**: no Planejamento, **⋯ → Gerar EAP das disciplinas** ganhou o formato **Pelas
+  fases dos cards**. A EAP nasce **Fase › Disciplina** ("Projeto Básico" › Elétrico, Incêndio…), com a fase, a
+  disciplina, os responsáveis e as **datas de cada card** — sem recriar à mão o que o card já dizia. Fase acrescentada
+  ao card depois entra no agrupamento que já existe. O formato **Por disciplina (modelos)** continua ao lado.
+- **Aprovar o cronograma atualiza os cards**: ao aprovar (e a cada nova linha de base), cada fase do card recebe o
+  início e o término **combinados** na EAP. A janela de aprovar mostra antes o que muda em cada card e avisa o que não
+  bate (responsável que não é do card, fase que o card não tem, fase sem linha na EAP). Fase entregue, aprovada ou
+  reaberta fica com a data que tem.
+- **Depois de aprovado, a data da fase só muda pela EAP**: no diálogo de etapas ela aparece travada, com o motivo e o
+  link **Abrir planejamento**. Percentual e situação seguem livres.
+- O item **Aplicar ao projeto** do **⋯** do Planejamento saiu: a aprovação faz isso agora. Detalhes em
+  [Planejamento](projetos/planejamento.md) e [Etapas da disciplina](projetos/etapas-e-pagamento-por-fase.md).
+
 ## Pausa numa atividade do cronograma (novembro/2026)
 
 - Agora dá para **dividir uma atividade com uma pausa**: "depois de 3 dias ela para e continua em 20/10". Faça isso no
