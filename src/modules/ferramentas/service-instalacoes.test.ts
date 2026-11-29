@@ -55,7 +55,8 @@ describe("corrente-demanda no service", () => {
 
   it("memória lista as cargas, os fatores e a demanda", () => {
     const doc = montarMemoria("corrente-demanda", demanda, { titulo: "Teste" });
-    expect(doc.subtitulo).toContain("EM VALIDAÇÃO");
+    // Motor validado (ficha corrente-demanda.md): a memória não leva mais o selo de validação.
+    expect(doc.subtitulo).not.toContain("EM VALIDAÇÃO");
     const texto = textoDe(doc);
     expect(texto).toContain("Chuveiro");
     expect(texto).toContain("Tab. 40");

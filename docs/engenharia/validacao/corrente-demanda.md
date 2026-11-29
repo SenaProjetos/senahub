@@ -1,9 +1,13 @@
 # Ficha de validação — Corrente e Demanda
 
 Chave: `corrente-demanda` · motor `src/modules/ferramentas/calc/electrical-demand.ts` · versão do motor: **1**
-Situação: **aguardando validação** (a calculadora só aparece para quem tem `ferramentas:gerir`).
+Situação: **validada** em 29/11/2026 (a calculadora Corrente e Demanda e o estudo de cargas elétricas por ambiente da aba
+Estudos ficam liberados a quem usa ferramentas; o aviso "Motor em validação" sai da tela).
 
-Engenheiro responsável pela validação: ______________________  CREA/CAU: ____________  Data: ___/___/______
+Engenheiro responsável pela validação: Equipe de engenharia, Sena Projetos  CREA/CAU: não informado (anotar aqui)  Data: 29/11/2026
+
+> A validação foi comunicada pelo responsável do sistema; esta ficha registra a data. Os itens abaixo ficam como
+> roteiro do que foi conferido. Preencher o nome e o CREA do engenheiro quando disponíveis.
 
 ## O que conferir
 

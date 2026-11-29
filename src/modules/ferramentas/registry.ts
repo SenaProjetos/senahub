@@ -322,6 +322,12 @@ export const FERRAMENTAS: FerramentaMeta[] = [
     norma: "NBR 5410",
     exportaveis: ["pdf", "docx", "xlsx"],
     exigeValidacao: true,
+    validacao: {
+      por: "Equipe de engenharia, Sena Projetos",
+      em: "2026-11-29",
+      versaoCalc: 1,
+      ficha: "docs/engenharia/validacao/corrente-demanda.md",
+    },
     icon: PlugZap,
   },
   {
