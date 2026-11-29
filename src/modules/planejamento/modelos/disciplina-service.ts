@@ -1,7 +1,6 @@
 import "server-only";
 
 import { randomUUID } from "node:crypto";
-import { addDays } from "date-fns";
 import { prisma } from "@/lib/prisma";
 import { ActionError } from "@/lib/with-action";
 import { inicioDoDiaUtc } from "@/lib/data";
@@ -11,6 +10,7 @@ import { reservarIdsParaLinhas } from "../id-corporativo";
 import { herdarResponsaveisNoProjeto } from "../recursos-service";
 import { agrupamentosSemDisciplina, aplicarModelo } from "./aplicar";
 import { validarIntegridade } from "./edicao";
+import { fimDaLinhaUnica } from "./pelas-fases";
 import { estruturaModeloSchema, lerEstrutura } from "./estrutura";
 import { validarPercentuaisPorFase } from "./mapeamento";
 import { ID_RAIZ_DISCIPLINA, disciplinasDoModelo, estruturaDaDisciplina, extrairDisciplina, modeloPadraoDaDisciplina } from "./por-disciplina";
@@ -186,12 +186,7 @@ export async function gerarEapDasDisciplinasNoProjeto(p: {
   const ancoraDia = paraDia(cronograma?.inicioProjeto ?? inicioDoDiaUtc());
   const ancora = paraDataUtc(ancoraDia);
   const prazoProjeto = projeto?.prazoPlanejado ? paraDia(projeto.prazoPlanejado) : null;
-  const fimDe = (prazo: Date | null) => {
-    const pz = prazo ? paraDia(prazo) : null;
-    if (pz && pz > ancoraDia) return pz;
-    if (prazoProjeto && prazoProjeto > ancoraDia) return prazoProjeto;
-    return paraDia(addDays(paraDataUtc(ancoraDia), 14));
-  };
+  const fimDe = (prazo: Date | null) => fimDaLinhaUnica(prazo ? paraDia(prazo) : null, ancoraDia, prazoProjeto);
   const semModelo = plano.filter((x) => !x.modeloId);
   const cal = await montarCalendario([ancoraDia, ...semModelo.map((x) => fimDe(disciplinaPorId.get(x.disciplinaId)!.prazo))].map((d) => Number(d.slice(0, 4))));
 
