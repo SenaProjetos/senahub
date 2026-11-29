@@ -61,6 +61,7 @@ import { DesfazerBotao } from "@/components/planejamento/desfazer-botao";
 import { AtalhoPoolRecursos } from "@/components/planejamento/atalho-pool-recursos";
 import { GerarEapDisciplinasDialog } from "@/components/planejamento/modelos/gerar-eap-disciplinas-dialog";
 import type { OpcaoDeDisciplina } from "@/modules/planejamento/modelos/disciplina-service";
+import type { OpcaoPelasFases } from "@/modules/planejamento/modelos/pelas-fases-service";
 import { montarGrade, type Vinculo } from "@/modules/planejamento/gantt-linhas";
 import {
   ACAO_ABRIR,
@@ -137,6 +138,7 @@ export function EapWorkspace({
   verProjeto = false,
   previasModelos = [],
   opcoesDisciplinas = [],
+  opcoesPelasFases = [],
   impedimentoApagar = null,
   ultimoPasso = null,
   tiposEmpreendimento = [],
@@ -193,6 +195,8 @@ export function EapWorkspace({
   previasModelos?: PreviaDeModelo[];
   /** Disciplinas sem tarefa na EAP, com os modelos de disciplina que servem ("Gerar EAP das disciplinas"). */
   opcoesDisciplinas?: OpcaoDeDisciplina[];
+  /** Pares disciplina + fase do card sem linha na EAP (o formato "Pelas fases dos cards" do mesmo diálogo). */
+  opcoesPelasFases?: OpcaoPelasFases[];
   /** Por que "Apagar EAP" não pode (`null` = pode) — a mesma frase da action. */
   impedimentoApagar?: string | null;
   /** O que o Ctrl+Z desfaria agora (rótulo da última ação desta pessoa neste projeto); `null` = nada. */
@@ -615,13 +619,18 @@ export function EapWorkspace({
   // Mesmo corte do `lg:` do botão "Disciplinas" na barra: abaixo dele o atalho vai para o `⋯` do cabeçalho.
   const telaDoBotao = useTelaAPartirDe("(min-width: 64rem)");
   const atalhoDisciplinas = verProjeto && !noProjeto;
+  // Remonta o diálogo (estado das escolhas) quando a lista do servidor muda.
+  const chaveGerar = [
+    opcoesDisciplinas.map((o) => o.disciplinaId).join(),
+    opcoesPelasFases.map((o) => `${o.disciplinaId}:${o.fases.map((f) => f.etapaId).join("+")}`).join(),
+  ].join("|");
   const itensDoMenu = itensDoPlanejamento({
     projetoId: projeto.id,
     podeGerir,
     verDatas,
     temTarefas: tarefas.length > 0,
     temDisciplinas: disciplinas.length > 0,
-    disciplinasSemEap: opcoesDisciplinas.length,
+    disciplinasSemEap: opcoesDisciplinas.length + opcoesPelasFases.length,
     planoTravado: travado,
     impedimentoApagar,
     // Atalho para as disciplinas: na tela larga é botão da barra (abaixo); em tela pequena, item deste menu. Na aba EAP do
@@ -907,9 +916,10 @@ export function EapWorkspace({
                 <div className="flex flex-wrap justify-center gap-2">
                   {disciplinas.length > 0 && (
                     <GerarEapDisciplinasDialog
-                      key={opcoesDisciplinas.map((o) => o.disciplinaId).join()}
+                      key={chaveGerar}
                       projetoId={projeto.id}
                       opcoes={opcoesDisciplinas}
+                      opcoesPelasFases={opcoesPelasFases}
                       variante="default"
                       tamanho="default"
                     />
@@ -1052,9 +1062,10 @@ export function EapWorkspace({
 
       {podeGerir && disciplinas.length > 0 && (
         <GerarEapDisciplinasDialog
-          key={opcoesDisciplinas.map((o) => o.disciplinaId).join()}
+          key={chaveGerar}
           projetoId={projeto.id}
           opcoes={opcoesDisciplinas}
+          opcoesPelasFases={opcoesPelasFases}
           aberto={gerarAberto}
           onAbertoChange={setGerarAberto}
         />

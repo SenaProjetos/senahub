@@ -20,6 +20,7 @@ import { valorAgregadoDoProjeto } from "@/modules/planejamento/valor-agregado-se
 import { conflitosDeRecursosDoProjeto } from "@/modules/planejamento/recursos-queries";
 import { previasDosModelos } from "@/modules/planejamento/modelos/service";
 import { opcoesParaGerarDisciplinas } from "@/modules/planejamento/modelos/disciplina-service";
+import { opcoesPelasFases } from "@/modules/planejamento/modelos/pelas-fases-service";
 import { impedimentoParaApagarEapDoProjeto } from "@/modules/planejamento/apagar-eap-service";
 import { rotuloDoUltimoPasso } from "@/modules/planejamento/desfazer/service";
 import { paraDia } from "@/modules/planejamento/agenda";
@@ -82,6 +83,8 @@ export default async function PlanejamentoProjetoPage({
   // linhas cada modelo criaria AQUI) é calculada num passe só, com o contexto do projeto lido uma vez.
   const previasModelos = podeGerir && tarefas.length === 0 ? await previasDosModelos(projetoId) : [];
   const opcoesDisciplinas = podeGerir ? await opcoesParaGerarDisciplinas(projetoId) : [];
+  // Spec 2026-11-27 §6.1: o mesmo diálogo gera também pelas fases dos cards (pares disciplina + fase sem linha na EAP).
+  const opcoesFases = podeGerir ? await opcoesPelasFases(projetoId) : [];
   const impedimentoApagar = podeGerir && tarefas.length > 0 ? await impedimentoParaApagarEapDoProjeto(projetoId) : null;
   const ultimoPasso = podeGerir ? await rotuloDoUltimoPasso(projetoId, user.id) : null;
   // Pool de recursos, parte 6: os parceiros externos que nomeiam a etapa de terceiro (só quem monta a EAP escolhe).
@@ -115,6 +118,7 @@ export default async function PlanejamentoProjetoPage({
         verProjeto={verProjeto}
         previasModelos={previasModelos}
         opcoesDisciplinas={opcoesDisciplinas}
+        opcoesPelasFases={opcoesFases}
         impedimentoApagar={impedimentoApagar}
         ultimoPasso={ultimoPasso}
         tiposEmpreendimento={tiposEmpreendimento}

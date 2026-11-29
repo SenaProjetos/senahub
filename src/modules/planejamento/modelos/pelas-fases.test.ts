@@ -1,6 +1,22 @@
 import { describe, expect, it } from "vitest";
 import { criarCalendario } from "@/lib/calendario-trabalho";
-import { avisoDaFase, fimDaLinhaUnica, planejarEapPelasFases, type DisciplinaParaGerar, type FaseDoCard } from "./pelas-fases";
+import {
+  MOTIVO_CARD_MUDOU,
+  MOTIVO_ESCOLHA_VAZIA,
+  MOTIVO_JA_GERADA,
+  agrupamentosDeFase,
+  avisoDaFase,
+  chaveDaEscolha,
+  coberturaDaEap,
+  fimDaLinhaUnica,
+  motivoParaNaoGerar,
+  opcoesDosCards,
+  planejarEapPelasFases,
+  resumoDaEscolha,
+  type DisciplinaParaGerar,
+  type FaseDoCard,
+  type LinhaDaEap,
+} from "./pelas-fases";
 
 const cal = criarCalendario();
 
@@ -196,5 +212,97 @@ describe("fimDaLinhaUnica (regra P-36)", () => {
     expect(fimDaLinhaUnica(null, "2026-11-27", null)).toBe("2026-12-11");
     expect(fimDaLinhaUnica("2026-11-27", "2026-11-27", "2026-11-01")).toBe("2026-12-11");
     expect(fimDaLinhaUnica(null, "2026-12-25", null)).toBe("2027-01-08");
+  });
+});
+
+const linha = (id: string, parentId: string | null, tipoEap: string, disciplinaId: string | null, etapaId: string | null): LinhaDaEap => ({
+  id,
+  parentId,
+  tipoEap,
+  disciplinaId,
+  etapaId,
+});
+const hid: DisciplinaParaGerar = { disciplinaId: "hid", nome: "Hidráulico", ordem: 2, prazo: "2026-12-20", fases: [] };
+
+describe("agrupamentosDeFase", () => {
+  it("só raiz, fas, sem disciplina e com fase; o primeiro da fase vale", () => {
+    const r = agrupamentosDeFase([
+      linha("g1", null, "fas", null, "BS"),
+      linha("g2", null, "fas", null, "BS"),
+      linha("g3", "g1", "fas", null, "EX"),
+      linha("g4", null, "fas", "ele", "EX"),
+      linha("g5", null, "atv", null, "EX"),
+      linha("g6", null, "fas", null, null),
+    ]);
+    expect(r).toEqual([{ id: "g1", etapaId: "BS" }]);
+  });
+});
+
+describe("coberturaDaEap (árvore efetiva)", () => {
+  it("linha dentro do agrupamento de fase cobre o par; tarefa dentro da disciplina herda", () => {
+    const r = coberturaDaEap([
+      linha("g", null, "fas", null, "BS"),
+      linha("e", "g", "atv", "ele", null),
+      linha("d", null, "atv", "inc", null),
+      linha("t", "d", "atv", null, "EX"),
+    ]);
+    expect([...r.pares].sort()).toEqual(["ele:BS", "inc:EX"]);
+    expect([...r.disciplinas].sort()).toEqual(["ele", "inc"]);
+  });
+});
+
+describe("opcoesDosCards", () => {
+  it("lista só as fases sem linha, marca o agrupamento existente, linha única só sem linha nenhuma", () => {
+    const r = opcoesDosCards({
+      disciplinas: [inc, ele, hid, { ...hid, disciplinaId: "est", nome: "Estrutural", ordem: 3 }],
+      linhas: [linha("g", null, "fas", null, "BS"), linha("e", "g", "atv", "ele", null), linha("x", null, "atv", "est", null)],
+      ancora: "2026-11-27",
+      cal,
+    });
+    expect(r.map((o) => o.disciplinaId)).toEqual(["ele", "inc", "hid"]);
+    expect(r[0].fases.map((f) => [f.etapaId, f.agrupamentoExiste])).toEqual([["EX", false]]);
+    expect(r[1].fases.map((f) => [f.etapaId, f.agrupamentoExiste])).toEqual([
+      ["BS", true],
+      ["EX", false],
+    ]);
+    expect(r[2]).toMatchObject({ linhaUnica: true, fases: [] });
+  });
+  it("aviso da fase vem de avisoDaFase; disciplina com tudo gerado fica fora", () => {
+    const semData = { ...ele, fases: [fase("BS", 1, null, null)] };
+    const r = opcoesDosCards({ disciplinas: [semData], linhas: [], ancora: "2026-11-27", cal });
+    expect(r[0].fases[0].aviso).toBe("sem datas no card");
+    expect(opcoesDosCards({ disciplinas: [semData], linhas: [linha("a", null, "atv", "ele", "BS")], ancora: "2026-11-27", cal })).toEqual([]);
+  });
+});
+
+describe("motivoParaNaoGerar", () => {
+  const discs = [ele, hid];
+  it("vazio, par já gerado, linha única já gerada", () => {
+    expect(motivoParaNaoGerar([], discs, [])).toBe(MOTIVO_ESCOLHA_VAZIA);
+    expect(motivoParaNaoGerar([{ disciplinaId: "ele", etapaId: "BS" }], discs, [])).toBeNull();
+    const geradas = [linha("g", null, "fas", null, "BS"), linha("e", "g", "atv", "ele", null)];
+    expect(motivoParaNaoGerar([{ disciplinaId: "ele", etapaId: "BS" }], discs, geradas)).toBe(MOTIVO_JA_GERADA);
+    expect(motivoParaNaoGerar([{ disciplinaId: "ele", etapaId: "EX" }], discs, geradas)).toBeNull();
+    expect(motivoParaNaoGerar([{ disciplinaId: "hid", etapaId: null }], discs, [linha("h", null, "atv", "hid", null)])).toBe(MOTIVO_JA_GERADA);
+  });
+  it("fase que saiu do card, disciplina que ganhou fase ou sumiu", () => {
+    expect(motivoParaNaoGerar([{ disciplinaId: "ele", etapaId: "AP" }], discs, [])).toBe(MOTIVO_CARD_MUDOU);
+    expect(motivoParaNaoGerar([{ disciplinaId: "ele", etapaId: null }], discs, [])).toBe(MOTIVO_CARD_MUDOU);
+    expect(motivoParaNaoGerar([{ disciplinaId: "zzz", etapaId: "BS" }], discs, [])).toBe(MOTIVO_CARD_MUDOU);
+  });
+});
+
+describe("resumoDaEscolha", () => {
+  it("conta cada agrupamento novo uma vez e as linhas marcadas", () => {
+    const opcoes = opcoesDosCards({ disciplinas: [ele, inc, hid], linhas: [], ancora: "2026-11-27", cal });
+    const tudo = resumoDaEscolha(opcoes, () => true);
+    expect(tudo).toMatchObject({ agrupamentos: 2, linhas: 5 });
+    expect(tudo.escolhas).toContainEqual({ disciplinaId: "hid", etapaId: null });
+    const semEx = resumoDaEscolha(opcoes, (k) => !k.endsWith("|EX") && k !== chaveDaEscolha("hid", null));
+    expect(semEx).toMatchObject({ agrupamentos: 1, linhas: 2 });
+  });
+  it("fase cujo agrupamento já existe não conta agrupamento", () => {
+    const opcoes = opcoesDosCards({ disciplinas: [inc], linhas: [linha("g", null, "fas", null, "BS")], ancora: "2026-11-27", cal });
+    expect(resumoDaEscolha(opcoes, (k) => k.endsWith("|BS"))).toMatchObject({ agrupamentos: 0, linhas: 1 });
   });
 });

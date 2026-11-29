@@ -31,6 +31,7 @@ import { lerTarefasColadas } from "@/modules/planejamento/colar-tarefas";
 import { criarTarefasEmLote } from "@/modules/planejamento/colar-tarefas-service";
 import { colarBloco } from "@/modules/planejamento/colar-bloco-service";
 import { gerarEapDasDisciplinasNoProjeto } from "@/modules/planejamento/modelos/disciplina-service";
+import { gerarEapPelasFasesNoProjeto } from "@/modules/planejamento/modelos/pelas-fases-service";
 import { apagarEapDoProjeto } from "@/modules/planejamento/apagar-eap-service";
 import { aposMudarEap } from "@/modules/planejamento/pos-eap";
 import { avisarCascata, fotoAntesDaDataReal, fotoAntesDaDataStatus, fotoAntesDaPausa } from "@/modules/planejamento/cascata-service";
@@ -637,6 +638,32 @@ export const gerarEapDasDisciplinas = defineAction(
   noEscopoDoProjeto(async (i) => i.projetoId, async (i, { user }) => {
     await exigirPlanoEditavel(i.projetoId);
     const r = await gerarEapDasDisciplinasNoProjeto({ projetoId: i.projetoId, escolhas: i.escolhas });
+    // Gerar a EAP não tem desfazer: os passos de antes ficaram para trás (e responderiam "o plano mudou").
+    await descartarPassos(i.projetoId);
+    await aposMudarEap(i.projetoId, user.id);
+    revProjeto(i.projetoId);
+    return r;
+  }),
+);
+
+/**
+ * "Gerar EAP das disciplinas" no formato pelas fases dos cards (spec 2026-11-27, §6.1): um agrupamento por fase e, dentro
+ * dele, uma linha por disciplina com a duração e o início do card. Regra em `modelos/pelas-fases.ts`.
+ */
+export const gerarEapPelasFases = defineAction(
+  {
+    ...plan,
+    acao: "gerar-eap-pelas-fases",
+    entidade: "EapTarefa",
+    schema: z.object({
+      projetoId: z.string().min(1),
+      /** Par disciplina + fase escolhido (`etapaId: null` = linha única da disciplina sem fase). */
+      escolhas: z.array(z.object({ disciplinaId: z.string().min(1), etapaId: z.string().min(1).nullable() })).min(1).max(400),
+    }),
+  },
+  noEscopoDoProjeto(async (i) => i.projetoId, async (i, { user }) => {
+    await exigirPlanoEditavel(i.projetoId);
+    const r = await gerarEapPelasFasesNoProjeto({ projetoId: i.projetoId, escolhas: i.escolhas });
     // Gerar a EAP não tem desfazer: os passos de antes ficaram para trás (e responderiam "o plano mudou").
     await descartarPassos(i.projetoId);
     await aposMudarEap(i.projetoId, user.id);
