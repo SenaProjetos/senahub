@@ -12,12 +12,14 @@ import {
   replanejarCronograma,
   definirDataStatus,
   definirInicioProjeto,
+  previaDatasDosCardsAction,
 } from "@/modules/planejamento/actions";
 import { contarPorSeveridade, type Achado } from "@/modules/planejamento/qualidade";
 import { rotuloBaseline, type VersaoBaseline } from "@/modules/planejamento/baselines";
 import { ConflitosRecursosFaixa, exemplosDosConflitos, resumoDosConflitos } from "@/components/planejamento/conflitos-recursos-faixa";
 import type { ConflitoRecurso } from "@/modules/planejamento/conflitos-recursos";
 import type { AvisoCascata } from "@/modules/planejamento/cascata";
+import { DatasDosCards, descricaoDoResultado, temItensNosCards, type DatasDosCardsDTO } from "@/components/planejamento/datas-dos-cards";
 import { InicioProjetoDialog } from "@/components/planejamento/inicio-projeto-dialog";
 import { CompletarEquipeBaseDialog } from "@/components/planejamento/completar-equipe-base-dialog";
 import { SemHoraFaixa, descricaoSemHora, type SemHora } from "@/components/planejamento/sem-hora-faixa";
@@ -167,6 +169,10 @@ export function FaixaCronograma({
   const [motivoReplan, setMotivoReplan] = useState("");
   const [novoInicio, setNovoInicio] = useState(inicioProjeto ?? hoje);
   const [perguntaInicio, setPerguntaInicio] = useState(false);
+  // Confirmação da aprovação quando há datas de cards a mostrar (o `confirm` só aceita texto).
+  const [confirmaAprovar, setConfirmaAprovar] = useState<{ titulo: string; motivos: string[]; previa: DatasDosCardsDTO; rotuloOk: string } | null>(null);
+  // Prévia dos cards no diálogo de fechar a revisão: `undefined` = carregando, `null` = não deu para ler.
+  const [previaFechar, setPreviaFechar] = useState<DatasDosCardsDTO | null | undefined>(undefined);
   // O início que veio do servidor mudou (gravou aqui, ou desfez com Ctrl+Z): o campo acompanha.
   const [inicioVisto, setInicioVisto] = useState(inicioProjeto);
   if (inicioProjeto !== inicioVisto) {
@@ -186,38 +192,71 @@ export function FaixaCronograma({
     // pode ser escolha consciente, então pergunta — não recusa.
     const conflitos = conflitosRecursos.length;
     const linhasSemHora = semHora.semNinguem.length + semHora.semHoras.length;
-    if (alocacoesTipadas > 0 || linhasSemHora > 0 || conflitos > 0) {
-      const ok = await confirm({
-        title:
-          linhasSemHora > 0
-            ? "Aprovar sem estimar horas?"
-            : alocacoesTipadas > 0
-              ? "Aprovar troca a alocação digitada?"
-              : "Aprovar com conflito de recurso?",
-        description: [
-          conflitos > 0
-            ? `Com este cronograma, ${resumoDosConflitos(conflitosRecursos)} somando os outros projetos: ${exemplosDosConflitos(conflitosRecursos)}`
-            : null,
-          alocacoesTipadas > 0
-            ? `${alocacoesTipadas} alocação(ões) digitada(s) deste projeto deixam de contar na carga da equipe — a partir daqui ela vem das horas das linhas.`
-            : null,
-          linhasSemHora > 0 ? descricaoSemHora(semHora) : null,
-        ]
-          .filter(Boolean)
-          .join(" "),
-        confirmLabel: "Aprovar assim mesmo",
+    const precisaConfirmar = alocacoesTipadas > 0 || linhasSemHora > 0 || conflitos > 0;
+    const titulo =
+      linhasSemHora > 0
+        ? "Aprovar sem estimar horas?"
+        : alocacoesTipadas > 0
+          ? "Aprovar troca a alocação digitada?"
+          : "Aprovar com conflito de recurso?";
+    const motivos = [
+      conflitos > 0
+        ? `Com este cronograma, ${resumoDosConflitos(conflitosRecursos)} somando os outros projetos: ${exemplosDosConflitos(conflitosRecursos)}`
+        : null,
+      alocacoesTipadas > 0
+        ? `${alocacoesTipadas} alocação(ões) digitada(s) deste projeto deixam de contar na carga da equipe — a partir daqui ela vem das horas das linhas.`
+        : null,
+      linhasSemHora > 0 ? descricaoSemHora(semHora) : null,
+    ].filter((m): m is string => !!m);
+
+    // O que aprovar grava nos cards. Se a prévia falhar, segue o fluxo de antes: a aprovação não depende dela.
+    let previa: DatasDosCardsDTO | null = null;
+    try {
+      const p = await previaDatasDosCardsAction({ projetoId });
+      if (p.ok && temItensNosCards(p.data)) previa = p.data;
+    } catch {
+      previa = null;
+    }
+
+    if (previa) {
+      setConfirmaAprovar({
+        titulo: precisaConfirmar ? titulo : "Aprovar o cronograma?",
+        motivos,
+        previa,
+        rotuloOk: precisaConfirmar ? "Aprovar assim mesmo" : "Aprovar",
       });
+      return;
+    }
+    if (precisaConfirmar) {
+      const ok = await confirm({ title: titulo, description: motivos.join(" "), confirmLabel: "Aprovar assim mesmo" });
       if (!ok) return;
     }
+    gravarAprovacao();
+  }
+
+  function gravarAprovacao() {
     start(async () => {
       const r = await aprovarCronogramaAction({ projetoId });
       if (r.ok) {
+        setConfirmaAprovar(null);
         toast.success(`Cronograma aprovado — BL-${String(r.data.baselineNumero).padStart(2, "0")}.`, {
-          description: r.data.cardsCriados > 0 ? `${r.data.cardsCriados} card(s) criado(s) no quadro de tarefas de quem está escalado.` : undefined,
+          description: descricaoDoResultado(
+            r.data.cards,
+            r.data.cardsCriados > 0 ? `${r.data.cardsCriados} card(s) criado(s) no quadro de tarefas de quem está escalado.` : null,
+          ),
         });
         router.refresh();
       } else toast.error(r.error);
     });
+  }
+
+  /** Abre o diálogo de fechar a revisão e carrega, em paralelo, o que a nova linha de base grava nos cards. */
+  function abrirFecharRevisao() {
+    setPreviaFechar(undefined);
+    setFecharRevisaoAberto(true);
+    void previaDatasDosCardsAction({ projetoId })
+      .then((p) => setPreviaFechar(p.ok ? p.data : null))
+      .catch(() => setPreviaFechar(null));
   }
 
   function replanejar() {
@@ -228,7 +267,9 @@ export function FaixaCronograma({
     start(async () => {
       const r = await replanejarCronograma({ projetoId, motivo: motivoReplan });
       if (r.ok) {
-        toast.success(`Nova linha de base — ${rotuloBaseline(r.data.baselineNumero)}.`);
+        toast.success(`Nova linha de base — ${rotuloBaseline(r.data.baselineNumero)}.`, {
+          description: descricaoDoResultado(r.data.cards),
+        });
         setMotivoReplan("");
         setFecharRevisaoAberto(false);
         router.refresh();
@@ -495,7 +536,7 @@ export function FaixaCronograma({
             </Button>
           )}
           {podeAprovar && (
-            <Button size="sm" className="h-7" onClick={() => setFecharRevisaoAberto(true)} disabled={pending}>
+            <Button size="sm" className="h-7" onClick={abrirFecharRevisao} disabled={pending}>
               Fechar com nova linha de base…
             </Button>
           )}
@@ -503,6 +544,30 @@ export function FaixaCronograma({
       )}
 
       <CompletarEquipeBaseDialog projetoId={projetoId} aberto={completarEquipeAberto} onAbertoChange={setCompletarEquipeAberto} />
+
+      <Dialog open={confirmaAprovar !== null} onOpenChange={(o) => !pending && !o && setConfirmaAprovar(null)}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>{confirmaAprovar?.titulo}</DialogTitle>
+            <DialogDescription>
+              {confirmaAprovar && confirmaAprovar.motivos.length > 0
+                ? confirmaAprovar.motivos.join(" ")
+                : "Aprovar congela a linha de base e grava estas datas nos cards."}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogBody>
+            <DatasDosCards resultado={confirmaAprovar?.previa} />
+          </DialogBody>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setConfirmaAprovar(null)} disabled={pending}>
+              Cancelar
+            </Button>
+            <Button onClick={gravarAprovacao} disabled={pending}>
+              {pending ? "Gravando…" : confirmaAprovar?.rotuloOk}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={fecharRevisaoAberto} onOpenChange={(o) => !pending && setFecharRevisaoAberto(o)}>
         <DialogContent className="sm:max-w-md">
@@ -522,6 +587,13 @@ export function FaixaCronograma({
               onChange={(e) => setMotivoReplan(e.target.value)}
               autoFocus
             />
+            {previaFechar === undefined ? (
+              <p className="pt-1.5 text-xs text-muted-foreground">Conferindo as datas dos cards…</p>
+            ) : (
+              <div className="pt-1.5">
+                <DatasDosCards resultado={previaFechar} />
+              </div>
+            )}
           </DialogBody>
           <DialogFooter>
             <Button variant="outline" onClick={() => setFecharRevisaoAberto(false)} disabled={pending}>
