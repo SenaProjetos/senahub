@@ -195,7 +195,7 @@ export const criarEapTarefa = defineAction(
       throw new ActionError("Linha-mãe não encontrada neste projeto.");
     }
     if (pai?.tipoEap === "mrc") throw new ActionError("Marco não tem subtarefas — escolha outra linha-mãe.");
-    const etapaId = await faseDaLinha(i.projetoId, i.disciplinaId || null, i.etapaId);
+    const etapaId = await faseDaLinha(i.projetoId, i.etapaId);
     const tipoEap = i.marco ? "mrc" : "atv";
     const [idCorporativo] = await reservarIdsParaLinhas(prisma, [tipoEap]);
     // Datas provisórias (a coluna é obrigatória): `aposMudarEap`, logo abaixo, reagenda e grava as
@@ -277,7 +277,7 @@ export const recuarEapTarefa = defineAction(
     acao: "recuar-eap",
     entidade: "EapTarefa",
     schema: idSchema,
-    capturarAntes: (i) => prisma.eapTarefa.findUnique({ where: { id: i.id }, select: { parentId: true, ordem: true } }),
+    capturarAntes: (i) => prisma.eapTarefa.findUnique({ where: { id: i.id }, select: { parentId: true, ordem: true, disciplinaId: true, etapaId: true } }),
   },
   comPassoDaAction(
     { projetoDe: (i) => projetoDaLinha(i.id), rotulo: rotuloDaLinha("Recuar") },
@@ -297,7 +297,7 @@ export const avancarEapTarefa = defineAction(
     acao: "avancar-eap",
     entidade: "EapTarefa",
     schema: idSchema,
-    capturarAntes: (i) => prisma.eapTarefa.findUnique({ where: { id: i.id }, select: { parentId: true, ordem: true } }),
+    capturarAntes: (i) => prisma.eapTarefa.findUnique({ where: { id: i.id }, select: { parentId: true, ordem: true, disciplinaId: true, etapaId: true } }),
   },
   comPassoDaAction(
     { projetoDe: (i) => projetoDaLinha(i.id), rotulo: rotuloDaLinha("Avançar") },
@@ -318,7 +318,7 @@ export const moverEapTarefa = defineAction(
     acao: "mover-eap",
     entidade: "EapTarefa",
     schema: z.object({ id: z.string().min(1), alvoId: z.string().min(1), posicao: z.enum(["antes", "depois"]) }),
-    capturarAntes: (i) => prisma.eapTarefa.findUnique({ where: { id: i.id }, select: { parentId: true, ordem: true } }),
+    capturarAntes: (i) => prisma.eapTarefa.findUnique({ where: { id: i.id }, select: { parentId: true, ordem: true, disciplinaId: true, etapaId: true } }),
   },
   comPassoDaAction(
     { projetoDe: (i) => projetoDaLinha(i.id), rotulo: rotuloDaLinha("Mover") },
@@ -339,7 +339,7 @@ export const moverEapTarefaNoNivel = defineAction(
     acao: "mover-eap",
     entidade: "EapTarefa",
     schema: z.object({ id: z.string().min(1), direcao: z.union([z.literal(-1), z.literal(1)]) }),
-    capturarAntes: (i) => prisma.eapTarefa.findUnique({ where: { id: i.id }, select: { parentId: true, ordem: true } }),
+    capturarAntes: (i) => prisma.eapTarefa.findUnique({ where: { id: i.id }, select: { parentId: true, ordem: true, disciplinaId: true, etapaId: true } }),
   },
   comPassoDaAction(
     { projetoDe: (i) => projetoDaLinha(i.id), rotulo: rotuloDaLinha("Mover") },
@@ -411,9 +411,9 @@ async function exigirLoteEditavel(ids: readonly string[]): Promise<string> {
 }
 /** O projeto vai no resultado: a auditoria de um lote aponta o projeto, e uma linha excluída já não existe para apontar. */
 const entidadeDoLote = (d: unknown) => (d as { projetoId?: string } | null)?.projetoId;
-/** O antes de cada linha do lote (pai e posição): a auditoria de recuar/avançar/mover/excluir guarda o que mudou. */
+/** O antes de cada linha do lote (pai, posição, disciplina e fase — o vazio segue o lugar): a auditoria de recuar/avançar/mover/excluir guarda o que mudou. */
 const antesDoLote = (i: { ids: string[] }) =>
-  prisma.eapTarefa.findMany({ where: { id: { in: i.ids } }, select: { id: true, nome: true, parentId: true, ordem: true } });
+  prisma.eapTarefa.findMany({ where: { id: { in: i.ids } }, select: { id: true, nome: true, parentId: true, ordem: true, disciplinaId: true, etapaId: true } });
 
 export const recuarEapTarefas = defineAction(
   { ...plan, acao: "recuar-eap-lote", entidade: "EapTarefa", schema: lote, entidadeId: entidadeDoLote, capturarAntes: antesDoLote },

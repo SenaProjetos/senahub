@@ -5,17 +5,42 @@
  * linha de Hidro criava a linha em Hidro, com o responsável de Hidro (D22) e, com o cronograma aprovado, um card
  * para essa pessoa — foi assim que "Visita técnica" apareceu como Hidro no 260035.
  *
- * A2: mover e recuar NÃO trocam a disciplina (trocar mexe em responsável, card e pagamento). Quem aponta a
- * divergência é o verificador de qualidade, e o botão de correção usa esta mesma regra.
+ * A2: mover e recuar NÃO trocam uma disciplina já preenchida (trocar mexe em responsável, card e pagamento). Quem
+ * aponta a divergência é o verificador de qualidade, e o botão de correção usa esta mesma regra.
+ *
+ * 2026-11-29 (Ryan): o que está VAZIO segue o lugar. A linha nova, e a linha sem disciplina que entra num agrupamento
+ * (recuar, avançar, arrastar), pegam a disciplina e a fase que o agrupamento tem — as dele ou as herdadas de cima
+ * (`efetivasDaArvore`). A fase vale sozinha: "Nova tarefa" dentro de "Projeto Executivo" (agrupamento de fase, sem
+ * disciplina) nasce EX.
  */
 
 export type PaiDaLinha = { disciplinaId: string | null; etapaId: string | null };
 
-/** Disciplina e fase com que uma linha NOVA nasce, dado o agrupamento-pai (`null` = raiz). */
-export function disciplinaParaLinhaNova(pai: PaiDaLinha | null): { disciplinaId: string | null; etapaId: string | null } {
-  if (!pai?.disciplinaId) return { disciplinaId: null, etapaId: null };
-  // Fase sem disciplina é recusada (`faseDaLinha`): a fase só acompanha quando há disciplina.
-  return { disciplinaId: pai.disciplinaId, etapaId: pai.etapaId };
+const VAZIA: PaiDaLinha = { disciplinaId: null, etapaId: null };
+
+/**
+ * Disciplina e fase de uma linha ao ENTRAR num lugar. `linha` = o que ela já tem (linha nova = nada); `doLugar` = a
+ * disciplina e a fase EFETIVAS do agrupamento-pai (`null` = raiz); `fasesDe` = as fases cadastradas da disciplina.
+ * - Linha com disciplina: a disciplina fica (A2); só ganha a fase do lugar se não tem nenhuma e a disciplina a tem.
+ * - Linha sem disciplina: pega a do lugar (nenhuma, se o lugar não tem). A fase prefere a do lugar e cai na própria —
+ *   com disciplina, só uma que ela tem cadastrada (`faseQueAcompanha`); sem disciplina, qualquer uma. A fase própria que
+ *   a disciplina nova não tem sai, como na correção e na propagação: fase fora da lista dela fica invisível no editor.
+ * Sair para a raiz nunca apaga nada.
+ */
+export function herancaDoLugar(
+  linha: PaiDaLinha | null,
+  doLugar: PaiDaLinha | null,
+  fasesDe: (disciplinaId: string) => ReadonlySet<string>,
+): PaiDaLinha {
+  const atual = linha ?? VAZIA;
+  const lugar = doLugar ?? VAZIA;
+  if (atual.disciplinaId) {
+    if (atual.etapaId || !lugar.etapaId) return { disciplinaId: atual.disciplinaId, etapaId: atual.etapaId };
+    return { disciplinaId: atual.disciplinaId, etapaId: faseQueAcompanha([lugar.etapaId], fasesDe(atual.disciplinaId)) };
+  }
+  const candidatas = [lugar.etapaId, atual.etapaId];
+  if (!lugar.disciplinaId) return { disciplinaId: null, etapaId: candidatas.find((e) => e != null) ?? null };
+  return { disciplinaId: lugar.disciplinaId, etapaId: faseQueAcompanha(candidatas, fasesDe(lugar.disciplinaId)) };
 }
 
 export type NoDisciplina = {

@@ -3,6 +3,7 @@ import "server-only";
 import { prisma } from "@/lib/prisma";
 import { ActionError } from "@/lib/action-error";
 import { avancarLinha, moverLinhaNoNivel, proximaOrdem, type Db } from "./arvore-service";
+import { herdarDoLugarNoTx } from "./disciplina-linha-service";
 import {
   MAX_LINHAS_LOTE,
   MOTIVO_NENHUMA_LINHA,
@@ -58,6 +59,8 @@ export async function recuarEmLote(ids: readonly string[]): Promise<{ projetoId:
   await prisma.$transaction(async (tx) => {
     let ordem = await proximaOrdem(tx, projetoId);
     for (const m of plano.movimentos) await tx.eapTarefa.update({ where: { id: m.id }, data: { parentId: m.novoPaiId, ordem: ordem++ } });
+    // O vazio segue o lugar (`herancaDoLugar`), como no recuar de uma linha só.
+    await herdarDoLugarNoTx(tx, projetoId, plano.movimentos.map((m) => m.id));
   }, TRANSACAO);
   return { projetoId, linhas: plano.movimentos.length, paisComGente: comGente.length };
 }

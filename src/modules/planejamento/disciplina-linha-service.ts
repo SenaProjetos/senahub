@@ -3,7 +3,14 @@ import "server-only";
 import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { ActionError } from "@/lib/action-error";
-import { divergenciasDeDisciplina, faseQueAcompanha, propagacaoDeDisciplina } from "./disciplina-linha";
+import { efetivasDaArvore, type LinhaArvore } from "./card-eap/arvore";
+import {
+  divergenciasDeDisciplina,
+  faseQueAcompanha,
+  herancaDoLugar,
+  propagacaoDeDisciplina,
+  type PaiDaLinha,
+} from "./disciplina-linha";
 import { herdarResponsaveisNoProjeto } from "./recursos-service";
 import { exigirPlanoEditavel, recusarSePlanoTravado } from "./trava-plano-service";
 
@@ -119,9 +126,55 @@ export async function propagarDisciplinaNoTx(
   return gravadas;
 }
 
-/** A fase com que uma linha NOVA nasce sob um agrupamento: a dele, se a disciplina a tem cadastrada. */
-export async function faseDaLinhaNova(db: Db, disciplinaId: string | null, etapaDoPai: string | null): Promise<string | null> {
-  if (!disciplinaId || !etapaDoPai) return null;
-  const rows = await db.disciplinaEtapa.findMany({ where: { disciplinaId }, select: { etapaId: true } });
-  return faseQueAcompanha([etapaDoPai], new Set(rows.map((r) => r.etapaId)));
+/** As fases cadastradas de cada disciplina pedida, numa leitura só (plana — serve dentro de transação). */
+async function fasesDasDisciplinas(db: Db, disciplinaIds: readonly (string | null)[]): Promise<(disciplinaId: string) => ReadonlySet<string>> {
+  const ids = [...new Set(disciplinaIds.filter((d): d is string => d != null))];
+  const rows = ids.length === 0 ? [] : await db.disciplinaEtapa.findMany({ where: { disciplinaId: { in: ids } }, select: { disciplinaId: true, etapaId: true } });
+  const porDisciplina = new Map<string, Set<string>>();
+  for (const r of rows) {
+    const fases = porDisciplina.get(r.disciplinaId);
+    if (fases) fases.add(r.etapaId);
+    else porDisciplina.set(r.disciplinaId, new Set([r.etapaId]));
+  }
+  const nenhuma: ReadonlySet<string> = new Set();
+  return (id) => porDisciplina.get(id) ?? nenhuma;
+}
+
+/**
+ * Disciplina e fase com que uma linha NOVA nasce sob `parentId` (`null` = raiz): as efetivas do agrupamento
+ * (`herancaDoLugar`). `nos` = a árvore do projeto.
+ */
+export async function herancaDaLinhaNova(db: Db, nos: readonly LinhaArvore[], parentId: string | null): Promise<PaiDaLinha> {
+  const doLugar = parentId ? (efetivasDaArvore(nos).get(parentId) ?? null) : null;
+  return herancaDoLugar(null, doLugar, await fasesDasDisciplinas(db, [doLugar?.disciplinaId ?? null]));
+}
+
+/**
+ * Depois de recuar, avançar ou arrastar (DENTRO da transação do movimento): cada linha de `ids` recebe o que o novo lugar
+ * lhe dá (`herancaDoLugar` — só preenche o vazio). Relê a árvore já movida; grava condicionado ao que leu. A linha que
+ * ganhou disciplina e está sem ninguém recebe o responsável dela (D22), na mesma transação.
+ */
+export async function herdarDoLugarNoTx(db: Db, projetoId: string, ids: readonly string[]): Promise<void> {
+  if (ids.length === 0) return;
+  const nos = await db.eapTarefa.findMany({ where: { projetoId }, select: { id: true, parentId: true, disciplinaId: true, etapaId: true } });
+  const porId = new Map(nos.map((n) => [n.id, n]));
+  const efetivas = efetivasDaArvore(nos);
+  const lugarDe = (id: string) => {
+    const pai = porId.get(id)?.parentId;
+    return pai ? (efetivas.get(pai) ?? null) : null;
+  };
+  const fasesDe = await fasesDasDisciplinas(db, ids.flatMap((id) => [porId.get(id)?.disciplinaId ?? null, lugarDe(id)?.disciplinaId ?? null]));
+  const ganharamDisciplina: string[] = [];
+  for (const id of new Set(ids)) {
+    const linha = porId.get(id);
+    if (!linha) continue;
+    const nova = herancaDoLugar(linha, lugarDe(id), fasesDe);
+    if (nova.disciplinaId === linha.disciplinaId && nova.etapaId === linha.etapaId) continue;
+    const r = await db.eapTarefa.updateMany({
+      where: { id, disciplinaId: linha.disciplinaId, etapaId: linha.etapaId },
+      data: { disciplinaId: nova.disciplinaId, etapaId: nova.etapaId },
+    });
+    if (r.count === 1 && !linha.disciplinaId && nova.disciplinaId) ganharamDisciplina.push(id);
+  }
+  if (ganharamDisciplina.length > 0) await herdarResponsaveisNoProjeto(db, projetoId, ganharamDisciplina);
 }

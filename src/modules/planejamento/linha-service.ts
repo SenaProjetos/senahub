@@ -36,12 +36,12 @@ import type { Vinculo } from "./gantt-linhas";
 /**
  * Fase da linha (F7.0): um id do catálogo de FASES (global ou deste projeto) — o mesmo que a
  * etapa da disciplina usa (F4). É o que liga um marco da EAP à fase que ele entrega (D31) e o que
- * `card-eap/sincronizar.ts` usa para levar as datas da linha de base à etapa certa. Exige disciplina: fase solta, sem
- * disciplina, não aponta etapa nenhuma. Devolve o id a gravar (ou nulo).
+ * `card-eap/sincronizar.ts` usa para levar as datas da linha de base à etapa certa. Fase sem disciplina vale (2026-11-29):
+ * é o agrupamento de fase ("Projeto Executivo") e a linha que nasce nele — a disciplina vem de cima ou de dentro
+ * (`efetivasDaArvore`). Devolve o id a gravar (ou nulo).
  */
-export async function faseDaLinha(projetoId: string, disciplinaId: string | null, etapaId: string | null | undefined) {
+export async function faseDaLinha(projetoId: string, etapaId: string | null | undefined) {
   if (!etapaId) return null;
-  if (!disciplinaId) throw new ActionError("Escolha a disciplina antes da fase.");
   const fase = await prisma.pranchaCatalogo.findFirst({
     where: { id: etapaId, categoria: "fase", OR: [{ projetoId: null }, { projetoId }] },
     select: { id: true },
@@ -167,7 +167,7 @@ export async function editarLinhaNoBanco(
   }
   const etapaId =
     i.etapaId !== undefined
-      ? await faseDaLinha(antes.projetoId, i.disciplinaId || null, i.etapaId)
+      ? await faseDaLinha(antes.projetoId, i.etapaId)
       : mudouDisciplina
         ? null
         : undefined;

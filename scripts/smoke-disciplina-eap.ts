@@ -6,13 +6,16 @@
  *   - A3 — o card gerado da EAP leva a sigla da fase no título, e a segunda sincronização não regrava nada.
  *   - A1 — "Inserir acima" cria a linha com a disciplina do AGRUPAMENTO-pai, não a da vizinha (causa do "Visita técnica
  *     veio como Hidro"), e o responsável da disciplina só desce quando há disciplina.
+ *   - O vazio segue o lugar (2026-11-29): linha nova dentro de agrupamento só de fase nasce com a fase; recuar, avançar
+ *     e arrastar preenchem a disciplina e a fase vazias pelo novo agrupamento, nunca trocam uma disciplina preenchida.
  *
  * Uso: npm run smoke:disciplina-eap
  */
 import "dotenv/config";
 import { prisma } from "../src/lib/prisma";
 import { reservarIdsParaLinhas } from "../src/modules/planejamento/id-corporativo";
-import { inserirLinhaAcima } from "../src/modules/planejamento/arvore-service";
+import { avancarLinha, inserirLinhaAcima, moverLinha, moverLinhaNoNivel, recuarLinha } from "../src/modules/planejamento/arvore-service";
+import { recuarEmLote } from "../src/modules/planejamento/arvore-lote-service";
 import { sincronizarCards } from "../src/modules/planejamento/recursos-service";
 import { alinharDisciplinasNoBanco } from "../src/modules/planejamento/disciplina-linha-service";
 import { MOTIVO_PLANO_TRAVADO } from "../src/modules/planejamento/trava-plano";
@@ -105,6 +108,57 @@ async function main() {
     const d1 = await inserirLinhaAcima(eleSobGestao.id);
     const e = await prisma.eapTarefa.findUniqueOrThrow({ where: { id: d1.novaId }, select: { disciplinaId: true } });
     check("a disciplina da vizinha (Elétrica) não passa para a linha nova", e.disciplinaId === null, e);
+
+    // ── O vazio segue o lugar (Ryan, 2026-11-29) ─────────────────────────────
+    // PE (Projeto Executivo: só fase) › SUB (Hidro, fase) › S1 ;  PE › K (Elétrica, sem fase) ;  PE › T2 (nada)
+    const PE = await nova("Projeto Executivo", null, null, fase.id, "res");
+    const SUB = await nova("Subestação", PE.id, hid.id, fase.id, "res");
+    const S1 = await nova("Subestação tarefa", SUB.id, hid.id, fase.id);
+    const K = await nova("Elétrica fora", PE.id, ele.id, null);
+    const T2 = await nova("Depois", PE.id, null, null);
+    const linhaDe = (id: string) => prisma.eapTarefa.findUniqueOrThrow({ where: { id }, select: { disciplinaId: true, etapaId: true, parentId: true } });
+
+    const sobPE = await inserirLinhaAcima(T2.id);
+    const n1 = await linhaDe(sobPE.novaId);
+    check("inserir acima dentro de Projeto Executivo (só fase): nasce com a fase, sem disciplina", n1.parentId === PE.id && n1.disciplinaId === null && n1.etapaId === fase.id, n1);
+    check("e sem responsável herdado", (await prisma.eapAtribuicao.count({ where: { tarefaId: sobPE.novaId } })) === 0);
+    const editarFaseSo = await erroDe(() => editarLinhaNoBanco({ id: sobPE.novaId, nome: "Nova tarefa", progresso: 0, marco: false, disciplinaId: "", etapaId: fase.id }, admin.id));
+    check("salvar a linha com fase e sem disciplina não é recusado", editarFaseSo === null, editarFaseSo);
+
+    await recuarLinha(K.id);
+    const k1 = await linhaDe(K.id);
+    check("recuar linha que JÁ tem disciplina: a disciplina fica (A2); sem a fase na lista dela, fica sem fase", k1.parentId === SUB.id && k1.disciplinaId === ele.id && k1.etapaId === null, k1);
+
+    // a linha nova está logo depois de SUB (K entrou em SUB): recuar a põe dentro de SUB
+    await recuarLinha(sobPE.novaId);
+    const n2 = await linhaDe(sobPE.novaId);
+    check("recuar a linha sem disciplina para dentro de Subestação · fase: vira Hidro com a fase", n2.parentId === SUB.id && n2.disciplinaId === hid.id && n2.etapaId === fase.id, n2);
+    check("e recebe o responsável de Hidro", (await prisma.eapAtribuicao.count({ where: { tarefaId: sobPE.novaId, userId: admin.id } })) === 1);
+
+    await avancarLinha(sobPE.novaId);
+    const n3 = await linhaDe(sobPE.novaId);
+    check("avançar de volta para Projeto Executivo: nada se apaga", n3.parentId === PE.id && n3.disciplinaId === hid.id && n3.etapaId === fase.id, n3);
+
+    const lote = await nova("Lote", PE.id, null, null);
+    const antesLote = await prisma.eapTarefa.findMany({ where: { parentId: PE.id }, orderBy: { ordem: "asc" }, select: { id: true } });
+    await recuarEmLote([lote.id]);
+    const l1 = await linhaDe(lote.id);
+    const paiLote = antesLote[antesLote.findIndex((x) => x.id === lote.id) - 1]?.id;
+    const herdadoDoPai = paiLote ? await linhaDe(paiLote) : null;
+    check(
+      "recuar em lote: a linha sem nada pega a disciplina e a fase do novo pai",
+      l1.parentId === paiLote && l1.disciplinaId === (herdadoDoPai?.disciplinaId ?? null) && l1.etapaId === fase.id,
+      { l1, herdadoDoPai },
+    );
+
+    const solta = await nova("Solta", null, null, null);
+    await moverLinha(solta.id, S1.id, "depois");
+    const m1 = await linhaDe(solta.id);
+    check("arrastar a linha solta para dentro de Subestação: vira Hidro com a fase", m1.parentId === SUB.id && m1.disciplinaId === hid.id && m1.etapaId === fase.id, m1);
+    const semPai = await nova("Raiz sem nada", null, null, null);
+    await moverLinhaNoNivel(semPai.id, -1);
+    const m2 = await linhaDe(semPai.id);
+    check("subir entre irmãs (mesmo pai) não mexe em disciplina nem fase", m2.disciplinaId === null && m2.etapaId === null, m2);
 
     // ── A2: corrigir para a disciplina do agrupamento ────────────────────────
     // H (Hidro) › V (Elétrica) · H › GH (sem disciplina) › Y (Elétrica)

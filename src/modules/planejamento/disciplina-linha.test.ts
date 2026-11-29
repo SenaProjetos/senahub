@@ -1,23 +1,54 @@
 import { describe, expect, it } from "vitest";
 import {
-  disciplinaParaLinhaNova,
   divergenciasDeDisciplina,
   faseQueAcompanha,
+  herancaDoLugar,
   propagacaoDeDisciplina,
   type NoDisciplina,
 } from "./disciplina-linha";
 
-describe("disciplinaParaLinhaNova", () => {
-  it("sem pai: nasce sem disciplina e sem fase", () => {
-    expect(disciplinaParaLinhaNova(null)).toEqual({ disciplinaId: null, etapaId: null });
+const fasesDe = (mapa: Record<string, string[]>) => (id: string): ReadonlySet<string> => new Set(mapa[id] ?? []);
+const SUB = fasesDe({ sub: ["pl", "bs", "ex"], hid: ["bs"] });
+
+describe("herancaDoLugar — linha nova", () => {
+  it("na raiz: nasce sem disciplina e sem fase", () => {
+    expect(herancaDoLugar(null, null, SUB)).toEqual({ disciplinaId: null, etapaId: null });
   });
 
-  it("herda disciplina e fase do pai", () => {
-    expect(disciplinaParaLinhaNova({ disciplinaId: "hid", etapaId: "bs" })).toEqual({ disciplinaId: "hid", etapaId: "bs" });
+  it("herda disciplina e fase do agrupamento", () => {
+    expect(herancaDoLugar(null, { disciplinaId: "hid", etapaId: "bs" }, SUB)).toEqual({ disciplinaId: "hid", etapaId: "bs" });
   });
 
-  it("pai com fase mas sem disciplina: a fase não vai (fase exige disciplina)", () => {
-    expect(disciplinaParaLinhaNova({ disciplinaId: null, etapaId: "bs" })).toEqual({ disciplinaId: null, etapaId: null });
+  it("agrupamento só de fase (Projeto Executivo): a fase vai sozinha", () => {
+    expect(herancaDoLugar(null, { disciplinaId: null, etapaId: "ex" }, SUB)).toEqual({ disciplinaId: null, etapaId: "ex" });
+  });
+
+  it("fase que a disciplina não tem cadastrada não vai", () => {
+    expect(herancaDoLugar(null, { disciplinaId: "hid", etapaId: "ex" }, SUB)).toEqual({ disciplinaId: "hid", etapaId: null });
+  });
+});
+
+describe("herancaDoLugar — linha que muda de lugar", () => {
+  it("sem disciplina, recuada para dentro de Subestação · EX: vira Subestação · EX", () => {
+    expect(herancaDoLugar({ disciplinaId: null, etapaId: "ex" }, { disciplinaId: "sub", etapaId: "ex" }, SUB)).toEqual({ disciplinaId: "sub", etapaId: "ex" });
+    expect(herancaDoLugar({ disciplinaId: null, etapaId: null }, { disciplinaId: "sub", etapaId: "ex" }, SUB)).toEqual({ disciplinaId: "sub", etapaId: "ex" });
+  });
+
+  it("sem disciplina: a fase do lugar vence a própria; sem fase no lugar, fica a própria (se a disciplina a tem)", () => {
+    expect(herancaDoLugar({ disciplinaId: null, etapaId: "bs" }, { disciplinaId: null, etapaId: "ex" }, SUB)).toEqual({ disciplinaId: null, etapaId: "ex" });
+    expect(herancaDoLugar({ disciplinaId: null, etapaId: "bs" }, { disciplinaId: "sub", etapaId: null }, SUB)).toEqual({ disciplinaId: "sub", etapaId: "bs" });
+    expect(herancaDoLugar({ disciplinaId: null, etapaId: "ex" }, { disciplinaId: "hid", etapaId: null }, SUB)).toEqual({ disciplinaId: "hid", etapaId: null });
+  });
+
+  it("com disciplina: a disciplina nunca muda (A2); só ganha a fase se não tem e a disciplina a tem", () => {
+    expect(herancaDoLugar({ disciplinaId: "hid", etapaId: "bs" }, { disciplinaId: "sub", etapaId: "ex" }, SUB)).toEqual({ disciplinaId: "hid", etapaId: "bs" });
+    expect(herancaDoLugar({ disciplinaId: "sub", etapaId: null }, { disciplinaId: null, etapaId: "ex" }, SUB)).toEqual({ disciplinaId: "sub", etapaId: "ex" });
+    expect(herancaDoLugar({ disciplinaId: "hid", etapaId: null }, { disciplinaId: null, etapaId: "ex" }, SUB)).toEqual({ disciplinaId: "hid", etapaId: null });
+  });
+
+  it("para a raiz: nada se apaga", () => {
+    expect(herancaDoLugar({ disciplinaId: "sub", etapaId: "ex" }, null, SUB)).toEqual({ disciplinaId: "sub", etapaId: "ex" });
+    expect(herancaDoLugar({ disciplinaId: null, etapaId: "ex" }, null, SUB)).toEqual({ disciplinaId: null, etapaId: "ex" });
   });
 });
 

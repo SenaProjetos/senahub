@@ -8,7 +8,8 @@ import { criarEapTarefa, definirBloqueio, desbloquear, excluirEapTarefa, salvarL
 import type { EapTarefaDTO } from "@/modules/planejamento/queries";
 import type { Vinculo } from "@/modules/planejamento/gantt-linhas";
 import { rotuloHoras } from "@/modules/planejamento/progresso-sugerido";
-import { disciplinaParaLinhaNova, propagacaoDeDisciplina } from "@/modules/planejamento/disciplina-linha";
+import { herancaDoLugar, propagacaoDeDisciplina } from "@/modules/planejamento/disciplina-linha";
+import { efetivasDaArvore } from "@/modules/planejamento/card-eap/arvore";
 import { MOTIVO_PLANO_TRAVADO } from "@/modules/planejamento/trava-plano";
 import type { AvisoCascata } from "@/modules/planejamento/cascata";
 import { diasFeitos } from "@/modules/planejamento/motor";
@@ -243,7 +244,13 @@ export function EapLinhaPainel({
   const ehResumo = linha?.ehResumo === true;
   const podeSerMarco = !linha || ((linha.tipoEap === "atv" || linha.tipoEap === "mrc") && !ehResumo);
   const trava = planoTravado && !!linha;
-  const fases = disciplinas.find((d) => d.id === form.disciplinaId)?.etapas ?? [];
+  // Sem disciplina, a fase sozinha (agrupamento de fase, linha nascida nele): as fases das disciplinas do projeto.
+  const fases = useMemo(() => {
+    if (form.disciplinaId) return disciplinas.find((d) => d.id === form.disciplinaId)?.etapas ?? [];
+    const porId = new Map<string, { etapaId: string; sigla: string; nome: string }>();
+    for (const d of disciplinas) for (const e of d.etapas) if (!porId.has(e.etapaId)) porId.set(e.etapaId, e);
+    return [...porId.values()];
+  }, [disciplinas, form.disciplinaId]);
   const disciplinaDaLinha = linha?.disciplinaId ? disciplinas.find((d) => d.id === linha.disciplinaId) : undefined;
   const dedicacaoDaLinha =
     disciplinaDaLinha?.responsaveis && disciplinaDaLinha.responsaveis.length > 0
@@ -641,8 +648,9 @@ export function EapLinhaPainel({
                 value={form.disciplinaId}
                 onChange={(e) => {
                   const disciplinaId = e.target.value;
-                  // Fase de outra disciplina não aponta etapa desta: trocar a disciplina limpa a fase.
-                  const aindaVale = disciplinas.find((d) => d.id === disciplinaId)?.etapas.some((x) => x.etapaId === form.etapaId);
+                  // Fase de outra disciplina não aponta etapa desta: trocar a disciplina limpa a fase. Sem disciplina, a fase
+                  // vale sozinha e fica.
+                  const aindaVale = !disciplinaId || disciplinas.find((d) => d.id === disciplinaId)?.etapas.some((x) => x.etapaId === form.etapaId);
                   set({ disciplinaId, etapaId: aindaVale ? form.etapaId : "" });
                 }}
               >
@@ -702,12 +710,14 @@ export function EapLinhaPainel({
                   value={form.parentId}
                   onChange={(e) => {
                     const parentId = e.target.value;
-                    if (mudou.includes("disciplinaId")) return set({ parentId });
-                    // A1: a linha nova nasce com a disciplina (e a fase) do agrupamento — até a pessoa escolher a dela.
-                    const p = tarefas.find((t) => t.id === parentId);
-                    const herdada = disciplinaParaLinhaNova(p ? { disciplinaId: p.disciplinaId, etapaId: p.etapaId } : null);
-                    const temFase = disciplinas.find((d) => d.id === herdada.disciplinaId)?.etapas.some((x) => x.etapaId === herdada.etapaId);
-                    setAlteracoes((a) => ({ ...a, parentId, disciplinaId: herdada.disciplinaId ?? "", etapaId: temFase && herdada.etapaId ? herdada.etapaId : "" }));
+                    if (mudou.includes("disciplinaId") || mudou.includes("etapaId")) return set({ parentId });
+                    // A1: a linha nova nasce com a disciplina e a fase do agrupamento (as dele ou as herdadas de cima) — até a
+                    // pessoa escolher a dela. Mesma regra do servidor (`herancaDoLugar`).
+                    const doLugar = parentId
+                      ? (efetivasDaArvore(tarefas.map((t) => ({ id: t.id, parentId: t.parentId, disciplinaId: t.disciplinaId, etapaId: t.etapaId }))).get(parentId) ?? null)
+                      : null;
+                    const herdada = herancaDoLugar(null, doLugar, (id) => new Set(disciplinas.find((d) => d.id === id)?.etapas.map((x) => x.etapaId) ?? []));
+                    setAlteracoes((a) => ({ ...a, parentId, disciplinaId: herdada.disciplinaId ?? "", etapaId: herdada.etapaId ?? "" }));
                   }}
                 >
                   <option value="">— (tarefa de topo)</option>

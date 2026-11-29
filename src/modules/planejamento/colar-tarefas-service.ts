@@ -4,8 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { ActionError } from "@/lib/action-error";
 import { inicioDoDiaUtc } from "@/lib/data";
 import { paiDe } from "./arvore-eap";
-import { faseDaLinhaNova } from "./disciplina-linha-service";
-import { disciplinaParaLinhaNova } from "./disciplina-linha";
+import { herancaDaLinhaNova } from "./disciplina-linha-service";
 import { MAX_LINHAS_LOTE } from "./arvore-lote";
 import type { TarefaColada } from "./colar-tarefas";
 import { reservarIdsParaLinhas } from "./id-corporativo";
@@ -47,8 +46,9 @@ export async function criarTarefasEmLote(p: {
   const pai = parentId ? nos.find((n) => n.id === parentId) ?? null : null;
   if (pai?.tipoEap === "mrc") throw new ActionError("Marco não tem subtarefas — escolha outra linha de referência.");
 
-  const herdada = disciplinaParaLinhaNova(pai);
-  const etapaId = await faseDaLinhaNova(prisma, herdada.disciplinaId, herdada.etapaId);
+  // A disciplina e a fase EFETIVAS do agrupamento (`herancaDoLugar`): dentro de um agrupamento só de fase, a fase vai sozinha.
+  const herdada = await herancaDaLinhaNova(prisma, nos, parentId);
+  const etapaId = herdada.etapaId;
   const provisoria = cronograma?.inicioProjeto ?? inicioDoDiaUtc();
 
   const ids = await prisma.$transaction(
