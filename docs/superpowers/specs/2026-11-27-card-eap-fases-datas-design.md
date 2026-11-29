@@ -225,7 +225,8 @@ servidor e o texto do campo desabilitado.
 - Layout exato do diálogo de aprovar com a prévia.
 - Se `ehResumo`/agrupamentos entram no min/max (o rollup dá o mesmo resultado; escolher o mais simples).
 - **Projetos já aprovados no deploy:** script `card-eap:sincronizar [-- --gravar]` (só lê sem `--gravar`) que aplica a Parte 2
-  com a linha de base vigente. Sem ele, a trava passaria a congelar datas de card que nunca vieram da EAP.
+  com a linha de base vigente. Sem ele, a trava passaria a congelar datas de card que nunca vieram da EAP. **Produção:**
+  executado com `--gravar` em 29/11/2026, no deploy da 1.36.0.
 
 ## 9. Em aberto
 

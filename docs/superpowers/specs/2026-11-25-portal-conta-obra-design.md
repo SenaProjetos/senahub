@@ -159,6 +159,8 @@ cartões escondidos. Um cartão novo que alguém acrescente à página do client
   (cláusula 7.1 do termo do colaborador como referência); proibido repassar fora da equipe da obra; a prancha vale na revisão
   vigente do portal e a cópia baixada pode ficar desatualizada; LGPD (dados do usuário: nome, e-mail, acessos). Versão rica em
   `docs/legal/termo-obra.md`, em sincronia, como os outros dois. **Revisão jurídica antes do deploy** (pendência do dono).
+  **Atualização 29/11/2026:** o deploy da 1.36.0 saiu sem a revisão, que continua PENDENTE. Até ela, não criar contas de
+  obra (`docs/HANDOFF.md`, "Pendências em produção").
 
 ### Resumo diário de obra
 - Roda na mesma rodada do resumo do portal (mesmos dias avaliados, mesmo `ConfigSistema portal.resumoDiario`, mesma reserva

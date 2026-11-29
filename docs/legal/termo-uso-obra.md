@@ -4,7 +4,8 @@ versao: "2026-11-25"
 publico: contas_de_obra
 ---
 
-> ⚠️ **Modelo-base, não validado juridicamente. PENDENTE DE REVISÃO JURÍDICA ANTES DO DEPLOY.**
+> ⚠️ **Modelo-base, não validado juridicamente. PENDENTE DE REVISÃO JURÍDICA.** Foi para produção no deploy da 1.36.0
+> (29/11/2026) ainda sem a revisão: **até ela, não criar contas de obra** (`docs/HANDOFF.md`, "Pendências em produção").
 > Não é parecer jurídico. Revise com um(a) advogado(a) — especialmente a **base legal da LGPD**
 > (legítimo interesse no registro de acessos), a declaração de **autorização pelo cliente** e a
 > cláusula de **revisão vigente × cópia baixada**. Preencha os campos entre colchetes `[ ]`.

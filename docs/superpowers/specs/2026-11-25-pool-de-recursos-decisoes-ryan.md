@@ -21,6 +21,12 @@ Texto do Ryan (planejamento), escrito com o Claude dele a partir de
 | **10. Planejamento geral** | **Só para ver e abrir** (clicar leva à faixa da pessoa em Recursos ou ao cronograma do projeto). **Nasce com os projetos recolhidos.** Filtros: projeto (aceita escolher vários), disciplina, pessoa, aprovado ou rascunho, e período. Mostra **quantos projetos** estão sendo vistos. | A edição fica na tela por pessoa e na EAP, sem duplicar regras. |
 | **11. Entrega** | A equipe constrói e testa as partes na ordem dela (horas automáticas e conflito por dia, tela por pessoa só de leitura, aviso em cascata, arrasto, Planejamento geral, parceiro externo) e **publica tudo junto**. A dedicação por disciplina e a cor por projeto entram com a primeira parte. O perfil Gerência entra em qualquer ponto. **Sem data limite informada.** | Respeita "tudo de uma vez" e testa cada parte. |
 
+> **Revogação parcial da decisão 2 (29/11/2026, com o aval do Ryan — anotação da equipe, fora do texto original).** A
+> frase "Atribuições antigas sem horas ficam como estão, sem contar, até alguém digitar" não vale mais em produção: no
+> deploy da 1.36.0 rodou `npm run eap:horas-automaticas -- --gravar`, que passou ao automático as atribuições antigas em
+> zero hora de quem executa. O resto da decisão 2 (automático nas atribuições novas, divisão pela dedicação) continua.
+> O último "E se" do Cenário B (seção 3) deixou de valer pelo mesmo motivo.
+
 ## 2. Mudanças no documento original
 
 **Seção 2 (Quem usa)**

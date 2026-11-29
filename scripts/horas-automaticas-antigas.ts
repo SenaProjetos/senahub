@@ -11,6 +11,10 @@
  * atribuições antigas sem horas ficam como estão, até alguém digitar. Esta carga revoga isso de uma vez: é OPCIONAL e só
  * roda com o aval dele. Sem ela, digitar 0 na linha liga o automático daquela atribuição.
  *
+ * PRODUÇÃO: JÁ EXECUTADA com `--gravar` em 29/11/2026, no deploy da 1.36.0, com o aval do Ryan (a decisão 2 está revogada
+ * desde então). Não rodar de novo em produção. Em outro banco (dev novo, backup restaurado de
+ * antes de 29/11/2026) continua valendo o roteiro abaixo.
+ *
  * SE APROVADA, RODAR UMA VEZ NO DEPLOY (simula primeiro):
  *
  *   npm run eap:horas-automaticas                (simula: lista o que mudaria)

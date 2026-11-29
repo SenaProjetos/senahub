@@ -160,6 +160,24 @@ Existente: backup diário (pg_dump → pasta; conferir destino/retenção no dep
 7. Re-cadastro do essencial (usuários, clientes, projetos ativos); sistema antigo vira leitura.
 8. Security pass: rate-limit login ok; revisar CSP/headers (`next.config.ts`); `robots` já noindex.
 
+### 5.4a Deploys em produção (registro)
+
+**1.36.0, em 29/11/2026** (informado pelo dono; a equipe não tem acesso à produção para conferir):
+- PR #7 (`dev` → `master`) mergeado por fast-forward: `master` em `3be0b3d5` ("chore(release): 1.36.0"). Deploy executado
+  no servidor, com as 6 migrations da versão (`20261123180000_agenda_portal` a `20261127180000_eap_pausas`).
+- Cargas executadas em produção com `--gravar`, nesta ordem. **Não rodar de novo em produção.** Em outro banco (dev novo,
+  backup restaurado de antes de 29/11/2026), o roteiro do cabeçalho de cada script continua valendo.
+  1. `npm run eap:concluir-pelo-planejado`
+  2. `npm run card-eap:sincronizar`
+  3. `npm run eap:horas-automaticas`, com o aval do Ryan. Isso revoga a decisão 2 dele: as atribuições antigas sem horas
+     deixaram de ficar como estavam até alguém digitar (registro em
+     `docs/superpowers/specs/2026-11-25-pool-de-recursos-decisoes-ryan.md`).
+
+### Pendências em produção
+
+- **Revisão jurídica do termo de uso da conta de obra** (`src/modules/legal/termos.ts`, `docs/legal/termo-uso-obra.md`):
+  PENDENTE. O termo foi para produção na 1.36.0 ainda sem a revisão. **Até ela, não criar contas de obra.**
+
 ### 5.4b Estúdio de Documentos — evoluções (roadmap do módulo)
 A v2 está funcional (todos os elementos D1-D5 implementados); a visão é ser O gerador de TODO documento
 do escritório (propostas O4, contratos, holerites, relatórios gerenciais).

@@ -166,7 +166,8 @@ Ao clicar em "Li e aceito", ou ao utilizar o Portal, o Usuário declara que leu,
 
 Ao clicar em "Li e aceito", declaro que li, compreendi e concordo com este Termo, na versão 2026-06-23.`;
 
-// Termo da conta de obra (spec 2026-11-25). PENDENTE DE REVISÃO JURÍDICA antes do deploy (pendência do dono).
+// Termo da conta de obra (spec 2026-11-25). PENDENTE DE REVISÃO JURÍDICA (pendência do dono). Foi para produção no deploy da
+// 1.36.0 (29/11/2026) ainda sem a revisão: até ela, não criar contas de obra (docs/HANDOFF.md, "Pendências em produção").
 const OBRA = `Termo de Uso e Consentimento — Acesso de Obra ao Portal (SenaHub)
 Versão 2026-11-25
 

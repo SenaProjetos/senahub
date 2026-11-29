@@ -4,6 +4,9 @@
  * da aprovação e de cada nova linha de base (`gravarDatasDosCardsNoTx`). Sem ela, a trava passaria a congelar datas de
  * card que nunca vieram da EAP.
  *
+ * PRODUÇÃO: JÁ EXECUTADA com `--gravar` em 29/11/2026, no deploy da 1.36.0. Não rodar de novo em produção.
+ * Em outro banco (dev novo, backup restaurado de antes de 29/11/2026) continua valendo o roteiro abaixo.
+ *
  * RODAR UMA VEZ NO DEPLOY (simula primeiro):
  *
  *   npm run card-eap:sincronizar                (simula: lista o que mudaria e os avisos)

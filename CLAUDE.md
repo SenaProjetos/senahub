@@ -56,7 +56,7 @@ npm run smoke:portal-modelo3d       # modelos 3D do portal: realinhamento grava 
 npm run smoke:vinculo-projeto-ficha # link projeto × ficha: recusas, só preenche vazio, anexos copiados (apagar o do funil não quebra), corrida sem arquivo órfão, dedupe por hash, desfazer, trava do projeto do aceite
 npm run smoke:recursos-eap    # EAP: herança, horas no motor, cards, carga/sobrecarga, custo previsto, Valor Agregado
 npm run smoke:pool-recursos   # pool de recursos (parte 1): horas automáticas (dias úteis × 8 h ÷ jornada × dedicação), perfil que executa também (8 h a 100%) e a pessoa no mesmo papel ocupa a vaga, dedicação na disciplina, conflito POR DIA (rascunho enxerga rascunho; aprovado ignora rascunho)
-npm run eap:horas-automaticas [-- --gravar]  # carga OPCIONAL (revoga a decisão 2 do Ryan — só com o aval dele): atribuições antigas em 0 h de quem executa passam ao automático; só grava com --gravar
+npm run eap:horas-automaticas [-- --gravar]  # carga (revoga a decisão 2 do Ryan): atribuições antigas em 0 h de quem executa passam ao automático; só grava com --gravar. PRODUÇÃO: já executada em 29/11/2026 (deploy 1.36.0, com o aval do Ryan) — não rodar de novo lá
 npm run smoke:completar-equipe-base  # completar a equipe na linha de base: só atividade não iniciada muda horas/custo, agrupamento pela soma, datas/duração/% planejado intactos, sem BL nova, AuditLog com motivo, sem mudança recusa, dois cliques = um, revisão aberta e rascunho recusam
 npm run smoke:aviso-cascata   # aviso em cascata (pool de recursos, parte 3): data real/Data de Status que cria conflito novo lista aprovados e rascunhos, avisa só a coordenação do aprovado afetado (sem quem gravou), o já existente e o % não disparam
 npm run smoke:arrasto-planejador   # arrasto na tela por pessoa (pool, parte 4): alfinete + seguintes com data fixada, trava do aprovado e revisão, tarefa começada, troca/atribuição com horas automáticas, aviso à coordenação só de quem não coordena
@@ -83,9 +83,9 @@ npm run smoke:execucao-real   # realizado por linha da EAP: Trab./Custo real (pa
 npm run smoke:inicio-pelo-ponto  # início real pela 1ª hora do ponto (só o vazio, uma vez, reagenda) + "falta o término real" (sucessora término→início começou; sugestão = último dia de ponto)
 npm run eap:inicio-pelo-ponto [-- --gravar]  # carga (deploy): início real das linhas pelas horas apontadas antes da regra; só grava com --gravar
 npm run smoke:concluir-pelo-planejado  # 100% sem datas = concluída como planejado: célula e painel, linha de base × previsto, término limitado a hoje, sem cronograma:executado/bloqueada só o %, baixar % de concluída recusa
-npm run eap:concluir-pelo-planejado [-- --gravar]  # carga (deploy): atividades já em 100% sem término real ganham as datas pela mesma regra; só grava com --gravar
+npm run eap:concluir-pelo-planejado [-- --gravar]  # carga (deploy): atividades já em 100% sem término real ganham as datas pela mesma regra; só grava com --gravar. PRODUÇÃO: já executada em 29/11/2026 (deploy 1.36.0)
 npm run smoke:card-eap-fases  # card × EAP: gerar pelas fases (Fase › Disciplina, datas e restrição do card, agrupamento reaproveitado, dois cliques = uma linha), aprovar grava o combinado (rascunho/revisão/data real não), nova linha de base regrava, fase reaberta mantém o prazo do Reabrir, trava e destrava, avisos
-npm run card-eap:sincronizar [-- --gravar]  # carga (deploy): projetos já aprovados recebem nos cards as datas da linha de base vigente, mesma regra da aprovação; só grava com --gravar
+npm run card-eap:sincronizar [-- --gravar]  # carga (deploy): projetos já aprovados recebem nos cards as datas da linha de base vigente, mesma regra da aprovação; só grava com --gravar. PRODUÇÃO: já executada em 29/11/2026 (deploy 1.36.0)
 npm run smoke:conclusao-eap  # aviso ao gestor quando alguém conclui o card de uma atividade da EAP: coordenação (ou gestores), sem o autor, nunca card manual nem linha em 100%
 npm run smoke:etapas-card     # etapas padrão por tipo (EP/BS/EX, sem EP no unifamiliar, a 0%), "enviei para análise" só do responsável, desfazer até aprovar
 npm run smoke:etapa-proxima   # aviso da etapa que vem: só aprovado, 2 dias úteis antes, atividade + coordenação, uma vez por etapa e data, data nova rearma
@@ -706,7 +706,8 @@ Spec + 42 decisions: `docs/superpowers/specs/2026-09-23-planejamento-motor-crono
   no card. **Depois de aprovado o card trava** (`card-eap/trava.ts` + `trava-service.ts`): alvo em execução com linha na linha de
   base vigente recusa MUDAR início/prazo (`MOTIVO_DATAS_DO_CRONOGRAMA`, `MOTIVO_PRAZO_DO_CRONOGRAMA`) e excluir a fase
   (`MOTIVO_EXCLUIR_FASE_DO_CRONOGRAMA`), mesma frase no campo desabilitado; reenviar as mesmas datas com % ou status passa. O
-  "Aplicar ao projeto" saiu. Deploy roda `card-eap:sincronizar --gravar` (projetos já aprovados) depois de revisar a simulação.
+  "Aplicar ao projeto" saiu. Deploy roda `card-eap:sincronizar --gravar` (projetos já aprovados) depois de revisar a simulação — em
+  produção, já rodou no deploy da 1.36.0 (29/11/2026).
   Toda disciplina de projeto `particular`/`licitacao` nasce a 0% com as fases do TIPO DE EMPREENDIMENTO
   (`TipoEmpreendimento.etapasPadraoIds`, editado em Configurações → Tipos de empreendimento, `projetos/tipos-empreendimento/`;
   vazio = EP/BS/EX) via `semearEtapasPadrao`/`fasesParaNascer` (`etapas-padrao.ts`, puro) — em TODO caminho que cria disciplina. O
@@ -739,7 +740,7 @@ Spec + 42 decisions: `docs/superpowers/specs/2026-09-23-planejamento-motor-crono
   `concluir-pelo-planejado.ts`, escritor `concluirPeloPlanejadoNoTx` (condicionado + AuditLog), nos três caminhos do %
   (`aplicarExecucao`, `editarLinhaNoBanco`, `salvarLinhaNoBanco`). Célula/painel só com `cronograma:executado` (sem ela, ou
   bloqueada, só o %); baixar o % de linha `con` por eles é recusado (`motivoParaBaixarPercentual`). Deploy roda
-  `eap:concluir-pelo-planejado --gravar`.
+  `eap:concluir-pelo-planejado --gravar` — em produção, já rodou no deploy da 1.36.0 (29/11/2026).
 - **Avisos**: `etapa-proxima*` (job `aviso-etapa-proxima` 07:00, 2 dias úteis antes do início, uma vez por etapa+data via
   `AvisoEtapaEnviado`; lê a EAP, não o card) e `conclusao-aviso*` (card da EAP concluído → coordenação, ou admin/supervisor sem
   coordenador, sem o autor; só linha < 100%). `/recursos` mostra a carga de cronograma em RASCUNHO à parte (`rascunho`), sem somar.

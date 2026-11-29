@@ -37,7 +37,8 @@ frase que a célula do término já usa: "Para reabrir a tarefa, use Atualizar t
 ## Linhas antigas
 
 Script `npm run eap:concluir-pelo-planejado [-- --gravar]`: linhas que já estão em 100% sem término real (as do print),
-mesma regra, simula primeiro, grava com AuditLog na transação e reagenda cada projeto tocado.
+mesma regra, simula primeiro, grava com AuditLog na transação e reagenda cada projeto tocado. **Produção:** executado com
+`--gravar` em 29/11/2026, no deploy da 1.36.0.
 
 ## Abordagens
 

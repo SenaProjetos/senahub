@@ -59,7 +59,8 @@ confirmar antes da entrega.
 - `EapAtribuicao` ganha a marca "horas automáticas" (sim/não). Atribuição NOVA de pessoa nasce automática; digitar horas
   desliga a marca (horas digitadas vencem, regra B).
 - Atribuição automática é recalculada (`recalcularHorasAutomaticas`, trava por projeto) no começo de `aposMudarEap` e nas
-  actions de pessoas da linha e de dedicação. Atribuição antiga sem horas fica como está (decisão 2).
+  actions de pessoas da linha e de dedicação. Atribuição antiga sem horas fica como está (decisão 2 — revogada em produção
+  em 29/11/2026, ver abaixo).
 - Só quem EXECUTA recebe hora automática (projetista, modelador, estagiário, engenheiro). Quem acompanha, revisa ou aprova
   nasce com zero; quem passa de executor para revisor sai do automático com zero. Externo nunca recebe.
 - **Perfil que executa recebe** (feedback do Ryan, 26/11/2026 — revoga o "perfil nunca recebe" acima): pesa o expediente
@@ -69,6 +70,8 @@ confirmar antes da entrega.
 - Zero digitado num campo já em zero também grava (é o "0 volta ao automático" das atribuições antigas). A decisão 2
   (antigas ficam como estão) continua valendo: `npm run eap:horas-automaticas` liga o automático nas antigas em zero
   hora de uma vez, mas é carga OPCIONAL — só roda com o aval do Ryan, porque revoga a decisão 2.
+  **Atualização 29/11/2026:** com o aval do Ryan, a carga rodou em produção com `--gravar` no deploy da 1.36.0. A decisão
+  2 está revogada desde então: em produção, as antigas em zero hora de quem executa já estão no automático.
 - A tela só manda as horas quando a pessoa as editou: reenviar o valor carregado sobrescreveria uma conta mais nova.
 
 ### 3.3 Conflito por dia (decisão A)
