@@ -44,6 +44,13 @@ vi.mock("@/modules/uploads/pagamento", () => ({
   situacaoPagamento: mocks.situacaoPagamento,
 }));
 vi.mock("./etapas-service", () => ({ sincronizarPrazoDisciplina: mocks.sincronizarPrazoDisciplina }));
+// A trava das datas pelo cronograma (spec 2026-11-27 §6.3) tem teste próprio (`card-eap/trava-service.test.ts`).
+vi.mock("@/modules/planejamento/card-eap/trava-service", () => ({
+  exigirDatasDaEtapaLivres: vi.fn(),
+  exigirFaseExcluivel: vi.fn(),
+  motivoDaEtapa: () => null,
+  travasDoProjeto: vi.fn(),
+}));
 vi.mock("./status-pelas-fases-service", () => ({
   recalcularStatusDisciplina: mocks.recalcularStatusDisciplina,
   travarDisciplina: vi.fn(),

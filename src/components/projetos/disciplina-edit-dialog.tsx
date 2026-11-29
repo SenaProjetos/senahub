@@ -32,6 +32,8 @@ interface EditProps {
   usaEstruturaPastas?: boolean;
   /** Com etapa (F4) o prazo é o maior entre as etapas: o campo fica travado aqui. */
   temEtapas?: boolean;
+  /** Spec 2026-11-27 §6.3: o prazo vem do cronograma aprovado (frase do servidor). Nulo = livre. */
+  motivoPrazoTravado?: string | null;
   /** Aberta pelo menu do card: sem o botão próprio. */
   controle?: ControleJanela;
 }
@@ -47,6 +49,7 @@ export function DisciplinaEditDialog({
   exigePacoteB: exigeBInicial = true,
   usaEstruturaPastas = false,
   temEtapas = false,
+  motivoPrazoTravado = null,
   controle,
 }: EditProps) {
   const [open, setOpen] = useAberto(controle);
@@ -119,10 +122,13 @@ export function DisciplinaEditDialog({
                 onChange={(e) => setPrazo(e.target.value)}
                 // Com etapa, o servidor recusa prazo diferente do consolidado. Travar aqui evita a
                 // pessoa descobrir isso só no erro ao salvar.
-                disabled={temEtapas}
-                title={temEtapas ? "Vem das etapas — ajuste o prazo na etapa." : undefined}
+                disabled={temEtapas || motivoPrazoTravado != null}
+                title={temEtapas ? "Vem das etapas — ajuste o prazo na etapa." : (motivoPrazoTravado ?? undefined)}
               />
               {temEtapas && <p className="text-[11px] text-muted-foreground">Vem das etapas.</p>}
+              {!temEtapas && motivoPrazoTravado && (
+                <p className="text-[11px] text-muted-foreground">{motivoPrazoTravado}</p>
+              )}
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="valor-disc">Valor (R$)</Label>

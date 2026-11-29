@@ -185,4 +185,9 @@ export type EtapaParaTela = {
    * quem não vê financeiro (o mesmo corte que esconde o valor da disciplina no card).
    */
   valorPagamento: number | null;
+  /**
+   * Spec 2026-11-27 §6.3: as datas desta fase vêm do cronograma aprovado (frase do servidor). Nulo = livres.
+   * % e status continuam editáveis.
+   */
+  motivoDatasTravadas: string | null;
 };

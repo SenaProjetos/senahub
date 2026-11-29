@@ -29,6 +29,7 @@ import { contarPorStatus, filtrarDisciplinas, ordenarDisciplinas, statusDoFiltro
 import { DisciplinaCard, type TarefaDaDisciplina } from "@/components/projetos/disciplina-card";
 import { semPublicacaoPorDisciplina } from "@/modules/uploads/ciclo/service";
 import { prisma } from "@/lib/prisma";
+import { motivoDaDisciplina, travasDoProjeto } from "@/modules/planejamento/card-eap/trava-service";
 import { ehJornada } from "@/lib/contratacao";
 
 /** Área operacional preservada da ficha anterior, agora isolada na aba Disciplinas. */
@@ -84,6 +85,8 @@ export async function DisciplinasOperacionais({
 
   // 6-B: o card só diz "pronta para aprovar" quando os documentos do ciclo estão publicados.
   const semPublicacao = await semPublicacaoPorDisciplina(prisma, projeto.disciplinas.map((d) => d.id));
+  // Spec 2026-11-27 §6.3: prazo de disciplina sem fase que vem do cronograma aprovado — lido uma vez.
+  const travas = await travasDoProjeto(prisma, projeto.id);
   const disciplinas = projeto.disciplinas.map((disciplina) => {
     const usaPastas = disciplinaUsaPastas(disciplina.pastas);
     const uploadsPacote = disciplina.uploads.filter((upload) => upload.pastaId == null);
@@ -139,6 +142,8 @@ export async function DisciplinasOperacionais({
         return { pagamentoLiberado: e.jaLiberouTudo, fasesLiberadas: e.fases, fasesPendentes };
       })(),
       temEtapas: disciplina._count.etapas > 0,
+      motivoPrazoTravado:
+        disciplina._count.etapas > 0 ? null : motivoDaDisciplina(travas, { id: disciplina.id, status: disciplina.status }),
       // Áudio do dono (2026-10-10): o card mostra TODAS as etapas, com início e fim, para o projetista saber o prazo.
       etapas: disciplina.etapas.map((f) => ({
         id: f.id,

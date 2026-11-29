@@ -17,6 +17,12 @@ import { mensagemTransicaoDisciplina } from "./status";
 import { avisarSeDisciplinaEntregue, recalcularStatusDisciplina, travarDisciplina } from "./status-pelas-fases-service";
 import { documentosPendentesDePublicacao } from "@/modules/uploads/ciclo/service";
 import { motivoEntregaSemPublicacao } from "@/modules/uploads/ciclo/regras";
+import {
+  exigirDatasDaEtapaLivres,
+  exigirFaseExcluivel,
+  motivoDaEtapa,
+  travasDoProjeto,
+} from "@/modules/planejamento/card-eap/trava-service";
 
 /**
  * Etapas de disciplina (F4 — par disciplina × fase, D30/D37). Mesma permissão de quem
@@ -120,6 +126,14 @@ export const salvarEtapaDisciplina = defineAction(
     const inicioEfetivo = input.inicio !== undefined ? input.inicio : existente?.inicio ? existente.inicio.toISOString().slice(0, 10) : null;
     const motivoInicio = motivoInicioDaEtapa(inicioEfetivo, input.prazo ?? null);
     if (motivoInicio) throw new ActionError(motivoInicio);
+    // Spec 2026-11-27 §6.3: fase em execução com linha na linha de base tem as datas do cronograma aprovado.
+    // Só recusa quando início ou prazo MUDAM — o diálogo reenvia as datas junto com % e status.
+    await exigirDatasDaEtapaLivres(prisma, {
+      disciplinaId: input.disciplinaId,
+      etapaId: input.etapaId,
+      inicio: inicioEfetivo,
+      prazo: input.prazo ?? null,
+    });
     if (!existente && !fase.ativo) {
       throw new ActionError(`A fase "${fase.nome}" está inativa — não pode receber etapa nova.`);
     }
@@ -209,6 +223,7 @@ export const excluirEtapaDisciplina = defineAction(
     if (etapa.liberadaEm) {
       throw new ActionError("Esta fase já teve o pagamento liberado — não pode ser removida.");
     }
+    await exigirFaseExcluivel(prisma, input.id);
 
     const prazoDisciplina = await prisma.$transaction(async (tx) => {
       await travarDisciplina(tx, etapa.disciplinaId);
@@ -274,6 +289,7 @@ export const carregarEtapasDisciplina = defineAction(
     });
 
     const dia = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null);
+    const travas = await travasDoProjeto(prisma, disciplina.projetoId);
     const etapas: EtapaParaTela[] = disciplina.etapas.map((e) => ({
       id: e.id,
       etapaId: e.etapaId,
@@ -286,8 +302,10 @@ export const carregarEtapasDisciplina = defineAction(
       ordem: e.ordem,
       liberada: e.liberadaEm != null,
       valorPagamento: verValor && e.valorPagamento != null ? Number(e.valorPagamento) : null,
+      motivoDatasTravadas: motivoDaEtapa(travas, { disciplinaId: input.disciplinaId, etapaId: e.etapaId, status: e.status }),
     }));
     return {
+      projetoId: disciplina.projetoId,
       etapas,
       fases,
       prazoDisciplina: dia(disciplina.prazo),

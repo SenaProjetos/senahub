@@ -39,6 +39,8 @@ import {
   renomearCategoriaDisciplinasSchema,
   salvarLayoutPainelProjetoSchema,
 } from "@/modules/projetos/schemas";
+import { motivoDaDisciplina, travasDoProjeto } from "@/modules/planejamento/card-eap/trava-service";
+import { MOTIVO_PRAZO_DO_CRONOGRAMA } from "@/modules/planejamento/card-eap/trava";
 import { notificarMuitos } from "@/lib/notificar";
 import { logAudit } from "@/lib/audit";
 import { sanitizeSvg } from "@/lib/sanitize-svg";
@@ -771,6 +773,21 @@ export const editarDisciplinasEmMassa = defineAction(
           `${comEtapa.disciplinaTextoLegado} tem etapas — o prazo dela vem das etapas e não muda em massa.`,
         );
       }
+      // Spec 2026-11-27 §6.3: prazo de disciplina sem fase que vem do cronograma aprovado não muda em massa.
+      // Só recusa quem mudaria de dia (o mesmo prazo não é mudança).
+      const travas = await travasDoProjeto(prisma, input.projetoId);
+      if (travas.aprovado) {
+        const novo = input.prazo ?? null;
+        const lote = await prisma.disciplina.findMany({
+          where: { id: { in: input.disciplinaIds }, projetoId: input.projetoId },
+          orderBy: { id: "asc" },
+          select: { id: true, disciplinaTextoLegado: true, status: true, prazo: true },
+        });
+        const travada = lote.find(
+          (d) => (d.prazo ? d.prazo.toISOString().slice(0, 10) : null) !== novo && motivoDaDisciplina(travas, d) != null,
+        );
+        if (travada) throw new ActionError(`${travada.disciplinaTextoLegado}: ${MOTIVO_PRAZO_DO_CRONOGRAMA}`);
+      }
     }
 
     const data: Record<string, unknown> = {};
@@ -936,6 +953,7 @@ export const editarDisciplina = defineAction(
         prazo: true,
         disciplinaTextoLegado: true,
         disciplinaId: true,
+        status: true,
         projeto: { select: { prazoPlanejado: true } },
         _count: { select: { etapas: true } },
       },
@@ -960,6 +978,19 @@ export const editarDisciplina = defineAction(
       }
     }
     const escrevePrazo = !temEtapas;
+
+    // Spec 2026-11-27 §6.3: sem fase, o prazo da disciplina em execução com linha na linha de base vem do
+    // cronograma aprovado. O formulário reenvia o prazo sempre: só recusa quando ele MUDA de dia.
+    if (escrevePrazo && input.prazo !== undefined) {
+      const atual = disciplina.prazo ? disciplina.prazo.toISOString().slice(0, 10) : null;
+      if ((input.prazo ?? null) !== atual) {
+        const motivo = motivoDaDisciplina(await travasDoProjeto(prisma, disciplina.projetoId), {
+          id: input.disciplinaId,
+          status: disciplina.status,
+        });
+        if (motivo) throw new ActionError(motivo);
+      }
+    }
 
     // P-08: prazo da disciplina ≤ prazo PLANEJADO do projeto (ver `adicionarDisciplina`).
     // Só quando o prazo vai ser gravado: com etapa, a P-08 já foi checada em cada etapa.

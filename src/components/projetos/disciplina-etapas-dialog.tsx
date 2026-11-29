@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition } from "react";
+import Link from "next/link";
 import { toast } from "sonner";
 import { CheckCircle2, Layers, Lock, Plus, Trash2 } from "lucide-react";
 import {
@@ -18,6 +19,7 @@ import {
 } from "@/modules/projetos/etapas";
 import { brl, formatarData } from "@/lib/utils";
 import { STATUS_LABEL } from "@/modules/projetos/status";
+import { MOTIVO_EXCLUIR_FASE_DO_CRONOGRAMA } from "@/modules/planejamento/card-eap/trava";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -42,6 +44,7 @@ import {
 
 type Fase = { id: string; sigla: string; nome: string };
 type Dados = {
+  projetoId: string;
   etapas: EtapaParaTela[];
   fases: Fase[];
   prazoDisciplina: string | null;
@@ -178,6 +181,8 @@ function EditorEtapas({
   const usadas = new Set(dados.etapas.map((e) => e.etapaId));
   const livres = dados.fases.filter((f) => !usadas.has(f.id));
   const somaOk = validarPercentuais(dados.etapas);
+  // A frase é a mesma em toda fase travada (vem do servidor): uma linha só acima da tabela.
+  const motivoTravadas = dados.etapas.find((e) => e.motivoDatasTravadas)?.motivoDatasTravadas ?? null;
   // Valor de cada fase pela MESMA regra da liberação (F7.4): liberada = pool congelado; pendente
   // = o que falta, pelo % das pendentes. Sem soma 100% não há regra — cai na conta simples, e a
   // mensagem da soma já está na tela.
@@ -293,6 +298,23 @@ function EditorEtapas({
 
   return (
     <div className="space-y-4">
+      {motivoTravadas && (
+        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-sm border border-dashed px-3 py-2 text-xs text-muted-foreground">
+          <Lock className="size-3.5 shrink-0" aria-hidden />
+          <span>
+            {motivoTravadas} Fases:{" "}
+            {dados.etapas
+              .filter((e) => e.motivoDatasTravadas)
+              .map((e) => e.sigla)
+              .join(", ")}
+            .
+          </span>
+          <Link href={`/planejamento/${dados.projetoId}`} className="font-medium text-primary underline-offset-2 hover:underline">
+            Abrir planejamento
+          </Link>
+        </p>
+      )}
+
       {dados.etapas.length === 0 ? (
         <p className="rounded-sm border border-dashed p-4 text-center text-sm text-muted-foreground">
           Sem etapas: a disciplina tem um prazo só, editado direto. Adicione a primeira fase abaixo.
@@ -403,6 +425,8 @@ function LinhaEtapa({
   onExcluir: () => void;
 }) {
   const aprovavel = podeAprovar && (etapa.status === "entregue" || etapa.status === "em_revisao");
+  // Spec 2026-11-27 §6.3: datas do cronograma aprovado. % e situação continuam editáveis.
+  const travadas = etapa.motivoDatasTravadas;
   // Prazo e percentual editados localmente e gravados ao sair do campo (ou Enter). Gravar a
   // cada tecla dispararia uma action — e um registro de auditoria — por dígito; no campo de
   // data, pior: apagar um segmento com Backspace já esvazia o valor, e gravar isso zeraria o
@@ -470,6 +494,8 @@ function LinhaEtapa({
           onChange={(ev) => setDataInicio(ev.target.value)}
           onBlur={(ev) => gravarInicio(ev.currentTarget)}
           onKeyDown={enterGrava}
+          disabled={travadas != null}
+          title={travadas ?? undefined}
           aria-label={`Início da fase ${etapa.sigla}`}
           className="h-8 w-36 text-xs"
         />
@@ -483,6 +509,8 @@ function LinhaEtapa({
           onChange={(ev) => setData(ev.target.value)}
           onBlur={(ev) => gravarData(ev.currentTarget)}
           onKeyDown={enterGrava}
+          disabled={travadas != null}
+          title={travadas ?? undefined}
           className="h-8 w-36 text-xs"
         />
       </td>
@@ -550,6 +578,10 @@ function LinhaEtapa({
         {etapa.liberada ? (
           <span className="inline-flex size-7 items-center justify-center" title="Fase com pagamento liberado — não pode ser removida.">
             <Lock className="size-3.5 text-muted-foreground" aria-label="Fase com pagamento liberado" />
+          </span>
+        ) : travadas ? (
+          <span className="inline-flex size-7 items-center justify-center" title={MOTIVO_EXCLUIR_FASE_DO_CRONOGRAMA}>
+            <Lock className="size-3.5 text-muted-foreground" aria-label={MOTIVO_EXCLUIR_FASE_DO_CRONOGRAMA} />
           </span>
         ) : (
           <Button size="icon-sm" variant="ghost" aria-label={`Remover ${etapa.sigla}`} onClick={onExcluir} disabled={pending}>

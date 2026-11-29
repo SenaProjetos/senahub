@@ -167,6 +167,11 @@ type Disc = {
   fasesPendentes: { id: string; sigla: string; nomeFase: string; percentual: number }[];
   /** Tem etapa (F4): o prazo vira o maior das etapas e não se edita direto. */
   temEtapas: boolean;
+  /**
+   * Spec 2026-11-27 §6.3: disciplina SEM fase cujo prazo vem do cronograma aprovado — a frase do servidor.
+   * Nulo = prazo livre (com fase, quem trava é a fase, no diálogo de etapas).
+   */
+  motivoPrazoTravado: string | null;
   /** Todas as etapas da disciplina, com início e fim (áudio do dono, 2026-10-10). */
   etapas: EtapaDoCard[];
   exigePacoteA: boolean;
@@ -686,6 +691,7 @@ export function DisciplinaCard({
             exigePacoteB={disciplina.exigePacoteB}
             usaEstruturaPastas={disciplina.usaPastas}
             temEtapas={disciplina.temEtapas}
+            motivoPrazoTravado={disciplina.motivoPrazoTravado}
             controle={controle("editar")}
           />
           <DisciplinaEtapasButton
