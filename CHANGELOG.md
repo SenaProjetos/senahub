@@ -2,6 +2,102 @@
 
 Todas as mudanças relevantes do SenaHub. Formato baseado em Conventional Commits; versionamento SemVer.
 
+## [1.36.0](https://github.com/SenaProjetos/senahub/compare/v1.35.0...v1.36.0) (2026-11-29)
+
+
+### ✨ Funcionalidades
+
+* **arquivos:** alcance escolhe as pastas do cliente (obra = só Liberado para obra) ([d3bd03e](https://github.com/SenaProjetos/senahub/commit/d3bd03e90aa9e5db0a4f83b276baec637b083723))
+* **auth:** esqueci minha senha por link no e-mail ([95ed30a](https://github.com/SenaProjetos/senahub/commit/95ed30ab60e2b00b0c437dad34930ff3dde6df37))
+* **configuracoes:** conta de obra no cadastro de usuários ([eee3843](https://github.com/SenaProjetos/senahub/commit/eee3843647a8d09dd2605745d779c619396e24f4))
+* **dashboard:** datas comemorativas no herocard ([579224c](https://github.com/SenaProjetos/senahub/commit/579224c1c20aa974edc5aea66b0d11d0dc1aa191))
+* **dashboard:** herocard com céu de Recife, faixa do dia e tempo de casa ([92de272](https://github.com/SenaProjetos/senahub/commit/92de272715caf12eb8ec53492cf3bb2f6cdd3513))
+* **ferramentas:** libera Cargas e demanda e leva até ela pela galeria ([0eec29a](https://github.com/SenaProjetos/senahub/commit/0eec29ac8ee2b6b73623ea92bfba3e0f40300c7a))
+* **ferramentas:** libera Corrente e Demanda e tira a tarja do estudo de cargas ([4283e12](https://github.com/SenaProjetos/senahub/commit/4283e12615cb282dc8097ab477f8d37566bc465c))
+* **legal:** termo de uso da conta de obra ([0d5feaf](https://github.com/SenaProjetos/senahub/commit/0d5feaf35eb5e958c77e12bca05d62b9d9d20c83))
+* **planejamento:** alerta de conflito de recurso no cronograma ([2b9da87](https://github.com/SenaProjetos/senahub/commit/2b9da8728b18c49aa9fb3d0e9ded7ed3552e8b07))
+* **planejamento:** aprovar e nova linha de base gravam o combinado nos cards ([18682ef](https://github.com/SenaProjetos/senahub/commit/18682ef60e4f967d70135a89b91d0e623813b8a4))
+* **planejamento:** árvore efetiva e trava das datas do card pela EAP ([c7c9f4b](https://github.com/SenaProjetos/senahub/commit/c7c9f4bfb9d621506fecb4830cc84ded58f27dd6))
+* **planejamento:** atalho da EAP para as disciplinas do projeto ([e8b2b4c](https://github.com/SenaProjetos/senahub/commit/e8b2b4cff7a1332c6be9ac1554e206d3033d6c1f))
+* **planejamento:** atalho para o pool de recursos no Planejamento ([0515b90](https://github.com/SenaProjetos/senahub/commit/0515b9056ac857ea8fe95357dba1cd8a28c95447))
+* **planejamento:** Atualizar tarefa conclui 100% sem término pelo planejado ([0c3ac48](https://github.com/SenaProjetos/senahub/commit/0c3ac483b3325515ce12ac94cf1b3485827163d6))
+* **planejamento:** aviso em cascata ao registrar data real ou Data de Status (pool de recursos, parte 3) ([ae638b7](https://github.com/SenaProjetos/senahub/commit/ae638b7f15c9112a661c80e914be8374ec53755b))
+* **planejamento:** carga das linhas em 100% sem datas e manual ([1765a1a](https://github.com/SenaProjetos/senahub/commit/1765a1af89e48d6d4871bcd062efcde580b01f8d))
+* **planejamento:** célula e painel concluem 100% sem datas pelo planejado ([ac5e98c](https://github.com/SenaProjetos/senahub/commit/ac5e98c49446dd4191c6ee8b6a4839eeb3de7b43))
+* **planejamento:** combinado da base por par e trava do prazo lida no banco ([be20591](https://github.com/SenaProjetos/senahub/commit/be2059126edf75cb6d2f7729d63901c3884d52be))
+* **planejamento:** completar a equipe na linha de base (horas e custo, só atividades não iniciadas) ([3be7ffa](https://github.com/SenaProjetos/senahub/commit/3be7ffa236893dee82367325b9075a5667ab0e90))
+* **planejamento:** gerar a EAP pelas fases dos cards ([1eca7f0](https://github.com/SenaProjetos/senahub/commit/1eca7f0136f718e5db7a9b36daf5f83c9ad819fb))
+* **planejamento:** horas automáticas no perfil e aviso de atividades sem hora ([c8ff73b](https://github.com/SenaProjetos/senahub/commit/c8ff73b788b33a44c63007bcaaac9449fc4adbf2))
+* **planejamento:** linha da EAP herda disciplina e fase do agrupamento ([71390db](https://github.com/SenaProjetos/senahub/commit/71390db058378c04b48742b299bf9f91da31c7ab))
+* **planejamento:** motor quebra a atividade em pedaços pelas pausas ([780082b](https://github.com/SenaProjetos/senahub/commit/780082b1d9051152461ee911f8f13f88acd407a0))
+* **planejamento:** pausar atividade (livre no aprovado, aviso à coordenação e em cascata) ([9b5b8db](https://github.com/SenaProjetos/senahub/commit/9b5b8dbf770521c5a34571da7fceec4071c22191))
+* **planejamento:** pausas e pedaços gravados na linha da EAP ([cc62cee](https://github.com/SenaProjetos/senahub/commit/cc62ceea2f6de637c9a555ac8e969bb4a05ccf0e))
+* **planejamento:** pausas no painel da linha e barra dividida no Gantt da EAP ([2ca3a51](https://github.com/SenaProjetos/senahub/commit/2ca3a51ac245697053afea1b64c61b42c4ed8d69))
+* **planejamento:** Planejamento geral com todos os cronogramas (pool de recursos, parte 5) ([562dbf2](https://github.com/SenaProjetos/senahub/commit/562dbf2cd4fcc5ede8fd9221b6bea58f9854ca80))
+* **planejamento:** pool de recursos — horas automáticas, dedicação e conflito por dia ([33e7028](https://github.com/SenaProjetos/senahub/commit/33e7028b550540b33d6971f655323fd14085a679))
+* **planejamento:** prévia das datas dos cards ao aprovar e replanejar ([6f23277](https://github.com/SenaProjetos/senahub/commit/6f23277cd199ce322db4ec52e8b1130a323cf423))
+* **planejamento:** regra da data do card pelo combinado da EAP ([09c1a7e](https://github.com/SenaProjetos/senahub/commit/09c1a7e989d35aa759ccd3c0887b3c0a435b61b8))
+* **planejamento:** regra da EAP pelas fases dos cards ([fea7b47](https://github.com/SenaProjetos/senahub/commit/fea7b4707283f7ba7bebf06c88b3957a1177f4ad))
+* **planejamento:** regra de concluir pelo planejado (100% sem datas reais) ([4051819](https://github.com/SenaProjetos/senahub/commit/4051819381d9cfd382ce0cd0c3780fb7257d7fec))
+* **planejamento:** regras puras da pausa na atividade ([e9c2f3e](https://github.com/SenaProjetos/senahub/commit/e9c2f3eed54b2314237e87d9b192542315b7593c))
+* **planejamento:** término do marco editável e barra de estrutura em linha própria ([85f6961](https://github.com/SenaProjetos/senahub/commit/85f6961420197237503ec60797870c16dcc23b03))
+* **ponto:** atividade em pausa não é sugerida; pausas na exportação e no manual ([df31a9d](https://github.com/SenaProjetos/senahub/commit/df31a9d7906bce7f9236c67a2329f8930111cf5a))
+* **portal:** agendar, remarcar e cancelar reunião; ata ligada à reunião ([ca551bd](https://github.com/SenaProjetos/senahub/commit/ca551bd34bf9ac77037529c8c18ba73a2970891d))
+* **portal:** cartão Agenda do cliente ([5d8d2a2](https://github.com/SenaProjetos/senahub/commit/5d8d2a2f7b1afde44b88be8b674bbf885d72c710))
+* **portal:** conferência de previsão e avisos da agenda no resumo diário ([8a5778a](https://github.com/SenaProjetos/senahub/commit/8a5778a656e2dd52e81174d99fec503750fa5741))
+* **portal:** criar e editar conta de obra (lista de obras, empresa, acesso até) ([3818483](https://github.com/SenaProjetos/senahub/commit/38184836579510155d684a6483e3835dccadff2c))
+* **portal:** itens da agenda no resumo diário (regras puras) ([b4edeca](https://github.com/SenaProjetos/senahub/commit/b4edeca51f2354bb2b6fc979c7585aba18f46e6f))
+* **portal:** leituras da agenda para cliente e equipe ([b3cf6b1](https://github.com/SenaProjetos/senahub/commit/b3cf6b13f7afcf58662a06d8f3dd41dc5df46724))
+* **portal:** nota de motivo por marco da agenda ([4492a97](https://github.com/SenaProjetos/senahub/commit/4492a9772740ed50437dbc9c7b3071a2108ddf64))
+* **portal:** porta dos arquivos aceita conta de obra (só Liberado para obra) ([ac41a34](https://github.com/SenaProjetos/senahub/commit/ac41a3422df14dbc3907171a647dce4693232155))
+* **portal:** regras puras da conta de obra ([c093009](https://github.com/SenaProjetos/senahub/commit/c0930091e338efc8f599a9d24415d535b1c51c16))
+* **portal:** regras puras das reuniões agendadas ([7e66b34](https://github.com/SenaProjetos/senahub/commit/7e66b3461be5568a1827dc411b2888f7102c4c0d))
+* **portal:** regras puras dos marcos da agenda ([4f81683](https://github.com/SenaProjetos/senahub/commit/4f81683b26abe18458afd04af1af4dff0e995a64))
+* **portal:** resumo diário de obra (liberada, substituída, retirada) ([008f16d](https://github.com/SenaProjetos/senahub/commit/008f16d70018f1a193545ac9c191e064d8fdd932))
+* **portal:** seção Agenda da equipe ([02bbe43](https://github.com/SenaProjetos/senahub/commit/02bbe437ebfd010c9036952e5f6d9a2bb2919cad))
+* **portal:** tabelas da agenda (marco e reunião agendada) ([1a68017](https://github.com/SenaProjetos/senahub/commit/1a680171090e416acd7340e6d16c5ca807df281f))
+* **portal:** tabelas da conta de obra e termo de obra no enum ([234fbbe](https://github.com/SenaProjetos/senahub/commit/234fbbe8db9c972075f59002c9233753d0980eba))
+* **portal:** telas da conta de obra (lista, pasta, prancha e 3D só leitura) ([b90b80a](https://github.com/SenaProjetos/senahub/commit/b90b80aa93d4e654d2cb6ba034e375b508fa79bb))
+* **projetos:** datas do card travadas pelo cronograma aprovado ([dd9b6b5](https://github.com/SenaProjetos/senahub/commit/dd9b6b53057aead1557b71bcc1bd3a1ecaaeb2db))
+* **projetos:** projeto nas janelas de adicionar disciplina e dica no painel da EAP ([22954b6](https://github.com/SenaProjetos/senahub/commit/22954b6dbebe568dc10ed832229a82809ecafd69))
+* **projetos:** quem tem acesso de obra na aba Cliente ([84f2b3c](https://github.com/SenaProjetos/senahub/commit/84f2b3cb09a9d1f0a04c9f88f9995c06e7b8e57e))
+* **recursos:** arrastar na tela por pessoa (pool de recursos, parte 4) ([b4c55eb](https://github.com/SenaProjetos/senahub/commit/b4c55ebb4345bd4a71c3e3f6c895f2b91c1074ce))
+* **recursos:** dia de pausa não conta hora na carga e nos conflitos ([23209ce](https://github.com/SenaProjetos/senahub/commit/23209cec4d7d50f57bd0bd9801339e5306cf35dd))
+* **recursos:** parceiro externo com nome (pool de recursos, parte 6) ([5b575cb](https://github.com/SenaProjetos/senahub/commit/5b575cb759d62fc5d241113278c212192c8d04ec))
+* **recursos:** pausar e retomar pela tela por pessoa; Planejamento geral em pedaços ([f0c53c0](https://github.com/SenaProjetos/senahub/commit/f0c53c01b8dc1ca187a2b4a0e54ab04b55b19391))
+* **recursos:** tela por pessoa (pool de recursos, parte 2) ([47328ba](https://github.com/SenaProjetos/senahub/commit/47328ba8cc5e51dc7fcc1cacd06f124ffe1db409))
+* **rh:** recesso em período no calendário de feriados ([afc85fb](https://github.com/SenaProjetos/senahub/commit/afc85fbba84a60801beacc85acb82a93a9f9d5d9))
+
+
+### 🐛 Correções
+
+* **planejamento:** aprovar travado enquanto a prévia dos cards carrega ([b4b85ce](https://github.com/SenaProjetos/senahub/commit/b4b85cec4f59d851a1d989f0be371771a54a85ba))
+* **planejamento:** barra de seleção da EAP na barra da tela ([26b2a8f](https://github.com/SenaProjetos/senahub/commit/26b2a8f914c5ef06a0b3110e872369a97b3e64b4))
+* **planejamento:** carga do card × EAP pula projeto encerrado ([586c8a3](https://github.com/SenaProjetos/senahub/commit/586c8a3a28fb249e923c98c0243594df1505a03a))
+* **planejamento:** herança de responsáveis sem consultas paralelas na transação ([eb5585a](https://github.com/SenaProjetos/senahub/commit/eb5585a5e2dad4263bc505a3842d5ad0891b1b7d))
+* **planejamento:** linha resumo da EAP não conta como "linha sem fase" ([58b953e](https://github.com/SenaProjetos/senahub/commit/58b953e3efac258b91537a162cb080392b5f4985))
+* **planejamento:** pausa — término em linha começada, Salvar sem foto no aprovado e escritas condicionadas ([0e391f6](https://github.com/SenaProjetos/senahub/commit/0e391f66e98152022fcf751fa33cfd41b065398b))
+* **planejamento:** pausa como piso no passe de volta e absorção pelo dia da pausa ([b2a0b33](https://github.com/SenaProjetos/senahub/commit/b2a0b33e0f2ae28eb475e8961da36e2f8f97d686))
+* **planejamento:** pausa trava pelo conteúdo, término e duração conferem os vãos, conflito de término e só data presa "fica" ([18ce194](https://github.com/SenaProjetos/senahub/commit/18ce1949d977d84c1abe41c659cb67ac7427521d))
+* **planejamento:** tela velha não conclui pelo planejado e achados da revisão ([b48f306](https://github.com/SenaProjetos/senahub/commit/b48f30660aaee0c9898d5de6466375b05a5bca41))
+* **planejamento:** término digitado numa linha com pausa não conta a pausa como trabalho ([c76902b](https://github.com/SenaProjetos/senahub/commit/c76902b4832ad347bbc1d759fb64024727d57ef0))
+* **portal:** agenda — prazo do dia certo, link do Teams no e-mail, sino sem escape e outros achados da revisão ([fab3ab9](https://github.com/SenaProjetos/senahub/commit/fab3ab934638d1ddc553e5f1105e10eb5f40ae9a))
+* **portal:** travas e ajustes da revisão da conta de obra ([e11c295](https://github.com/SenaProjetos/senahub/commit/e11c295f77719f44a300388e0afea55b07429db9))
+* **projetos:** etapas da disciplina sem travar enquanto salva ([6e20485](https://github.com/SenaProjetos/senahub/commit/6e2048558a8d90df04b42f923b2e2dfb7a422059))
+* **projetos:** fase nova de par no cronograma nasce com o combinado; P-08 só quando o prazo muda ([714275c](https://github.com/SenaProjetos/senahub/commit/714275cc61c7b7b4abd19ff33d00e13c0f9bd11e))
+* **recursos:** pausa na tela por pessoa recarrega na recusa e barras divididas com nome acessível ([658a56e](https://github.com/SenaProjetos/senahub/commit/658a56e6f102e9d8061a484023ef958243aa4112))
+
+
+### ⚡ Performance
+
+* listas que salvam item a item sem travar e sem refresh repetido ([b002d6e](https://github.com/SenaProjetos/senahub/commit/b002d6e8eb0ae8ddbf6751e3a3cd5bb617f45e38))
+* orçamento, plano de contas e dedicação sem refresh repetido ([913fd88](https://github.com/SenaProjetos/senahub/commit/913fd88db9562235631d73fb89678af3ec1e210c))
+
+
+### ♻️ Refatorações
+
+* **projetos:** equipe sem papel; coordenação pelo perfil Coordenador ([443b51e](https://github.com/SenaProjetos/senahub/commit/443b51e788164df76f5013cda2f0b18add35cdaa))
+
 ## [1.35.0](https://github.com/SenaProjetos/senahub/compare/v1.34.0...v1.35.0) (2026-11-23)
 
 
