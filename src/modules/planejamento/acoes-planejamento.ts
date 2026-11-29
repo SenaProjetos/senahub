@@ -1,4 +1,4 @@
-import { BookmarkPlus, CalendarClock, CheckCheck, Download, FileText, LayoutGrid, ListPlus, ListTree, Trash2, UsersRound } from "lucide-react";
+import { BookmarkPlus, CalendarClock, Download, FileText, LayoutGrid, ListPlus, ListTree, Trash2, UsersRound } from "lucide-react";
 
 import { limparSeparadores, type AcaoItem } from "@/components/ui/acoes";
 import { MOTIVO_PLANO_TRAVADO } from "./trava-plano";
@@ -13,7 +13,6 @@ export const ACAO_NOVAS_TAREFAS = "planejamento-novas-tarefas";
 export const ACAO_GERAR_DISCIPLINAS = "planejamento-gerar-disciplinas";
 export const ACAO_REAGENDAR = "planejamento-reagendar";
 export const ACAO_HERDAR = "planejamento-herdar-responsaveis";
-export const ACAO_APLICAR = "planejamento-aplicar-ao-projeto";
 export const ACAO_SALVAR_MODELO = "planejamento-salvar-modelo";
 export const ACAO_APAGAR_EAP = "planejamento-apagar-eap";
 export const LINK_DISCIPLINAS_PROJETO = "planejamento-disciplinas-projeto";
@@ -65,7 +64,6 @@ export function itensDoPlanejamento(ctx: {
     }
     itens.push({ tipo: "acao", id: ACAO_REAGENDAR, rotulo: "Reagendar", icone: CalendarClock, desabilitado: vazia, dica: "Salvar já recalcula as datas. Use depois de mudar os feriados ou para conferir." });
     itens.push({ tipo: "acao", id: ACAO_HERDAR, rotulo: "Herdar responsáveis", icone: UsersRound, desabilitado: vazia, dica: "Preenche o responsável da disciplina em toda linha ainda sem ninguém" });
-    itens.push({ tipo: "acao", id: ACAO_APLICAR, rotulo: "Aplicar ao projeto", icone: CheckCheck, desabilitado: vazia, dica: "Leva o maior término de cada disciplina para o prazo dela" });
     if (ctx.temTarefas) {
       itens.push({ tipo: "acao", id: ACAO_SALVAR_MODELO, rotulo: "Salvar como modelo", icone: BookmarkPlus, dica: "Guarda a EAP deste projeto como modelo para os próximos" });
       itens.push({ tipo: "separador", id: "sep-apagar" });

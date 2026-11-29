@@ -36,7 +36,7 @@ import type { Vinculo } from "./gantt-linhas";
 /**
  * Fase da linha (F7.0): um id do catálogo de FASES (global ou deste projeto) — o mesmo que a
  * etapa da disciplina usa (F4). É o que liga um marco da EAP à fase que ele entrega (D31) e o que
- * `aplicarAoProjeto` usa para levar a data à etapa certa. Exige disciplina: fase solta, sem
+ * `card-eap/sincronizar.ts` usa para levar as datas da linha de base à etapa certa. Exige disciplina: fase solta, sem
  * disciplina, não aponta etapa nenhuma. Devolve o id a gravar (ou nulo).
  */
 export async function faseDaLinha(projetoId: string, disciplinaId: string | null, etapaId: string | null | undefined) {

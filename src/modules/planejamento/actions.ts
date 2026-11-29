@@ -18,8 +18,7 @@ import {
   gravarSaude,
   replanejar,
 } from "@/modules/planejamento/service";
-import { sincronizarPrazoDisciplina } from "@/modules/projetos/etapas-service";
-import { planejarAplicacao } from "@/modules/planejamento/aplicacao";
+import { previaDatasDosCards } from "@/modules/planejamento/card-eap/sincronizar-service";
 import { herdarResponsaveisNoProjeto, sincronizarCards } from "@/modules/planejamento/recursos-service";
 import { gravarApuracaoValorAgregado } from "@/modules/planejamento/valor-agregado-service";
 import { reservarIdsParaLinhas } from "@/modules/planejamento/id-corporativo";
@@ -617,57 +616,8 @@ export const excluirEapTarefa = defineAction(
 // (F2, abaixo) fazem o mesmo papel, mas versionado. Deixá-la no ar seria um botão que
 // alguém rewire um dia e quebra o invariante sem avisar ninguém.
 
-/** Aplica o plano à execução: tarefas com disciplina vinculada gravam o prazo da disciplina. */
-export const aplicarAoProjeto = defineAction(
-  { ...plan, acao: "aplicar-plano", entidade: "Disciplina", schema: projetoIdSchema },
-  noEscopoDoProjeto(async (i) => i.projetoId, async (i) => {
-    const [tarefas, todasDiscs] = await Promise.all([
-      prisma.eapTarefa.findMany({
-        where: { projetoId: i.projetoId, disciplinaId: { not: null } },
-        select: { disciplinaId: true, etapaId: true, fimPrevisto: true },
-      }),
-      prisma.disciplina.findMany({
-        where: { projetoId: i.projetoId },
-        select: {
-          id: true,
-          disciplinaTextoLegado: true,
-          etapas: { select: { id: true, etapaId: true } },
-        },
-      }),
-    ]);
-    if (tarefas.length === 0) {
-      throw new ActionError("Nenhuma tarefa vinculada a disciplina. Vincule disciplinas para aplicar.");
-    }
-    const comEap = new Set(tarefas.map((t) => t.disciplinaId));
-    const semEap = todasDiscs.filter((d) => !comEap.has(d.id)).map((d) => d.disciplinaTextoLegado);
-
-    // A regra (máximo por alvo, casamento de fase, linhas puladas) mora em `aplicacao.ts`,
-    // pura e testada. Aqui só grava o plano.
-    const plano = planejarAplicacao(
-      tarefas.map((t) => ({ disciplinaId: t.disciplinaId!, etapaId: t.etapaId, fimPrevisto: t.fimPrevisto })),
-      todasDiscs.map((d) => ({ id: d.id, nome: d.disciplinaTextoLegado, etapas: d.etapas })),
-    );
-
-    await prisma.$transaction(async (tx) => {
-      for (const [id, prazo] of plano.porDisciplina) {
-        await tx.disciplina.update({ where: { id }, data: { prazo } });
-      }
-      for (const [id, prazo] of plano.porEtapa) {
-        // recalculo-ok: só o prazo vindo do cronograma; status e conjunto de fases não mudam.
-        await tx.disciplinaEtapa.update({ where: { id }, data: { prazo } });
-      }
-      for (const id of plano.aReconsolidar) await sincronizarPrazoDisciplina(tx, id);
-    });
-
-    revProjeto(i.projetoId);
-    revalidatePath(`/projetos/${i.projetoId}`);
-    return {
-      aplicadas: plano.porDisciplina.size + plano.aReconsolidar.size,
-      semEap,
-      ignoradas: plano.ignoradas,
-    };
-  }),
-);
+// "Aplicar ao projeto" saiu (spec 2026-11-27, §6.2): o combinado desce para os cards sozinho, na mesma transação que
+// congela a linha de base (`card-eap/sincronizar-service.ts`), e só com o cronograma aprovado.
 
 /**
  * "Gerar EAP das disciplinas": cada disciplina sem linha na EAP ganha o conteúdo do modelo de DISCIPLINA escolhido
@@ -870,6 +820,23 @@ export const aprovarCronogramaAction = defineAction(
 );
 
 /**
+ * Prévia do que aprovar (ou a nova linha de base) grava nos cards agora: as fases e prazos que mudam e os avisos.
+ * Só lê — mesma regra e mesmas linhas do motor que `congelarBaseline` usa ao gravar.
+ */
+export const previaDatasDosCardsAction = defineAction(
+  {
+    ...plan,
+    recurso: "cronograma",
+    permissao: "aprovar",
+    acao: "previa-datas-dos-cards",
+    entidade: "CronogramaProjeto",
+    schema: projetoIdSchema,
+    audit: false,
+  },
+  noEscopoDoProjeto(async (i) => i.projetoId, async (i) => previaDatasDosCards(i.projetoId)),
+);
+
+/**
  * Replanejamento autorizado: nova versão de baseline, com motivo OBRIGATÓRIO.
  * Sem motivo, a série de baselines vira uma lista de datas sem história.
  */
@@ -891,6 +858,8 @@ export const replanejarCronograma = defineAction(
     // A revisão fechou com nova linha de base: o plano voltou a travar e os passos de antes ficaram para trás.
     await descartarPassos(i.projetoId);
     revProjeto(i.projetoId);
+    // A nova linha de base pode ter mudado as datas dos cards.
+    revalidatePath(`/projetos/${i.projetoId}`);
     return r;
   }),
 );

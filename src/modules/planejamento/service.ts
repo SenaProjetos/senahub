@@ -18,6 +18,7 @@ import { sincronizarCards } from "./recursos-service";
 import { custosDoProjeto } from "./custo-service";
 import { sincronizarPrevisoesDepois } from "@/modules/juridico/contrato/previsao-service";
 import { gravarApuracaoValorAgregado } from "./valor-agregado-service";
+import { gravarDatasDosCardsNoTx, linhasComDatas, type ResultadoDatasDosCards } from "./card-eap/sincronizar-service";
 
 /**
  * Regras de negócio do cronograma, compartilhadas por `actions.ts` e pelos jobs.
@@ -133,6 +134,8 @@ export async function avaliarQualidade(projetoId: string): Promise<{
 export type ResultadoAprovacao = {
   baselineNumero: number;
   linhas: number;
+  /** O que a linha de base gravou nos cards (fases em execução e prazo da disciplina sem fase) e os avisos. */
+  cards: ResultadoDatasDosCards;
 };
 
 /**
@@ -144,6 +147,9 @@ export type ResultadoAprovacao = {
  *
  * A foto copia nome e código em vez de referenciar: excluir a tarefa depois não pode
  * apagar a prova do que foi combinado.
+ *
+ * Na mesma transação, o combinado desce para os cards (`card-eap/sincronizar-service.ts`): cada fase em execução
+ * recebe o menor início e o maior término das linhas dela NESTA linha de base; a disciplina sem fase, o prazo.
  */
 export async function congelarBaseline(
   projetoId: string,
@@ -172,9 +178,13 @@ export async function congelarBaseline(
       nome: true,
       codigoEap: true,
       progresso: true,
+      disciplinaId: true,
+      etapaId: true,
       atribuicoes: { select: { userId: true, horasPrevistas: true } },
     },
   });
+  // As datas que vão para os cards: as mesmas do motor que viram a linha de base.
+  const linhasDosCards = linhasComDatas(plano, tarefas);
 
   // F7.1: o custo previsto congela junto (VP da F8). Taxa que mudar depois não mexe no combinado.
   const { porLinha: custos } = await custosDoProjeto(plano, tarefas);
@@ -184,6 +194,7 @@ export async function congelarBaseline(
   // toma a trava do cronograma e pode gravar logo depois da nova linha de base. A janela é de segundos e a tela só
   // oferece a nova linha de base a quem aprova; a próxima revisão a mostra como desvio.
   let numero = 0;
+  let cards: ResultadoDatasDosCards = { alterados: [], avisos: [] };
   try {
     await prisma.$transaction(async (tx) => {
       if (opcoes.travar) await opcoes.travar(tx);
@@ -241,6 +252,9 @@ export async function congelarBaseline(
           data: { inicioBaseline: paraDataUtc(a.inicio), fimBaseline: paraDataUtc(a.fim) },
         });
       }
+
+      // O combinado nos cards confirma junto com a linha de base (ou desfaz junto).
+      cards = await gravarDatasDosCardsNoTx(tx, { projetoId, linhas: linhasDosCards, autorId, baselineNumero: numero });
     },
     // Um update por linha da EAP, com a linha do cronograma travada: o padrão de 5 s do Prisma não basta para uma EAP grande.
     { timeout: 60_000 },
@@ -251,7 +265,7 @@ export async function congelarBaseline(
     throw e;
   }
 
-  return { baselineNumero: numero, linhas: tarefas.length };
+  return { baselineNumero: numero, linhas: tarefas.length, cards };
 }
 
 export const MOTIVO_BASELINE_CONCORRENTE = "Outra linha de base deste projeto foi gravada ao mesmo tempo; recarregue a página e confira.";

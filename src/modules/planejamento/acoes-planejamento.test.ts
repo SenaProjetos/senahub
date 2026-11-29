@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import type { AcaoItem, AcaoItemAcao } from "@/components/ui/acoes";
 import {
   ACAO_APAGAR_EAP,
-  ACAO_APLICAR,
   ACAO_GERAR_DISCIPLINAS,
   ACAO_HERDAR,
   ACAO_NOVAS_TAREFAS,
@@ -39,7 +38,6 @@ describe("itensDoPlanejamento", () => {
       ACAO_GERAR_DISCIPLINAS,
       ACAO_REAGENDAR,
       ACAO_HERDAR,
-      ACAO_APLICAR,
       ACAO_SALVAR_MODELO,
       "—",
       ACAO_APAGAR_EAP,
@@ -66,10 +64,10 @@ describe("itensDoPlanejamento", () => {
     expect(acao(itens, ACAO_SALVAR_MODELO).desabilitado).toBeUndefined();
   });
 
-  it("EAP vazia: sem exportar, sem salvar modelo nem apagar; reagendar/herdar/aplicar dizem por quê", () => {
+  it("EAP vazia: sem exportar, sem salvar modelo nem apagar; reagendar/herdar dizem por quê", () => {
     const itens = itensDoPlanejamento({ ...base, temTarefas: false });
-    expect(ids(itens)).toEqual([ACAO_NOVAS_TAREFAS, "—", ACAO_GERAR_DISCIPLINAS, ACAO_REAGENDAR, ACAO_HERDAR, ACAO_APLICAR]);
-    for (const id of [ACAO_REAGENDAR, ACAO_HERDAR, ACAO_APLICAR]) expect(acao(itens, id).desabilitado).toBe(MOTIVO_EAP_VAZIA);
+    expect(ids(itens)).toEqual([ACAO_NOVAS_TAREFAS, "—", ACAO_GERAR_DISCIPLINAS, ACAO_REAGENDAR, ACAO_HERDAR]);
+    for (const id of [ACAO_REAGENDAR, ACAO_HERDAR]) expect(acao(itens, id).desabilitado).toBe(MOTIVO_EAP_VAZIA);
   });
 
   it("sem disciplinas não há Gerar EAP das disciplinas; apagar barrado mostra o motivo do servidor", () => {

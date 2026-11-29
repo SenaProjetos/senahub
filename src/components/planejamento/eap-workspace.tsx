@@ -18,7 +18,6 @@ import {
 } from "lucide-react";
 import { useTelaAPartirDe } from "@/lib/use-tela-larga";
 import {
-  aplicarAoProjeto,
   avancarEapTarefa,
   definirPredecessorasDaLinha,
   editarEapTarefa,
@@ -85,7 +84,6 @@ import { CabecalhoPagina } from "@/components/shell/cabecalho-pagina";
 import { BotaoAcoes } from "@/components/ui/acoes-menu";
 import {
   ACAO_APAGAR_EAP,
-  ACAO_APLICAR,
   ACAO_GERAR_DISCIPLINAS,
   ACAO_HERDAR,
   ACAO_NOVAS_TAREFAS,
@@ -311,47 +309,6 @@ export function EapWorkspace({
   const totalAValidar = tarefas.filter((t) => sinalDaLinha(t, hoje) === "validar").length;
   const totalCriticas = tarefas.filter((t) => t.critica).length;
   const totalBloqueadas = tarefas.filter((t) => t.status === "blq").length;
-
-  // Prévia do que "Aplicar ao projeto" vai gravar: por disciplina vinculada,
-  // o prazo passa a ser o MAIOR fimPrevisto entre as tarefas dessa disciplina.
-  function previaAplicacao() {
-    const porDisciplina = new Map<string, { nome: string; prazo: string }>();
-    for (const t of tarefas) {
-      if (!t.disciplinaId) continue;
-      const atual = porDisciplina.get(t.disciplinaId);
-      if (!atual || t.fimPrevisto > atual.prazo) {
-        porDisciplina.set(t.disciplinaId, {
-          nome: t.disciplinaNome ?? "Disciplina",
-          prazo: t.fimPrevisto,
-        });
-      }
-    }
-    return [...porDisciplina.values()].sort((a, b) => a.nome.localeCompare(b.nome));
-  }
-
-  async function aplicar() {
-    const previa = previaAplicacao();
-    if (previa.length === 0) {
-      toast.error("Nenhuma tarefa vinculada a disciplina. Vincule disciplinas para aplicar.");
-      return;
-    }
-    start(async () => {
-      const r = await aplicarAoProjeto({ projetoId: projeto.id });
-      if (r.ok) {
-        toast.success(`Prazos aplicados a ${r.data.aplicadas} disciplina(s).`);
-        if (r.data.semEap.length > 0) {
-          toast.warning(
-            `${r.data.semEap.length} disciplina(s) sem tarefa na EAP (ignoradas): ${r.data.semEap.join(", ")}.`,
-          );
-        }
-        if (r.data.ignoradas.length > 0) {
-          toast.warning(`Linhas não aplicadas: ${r.data.ignoradas.join("; ")}.`, {
-            description: "Disciplina com etapas só recebe prazo de linha que tenha a fase da etapa.",
-          });
-        }
-      } else toast.error(r.error);
-    });
-  }
 
   // Sem `router.refresh()` depois das gravações desta tela: toda action da EAP chama `revalidatePath` (`revProjeto`), e a
   // resposta dela já traz a página redesenhada. O refresh redesenhava tudo de novo — o motor do cronograma rodava duas vezes
@@ -686,9 +643,6 @@ export function EapWorkspace({
         return;
       case ACAO_HERDAR:
         herdar();
-        return;
-      case ACAO_APLICAR:
-        await aplicar();
         return;
       case ACAO_SALVAR_MODELO:
         setSalvarModeloAberto(true);
