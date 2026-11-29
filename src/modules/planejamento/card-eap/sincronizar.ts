@@ -38,6 +38,9 @@ export function planejarDatasDosCards(e: {
   siglaDaFase: ReadonlyMap<string, string>; // etapaId → sigla, para fase que o card não tem
 }): PlanoDatasDosCards {
   const efetivas = efetivasDaArvore(e.linhas);
+  // Linha com filhas é resumo (ex.: a raiz `disc` de cada disciplina no formato "Por disciplina (modelos)"): a fase
+  // fica nas filhas, então ela não conta como "linha sem fase".
+  const comFilhas = new Set(e.linhas.flatMap((l) => (l.parentId ? [l.parentId] : [])));
 
   // Agrupa as linhas pela disciplina e fase EFETIVAS.
   type Grupo = {
@@ -56,7 +59,9 @@ export function planejarDatasDosCards(e: {
       grupos.set(ef.disciplinaId, g);
     }
     g.tudo = juntar(g.tudo, l);
-    if (ef.etapaId === null) g.semFase = true;
+    if (ef.etapaId === null) {
+      if (!comFilhas.has(l.id)) g.semFase = true;
+    }
     else g.porFase.set(ef.etapaId, juntar(g.porFase.get(ef.etapaId), l));
     for (const p of l.pessoas) g.pessoas.add(p);
   }

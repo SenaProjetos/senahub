@@ -230,6 +230,24 @@ describe("planejarDatasDosCards", () => {
     expect(p.avisos).toHaveLength(3);
   });
 
+  it("linha resumo sem fase (raiz `disc` do formato por modelos) não vira linha_sem_fase; folha sem fase sim", () => {
+    const linhas = [
+      linha("root", null, "ele", null, "2026-11-27", "2026-12-16"), // resumo da disciplina: as fases estão nas filhas
+      linha("bs", "root", null, "bs", "2026-11-27", "2026-12-04"),
+      linha("ex", "root", null, "ex", "2026-12-09", "2026-12-16"),
+    ];
+    const card = disc("ele", "Elétrico", [
+      etapa("ele-bs", "bs", "BS", "aguardando", "2026-11-27", "2026-12-04"),
+      etapa("ele-ex", "ex", "EX", "aguardando", "2026-12-09", "2026-12-16"),
+    ]);
+    expect(plano(linhas, [card])).toEqual({ mudancas: [], avisos: [] });
+
+    const comFolhaSemFase = [...linhas, linha("solta", "root", null, null, "2026-12-01", "2026-12-02")];
+    expect(plano(comFolhaSemFase, [card]).avisos).toEqual([
+      { tipo: "linha_sem_fase", texto: "Elétrico: há linha na EAP sem fase." },
+    ]);
+  });
+
   it("passa_prazo_projeto com datas dd/mm/aaaa; sem prazoPlanejado não avisa", () => {
     const linhas = [linha("a", null, "ele", "ex", "2026-12-09", "2026-12-20")];
     const disciplinas = [disc("ele", "Elétrico", [etapa("ele-ex", "ex", "EX")])];
