@@ -72,8 +72,15 @@ O card e o [Planejamento](planejamento.md) conversam em dois momentos (novembro/
   situação continuam editáveis. A fase travada não se remove (o cadeado no lugar da lixeira explica). Para mudar
   a data, abra a revisão do cronograma, mude a EAP e feche com nova linha de base. O mesmo vale para o **prazo** de
   uma disciplina sem etapas no editor da disciplina e na edição em massa.
-- Fase **sem linha** na linha de base (acrescentada depois, ou que você não planejou na EAP) e fase **reaberta**
-  continuam editáveis à mão.
+- Fase **acrescentada ao card depois de aprovado** para uma disciplina e fase que **já estão** no cronograma aprovado
+  nasce com as datas do cronograma (as digitadas não contam; o sistema avisa ao adicionar) e já travada.
+- Fase **sem linha** na linha de base (acrescentada depois sem estar na EAP, ou que você não planejou na EAP) e fase
+  **reaberta** continuam editáveis à mão.
+- O prazo que o cronograma grava pode passar do **prazo planejado do projeto** (a janela de aprovar avisa). A regra
+  "prazo da etapa não passa do planejado" só vale quando você **muda** o prazo: salvar o percentual ou a situação
+  dessa fase, ou renomear a disciplina, continua funcionando.
+- **Limite conhecido:** uma fase que foi **entregue** e volta a **Em andamento** fica com as datas que tinha (travadas)
+  até a próxima linha de base, que grava nela o combinado. Para corrigir antes disso, abra a revisão do cronograma.
 
 ## Aprovar a fase e liberar o pagamento
 

@@ -724,7 +724,12 @@ plano volta a travar. É o que responde, no fim do projeto, "por que o prazo and
   - **Depois de aprovado, a data do card fica travada**: no diálogo de etapas o início e o prazo da fase aparecem
     desabilitados com "As datas desta fase vêm do cronograma aprovado. Altere na EAP do projeto." e o link **Abrir
     planejamento**. Para mudar, abra a revisão, mude a EAP e feche com nova linha de base. A fase travada também não
-    se exclui enquanto a linha dela estiver no cronograma aprovado. Fase sem linha na linha de base continua editável.
+    se exclui enquanto a linha dela estiver no cronograma aprovado. Fase acrescentada ao card depois de aprovado, para
+    uma disciplina e fase que já estão no cronograma, nasce com as datas dele e travada; fase sem linha na linha de
+    base continua editável. A regra "prazo não passa do prazo planejado do projeto" só vale quando o prazo muda: o
+    combinado gravado pelo cronograma pode passar dele (só avisa) e o % e a situação da fase continuam salvando.
+  - **Limite conhecido:** fase **entregue** que volta a **Em andamento** fica com as datas que tinha (travadas) até a
+    próxima linha de base; para corrigir antes, abra a revisão do cronograma.
 - **Tarefas (kanban)** — cada atividade da equipe com gente escalada vira um **card**, com a **sigla da
   fase antes do nome** (por exemplo, "BS · Modelagem" e "EX · Modelagem"), para a mesma disciplina em fases
   distintas não virar dois cards iguais. Cards de cronogramas já aprovados ganham a sigla na próxima
