@@ -37,13 +37,13 @@ export async function herdarResponsaveisNoProjeto(
   projetoId: string,
   somente?: readonly string[],
 ): Promise<number> {
-  const [linhas, comFilhos] = await Promise.all([
-    db.eapTarefa.findMany({
-      where: { projetoId, ...(somente ? { id: { in: [...somente] } } : {}) },
-      select: { id: true, tipoEap: true, disciplinaId: true, _count: { select: { atribuicoes: true } } },
-    }),
-    idsComFilhos(db, projetoId),
-  ]);
+  // Roda dentro da transação de quem chama: leituras planas e em sequência (uma conexão só — sem `Promise.all` nem
+  // relação aninhada, CLAUDE.md "Gotchas").
+  const linhas = await db.eapTarefa.findMany({
+    where: { projetoId, ...(somente ? { id: { in: [...somente] } } : {}) },
+    select: { id: true, tipoEap: true, disciplinaId: true },
+  });
+  const comFilhos = await idsComFilhos(db, projetoId);
   const disciplinaIds = [...new Set(linhas.map((l) => l.disciplinaId).filter((d): d is string => d != null))];
   if (disciplinaIds.length === 0) return 0;
 
@@ -55,13 +55,22 @@ export async function herdarResponsaveisNoProjeto(
   const porDisciplina = new Map<string, string[]>();
   for (const r of responsaveis) porDisciplina.set(r.disciplinaId, [...(porDisciplina.get(r.disciplinaId) ?? []), r.userId]);
 
+  const comAtribuicao = new Set(
+    (
+      await db.eapAtribuicao.findMany({
+        where: { tarefaId: { in: linhas.map((l) => l.id) } },
+        select: { tarefaId: true },
+        distinct: ["tarefaId"],
+      })
+    ).map((a) => a.tarefaId),
+  );
   const novas = herdarResponsaveis(
     linhas.map((l) => ({
       id: l.id,
       tipoEap: l.tipoEap,
       ehResumo: comFilhos.has(l.id),
       disciplinaId: l.disciplinaId,
-      temAtribuicao: l._count.atribuicoes > 0,
+      temAtribuicao: comAtribuicao.has(l.id),
     })),
     porDisciplina,
   );
