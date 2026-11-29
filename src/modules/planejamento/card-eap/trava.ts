@@ -32,6 +32,29 @@ export function alvosNaBase(
   return { pares, disciplinas };
 }
 
+/**
+ * O combinado da linha de base para UM par (disciplina, fase): menor início e maior término das linhas que estão na base
+ * e cuja disciplina e fase EFETIVAS são o par (a mesma árvore de `alvosNaBase`). Linha na base sem início guardado usa o
+ * término. Nenhuma linha do par na base = `null` (a fase não é do cronograma aprovado).
+ */
+export function faixaDoParNaBase(
+  linhas: readonly (LinhaArvore & { inicioBase: string | null; fimBase: string | null })[],
+  par: { disciplinaId: string; etapaId: string },
+): { inicio: string; prazo: string } | null {
+  const efetivas = efetivasDaArvore(linhas);
+  let menorInicio: string | null = null;
+  let maiorFim: string | null = null;
+  for (const l of linhas) {
+    if (l.fimBase === null) continue;
+    const e = efetivas.get(l.id);
+    if (!e || e.disciplinaId !== par.disciplinaId || e.etapaId !== par.etapaId) continue;
+    const inicio = l.inicioBase ?? l.fimBase;
+    if (menorInicio === null || inicio < menorInicio) menorInicio = inicio;
+    if (maiorFim === null || l.fimBase > maiorFim) maiorFim = l.fimBase;
+  }
+  return menorInicio !== null && maiorFim !== null ? { inicio: menorInicio, prazo: maiorFim } : null;
+}
+
 export function motivoDatasTravadas(p: {
   aprovado: boolean;
   naBase: boolean;

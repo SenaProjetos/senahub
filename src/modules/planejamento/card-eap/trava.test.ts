@@ -5,6 +5,7 @@ import {
   MOTIVO_PRAZO_DO_CRONOGRAMA,
   alvosNaBase,
   emExecucao,
+  faixaDoParNaBase,
   motivoDatasTravadas,
 } from "./trava";
 
@@ -56,5 +57,35 @@ describe("alvosNaBase", () => {
     ]);
     expect([...r.pares]).toEqual([]);
     expect([...r.disciplinas]).toEqual(["est"]);
+  });
+});
+
+describe("faixaDoParNaBase", () => {
+  const l = (id: string, parentId: string | null, disciplinaId: string | null, etapaId: string | null, inicioBase: string | null, fimBase: string | null) => ({
+    id,
+    parentId,
+    disciplinaId,
+    etapaId,
+    inicioBase,
+    fimBase,
+  });
+
+  it("menor início e maior término das linhas do par na base, pela árvore efetiva", () => {
+    const linhas = [
+      l("F", null, null, "BS", "2026-11-27", "2026-12-10"),
+      l("E1", "F", "ele", null, "2026-11-30", "2026-12-04"),
+      l("E2", "F", "ele", null, "2026-11-27", "2026-12-10"),
+      l("I", "F", "inc", null, "2026-11-27", "2026-12-01"),
+      l("N", "F", "ele", null, null, null), // criada depois da linha de base: não conta
+    ];
+    expect(faixaDoParNaBase(linhas, { disciplinaId: "ele", etapaId: "BS" })).toEqual({ inicio: "2026-11-27", prazo: "2026-12-10" });
+    expect(faixaDoParNaBase(linhas, { disciplinaId: "inc", etapaId: "BS" })).toEqual({ inicio: "2026-11-27", prazo: "2026-12-01" });
+  });
+
+  it("par sem linha na base = null; linha sem início guardado usa o término", () => {
+    const linhas = [l("A", null, "ele", "EX", null, "2026-12-16"), l("B", null, "ele", "AP", null, null)];
+    expect(faixaDoParNaBase(linhas, { disciplinaId: "ele", etapaId: "EX" })).toEqual({ inicio: "2026-12-16", prazo: "2026-12-16" });
+    expect(faixaDoParNaBase(linhas, { disciplinaId: "ele", etapaId: "AP" })).toBeNull();
+    expect(faixaDoParNaBase(linhas, { disciplinaId: "inc", etapaId: "EX" })).toBeNull();
   });
 });
