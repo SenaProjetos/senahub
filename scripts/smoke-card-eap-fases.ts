@@ -19,6 +19,12 @@
  *   9. EX do Elétrico reaberta (em_revisao com prazo X) + revisão + duração nova + nova linha de base: EX fica com X e
  *      destravada; BS recebe o combinado novo; durante a revisão o card não muda.
  *  10. Pessoa fora do card atribuída numa linha: aviso `responsavel_diferente`.
+ *  11. P-08 só quando o prazo muda: com o prazo do cronograma depois do prazo planejado do projeto, salvar só o % da fase
+ *      travada passa (`salvarEtapaNoBanco`); prazo novo além do planejado é recusado; a disciplina sem fase com esse prazo
+ *      passa nas mesmas regras de `editarDisciplina` (renomear reenvia o prazo).
+ *  12. Fase acrescentada ao card depois da aprovação para um par que já está na linha de base (Elétrico AP: a linha foi
+ *      gerada e a fase saiu do card antes de aprovar): nasce com o combinado da base, não com as datas digitadas, travada,
+ *      com AuditLog; fase nova sem linha na base fica com as datas digitadas e livre.
  *
  * Depois de gerar (rascunho) chama `aposMudarEap`, como a action. Com o cronograma aprovado reagenda com
  * `recalcularHorasAutomaticas` + `reagendarProjeto` + `sincronizarCards` — o resto do `aposMudarEap` chama
@@ -42,8 +48,11 @@ import {
   exigirFaseExcluivel,
   motivoDaDisciplina,
   motivoDaEtapa,
+  motivoDoPrazoDaDisciplina,
   travasDoProjeto,
 } from "../src/modules/planejamento/card-eap/trava-service";
+import { salvarEtapaNoBanco } from "../src/modules/projetos/salvar-etapa-service";
+import { prazoPassaDoPlanejado } from "../src/modules/projetos/etapas";
 import { chaveDoPar } from "../src/modules/planejamento/card-eap/arvore";
 import {
   MOTIVO_DATAS_DO_CRONOGRAMA,
@@ -249,6 +258,19 @@ async function main() {
     check("5 a duração nova move o previsto da linha", dia(lEleBS5.fimPrevisto) !== "2026-12-04", dia(lEleBS5.fimPrevisto));
     check("5 e o card não muda (rascunho)", (await fotoCards()) === antesRascunho);
 
+    // ── 5b. Elétrico AP: linha na EAP, fase fora do card (preparo do passo 12) ──
+    if (AP) {
+      const eleAP = await etapa(ele.id, AP.id, "2026-11-27", "2026-11-30", 3);
+      await gerarEapPelasFasesNoProjeto({ projetoId: projeto.id, escolhas: [{ disciplinaId: ele.id, etapaId: AP.id }] });
+      // recalculo-ok: o smoke tira a fase do card direto no banco (rascunho), a linha da EAP fica
+      await prisma.disciplinaEtapa.delete({ where: { id: eleAP.id } });
+      await aposMudarEap(projeto.id, admin.id);
+      check(
+        "5b Elétrico AP: linha na EAP e fase fora do card",
+        (await prisma.disciplinaEtapa.count({ where: { disciplinaId: ele.id, etapaId: AP.id } })) === 0 && !!(await linhaDo(ele.id, AP.id)),
+      );
+    }
+
     // ── 6. Aprovar ───────────────────────────────────────────────────────────
     const previa = await previaDatasDosCards(projeto.id);
     check("6 a prévia lista mudanças (Elétrico BS com a duração nova)", previa.alterados.some((m) => m.id === eleBS.id), previa.alterados.map((m) => m.rotulo));
@@ -340,6 +362,111 @@ async function main() {
     const avisos = previa10.avisos.filter((a) => a.tipo === "responsavel_diferente");
     check("10 pessoa fora do card na linha do Elétrico: aviso de responsável diferente", avisos.some((a) => a.texto.includes("Elétrico") && a.texto.includes(fora.name)), previa10.avisos);
     check("10 e os responsáveis do card não avisam", !avisos.some((a) => a.texto.includes(respEle.name) || a.texto.includes(respInc.name) || a.texto.includes(respHid.name)), avisos);
+
+    // ── 11. P-08 só quando o prazo muda ──────────────────────────────────────
+    const bs11 = await prisma.disciplinaEtapa.findUniqueOrThrow({ where: { id: eleBS.id }, select: { inicio: true, prazo: true, status: true } });
+    const hid11 = await prisma.disciplina.findUniqueOrThrow({ where: { id: hid.id }, select: { prazo: true } });
+    // O prazo planejado fica ANTES das datas que o cronograma gravou no card (o cronograma só avisa `passa_prazo_projeto`).
+    const planejado = [dia(bs11.inicio)!, dia(hid11.prazo)!].sort()[0];
+    await prisma.projeto.update({ where: { id: projeto.id }, data: { prazoPlanejado: d(planejado) } });
+    check(
+      "11 BS do Elétrico e Hidráulico com prazo do cronograma depois do prazo planejado",
+      dia(bs11.prazo)! > planejado && dia(hid11.prazo)! > planejado,
+      { planejado, bs: dia(bs11.prazo), hid: dia(hid11.prazo) },
+    );
+    const so11 = await erroDe(() =>
+      salvarEtapaNoBanco(
+        { disciplinaId: ele.id, etapaId: BS.id, inicio: dia(bs11.inicio), prazo: dia(bs11.prazo), percentual: 45, status: bs11.status },
+        admin.id,
+      ),
+    );
+    const bs11Depois = await prisma.disciplinaEtapa.findUniqueOrThrow({ where: { id: eleBS.id }, select: { prazo: true, percentual: true } });
+    check(
+      "11 salvar só o % da fase travada passa",
+      so11 === null && Number(bs11Depois.percentual) === 45 && dia(bs11Depois.prazo) === dia(bs11.prazo),
+      { so11, pct: Number(bs11Depois.percentual) },
+    );
+    const ex11 = await prisma.disciplinaEtapa.findUniqueOrThrow({ where: { id: eleEX.id }, select: { inicio: true, status: true } });
+    const novoAlem = await erroDe(() =>
+      salvarEtapaNoBanco(
+        { disciplinaId: ele.id, etapaId: EX.id, inicio: dia(ex11.inicio), prazo: "2027-01-15", percentual: 50, status: ex11.status },
+        admin.id,
+      ),
+    );
+    check(
+      "11 prazo NOVO além do planejado (fase livre) continua recusado pela P-08",
+      novoAlem === "O prazo da etapa não pode ultrapassar o prazo planejado do projeto.",
+      novoAlem,
+    );
+    // Disciplina sem fase: o que `editarDisciplina` confere quando o formulário reenvia o prazo (renomear).
+    const hidPrazo = dia(hid11.prazo);
+    check(
+      "11 Hidráulico (sem fase) renomeado reenviando o prazo do cronograma: nem a P-08 nem a trava recusam",
+      !prazoPassaDoPlanejado({ novo: hidPrazo, gravado: hidPrazo, planejado: d(planejado) }) &&
+        (await motivoDoPrazoDaDisciplina(prisma, { disciplinaId: hid.id, prazo: hidPrazo })) === null,
+    );
+    check(
+      "11 e o prazo novo do Hidráulico segue travado",
+      (await motivoDoPrazoDaDisciplina(prisma, { disciplinaId: hid.id, prazo: "2026-12-31" })) === MOTIVO_PRAZO_DO_CRONOGRAMA,
+    );
+    await prisma.projeto.update({ where: { id: projeto.id }, data: { prazoPlanejado: null } });
+
+    // ── 12. Fase acrescentada depois para um par já na linha de base ─────────
+    if (AP) {
+      const lAP = await linhaDo(ele.id, AP.id);
+      const base12 = { inicio: dia(lAP.inicioBaseline), prazo: dia(lAP.fimBaseline) };
+      const r12 = await salvarEtapaNoBanco(
+        { disciplinaId: ele.id, etapaId: AP.id, inicio: "2027-02-01", prazo: "2027-02-05", percentual: 0 },
+        admin.id,
+      );
+      const ap12 = await prisma.disciplinaEtapa.findUniqueOrThrow({ where: { id: r12.id }, select: { inicio: true, prazo: true, status: true } });
+      check(
+        "12 Elétrico AP nasce com o combinado da linha de base, não com as datas digitadas",
+        !!base12.prazo && dia(ap12.inicio) === base12.inicio && dia(ap12.prazo) === base12.prazo,
+        { card: [dia(ap12.inicio), dia(ap12.prazo)], base: base12 },
+      );
+      check(
+        "12 e devolve as datas para a tela",
+        r12.datasDoCronograma?.inicio === base12.inicio && r12.datasDoCronograma?.prazo === base12.prazo,
+        r12.datasDoCronograma,
+      );
+      check(
+        "12 a fase nova está travada",
+        motivoDaEtapa(await travasDoProjeto(prisma, projeto.id), { disciplinaId: ele.id, etapaId: AP.id, status: ap12.status }) === MOTIVO_DATAS_DO_CRONOGRAMA,
+        ap12.status,
+      );
+      check(
+        "12 AuditLog `datas-do-card-pelo-cronograma` da fase nova",
+        (await prisma.auditLog.count({ where: { acao: "datas-do-card-pelo-cronograma", entidadeId: r12.id } })) === 1,
+      );
+      const so12 = await erroDe(() =>
+        salvarEtapaNoBanco(
+          { disciplinaId: ele.id, etapaId: AP.id, inicio: base12.inicio, prazo: base12.prazo, percentual: 5, status: "aguardando" },
+          admin.id,
+        ),
+      );
+      check("12 depois, o % dela salva com as datas do cronograma", so12 === null, so12);
+      const livre = fases.find((f) => ![BS.id, EX.id, AP.id, F3?.id].includes(f.id));
+      if (livre) {
+        const r12b = await salvarEtapaNoBanco(
+          { disciplinaId: inc.id, etapaId: livre.id, inicio: "2026-12-07", prazo: "2026-12-08", percentual: 0 },
+          admin.id,
+        );
+        const l12b = await prisma.disciplinaEtapa.findUniqueOrThrow({ where: { id: r12b.id }, select: { inicio: true, prazo: true, status: true } });
+        check(
+          `12 fase nova sem linha na base (Incêndio ${livre.sigla}): datas digitadas, livre`,
+          r12b.datasDoCronograma === null &&
+            dia(l12b.inicio) === "2026-12-07" &&
+            dia(l12b.prazo) === "2026-12-08" &&
+            motivoDaEtapa(await travasDoProjeto(prisma, projeto.id), { disciplinaId: inc.id, etapaId: livre.id, status: l12b.status }) === null,
+          { r: r12b.datasDoCronograma, datas: [dia(l12b.inicio), dia(l12b.prazo)] },
+        );
+      } else {
+        console.log("  --  12 (fase sem linha) pulado: o catálogo não tem uma quinta fase");
+      }
+    } else {
+      console.log("  --  12 pulado: o catálogo não tem uma terceira fase");
+    }
   } finally {
     const tarefas = (await prisma.eapTarefa.findMany({ where: { projetoId: projeto.id }, select: { id: true } })).map((t) => t.id);
     const disciplinas = (await prisma.disciplina.findMany({ where: { projetoId: projeto.id }, select: { id: true } })).map((x) => x.id);
