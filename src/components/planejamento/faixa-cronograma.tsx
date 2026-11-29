@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition, type ReactNode } from "react";
+import { useRef, useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { ChevronRight, Flag, Lock, LockOpen, Pencil, UserPlus } from "lucide-react";
@@ -173,6 +173,9 @@ export function FaixaCronograma({
   const [confirmaAprovar, setConfirmaAprovar] = useState<{ titulo: string; motivos: string[]; previa: DatasDosCardsDTO; rotuloOk: string } | null>(null);
   // Prévia dos cards no diálogo de fechar a revisão: `undefined` = carregando, `null` = não deu para ler.
   const [previaFechar, setPreviaFechar] = useState<DatasDosCardsDTO | null | undefined>(undefined);
+  const pedidoPreviaFechar = useRef(0);
+  const preparandoAprovacao = useRef(false);
+  const [preparando, setPreparando] = useState(false);
   // O início que veio do servidor mudou (gravou aqui, ou desfez com Ctrl+Z): o campo acompanha.
   const [inicioVisto, setInicioVisto] = useState(inicioProjeto);
   if (inicioProjeto !== inicioVisto) {
@@ -185,7 +188,20 @@ export function FaixaCronograma({
   const bloqueiaAprovacao = contagem.erro > 0;
   const Icone = iconeDaFaixa(faixa);
 
+  /** Trava de cliques repetidos enquanto a prévia carrega (antes de `start`, `pending` ainda não liga). */
   async function aprovar() {
+    if (preparandoAprovacao.current) return;
+    preparandoAprovacao.current = true;
+    setPreparando(true);
+    try {
+      await prepararAprovacao();
+    } finally {
+      preparandoAprovacao.current = false;
+      setPreparando(false);
+    }
+  }
+
+  async function prepararAprovacao() {
     // D17: aprovar troca a alocação DIGITADA do projeto pelas horas das linhas. Sem hora estimada em lugar nenhum, o
     // projeto simplesmente some da carga da equipe — e isso só aparece depois, em `/recursos`. Avisa ANTES de aprovar.
     // E avisa quem fica acima da capacidade somando os outros projetos (pedido da equipe, 2026-11-24): aprovar mesmo assim
@@ -252,11 +268,13 @@ export function FaixaCronograma({
 
   /** Abre o diálogo de fechar a revisão e carrega, em paralelo, o que a nova linha de base grava nos cards. */
   function abrirFecharRevisao() {
+    const pedido = ++pedidoPreviaFechar.current;
     setPreviaFechar(undefined);
     setFecharRevisaoAberto(true);
+    // Só a resposta do pedido mais recente vale (abrir, fechar e abrir de novo não deixa a antiga sobrescrever).
     void previaDatasDosCardsAction({ projetoId })
-      .then((p) => setPreviaFechar(p.ok ? p.data : null))
-      .catch(() => setPreviaFechar(null));
+      .then((p) => pedido === pedidoPreviaFechar.current && setPreviaFechar(p.ok ? p.data : null))
+      .catch(() => pedido === pedidoPreviaFechar.current && setPreviaFechar(null));
   }
 
   function replanejar() {
@@ -472,8 +490,8 @@ export function FaixaCronograma({
               {podeAprovar && inicioProjeto && (
                 // O motivo vai no <span>: o botão desabilitado não recebe o mouse e o `title` dele nunca apareceria.
                 <span title={bloqueiaAprovacao ? "Corrija os erros do verificador antes de aprovar" : undefined}>
-                  <Button size="sm" variant="outline" className="h-7 border-primary text-xs" onClick={() => void aprovar()} disabled={pending || bloqueiaAprovacao}>
-                    <Flag className="size-3.5" /> Aprovar cronograma
+                  <Button size="sm" variant="outline" className="h-7 border-primary text-xs" onClick={() => void aprovar()} disabled={pending || preparando || bloqueiaAprovacao}>
+                    <Flag className="size-3.5" /> {preparando ? "Conferindo os cards…" : "Aprovar cronograma"}
                   </Button>
                 </span>
               )}
