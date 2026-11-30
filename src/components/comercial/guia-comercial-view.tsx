@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import {
   BarChart3,
   CalendarClock,
@@ -215,9 +216,11 @@ const DUVIDAS: readonly DuvidaGuia[] = [
   },
 ];
 
-export function GuiaComercialView() {
+/** `faixa`: treinamentos do setor, logo depois do cabeçalho do guia (vem da página). */
+export function GuiaComercialView({ faixa }: { faixa?: ReactNode } = {}) {
   return (
     <GuiaShell
+      faixa={faixa}
       voltar={{ href: "/comercial", label: "Voltar ao Comercial" }}
       titulo="Da entrada do cliente ao projeto contratado"
       descricao="Este é o caminho completo para indicações, demandas espontâneas, clientes recorrentes e prospecção ativa. Siga a ordem e registre cada conversa enquanto ela acontece."

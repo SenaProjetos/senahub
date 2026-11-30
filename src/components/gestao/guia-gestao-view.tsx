@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import {
   Award,
   FileCheck2,
@@ -200,9 +201,11 @@ const DUVIDAS: readonly DuvidaGuia[] = [
   },
 ];
 
-export function GuiaGestaoView() {
+/** `faixa`: treinamentos do setor, logo depois do cabeçalho do guia (vem da página). */
+export function GuiaGestaoView({ faixa }: { faixa?: ReactNode } = {}) {
   return (
     <GuiaShell
+      faixa={faixa}
       voltar={{ href: "/licitacoes", label: "Voltar a Licitações" }}
       titulo="Seis áreas de gestão, cada uma com sua própria rotina"
       descricao="Gestão não é um fluxo único: é onde vivem os processos públicos, os contratos, os documentos com validade, a qualidade da entrega, os bens do escritório e o cofre de acessos. Cada área tem seu próprio caminho — o que muda de setor pra setor é o que conecta uma à outra."

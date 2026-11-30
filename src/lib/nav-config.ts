@@ -34,6 +34,7 @@ import {
   ShieldCheck,
   Library,
   BookMarked,
+  PlayCircle,
   Notebook,
   Coins,
   HandCoins,
@@ -547,6 +548,7 @@ export const NAV_GROUPS: NavGroup[] = [
       // (quem ainda não trabalha no setor é o público). Fica colado na Ajuda: formação e
       // referência são o par, e o guia linka para o manual o tempo todo.
       { title: "Guias de uso", href: "/guias", icon: BookMarked, tipo: "interno", foraDoMenu: true },
+      { title: "Treinamentos", href: "/guias/treinamentos", icon: PlayCircle, tipo: "interno", foraDoMenu: true },
       // Ajuda/Manual — sem `roles`: visível a todos os perfis (inclusive cliente).
       { title: "Ajuda", href: "/ajuda", icon: BookOpen, mobile: true, foraDoMenu: true },
     ],

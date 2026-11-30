@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import {
   BadgeCheck,
   Banknote,
@@ -226,9 +227,11 @@ const DUVIDAS: readonly DuvidaGuia[] = [
   },
 ];
 
-export function GuiaRhPontoView() {
+/** `faixa`: treinamentos do setor, logo depois do cabeçalho do guia (vem da página). */
+export function GuiaRhPontoView({ faixa }: { faixa?: ReactNode } = {}) {
   return (
     <GuiaShell
+      faixa={faixa}
       voltar={{ href: "/rh", label: "Voltar ao RH" }}
       titulo="Do vínculo ao pagamento, passando pelo ponto"
       descricao="Este setor responde três perguntas ligadas: como cada pessoa é contratada, quanto ela trabalhou, e o que isso vira no fim do mês. A forma de contratação é o que decide tudo o mais."

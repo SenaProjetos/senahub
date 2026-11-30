@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import {
   ArrowLeftRight,
   BarChart3,
@@ -271,9 +272,11 @@ const DUVIDAS: readonly DuvidaGuia[] = [
   },
 ];
 
-export function GuiaFinanceiroView() {
+/** `faixa`: treinamentos do setor, logo depois do cabeçalho do guia (vem da página). */
+export function GuiaFinanceiroView({ faixa }: { faixa?: ReactNode } = {}) {
   return (
     <GuiaShell
+      faixa={faixa}
       voltar={{ href: "/financeiro", label: "Voltar ao Financeiro" }}
       titulo="Do previsto ao mês fechado"
       descricao="Todo dinheiro percorre o mesmo caminho aqui: é previsto, passa pela alçada quando é despesa que exige aprovação, é pago ou recebido quando anda de verdade, é conciliado com o extrato do banco e entra no fechamento do mês."
