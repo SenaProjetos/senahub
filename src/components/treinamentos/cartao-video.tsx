@@ -16,7 +16,7 @@ export function CartaoVideo({ v }: { v: Cartao }) {
     >
       <div className="relative aspect-video bg-muted">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={urlDaMiniatura(v.youtubeId)} alt="" width={480} height={360} loading="lazy" className="size-full object-cover" />
+        <img src={urlDaMiniatura(v.youtubeId)} alt="" width={480} height={360} loading="lazy" className="absolute inset-0 size-full object-cover" />
         {v.duracaoSeg ? (
           <span className="absolute bottom-1.5 right-1.5 rounded-sm bg-black/75 px-1.5 py-0.5 font-mono text-xs text-white">
             {formatarTempo(v.duracaoSeg)}
