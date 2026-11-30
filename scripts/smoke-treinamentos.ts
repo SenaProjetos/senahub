@@ -1,0 +1,163 @@
+/**
+ * Smoke dos Treinamentos (E1, spec 2026-11-29-videos-treinamento-design.md) contra o banco de dev. O vitest cobre as
+ * regras puras e a prévia do YouTube; aqui vai o SQL de verdade: youtubeId único, rascunho × publicado × arquivado,
+ * trava otimista por versão, ordem dentro do setor, disciplina com SetNull e quem pode gerir.
+ *
+ * Cria vídeos, uma disciplina e usuários throwaway e apaga tudo no final. Usa o setor "sistema" e exige que ele esteja
+ * sem vídeos de verdade (a ordem é conferida do primeiro ao último).
+ *
+ * Uso: npm run smoke:treinamentos
+ */
+import "dotenv/config";
+import { prisma } from "../src/lib/prisma";
+import type { SessionUser } from "../src/lib/session";
+import { MOTIVO_ARQUIVADO_NAO_PUBLICA, MOTIVO_EXCLUIR_SO_ARQUIVADO, MOTIVO_JA_PRIMEIRO } from "../src/modules/treinamentos/acoes";
+import {
+  contagemPorSetor,
+  podeGerirTreinamentos,
+  videoParaAssistir,
+  videosParaGestao,
+  videosPublicados,
+} from "../src/modules/treinamentos/queries";
+import {
+  MOTIVO_EDITADO_POR_OUTRA_PESSOA,
+  MOTIVO_JA_NO_CATALOGO,
+  arquivarVideo,
+  criarVideo,
+  editarVideo,
+  excluirVideo,
+  moverVideo,
+  publicarVideo,
+} from "../src/modules/treinamentos/service";
+import type { NovoVideo } from "../src/modules/treinamentos/schemas";
+
+const SETOR = "sistema";
+
+function idFalso(): string {
+  const abc = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+  return "Sm" + Array.from({ length: 9 }, () => abc[Math.floor(Math.random() * abc.length)]).join("");
+}
+
+async function main() {
+  const tag = `SMKTRE_${Date.now()}`;
+  let ok = true;
+  const check = (nome: string, cond: boolean, extra?: string) => {
+    console.log(`${cond ? "[OK]" : "[FALHA]"} ${nome}${!cond && extra ? ` — ${extra}` : ""}`);
+    if (!cond) ok = false;
+  };
+  const erroDe = async (p: Promise<unknown>) => {
+    try {
+      await p;
+      return null;
+    } catch (e) {
+      return e instanceof Error ? e.message : String(e);
+    }
+  };
+
+  const outros = await prisma.videoTreinamento.count({ where: { setor: SETOR } });
+  if (outros > 0) throw new Error(`O setor "${SETOR}" já tem ${outros} vídeo(s); o smoke precisa dele vazio.`);
+
+  const adminDb = await prisma.user.findFirst({ where: { superUsuario: true, ativo: true, tipo: "interno" }, select: { id: true } });
+  if (!adminDb) throw new Error("Banco de dev sem superusuário interno ativo.");
+  const admin = { id: adminDb.id, tipo: "interno", superUsuario: true, ativo: true } as unknown as SessionUser;
+
+  const novoUsuario = (sufixo: string, tipo: "interno" | "externo") =>
+    prisma.user.create({
+      data: { name: `${tag}_${sufixo}`, email: `${tag.toLowerCase()}_${sufixo}@smoke.local`, tipo, ativo: true },
+    });
+  const semPermissao = await novoUsuario("sem", "interno");
+  const gestor = await novoUsuario("gestor", "interno");
+  const externo = await novoUsuario("ext", "externo");
+  for (const u of [gestor, externo]) {
+    await prisma.permissaoUsuario.create({
+      data: { userId: u.id, recurso: "treinamentos", acao: "gerir", permitido: true, motivo: `smoke ${tag}` },
+    });
+  }
+  const disciplina = await prisma.disciplinaCatalogo.create({ data: { nome: `${tag}_disc` } });
+
+  const dados = (over: Partial<NovoVideo> = {}): NovoVideo => ({
+    youtubeId: idFalso(),
+    titulo: `${tag} vídeo`,
+    descricao: null,
+    setor: SETOR,
+    disciplinaCatalogoId: null,
+    duracaoSeg: 600,
+    capitulosTexto: "0:00 Abertura\n1:00 Meio",
+    publicar: false,
+    ...over,
+  });
+
+  try {
+    // 1) Rascunho não aparece para a equipe
+    const a = await criarVideo(admin, dados({ titulo: `${tag} A` }));
+    check("rascunho: fora da lista publicada", !(await videosPublicados({})).some((v) => v.id === a.id));
+    check("rascunho: link direto de quem não gerencia = nulo", (await videoParaAssistir(a.id, false)) === null);
+    const comoGestor = await videoParaAssistir(a.id, true);
+    check("rascunho: quem gerencia abre, com os capítulos", comoGestor?.capitulos.length === 2 && comoGestor.publicado === false);
+
+    // 2) Mesmo vídeo duas vezes
+    const linhaA = await prisma.videoTreinamento.findUniqueOrThrow({ where: { id: a.id } });
+    check("youtubeId repetido recusa", (await erroDe(criarVideo(admin, dados({ youtubeId: linhaA.youtubeId })))) === MOTIVO_JA_NO_CATALOGO);
+
+    // 3) Publicar
+    const antes = (await contagemPorSetor())[SETOR] ?? 0;
+    await publicarVideo(a.id);
+    const pub = await prisma.videoTreinamento.findUniqueOrThrow({ where: { id: a.id } });
+    check("publicar: entra na lista do setor", (await videosPublicados({ setor: SETOR })).some((v) => v.id === a.id));
+    check("publicar: contagem do setor sobe", ((await contagemPorSetor())[SETOR] ?? 0) === antes + 1);
+    check("publicar: publicadoEm preenchido", pub.publicado && pub.publicadoEm !== null);
+
+    // 4) Trava otimista
+    const semPublicar = { ...dados(), youtubeId: pub.youtubeId, id: a.id, versao: pub.versao, titulo: `${tag} A editado` };
+    check("editar: 1ª gravação passa", (await erroDe(editarVideo(admin, semPublicar))) === null);
+    check("editar: 2ª com a mesma versão recusa", (await erroDe(editarVideo(admin, { ...semPublicar, titulo: "outro" }))) === MOTIVO_EDITADO_POR_OUTRA_PESSOA);
+    check("editar: vale o 1º título", (await prisma.videoTreinamento.findUniqueOrThrow({ where: { id: a.id } })).titulo === `${tag} A editado`);
+
+    // 5) Ordem dentro do setor
+    const b = await criarVideo(admin, dados({ titulo: `${tag} B` }));
+    const c = await criarVideo(admin, dados({ titulo: `${tag} C` }));
+    const fora = await criarVideo(admin, dados({ titulo: `${tag} fora`, setor: "comunicacao" }));
+    const ordemFora = (await prisma.videoTreinamento.findUniqueOrThrow({ where: { id: fora.id } })).ordem;
+    await moverVideo(c.id, "subir");
+    const ordemDoSetor = (await videosParaGestao()).filter((v) => v.setor === SETOR).map((v) => v.id);
+    check("mover: C sobe acima de B", JSON.stringify(ordemDoSetor) === JSON.stringify([a.id, c.id, b.id]), JSON.stringify(ordemDoSetor));
+    check("mover: o primeiro não sobe", (await erroDe(moverVideo(a.id, "subir"))) === MOTIVO_JA_PRIMEIRO);
+    check("mover: outro setor não muda", (await prisma.videoTreinamento.findUniqueOrThrow({ where: { id: fora.id } })).ordem === ordemFora);
+
+    // 6) Arquivar e excluir
+    check("excluir não arquivado recusa", (await erroDe(excluirVideo(b.id))) === MOTIVO_EXCLUIR_SO_ARQUIVADO);
+    await arquivarVideo(a.id);
+    check("arquivar: some da lista", !(await videosPublicados({})).some((v) => v.id === a.id));
+    check("arquivar: link direto nulo até para quem gerencia", (await videoParaAssistir(a.id, true)) === null);
+    check("arquivado não publica", (await erroDe(publicarVideo(a.id))) === MOTIVO_ARQUIVADO_NAO_PUBLICA);
+    check("excluir arquivado passa", (await erroDe(excluirVideo(a.id))) === null && (await prisma.videoTreinamento.count({ where: { id: a.id } })) === 0);
+
+    // 7) Disciplina
+    const d = await criarVideo(admin, dados({ titulo: `${tag} D`, disciplinaCatalogoId: disciplina.id, publicar: true }));
+    check("disciplina: filtro acha", (await videosPublicados({ disciplinaId: disciplina.id })).map((v) => v.id).join() === d.id);
+    await prisma.disciplinaCatalogo.delete({ where: { id: disciplina.id } });
+    check("disciplina apagada: vídeo fica sem disciplina", (await prisma.videoTreinamento.findUniqueOrThrow({ where: { id: d.id } })).disciplinaCatalogoId === null);
+
+    // 8) Quem gerencia
+    const sessao = (u: { id: string; tipo: string }) => ({ ...u, ativo: true, superUsuario: false, perfilId: null }) as unknown as SessionUser;
+    check("gerir: interno sem override não", !(await podeGerirTreinamentos(sessao(semPermissao))));
+    check("gerir: interno com override sim", await podeGerirTreinamentos(sessao(gestor)));
+    check("gerir: externo com o mesmo override não", !(await podeGerirTreinamentos(sessao(externo))));
+
+    // 9) Capítulos inválidos
+    const erroCap = await erroDe(criarVideo(admin, dados({ capitulosTexto: "0:00 A\n2:00 B\n1:00 C" })));
+    check("capítulos fora de ordem recusam com a linha", erroCap === "Linha 3: 1:00 vem antes do capítulo anterior (2:00).", String(erroCap));
+  } finally {
+    await prisma.videoTreinamento.deleteMany({ where: { titulo: { startsWith: tag } } }).catch((e) => console.error("limpeza dos vídeos:", e));
+    await prisma.disciplinaCatalogo.deleteMany({ where: { id: disciplina.id } }).catch(() => {});
+    await prisma.user.deleteMany({ where: { id: { in: [semPermissao.id, gestor.id, externo.id] } } }).catch((e) => console.error("limpeza dos usuários:", e));
+  }
+
+  console.log(ok ? "\nTUDO CERTO" : "\nHÁ FALHAS");
+  process.exit(ok ? 0 : 1);
+}
+
+main().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});
