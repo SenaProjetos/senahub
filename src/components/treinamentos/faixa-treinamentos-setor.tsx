@@ -1,12 +1,16 @@
 import Link from "next/link";
 import { ArrowRight, PlayCircle } from "lucide-react";
 
-import type { CartaoVideo as Cartao } from "@/modules/treinamentos/queries";
+import { videosPublicados } from "@/modules/treinamentos/queries";
 
 import { CartaoVideo, GRADE_VIDEOS } from "./cartao-video";
 
-/** Faixa "Treinamentos deste setor" no guia do setor. Sem vídeo, não renderiza nada. */
-export function FaixaTreinamentosSetor({ setor, videos }: { setor: string; videos: Cartao[] }) {
+/**
+ * Faixa "Treinamentos deste setor" no guia do setor. Sem vídeo, não renderiza nada. Busca os próprios vídeos e vai num
+ * `<Suspense>`: a página do guia não espera o banco (esperar fazia a barra lateral divergir na hidratação).
+ */
+export async function FaixaTreinamentosSetor({ setor }: { setor: string }) {
+  const videos = await videosPublicados({ setor });
   if (videos.length === 0) return null;
   return (
     <section className="space-y-3 rounded-lg border bg-muted/20 p-4">
