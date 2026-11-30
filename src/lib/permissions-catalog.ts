@@ -390,6 +390,15 @@ export const PERMISSOES_CATALOGO: RecursoCatalogo[] = [
     ],
   },
   {
+    // Assistir não pede permissão (só ser interno, como os Guias de uso). Sem semente em
+    // PERMISSOES_BASE de propósito: só o admin (superusuário, bypass) gerencia — decisão do dono, 2026-11-29.
+    recurso: "treinamentos",
+    label: "Treinamentos",
+    acoes: [
+      { acao: "gerir", label: "Gerenciar treinamentos (cadastrar, publicar, arquivar vídeos)", abre: "Gerenciar treinamentos" },
+    ],
+  },
+  {
     recurso: "custos",
     label: "Engenharia de Custos",
     acoes: [
