@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import {
   CalendarDays,
   CheckCircle2,
@@ -234,9 +235,11 @@ const DUVIDAS: readonly DuvidaGuia[] = [
   },
 ];
 
-export function GuiaProjetosView() {
+/** `faixa`: treinamentos do setor, logo depois do cabeçalho do guia (vem da página). */
+export function GuiaProjetosView({ faixa }: { faixa?: ReactNode } = {}) {
   return (
     <GuiaShell
+      faixa={faixa}
       voltar={{ href: "/projetos", label: "Voltar aos Projetos" }}
       titulo="Do projeto contratado à entrega aprovada"
       descricao="Este é o caminho que todo projeto percorre: nasce do aceite da proposta, ganha um plano e uma equipe, é executado disciplina a disciplina e termina quando cada entrega é aprovada."

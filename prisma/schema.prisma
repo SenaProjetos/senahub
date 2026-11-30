@@ -1141,8 +1141,43 @@ model DisciplinaCatalogo {
   modelosEap        ModeloEap[]
   /// Negociações que já apontam para este catálogo (CRM F2.4).
   negociacoes       NegociacaoDisciplina[]
+  /// Vídeos de treinamento desta disciplina (Treinamentos, D3b da spec 2026-11-29).
+  videosTreinamento VideoTreinamento[]
 
   @@map("disciplina_catalogo")
+}
+
+/// Vídeo de treinamento da equipe (Treinamentos, spec `docs/superpowers/specs/2026-11-29-videos-treinamento-design.md`).
+/// O arquivo fica no YouTube (não listado); aqui só o catálogo.
+model VideoTreinamento {
+  id                   String              @id @default(cuid())
+  /// ID de 11 caracteres do YouTube. Único: o mesmo vídeo não entra duas vezes no catálogo.
+  youtubeId            String              @unique
+  titulo               String
+  descricao            String?
+  /// Chave de SETORES_GUIA (lib/guias.ts). Validada no schema Zod, sem enum: o catálogo de setores é código.
+  setor                String
+  /// Disciplina técnica do vídeo (D3b). Nulo = não é de uma disciplina. Disciplina excluída do catálogo = nulo.
+  disciplinaCatalogoId String?
+  disciplinaCatalogo   DisciplinaCatalogo? @relation(fields: [disciplinaCatalogoId], references: [id], onDelete: SetNull)
+  /// Duração em segundos, lida do player na prévia do cadastro. Nulo = desconhecida (não mostra).
+  duracaoSeg           Int?
+  /// [{ inicioSeg: number, titulo: string }], em ordem crescente de inicioSeg. Nulo = sem capítulos.
+  capitulos            Json?
+  /// Ordem dentro do setor (menor primeiro).
+  ordem                Int                 @default(0)
+  publicado            Boolean             @default(false)
+  publicadoEm          DateTime?
+  arquivadoEm          DateTime?
+  /// Trava otimista do formulário de edição.
+  versao               Int                 @default(1)
+  criadoPorId          String?
+  createdAt            DateTime            @default(now())
+  updatedAt            DateTime            @updatedAt
+
+  @@index([setor, publicado, ordem])
+  @@index([disciplinaCatalogoId])
+  @@map("video_treinamento")
 }
 
 /// Biblioteca de padrões técnicos por disciplina (pranchas, carimbos, detalhes, notas).

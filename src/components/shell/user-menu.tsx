@@ -3,7 +3,7 @@
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { LogOut, KeyRound, Camera, Pencil, HelpCircle, Moon, Sun, Smartphone, IdCard, SlidersHorizontal, BookOpen, BookMarked } from "lucide-react";
+import { LogOut, KeyRound, Camera, Pencil, HelpCircle, Moon, Sun, Smartphone, IdCard, SlidersHorizontal, BookOpen, BookMarked, PlayCircle } from "lucide-react";
 import { useTheme } from "next-themes";
 import { AbrirNoCelularDialog } from "@/components/pwa/abrir-no-celular";
 import { signOut } from "@/lib/auth-client";
@@ -43,7 +43,7 @@ function initials(name: string): string {
 }
 
 /** Telas que saíram do menu lateral e moram aqui (modelo aprovado do menu). */
-export type AtalhosConta = { minhaConta: boolean; preferencias: boolean; ajuda: boolean; guias: boolean };
+export type AtalhosConta = { minhaConta: boolean; preferencias: boolean; ajuda: boolean; guias: boolean; treinamentos: boolean };
 
 export function UserMenu({
   user,
@@ -171,6 +171,12 @@ export function UserMenu({
           <DropdownMenuItem className="md:hidden" onClick={() => router.push("/guias")}>
             <BookMarked className="size-4" />
             Guias de uso
+          </DropdownMenuItem>
+        )}
+        {atalhos?.treinamentos && (
+          <DropdownMenuItem className="md:hidden" onClick={() => router.push("/guias/treinamentos")}>
+            <PlayCircle className="size-4" />
+            Treinamentos
           </DropdownMenuItem>
         )}
         {(atalhos?.minhaConta || atalhos?.preferencias) && <DropdownMenuSeparator />}

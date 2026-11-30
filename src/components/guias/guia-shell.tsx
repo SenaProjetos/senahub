@@ -56,6 +56,7 @@ export function GuiaShell({
   armadilhas,
   duvidas,
   cta,
+  faixa,
   children,
 }: {
   voltar: { href: string; label: string };
@@ -73,6 +74,8 @@ export function GuiaShell({
   duvidas: readonly DuvidaGuia[];
   cta: { titulo: string; descricao: string; href: string; label: string };
   children: ReactNode;
+  /** Faixa opcional logo depois do cabeçalho do guia (ex.: treinamentos do setor). */
+  faixa?: ReactNode;
 }) {
   const indiceCompleto: ItemIndice[] = [
     { href: "#vocabulario", label: "O vocabulário" },
@@ -113,6 +116,8 @@ export function GuiaShell({
           </CardContent>
         </Card>
       </header>
+
+      {faixa}
 
       <nav aria-label="Etapas do fluxo" className="rounded-xl border bg-card p-3">
         <ol className={`grid grid-cols-2 gap-2 ${COLUNAS_MARCOS[marcos.length] ?? "sm:grid-cols-5"}`}>

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 import { requireInterno } from "@/lib/session";
 import { acharGuiaPublicado } from "@/lib/guias";
 import { GuiaComercialView } from "@/components/comercial/guia-comercial-view";
@@ -8,6 +8,7 @@ import { GuiaProjetosView } from "@/components/projetos/guia-projetos-view";
 import { GuiaFinanceiroView } from "@/components/financeiro/guia-financeiro-view";
 import { GuiaRhPontoView } from "@/components/rh/guia-rh-ponto-view";
 import { GuiaGestaoView } from "@/components/gestao/guia-gestao-view";
+import { FaixaTreinamentosSetor } from "@/components/treinamentos/faixa-treinamentos-setor";
 
 /**
  * Uma página por setor com guia publicado. O conteúdo é uma view por setor — não há leitura de
@@ -16,7 +17,7 @@ import { GuiaGestaoView } from "@/components/gestao/guia-gestao-view";
  * Setor inexistente ou ainda sem guia (`estado: "em-breve"`) cai em `notFound()`: o índice já diz
  * quais existem, e uma página vazia seria pior que um 404.
  */
-const VIEWS: Record<string, () => ReactNode> = {
+const VIEWS: Record<string, (props: { faixa?: ReactNode }) => ReactNode> = {
   "clientes-comercial": GuiaComercialView,
   projetos: GuiaProjetosView,
   financeiro: GuiaFinanceiroView,
@@ -48,5 +49,13 @@ export default async function GuiaSetorPage({ params }: { params: Promise<{ seto
   const View = ficha ? VIEWS[ficha.chave] : undefined;
   if (!View) notFound();
 
-  return <View />;
+  return (
+    <View
+      faixa={
+        <Suspense fallback={null}>
+          <FaixaTreinamentosSetor setor={setor} />
+        </Suspense>
+      }
+    />
+  );
 }

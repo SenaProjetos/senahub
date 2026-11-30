@@ -84,7 +84,7 @@ function somar(alvo: Record<string, number>, linhas: { id: string | null; n: num
 
 /**
  * Registros de outras áreas presos a cada card (propostas, normas, padrões, negociações, tabela de
- * preço, modelos de EAP) e a cada fase (tarefas da EAP). Excluir os soltaria (`SetNull`) ou falharia
+ * preço, modelos de EAP, vídeos de treinamento) e a cada fase (tarefas da EAP). Excluir os soltaria (`SetNull`) ou falharia
  * (`Restrict`); por isso entram no "pode excluir?" (`motivoExclusao`). Em sequência, não em
  * `Promise.all` (pode rodar numa transação).
  */
@@ -100,6 +100,7 @@ async function vinculosPorId(db: Db, filtro?: { cardId?: string; itemId?: string
     contar(await db.normaTecnicaDisciplina.groupBy({ by: ["disciplinaId"], where: porCard ? { disciplinaId: porCard } : {}, _count: { _all: true } }), (l) => l.disciplinaId);
     contar(await db.negociacaoDisciplina.groupBy({ by: ["disciplinaId"], where: porCard ? { disciplinaId: porCard } : {}, _count: { _all: true } }), (l) => l.disciplinaId);
     contar(await db.modeloEap.groupBy({ by: ["disciplinaCatalogoId"], where: ondeCard("disciplinaCatalogoId"), _count: { _all: true } }), (l) => l.disciplinaCatalogoId);
+    contar(await db.videoTreinamento.groupBy({ by: ["disciplinaCatalogoId"], where: ondeCard("disciplinaCatalogoId"), _count: { _all: true } }), (l) => l.disciplinaCatalogoId);
     contar(await db.itemTabelaPreco.groupBy({ by: ["disciplinaId"], where: ondeCard("disciplinaId"), _count: { _all: true } }), (l) => l.disciplinaId);
     contar(await db.clausulaProposta.groupBy({ by: ["disciplinaId"], where: ondeCard("disciplinaId"), _count: { _all: true } }), (l) => l.disciplinaId);
     contar(await db.propostaSecao.groupBy({ by: ["disciplinaId"], where: ondeCard("disciplinaId"), _count: { _all: true } }), (l) => l.disciplinaId);

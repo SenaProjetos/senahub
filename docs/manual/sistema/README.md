@@ -16,6 +16,7 @@ Documentação de configuração e administração.
 | [Preferências](preferencias.md) | `/preferencias` | ✅ documentado |
 | [Configurações](configuracoes.md) | `/configuracoes` | ✅ documentado |
 | [Auditoria](auditoria.md) | `/auditoria` | ✅ documentado |
+| [Treinamentos](treinamentos.md) | `/guias/treinamentos` | ✅ documentado |
 | [Uso por seção](auditoria.md) | `/auditoria/uso` | ✅ documentado |
 | [Histórico de versões](../novidades.md) | `/versoes` | ✅ documentado |
 

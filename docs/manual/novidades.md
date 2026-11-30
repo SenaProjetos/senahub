@@ -20,6 +20,12 @@ funcionalidade, veja a seção correspondente no [manual](README.md).
 > automaticamente a partir dos commits a cada publicação e lista *todas* as mudanças —
 > inclusive as internas. Esta aqui é a leitura em linguagem do dia a dia.
 
+## Treinamentos em vídeo (novembro/2026)
+
+- Nova área **Treinamentos** (menu **?** → Treinamentos, ou **Guias de uso**): vídeos curtos por setor e disciplina,
+  assistidos dentro do SenaHub, com **capítulos** que pulam para o trecho e link de trecho para compartilhar.
+- Cada guia de setor mostra os vídeos do setor. Detalhes em [Treinamentos](sistema/treinamentos.md).
+
 ## Card da disciplina e EAP conversam (novembro/2026)
 
 - **Gerar a EAP pelas fases dos cards**: no Planejamento, **⋯ → Gerar EAP das disciplinas** ganhou o formato **Pelas

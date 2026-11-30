@@ -3332,6 +3332,31 @@
         "demanda provável",
         "memorial de cálculo elétrico"
       ]
+    },
+    {
+      "titulo": "Treinamentos (vídeos)",
+      "path": "sistema/treinamentos.md",
+      "descricao": "Vídeos curtos que mostram como usar o SenaHub, e como publicá-los.",
+      "resumo": "Onde assistir aos treinamentos e, para quem gerencia, como cadastrar vídeos não listados do YouTube.",
+      "tags": [
+        "treinamentos",
+        "vídeos",
+        "tutorial",
+        "youtube"
+      ],
+      "palavrasChave": [
+        "treinamento",
+        "vídeo",
+        "tutorial",
+        "capítulo",
+        "youtube",
+        "não listado"
+      ],
+      "sinonimos": [
+        "aulas",
+        "videoaula",
+        "como fazer"
+      ]
     }
   ]
 }

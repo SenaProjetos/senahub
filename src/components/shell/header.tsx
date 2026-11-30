@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 import Link from "next/link";
-import { BookMarked, BookOpen, HelpCircle, MessageSquare, Search } from "lucide-react";
+import { BookMarked, BookOpen, HelpCircle, MessageSquare, PlayCircle, Search } from "lucide-react";
 import { ABRIR_CHAT } from "@/components/chat/floating-chat";
 import { ChatBadge } from "@/components/chat/chat-badge";
 import { UserMenu } from "@/components/shell/user-menu";
@@ -47,11 +47,13 @@ export function Header({
   const temAvisos = itensDoMenu.some((i) => i.href === "/avisos");
   const temAjuda = itensDoMenu.some((i) => i.href === "/ajuda");
   const temGuias = itensDoMenu.some((i) => i.href === "/guias");
+  const temTreinamentos = itensDoMenu.some((i) => i.href === "/guias/treinamentos");
   const atalhos = {
     minhaConta: itensDoMenu.some((i) => i.href === "/minha-ficha"),
     preferencias: itensDoMenu.some((i) => i.href === "/preferencias"),
     ajuda: temAjuda,
     guias: temGuias,
+    treinamentos: temTreinamentos,
   };
 
   // Largura dos controles globais → `--barra-global`, que o `CabecalhoPagina` usa para não passar
@@ -163,6 +165,11 @@ export function Header({
               {temGuias && (
                 <DropdownMenuItem render={<Link href="/guias" />}>
                   <BookMarked className="size-4" /> Guias de uso
+                </DropdownMenuItem>
+              )}
+              {temTreinamentos && (
+                <DropdownMenuItem render={<Link href="/guias/treinamentos" />}>
+                  <PlayCircle className="size-4" /> Treinamentos
                 </DropdownMenuItem>
               )}
             </DropdownMenuContent>
