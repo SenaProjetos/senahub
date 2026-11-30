@@ -88,7 +88,7 @@ async function main() {
     await prisma.cliente.update({ where: { id: cliente.id }, data: { modeloBriefingId: modeloB.id } });
     const doCliente = await resolverModeloDoProjeto(p2.id, null);
     check("herança: cliente com modelo → o do cliente", doCliente.id === modeloB.id && doCliente.origem === "cliente");
-    const proprio = await resolverModeloDoProjeto(p1.id, modeloA.id);
+    const proprio = await resolverModeloDoProjeto(p1.id, { modeloId: modeloA.id, esquemaProprio: null });
     check("herança: o modelo escolhido no projeto vence o do cliente", proprio.id === modeloA.id && proprio.origem === "projeto");
     const deOutro = await resolverModeloDoProjeto(p3.id, null);
     check("herança: projeto de OUTRO cliente não herda", deOutro.id !== modeloB.id);

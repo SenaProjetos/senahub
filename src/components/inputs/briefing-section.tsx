@@ -5,6 +5,9 @@ import { Check, SlidersHorizontal } from "lucide-react";
 import { salvarBriefing } from "@/modules/inputs/actions";
 import { BriefingForm } from "./briefing-form";
 import { BriefingPersonalizar } from "./briefing-personalizar";
+import { BriefingFormularioEditor } from "./briefing-formulario-editor";
+import { useConfirm } from "@/components/ui/confirm-dialog";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   aplicarOcultos,
   filtrarSecoes,
@@ -29,6 +32,7 @@ export function BriefingSection({
   modeloSecoes,
   modelo,
   modelosEscolha,
+  versaoFormulario,
 }: {
   projetoId: string;
   respostasIniciais: Record<string, unknown>;
@@ -38,11 +42,33 @@ export function BriefingSection({
   ocultos: OcultosBriefing;
   /** Seções do modelo de formulário do projeto (antes do filtro por disciplina e dos ocultos). */
   modeloSecoes: SecaoBriefing[];
-  /** Modelo em uso (`id` nulo = formulário embutido) e os que a equipe pode escolher. */
-  modelo: { id: string | null; nome: string; invalido: boolean; origem: "projeto" | "cliente" | "padrao" | "embutido" };
+  /** Modelo em uso (`id` nulo = formulário embutido ou próprio do projeto) e os que a equipe pode escolher. */
+  modelo: { id: string | null; nome: string; invalido: boolean; origem: "proprio" | "projeto" | "cliente" | "padrao" | "embutido" };
   modelosEscolha: { id: string; nome: string; padrao: boolean; ativo: boolean }[];
+  /** Versão do formulário próprio (trava otimista); muda a cada salvamento e remonta editor e formulário. */
+  versaoFormulario: number;
 }) {
+  const confirm = useConfirm();
   const [personalizando, setPersonalizando] = useState(false);
+  const [aba, setAba] = useState<"perguntas" | "visibilidade">("perguntas");
+  const [sujo, setSujo] = useState(false);
+  const proprio = modelo.origem === "proprio";
+
+  async function alternarPersonalizar() {
+    if (personalizando && sujo) {
+      const ok = await confirm({
+        title: "Descartar as alterações não salvas?",
+        description: "As mudanças nas perguntas ainda não foram salvas.",
+        confirmLabel: "Descartar",
+        variant: "destructive",
+      });
+      if (!ok) return;
+      setSujo(false);
+    }
+    setPersonalizando(!personalizando);
+    setAba("perguntas");
+  }
+
   const doProjeto = filtrarSecoes(disciplinas, modeloSecoes);
   const secoes = aplicarOcultos(doProjeto, ocultos);
   const totalCampos = doProjeto.reduce((n, s) => n + s.campos.length, 0);
@@ -58,7 +84,8 @@ export function BriefingSection({
   }
 
   return (
-    <Card>
+    // O `overflow-hidden` do Card prenderia a barra "Salvar perguntas" (sticky) no fim do formulário longo.
+    <Card className={personalizando ? "overflow-visible" : undefined}>
       <CardHeader className="flex-row flex-wrap items-start justify-between gap-2 space-y-0">
         <div className="min-w-0">
           <CardTitle className="text-base">Briefing de Start</CardTitle>
@@ -66,6 +93,7 @@ export function BriefingSection({
             Briefing técnico do cliente para iniciar os projetos complementares.
             {qtdOcultos === 1 && " 1 pergunta oculta neste projeto."}
             {qtdOcultos > 1 && ` ${qtdOcultos} perguntas ocultas neste projeto.`}
+            {proprio && " Perguntas ajustadas neste projeto."}
           </CardDescription>
         </div>
         <div className="flex shrink-0 items-center gap-2">
@@ -76,8 +104,7 @@ export function BriefingSection({
             <Button
               variant={personalizando ? "default" : "outline"}
               size="sm"
-              aria-pressed={personalizando}
-              onClick={() => setPersonalizando((v) => !v)}
+              onClick={alternarPersonalizar}
             >
               {personalizando ? <Check className="size-3.5" /> : <SlidersHorizontal className="size-3.5" />}
               {personalizando ? "Concluir" : "Personalizar"}
@@ -86,8 +113,9 @@ export function BriefingSection({
         </div>
       </CardHeader>
       <CardContent>
-        {canEdit && modelosEscolha.length > 1 && (
-          <SeletorModeloBriefing projetoId={projetoId} atual={modelo.id} modelos={modelosEscolha} origem={modelo.origem} />
+        {/* Com perguntas próprias o seletor aparece mesmo com um modelo só: é o caminho para trocar a base. */}
+        {canEdit && (modelosEscolha.length > 1 || (proprio && modelosEscolha.length > 0)) && (
+          <SeletorModeloBriefing key={versaoFormulario} versao={versaoFormulario} bloqueado={sujo}projetoId={projetoId} atual={proprio ? null : modelo.id} modelos={modelosEscolha} origem={modelo.origem} />
         )}
         {modelo.invalido && (
           <p role="alert" className="mb-4 rounded-sm border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
@@ -95,15 +123,42 @@ export function BriefingSection({
             Configurações → Modelos de formulário.
           </p>
         )}
-        {personalizando && <BriefingPersonalizar projetoId={projetoId} secoes={doProjeto} ocultos={ocultos} />}
+        {personalizando && (
+          <Tabs value={aba} onValueChange={(v) => setAba(v as "perguntas" | "visibilidade")}>
+            <TabsList aria-label="Modo de personalização" activateOnFocus>
+              <TabsTrigger value="perguntas">Perguntas</TabsTrigger>
+              <TabsTrigger value="visibilidade">Mostrar ou ocultar</TabsTrigger>
+            </TabsList>
+            {/* Montado mesmo escondido: o rascunho sobrevive à troca de aba. */}
+            <TabsContent value="perguntas" className="mt-3 text-base" keepMounted>
+              <BriefingFormularioEditor
+                key={versaoFormulario}
+                projetoId={projetoId}
+                secoes={modeloSecoes}
+                disciplinas={disciplinas}
+                versao={versaoFormulario}
+                proprio={proprio}
+                ocultos={ocultos}
+                onSujo={setSujo}
+              />
+            </TabsContent>
+            <TabsContent value="visibilidade" className="mt-3">
+              <BriefingPersonalizar projetoId={projetoId} secoes={doProjeto} ocultos={ocultos} />
+            </TabsContent>
+          </Tabs>
+        )}
         {!personalizando && secoes.length === 0 && (
           <p className="text-sm text-muted-foreground">
-            Todas as perguntas do briefing estão ocultas neste projeto — o cliente não vê o briefing no link.
+            {totalCampos === 0
+              ? "O formulário não tem pergunta para as disciplinas deste projeto — o cliente não vê o briefing no link."
+              : "Todas as perguntas do briefing estão ocultas neste projeto — o cliente não vê o briefing no link."}
           </p>
         )}
         {/* Montado mesmo escondido: o que foi digitado e o autosave pendente sobrevivem ao Personalizar. */}
         <div className={personalizando || secoes.length === 0 ? "hidden" : undefined}>
           <BriefingForm
+            // Opção renomeada migra respostas no servidor: o formulário relê em vez de regravar a antiga.
+            key={versaoFormulario}
             respostasIniciais={respostasIniciais}
             secoes={secoes}
             canEdit={canEdit}

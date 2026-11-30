@@ -227,9 +227,9 @@ export const definirVisibilidadeBriefing = defineAction(
       await tx.$queryRaw`SELECT 1 FROM "briefing_projeto" WHERE "projetoId" = ${input.projetoId} FOR UPDATE`;
       const atual = await tx.briefingProjeto.findUniqueOrThrow({
         where: { projetoId: input.projetoId },
-        select: { respostasJson: true, secoesOcultas: true, camposOcultos: true, modeloId: true },
+        select: { respostasJson: true, secoesOcultas: true, camposOcultos: true, modeloId: true, esquemaProprio: true },
       });
-      const modelo = await resolverModeloDoProjeto(input.projetoId, atual.modeloId, tx);
+      const modelo = await resolverModeloDoProjeto(input.projetoId, atual, tx);
       // Mostrar de novo vale mesmo para chave que saiu do modelo (limpa a ocultação órfã).
       if (input.oculto && !existeNoBriefing(input.alvo, input.chave, modelo.secoes)) {
         throw new ActionError("Pergunta do briefing não encontrada.");

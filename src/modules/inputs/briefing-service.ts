@@ -60,10 +60,10 @@ export async function gravarRespostasBriefing(
     if (motivo) return { ok: false, erro: motivo, campos: {}, recusaDoCanal: true };
     const gravado = await tx.briefingProjeto.findUniqueOrThrow({
       where: { projetoId },
-      select: { respostasJson: true, status: true, secoesOcultas: true, camposOcultos: true, preenchidoEm: true, modeloId: true },
+      select: { respostasJson: true, status: true, secoesOcultas: true, camposOcultos: true, preenchidoEm: true, modeloId: true, esquemaProprio: true },
     });
     const anteriores = (gravado.respostasJson ?? {}) as Record<string, unknown>;
-    const modelo = await resolverModeloDoProjeto(projetoId, gravado.modeloId, tx);
+    const modelo = await resolverModeloDoProjeto(projetoId, gravado, tx);
     // O que o projeto mostra (disciplinas + ocultações): obrigatória de seção que ele não mostra não segura o status.
     const disciplinas = (await tx.disciplina.findMany({ where: { projetoId }, select: { disciplinaTextoLegado: true } })).map((d) => d.disciplinaTextoLegado);
     const visiveis = secoesDoProjeto(modelo.secoes, disciplinas, { secoes: gravado.secoesOcultas, campos: gravado.camposOcultos });

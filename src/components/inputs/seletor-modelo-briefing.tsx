@@ -17,12 +17,17 @@ export function SeletorModeloBriefing({
   atual,
   modelos,
   origem,
+  versao,
+  bloqueado = false,
 }: {
+  versao: number;
+  /** Há perguntas editadas e não salvas: trocar de modelo as perderia. */
+  bloqueado?: boolean;
   projetoId: string;
   atual: string | null;
   modelos: { id: string; nome: string; padrao: boolean; ativo: boolean }[];
-  /** De onde vem o modelo em uso: escolhido no projeto, herdado do cliente ou o padrão do sistema. */
-  origem: "projeto" | "cliente" | "padrao" | "embutido";
+  /** De onde vem o formulário em uso: ajustado no projeto, escolhido nele, herdado do cliente ou o padrão do sistema. */
+  origem: "proprio" | "projeto" | "cliente" | "padrao" | "embutido";
 }) {
   const router = useRouter();
   const confirm = useConfirm();
@@ -35,18 +40,17 @@ export function SeletorModeloBriefing({
     // Confirma ANTES de abrir a transição (o diálogo não pode ficar dentro dela).
     const ok = await confirm({
       title: `Usar o modelo “${nome}” neste projeto?`,
-      description:
-        "As perguntas ocultas neste projeto voltam a aparecer e o status do briefing é recalculado. As respostas já dadas ficam guardadas: as perguntas que existem nos dois modelos aproveitam a resposta.",
+      description: `${origem === "proprio" ? "As perguntas ajustadas neste projeto são descartadas. " : ""}As perguntas ocultas neste projeto voltam a aparecer e o status do briefing é recalculado. As respostas já dadas ficam guardadas: as perguntas que existem nos dois modelos aproveitam a resposta.`,
       confirmLabel: "Trocar modelo",
     });
     if (!ok) return;
     start(async () => {
       try {
-        const r = await definirModeloDoProjeto({ projetoId, modeloId: novo });
+        const r = await definirModeloDoProjeto({ projetoId, modeloId: novo, versao });
         if (r.ok) {
           setValor(novo);
           toast.success("Modelo do formulário alterado.");
-          router.refresh();
+          start(() => router.refresh());
         } else toast.error(r.error);
       } catch {
         toast.error("Não foi possível trocar o modelo. Verifique a conexão e tente de novo.");
@@ -60,9 +64,9 @@ export function SeletorModeloBriefing({
       <Label htmlFor="modelo-briefing" className="text-xs text-muted-foreground">
         Modelo do formulário
       </Label>
-      <Select value={valor || undefined} onValueChange={trocar} disabled={pending}>
+      <Select value={valor || undefined} onValueChange={trocar} disabled={pending || bloqueado}>
         <SelectTrigger id="modelo-briefing" className="w-64 max-w-full" aria-describedby={origem !== "projeto" ? "modelo-briefing-origem" : undefined}>
-          <SelectValue placeholder="Padrão do sistema" />
+          <SelectValue placeholder={origem === "proprio" ? "Ajustado neste projeto" : "Padrão do sistema"} />
         </SelectTrigger>
         <SelectContent>
           {modelos.map((m) => (
@@ -74,9 +78,12 @@ export function SeletorModeloBriefing({
           ))}
         </SelectContent>
       </Select>
+      {bloqueado && <span className="text-xs text-warning-text">Salve ou descarte as perguntas para trocar de modelo.</span>}
       {origem !== "projeto" && (
         <span id="modelo-briefing-origem" className="text-xs text-muted-foreground">
-          {origem === "cliente"
+          {origem === "proprio"
+            ? "Perguntas próprias deste projeto. Escolher um modelo descarta o ajuste."
+            : origem === "cliente"
             ? "Herdado do formulário padrão do cliente."
             : origem === "embutido"
               ? "Formulário original do sistema (nenhum modelo padrão salvo ainda)."

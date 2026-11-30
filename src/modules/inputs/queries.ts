@@ -63,6 +63,7 @@ export async function inputsPorToken(token: string) {
               secoesOcultas: true,
               camposOcultos: true,
               modeloId: true,
+              esquemaProprio: true,
               portalPedidoEm: true,
               portalEncerradoEm: true,
             },

@@ -1,6 +1,8 @@
 import "server-only";
 import { prisma } from "@/lib/prisma";
+import { Prisma } from "@/generated/prisma/client";
 import { BRIEFING_SCHEMA, type SecaoBriefing } from "@/modules/inputs/briefing-schema";
+import { lerFormularioProprio } from "@/modules/inputs/formulario-proprio";
 import { validarEsquema } from "@/modules/inputs/modelo-schema";
 
 /** O que o resolvedor precisa do banco — aceita o cliente normal e o de uma transação. */
@@ -10,7 +12,7 @@ type Leitor = {
 };
 
 /** De onde veio o formulário de um projeto (Lote 4b: o cliente também escolhe). */
-export type OrigemModelo = "projeto" | "cliente" | "padrao" | "embutido";
+export type OrigemModelo = "proprio" | "projeto" | "cliente" | "padrao" | "embutido";
 
 export type ModeloResolvido = {
   /** Nulo = o formulário embutido (o seed do modelo padrão ainda não rodou). */
@@ -53,23 +55,42 @@ export async function resolverModelo(
   return padrao ? resolvido(padrao, "padrao") : EMBUTIDO;
 }
 
-/** O formulário de um projeto: lê o modelo do cliente e resolve (o `modeloId` próprio do projeto vem de quem chama). */
-export async function resolverModeloDoProjeto(
-  projetoId: string,
-  modeloIdProprio: string | null | undefined,
-  db: Leitor = prisma,
-): Promise<ModeloResolvido> {
-  const projeto = await db.projeto.findUnique({ where: { id: projetoId }, select: { cliente: { select: { modeloBriefingId: true } } } });
-  return resolverModelo(modeloIdProprio, db, projeto?.cliente?.modeloBriefingId ?? null);
+/** O que o briefing do projeto diz sobre o formulário dele (linha ausente = nunca escolheu nem ajustou). */
+export type FormularioDoBriefing = { modeloId: string | null; esquemaProprio: unknown } | null | undefined;
+
+/** As perguntas ajustadas no próprio projeto valem acima de qualquer modelo; `null` = segue o modelo. */
+export function formularioProprioResolvido(briefing: FormularioDoBriefing): ModeloResolvido | null {
+  const secoes = lerFormularioProprio(briefing?.esquemaProprio);
+  return secoes ? { id: null, nome: "Formulário deste projeto", secoes, origem: "proprio" } : null;
 }
 
 /**
+ * O formulário de um projeto: o próprio (se ajustado) ou o do modelo — lê o modelo do cliente e resolve. Quem chama
+ * traz `modeloId` e `esquemaProprio` do briefing.
+ */
+export async function resolverModeloDoProjeto(
+  projetoId: string,
+  briefing: FormularioDoBriefing,
+  db: Leitor = prisma,
+): Promise<ModeloResolvido> {
+  const proprio = formularioProprioResolvido(briefing);
+  if (proprio) return proprio;
+  const projeto = await db.projeto.findUnique({ where: { id: projetoId }, select: { cliente: { select: { modeloBriefingId: true } } } });
+  return resolverModelo(briefing?.modeloId, db, projeto?.cliente?.modeloBriefingId ?? null);
+}
+
+/** Briefings sem formulário próprio — os únicos que uma mudança de modelo alcança. */
+export const SEM_FORMULARIO_PROPRIO = { esquemaProprio: { equals: Prisma.DbNull } };
+
+/**
  * Quais briefings usam este modelo hoje: os que o escolheram no projeto e os que herdam dele — pelo cliente ou, sendo o
- * padrão do sistema, por não terem escolha própria nem cliente com modelo. Serve ao recálculo do status.
+ * padrão do sistema, por não terem escolha própria nem cliente com modelo. Serve ao recálculo do status e à migração
+ * de respostas: projeto com formulário próprio fica de fora.
  */
 export function briefingsQueUsam(modeloId: string, ehPadrao: boolean) {
   const heranca = [{ modeloId: null, projeto: { cliente: { modeloBriefingId: modeloId } } }];
   return {
+    ...SEM_FORMULARIO_PROPRIO,
     OR: [
       { modeloId },
       ...heranca,
@@ -96,14 +117,14 @@ export type ModeloLinha = {
 export async function listarModelos(): Promise<ModeloLinha[]> {
   const linhas = await prisma.modeloBriefing.findMany({
     orderBy: [{ padrao: "desc" }, { ativo: "desc" }, { nome: "asc" }],
-    include: { _count: { select: { briefings: true } } },
+    include: { _count: { select: { briefings: { where: SEM_FORMULARIO_PROPRIO } } } },
   });
   const padrao = linhas.find((l) => l.padrao);
   // Projeto sem escolha usa o do cliente (se tiver) ou o padrão; só os que têm linha de briefing viram `modeloId` nulo.
-  const semEscolha = padrao ? await prisma.briefingProjeto.count({ where: { modeloId: null, projeto: { cliente: { modeloBriefingId: null } } } }) : 0;
+  const semEscolha = padrao ? await prisma.briefingProjeto.count({ where: { ...SEM_FORMULARIO_PROPRIO, modeloId: null, projeto: { cliente: { modeloBriefingId: null } } } }) : 0;
   const pelosClientes = new Map<string, number>();
   for (const l of linhas) {
-    pelosClientes.set(l.id, await prisma.briefingProjeto.count({ where: { modeloId: null, projeto: { cliente: { modeloBriefingId: l.id } } } }));
+    pelosClientes.set(l.id, await prisma.briefingProjeto.count({ where: { ...SEM_FORMULARIO_PROPRIO, modeloId: null, projeto: { cliente: { modeloBriefingId: l.id } } } }));
   }
   return linhas.map((l) => {
     const v = validarEsquema(l.esquema);

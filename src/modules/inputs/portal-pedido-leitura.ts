@@ -26,7 +26,7 @@ export async function lerContexto(projetoId: string) {
     : [];
   const briefing = await prisma.briefingProjeto.findUnique({
     where: { projetoId },
-    select: { portalPedidoEm: true, portalEncerradoEm: true, modeloId: true, secoesOcultas: true, camposOcultos: true },
+    select: { portalPedidoEm: true, portalEncerradoEm: true, modeloId: true, esquemaProprio: true, secoesOcultas: true, camposOcultos: true },
   });
   return { projeto, contas, briefing, situacao: situacaoPortal(briefing) };
 }
@@ -37,9 +37,9 @@ export async function lerContexto(projetoId: string) {
  */
 export async function temAlgoAPreencher(
   projetoId: string,
-  briefing: { modeloId: string | null; secoesOcultas: string[]; camposOcultos: string[] } | null,
+  briefing: { modeloId: string | null; esquemaProprio: unknown; secoesOcultas: string[]; camposOcultos: string[] } | null,
 ): Promise<boolean> {
-  const modelo = await resolverModeloDoProjeto(projetoId, briefing?.modeloId);
+  const modelo = await resolverModeloDoProjeto(projetoId, briefing);
   const disciplinas = (await prisma.disciplina.findMany({ where: { projetoId }, select: { disciplinaTextoLegado: true } })).map(
     (d) => d.disciplinaTextoLegado,
   );

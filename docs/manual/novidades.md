@@ -20,6 +20,11 @@ funcionalidade, veja a seção correspondente no [manual](README.md).
 > automaticamente a partir dos commits a cada publicação e lista *todas* as mudanças —
 > inclusive as internas. Esta aqui é a leitura em linguagem do dia a dia.
 
+## Perguntas do briefing por projeto (novembro/2026)
+
+- Na aba **Inputs** do projeto, **Personalizar → Perguntas** deixa adicionar, editar e excluir perguntas **dentro de cada
+  seção**, escolhendo o tipo de resposta. Vale só para aquele projeto. → [Projetos](projetos/projetos.md)
+
 ## Treinamentos em vídeo (novembro/2026)
 
 - Nova área **Treinamentos** (menu **?** → Treinamentos, ou **Guias de uso**): vídeos curtos por setor e disciplina,

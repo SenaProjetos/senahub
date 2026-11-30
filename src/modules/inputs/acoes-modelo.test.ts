@@ -35,6 +35,13 @@ describe("itens do editor", () => {
     expect(excluir?.tipo === "acao" && excluir.confirmar).toBeTruthy();
   });
 
+  it("no projeto, a confirmação de excluir não fala em modelo", () => {
+    const excluir = itensDaPerguntaDoModelo([], "projeto").find((i) => i.id === "excluir");
+    expect(excluir?.tipo === "acao" && excluir.confirmar?.titulo).toBe("Excluir esta pergunta deste projeto?");
+    const [secao] = itensDaSecaoDoModelo({ titulo: "Elétrico", perguntas: 2 }, false, "projeto");
+    expect(secao.tipo === "acao" && secao.confirmar?.descricao).toMatch(/deste projeto/);
+  });
+
   it("seção: a última não se exclui", () => {
     const [i] = itensDaSecaoDoModelo({ titulo: "Única", perguntas: 3 }, true);
     expect(i.tipo === "acao" && i.desabilitado).toMatch(/pelo menos uma seção/);

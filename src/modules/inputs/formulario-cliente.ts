@@ -19,6 +19,7 @@ export type ProjetoDoFormulario = {
     secoesOcultas: string[];
     camposOcultos: string[];
     modeloId: string | null;
+    esquemaProprio: unknown;
   } | null;
 };
 
@@ -46,7 +47,7 @@ export async function formularioDoCliente(projeto: ProjetoDoFormulario): Promise
     secoes: projeto.briefing?.secoesOcultas ?? [],
     campos: projeto.briefing?.camposOcultos ?? [],
   };
-  const modelo = await resolverModeloDoProjeto(projeto.id, projeto.briefing?.modeloId);
+  const modelo = await resolverModeloDoProjeto(projeto.id, projeto.briefing);
   const secoes = secoesDoProjeto(modelo.secoes, disciplinas, ocultos);
   const gravadas = (projeto.briefing?.respostasJson as Record<string, unknown> | null) ?? {};
   const respostas = respostasVisiveis(

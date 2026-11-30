@@ -168,7 +168,8 @@ export function BriefingForm({
       )}
 
       {/* Tabs de seções (numeradas) */}
-      <div className="-mb-px flex gap-1 overflow-x-auto border-b">
+      {/* `overflow-y-hidden`: o -1px das abas virava barra de rolagem vertical ao lado delas. */}
+      <div className="-mb-px flex gap-1 overflow-x-auto overflow-y-hidden border-b">
         {secoes.map((secao, idx) => (
           <button
             key={secao.id}

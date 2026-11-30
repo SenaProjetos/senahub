@@ -45,6 +45,7 @@ export async function briefingDoPortal(projetoId: string, clienteId: string): Pr
           secoesOcultas: true,
           camposOcultos: true,
           modeloId: true,
+          esquemaProprio: true,
           portalPedidoEm: true,
           portalEncerradoEm: true,
         },
