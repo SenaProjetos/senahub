@@ -89,7 +89,7 @@ export function GestaoTreinamentosView({
 
   function rodar(p: Promise<{ ok: boolean; error?: string }>, sucesso: string) {
     startTransition(async () => {
-      const r = await p;
+      const r = await p.catch(() => ({ ok: false, error: "Não foi possível concluir. Confira a conexão e tente de novo." }));
       if (r.ok) {
         // A action revalida /guias: a página volta renderizada na própria resposta, sem router.refresh().
         toast.success(sucesso);
@@ -203,6 +203,7 @@ export function GestaoTreinamentosView({
                 <LinhaVideo
                   key={v.id}
                   v={v}
+                  ordenavel={situacao === null}
                   marcado={selecao.marcado(v.id)}
                   emLote={selecionados.length > 1}
                   onAlternar={() => selecao.alternar(v.id)}
@@ -226,7 +227,9 @@ export function GestaoTreinamentosView({
       {lote.portal}
 
       {dialogo && (
+        // `key`: trocar de "Novo vídeo" para o já cadastrado monta o formulário do zero, com os dados dele.
         <VideoDialog
+          key={dialogo.video?.id ?? "novo"}
           video={dialogo.video}
           disciplinas={disciplinas}
           onFechar={() => setDialogo(null)}
@@ -244,6 +247,7 @@ export function GestaoTreinamentosView({
 /** Linha no nível do módulo: definida dentro do pai ela remontaria a cada render e fecharia o menu aberto. */
 function LinhaVideo({
   v,
+  ordenavel,
   marcado,
   emLote,
   onAlternar,
@@ -251,6 +255,7 @@ function LinhaVideo({
   onEscolher,
 }: {
   v: LinhaGestao;
+  ordenavel: boolean;
   marcado: boolean;
   emLote: boolean;
   onAlternar(): void;
@@ -258,7 +263,7 @@ function LinhaVideo({
   onEscolher(item: AcaoItemAcao): void;
 }) {
   const itens =
-    emLote && marcado ? itensDoLote().map((i) => (i.tipo === "acao" ? { ...i, id: `lote:${i.id}` } : i)) : itensDoVideo(v);
+    emLote && marcado ? itensDoLote().map((i) => (i.tipo === "acao" ? { ...i, id: `lote:${i.id}` } : i)) : itensDoVideo(v, { ordenavel });
   return (
     <ContextMenu onOpenChange={(aberto) => aberto && onAbrirMenu()}>
       <ContextMenuTrigger
@@ -268,9 +273,14 @@ function LinhaVideo({
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={urlDaMiniatura(v.youtubeId)} alt="" width={96} height={54} loading="lazy" className="h-[54px] w-24 shrink-0 rounded-sm object-cover" />
         <div className="min-w-0 flex-1 basis-48">
-          <Link href={`/guias/treinamentos/${v.id}`} className="block truncate text-sm font-medium hover:underline">
-            {v.titulo}
-          </Link>
+          {v.arquivado ? (
+            // Arquivado não tem página de assistir (404): sem link.
+            <p className="truncate text-sm font-medium">{v.titulo}</p>
+          ) : (
+            <Link href={`/guias/treinamentos/${v.id}`} className="block truncate text-sm font-medium hover:underline">
+              {v.titulo}
+            </Link>
+          )}
           <p className="truncate text-xs text-muted-foreground">
             {[tituloDoSetor(v.setor), v.disciplina?.nome, v.duracaoSeg ? formatarTempo(v.duracaoSeg) : null, `atualizado em ${formatarDataHora(v.atualizadoEm)}`]
               .filter(Boolean)

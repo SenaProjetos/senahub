@@ -62,6 +62,13 @@ describe("itensDoVideo", () => {
     expect((item(itensDoVideo(base), ACAO_EXCLUIR) as AcaoItemAcao).desabilitado).toBe(MOTIVO_EXCLUIR_SO_ARQUIVADO);
   });
 
+  it("em aba filtrada não oferece mover (a ordem inclui os escondidos)", () => {
+    const r = ids(itensDoVideo(base, { ordenavel: false }));
+    expect(r).not.toContain("subir-video");
+    expect(r).not.toContain("descer-video");
+    expect(r).toContain("publicar-video");
+  });
+
   it("links de assistir e do YouTube", () => {
     const itens = itensDoVideo(base);
     expect((item(itens, "assistir-video") as AcaoItemLink).href).toBe("/guias/treinamentos/v1");

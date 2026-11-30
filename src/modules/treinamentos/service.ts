@@ -76,8 +76,9 @@ function capitulosOuErro(texto: string, duracaoSeg: number | null): Capitulo[] |
   return r.capitulos.length > 0 ? r.capitulos : null;
 }
 
-async function exigirDisciplina(id: string | null): Promise<void> {
-  if (!id) return;
+/** `atual`: a disciplina que o vídeo já tem continua valendo mesmo depois de arquivada no catálogo. */
+async function exigirDisciplina(id: string | null, atual: string | null = null): Promise<void> {
+  if (!id || id === atual) return;
   const d = await prisma.disciplinaCatalogo.findFirst({ where: { id, ativo: true }, select: { id: true } });
   if (!d) throw new ActionError(MOTIVO_DISCIPLINA_INEXISTENTE, { disciplinaCatalogoId: MOTIVO_DISCIPLINA_INEXISTENTE });
 }
@@ -122,9 +123,9 @@ export async function criarVideo(user: SessionUser, i: NovoVideo): Promise<{ id:
 
 export async function editarVideo(_user: SessionUser, i: EdicaoVideo): Promise<void> {
   const capitulos = capitulosOuErro(i.capitulosTexto, i.duracaoSeg);
-  await exigirDisciplina(i.disciplinaCatalogoId);
-  const atual = await prisma.videoTreinamento.findUnique({ where: { id: i.id }, select: { setor: true } });
+  const atual = await prisma.videoTreinamento.findUnique({ where: { id: i.id }, select: { setor: true, disciplinaCatalogoId: true } });
   if (!atual) throw new ActionError(MOTIVO_VIDEO_INEXISTENTE);
+  await exigirDisciplina(i.disciplinaCatalogoId, atual.disciplinaCatalogoId);
   const ordem = atual.setor !== i.setor ? await proximaOrdem(i.setor) : undefined;
 
   const r = await comYoutubeUnico(() =>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useMemo, useRef, useState, useTransition } from "react";
 import { AlertTriangle } from "lucide-react";
 import { toast } from "sonner";
 
@@ -16,6 +16,7 @@ import { useFieldErrors } from "@/lib/use-field-errors";
 import { criarVideoAction, editarVideoAction, previaVideoYoutubeAction } from "@/modules/treinamentos/actions";
 import { capitulosParaTexto, formatarTempo, lerCapitulos } from "@/modules/treinamentos/capitulos";
 import type { LinhaGestao } from "@/modules/treinamentos/queries";
+import { linkConfere, tituloDepoisDaPrevia } from "@/modules/treinamentos/formulario";
 import { extrairIdDoYoutube, linkNoYoutube, MOTIVO_LINK_INVALIDO } from "@/modules/treinamentos/youtube";
 
 import { PlayerYoutube } from "./player-youtube";
@@ -30,6 +31,8 @@ const IDS = {
 } as const;
 
 const SEM_DISCIPLINA = "__nenhuma";
+const SEM_CONSULTA = "Não foi possível consultar o YouTube. Tente de novo.";
+const SEM_CONEXAO = "Não foi possível salvar. Confira a conexão e tente de novo.";
 const classeTexto =
   "w-full rounded-md border bg-transparent px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-invalid:border-destructive";
 
@@ -60,6 +63,11 @@ export function VideoDialog({
   const [consultando, startConsulta] = useTransition();
   const [salvando, startSalvar] = useTransition();
   const fe = useFieldErrors(IDS);
+  // Resposta de um link que já não é o do campo é descartada; o título preenchido sozinho pode ser trocado.
+  const ultimoPedido = useRef<string | null>(null);
+  const tituloAutomatico = useRef<string | null>(null);
+  // A disciplina arquivada que o vídeo já tem continua na lista, senão o campo abriria vazio.
+  const opcoes = video?.disciplina && !disciplinas.some((d) => d.id === video.disciplina!.id) ? [...disciplinas, video.disciplina] : disciplinas;
 
   const capitulos = useMemo(() => lerCapitulos(capitulosTexto, duracaoSeg), [capitulosTexto, duracaoSeg]);
   const bloqueado = salvando || consultando || existenteId !== null;
@@ -75,8 +83,15 @@ export function VideoDialog({
     setYoutubeId(id);
     setErroPlayer(null);
     setDuracaoSeg(id === video?.youtubeId ? video.duracaoSeg : null);
+    ultimoPedido.current = id;
     startConsulta(async () => {
-      const r = await previaVideoYoutubeAction({ link });
+      const r = await previaVideoYoutubeAction({ link }).catch(() => null);
+      if (ultimoPedido.current !== id) return;
+      if (!r) {
+        setYoutubeId(null); // sem resposta: sair do campo de novo repete a consulta
+        fe.marcar("link", SEM_CONSULTA);
+        return;
+      }
       if (!r.ok) {
         fe.marcar("link", r.error);
         return;
@@ -85,12 +100,14 @@ export function VideoDialog({
       setExistenteId(outro);
       // O próprio vídeo em edição não é "já no catálogo".
       setAviso(outro ? r.data.aviso : r.data.existenteId ? null : r.data.aviso);
-      if (!titulo.trim() && r.data.titulo) setTitulo(r.data.titulo);
+      const anterior = tituloAutomatico.current;
+      tituloAutomatico.current = r.data.titulo;
+      setTitulo((atual) => tituloDepoisDaPrevia(atual, r.data.titulo, anterior));
     });
   }
 
   function salvar() {
-    if (!youtubeId) return fe.definir("link", MOTIVO_LINK_INVALIDO);
+    if (!youtubeId || !linkConfere(link, youtubeId)) return fe.definir("link", MOTIVO_LINK_INVALIDO);
     if (!capitulos.ok) return fe.definir("capitulosTexto", capitulos.erro);
     const campos = {
       youtubeId,
@@ -102,9 +119,14 @@ export function VideoDialog({
       capitulosTexto,
     };
     startSalvar(async () => {
-      const r = video
-        ? await editarVideoAction({ ...campos, id: video.id, versao: video.versao })
-        : await criarVideoAction({ ...campos, publicar });
+      const r = await (video
+        ? editarVideoAction({ ...campos, id: video.id, versao: video.versao })
+        : criarVideoAction({ ...campos, publicar })
+      ).catch(() => null);
+      if (!r) {
+        toast.error(SEM_CONEXAO);
+        return;
+      }
       if (r.ok) {
         toast.success(video ? "Vídeo salvo." : publicar ? "Vídeo cadastrado e publicado." : "Vídeo cadastrado como rascunho.");
         onFechar();
@@ -195,7 +217,7 @@ export function VideoDialog({
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value={SEM_DISCIPLINA}>Nenhuma</SelectItem>
-                  {disciplinas.map((d) => (
+                  {opcoes.map((d) => (
                     <SelectItem key={d.id} value={d.id}>
                       {d.nome}
                     </SelectItem>

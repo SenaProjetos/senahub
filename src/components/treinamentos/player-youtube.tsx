@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
 import { ExternalLink, Play } from "lucide-react";
 
+import { criarFilaDoPlayer } from "@/modules/treinamentos/fila-player";
 import { linkNoYoutube, urlDaMiniatura } from "@/modules/treinamentos/youtube";
 
 import { carregarApiYoutube, type PlayerYT } from "./api-youtube";
@@ -56,6 +57,14 @@ export function PlayerYoutube({
   const [erro, setErro] = useState<string | null>(null);
   const [tempoAtual, setTempoAtual] = useState(0);
 
+  // A API só aceita `seekTo` depois do `onReady`: capítulo clicado antes disso fica na fila.
+  const [fila] = useState(() =>
+    criarFilaDoPlayer((seg) => {
+      player.current?.seekTo(seg, true);
+      player.current?.playVideo();
+    }),
+  );
+
   // Callbacks em ref: o player é criado uma vez, mas deve chamar sempre a versão mais nova.
   const avisos = useRef({ onDuracao, onTempo, onProgresso, onTerminou, onErro });
   useEffect(() => {
@@ -69,10 +78,9 @@ export function PlayerYoutube({
 
   useImperativeHandle(ref, () => ({
     irPara(seg: number) {
-      if (player.current) {
-        player.current.seekTo(seg, true);
-        player.current.playVideo();
-      } else {
+      fila.pedir(seg);
+      // Ainda na fachada: o clique no capítulo também carrega o player, já no trecho.
+      if (!carregado) {
         setInicio(seg);
         setTocar(true);
         setCarregado(true);
@@ -103,6 +111,7 @@ export function PlayerYoutube({
           },
           events: {
             onReady: (e) => {
+              fila.ficarPronto();
               const d = e.target.getDuration();
               if (d > 0) avisos.current.onDuracao?.(Math.round(d));
             },
@@ -139,6 +148,7 @@ export function PlayerYoutube({
     return () => {
       cancelado = true;
       pararRelogio();
+      fila.reiniciar();
       player.current?.destroy();
       player.current = null;
     };

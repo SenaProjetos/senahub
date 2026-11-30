@@ -34,7 +34,8 @@ export const MOTIVO_ARQUIVADO_NAO_PUBLICA = "Desarquive o vídeo antes de public
 
 export const hrefDoVideo = (id: string) => `/guias/treinamentos/${id}`;
 
-export function itensDoVideo(v: VideoParaAcoes): AcaoItem[] {
+/** `ordenavel`: falso nas abas filtradas (a ordem inclui vídeos escondidos, e mover pareceria não fazer nada). */
+export function itensDoVideo(v: VideoParaAcoes, { ordenavel = true }: { ordenavel?: boolean } = {}): AcaoItem[] {
   const editar: AcaoItem = { tipo: "acao", id: ACAO_EDITAR, rotulo: "Editar", icone: Pencil };
   const youtube: AcaoItem = { tipo: "link", id: "abrir-youtube", rotulo: "Abrir no YouTube", icone: ExternalLink, href: linkNoYoutube(v.youtubeId), novaAba: true };
   const excluir: AcaoItem = {
@@ -65,8 +66,12 @@ export function itensDoVideo(v: VideoParaAcoes): AcaoItem[] {
     v.publicado
       ? { tipo: "acao", id: ACAO_DESPUBLICAR, rotulo: "Voltar para rascunho", icone: EyeOff, dica: "A equipe deixa de ver o vídeo." }
       : { tipo: "acao", id: ACAO_PUBLICAR, rotulo: "Publicar", icone: Eye, dica: "A equipe passa a ver o vídeo." },
-    { tipo: "acao", id: ACAO_SUBIR, rotulo: "Mover para cima", icone: ArrowUp, desabilitado: v.primeiroDoSetor ? MOTIVO_JA_PRIMEIRO : undefined },
-    { tipo: "acao", id: ACAO_DESCER, rotulo: "Mover para baixo", icone: ArrowDown, desabilitado: v.ultimoDoSetor ? MOTIVO_JA_ULTIMO : undefined },
+    ...(ordenavel
+      ? ([
+          { tipo: "acao", id: ACAO_SUBIR, rotulo: "Mover para cima", icone: ArrowUp, desabilitado: v.primeiroDoSetor ? MOTIVO_JA_PRIMEIRO : undefined },
+          { tipo: "acao", id: ACAO_DESCER, rotulo: "Mover para baixo", icone: ArrowDown, desabilitado: v.ultimoDoSetor ? MOTIVO_JA_ULTIMO : undefined },
+        ] satisfies AcaoItem[])
+      : []),
     { tipo: "separador", id: "sep-arquivo" },
     { tipo: "acao", id: ACAO_ARQUIVAR, rotulo: "Arquivar", icone: Archive, dica: "Some de todas as telas da equipe." },
     excluir,

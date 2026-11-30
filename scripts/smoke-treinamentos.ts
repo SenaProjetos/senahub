@@ -11,6 +11,7 @@
 import "dotenv/config";
 import { prisma } from "../src/lib/prisma";
 import type { SessionUser } from "../src/lib/session";
+import { usoDoCatalogo } from "../src/modules/projetos/nomenclatura/catalogo/queries";
 import { MOTIVO_ARQUIVADO_NAO_PUBLICA, MOTIVO_EXCLUIR_SO_ARQUIVADO, MOTIVO_JA_PRIMEIRO } from "../src/modules/treinamentos/acoes";
 import {
   contagemPorSetor,
@@ -20,6 +21,7 @@ import {
   videosPublicados,
 } from "../src/modules/treinamentos/queries";
 import {
+  MOTIVO_DISCIPLINA_INEXISTENTE,
   MOTIVO_EDITADO_POR_OUTRA_PESSOA,
   MOTIVO_JA_NO_CATALOGO,
   arquivarVideo,
@@ -135,6 +137,12 @@ async function main() {
     // 7) Disciplina
     const d = await criarVideo(admin, dados({ titulo: `${tag} D`, disciplinaCatalogoId: disciplina.id, publicar: true }));
     check("disciplina: filtro acha", (await videosPublicados({ disciplinaId: disciplina.id })).map((v) => v.id).join() === d.id);
+    check("disciplina usada por vídeo conta como vínculo no catálogo (trava Excluir)", ((await usoDoCatalogo()).vinculos[disciplina.id] ?? 0) >= 1);
+    await prisma.disciplinaCatalogo.update({ where: { id: disciplina.id }, data: { ativo: false } });
+    const linhaD = await prisma.videoTreinamento.findUniqueOrThrow({ where: { id: d.id } });
+    const editarD = { ...dados(), youtubeId: linhaD.youtubeId, id: d.id, versao: linhaD.versao, titulo: `${tag} D corrigido`, disciplinaCatalogoId: disciplina.id };
+    check("disciplina arquivada: o vídeo que já a tem continua editável", (await erroDe(editarVideo(admin, editarD))) === null);
+    check("disciplina arquivada: vídeo novo não pode usá-la", (await erroDe(criarVideo(admin, dados({ disciplinaCatalogoId: disciplina.id })))) === MOTIVO_DISCIPLINA_INEXISTENTE);
     await prisma.disciplinaCatalogo.delete({ where: { id: disciplina.id } });
     check("disciplina apagada: vídeo fica sem disciplina", (await prisma.videoTreinamento.findUniqueOrThrow({ where: { id: d.id } })).disciplinaCatalogoId === null);
 
