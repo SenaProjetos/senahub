@@ -4,7 +4,8 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { defineAction, ActionError } from "@/lib/with-action";
 import { prisma } from "@/lib/prisma";
-import type { Prisma } from "@/generated/prisma/client";
+import { Prisma } from "@/generated/prisma/client";
+import { salvarFormularioProprioNoBanco, voltarAoModeloNoBanco } from "@/modules/inputs/formulario-proprio-service";
 import { projetoVisivel } from "@/modules/planejamento/queries";
 import { calcularStatusBriefing, secoesDoProjeto } from "@/modules/inputs/briefing-schema";
 import { formulariosEfetivos, recalcularBriefingsDosProjetos } from "@/modules/inputs/briefing-status";
@@ -218,12 +219,17 @@ export const definirModeloDoProjeto = defineAction(
     recurso: "projetos",
     permissao: "gerir",
     entidade: "BriefingProjeto",
-    schema: z.object({ projetoId: z.string("Projeto inválido.").min(1, "Projeto inválido."), modeloId: idModelo }),
+    schema: z.object({
+      projetoId: z.string("Projeto inválido.").min(1, "Projeto inválido."),
+      modeloId: idModelo,
+      /** `esquemaProprioVersao` que a tela leu: trocar de modelo não apaga um ajuste que ela não viu. */
+      versao: z.number("Versão inválida.").int("Versão inválida.").min(0, "Versão inválida."),
+    }),
     entidadeId: (_d, i) => (i as { projetoId: string }).projetoId,
     capturarAntes: (i) =>
       prisma.briefingProjeto.findUnique({
         where: { projetoId: i.projetoId },
-        select: { modeloId: true, secoesOcultas: true, camposOcultos: true, status: true },
+        select: { modeloId: true, esquemaProprio: true, secoesOcultas: true, camposOcultos: true, status: true },
       }),
   },
   async (input, { user }) => {
@@ -235,9 +241,12 @@ export const definirModeloDoProjeto = defineAction(
       await tx.$queryRaw`SELECT 1 FROM "briefing_projeto" WHERE "projetoId" = ${input.projetoId} FOR UPDATE`;
       const atual = await tx.briefingProjeto.findUniqueOrThrow({
         where: { projetoId: input.projetoId },
-        select: { respostasJson: true, modeloId: true, status: true, secoesOcultas: true, camposOcultos: true },
+        select: { respostasJson: true, modeloId: true, esquemaProprio: true, esquemaProprioVersao: true, status: true, secoesOcultas: true, camposOcultos: true },
       });
-      const efetivo = (await resolverModeloDoProjeto(input.projetoId, atual.modeloId, tx)).id;
+      if (atual.esquemaProprioVersao !== input.versao) {
+        throw new ActionError("O formulário deste projeto mudou enquanto a tela estava aberta. Recarregue a página.");
+      }
+      const efetivo = (await resolverModeloDoProjeto(input.projetoId, atual, tx)).id;
       if (efetivo === input.modeloId) {
         // Escolher explicitamente o modelo que já vale por ser o padrão: passa a ser a escolha do projeto
         // (não muda de formulário se o padrão mudar depois). Nada mais muda.
@@ -256,11 +265,76 @@ export const definirModeloDoProjeto = defineAction(
       );
       await tx.briefingProjeto.update({
         where: { projetoId: input.projetoId },
-        data: { modeloId: input.modeloId, secoesOcultas: [], camposOcultos: [], status: novoStatus },
+        // Escolher um modelo descarta as perguntas ajustadas no projeto (a tela confirma antes).
+        data: {
+          modeloId: input.modeloId,
+          esquemaProprio: Prisma.DbNull,
+          esquemaProprioVersao: { increment: 1 },
+          secoesOcultas: [],
+          camposOcultos: [],
+          status: novoStatus,
+        },
       });
       return novoStatus;
     });
     revalidatePath(`/projetos/${input.projetoId}`);
+    return { projetoId: input.projetoId, status };
+  },
+);
+
+const idProjeto = z.string("Projeto inválido.").min(1, "Projeto inválido.");
+const versaoProprio = z.number("Versão inválida.").int("Versão inválida.").min(0, "Versão inválida.");
+const formularioAntes = (projetoId: string) =>
+  prisma.briefingProjeto.findUnique({
+    where: { projetoId },
+    select: { esquemaProprio: true, esquemaProprioVersao: true, status: true, secoesOcultas: true, camposOcultos: true },
+  });
+
+/**
+ * Salva as perguntas DESTE projeto (formulário próprio). No primeiro salvamento o projeto deixa de seguir o modelo.
+ * Trava otimista por `versao`; opção renomeada leva as respostas do projeto junto.
+ */
+export const salvarFormularioDoProjeto = defineAction(
+  {
+    modulo: "projetos",
+    acao: "salvar-formulario-briefing",
+    recurso: "projetos",
+    permissao: "gerir",
+    entidade: "BriefingProjeto",
+    schema: z.object({
+      projetoId: idProjeto,
+      versao: versaoProprio,
+      base: z.string("Formulário inválido.").min(1, "Formulário inválido.").max(40, "Formulário inválido."),
+      esquema: z.array(z.unknown(), "Formulário inválido."),
+      renomeios: z.array(renomeioSchema, "Alterações de opção inválidas.").max(400, "Alterações de opção demais de uma vez.").default([]),
+    }),
+    entidadeId: (_d, i) => (i as { projetoId: string }).projetoId,
+    capturarAntes: (i) => formularioAntes(i.projetoId),
+  },
+  async (input, { user }) => {
+    if (!(await projetoVisivel(user, input.projetoId))) throw new ActionError("Projeto não encontrado.");
+    const r = await salvarFormularioProprioNoBanco(input);
+    revalidatePath(`/projetos/${input.projetoId}/inputs`);
+    return { projetoId: input.projetoId, ...r };
+  },
+);
+
+/** Descarta as perguntas ajustadas: o projeto volta a seguir o modelo. As respostas ficam. */
+export const voltarAoModeloDoBriefing = defineAction(
+  {
+    modulo: "projetos",
+    acao: "voltar-ao-modelo-briefing",
+    recurso: "projetos",
+    permissao: "gerir",
+    entidade: "BriefingProjeto",
+    schema: z.object({ projetoId: idProjeto, versao: versaoProprio }),
+    entidadeId: (_d, i) => (i as { projetoId: string }).projetoId,
+    capturarAntes: (i) => formularioAntes(i.projetoId),
+  },
+  async (input, { user }) => {
+    if (!(await projetoVisivel(user, input.projetoId))) throw new ActionError("Projeto não encontrado.");
+    const status = await voltarAoModeloNoBanco(input);
+    revalidatePath(`/projetos/${input.projetoId}/inputs`);
     return { projetoId: input.projetoId, status };
   },
 );

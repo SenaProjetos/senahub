@@ -32,8 +32,14 @@ export function itensDoModelo(m: { id: string; padrao: boolean; ativo: boolean }
   ];
 }
 
+/** O editor serve ao modelo (todos os projetos) e ao formulário de UM projeto: a confirmação diz onde a mudança vale. */
+export type EscopoDoEditor = "modelo" | "projeto";
+
 /** Menu de uma pergunta no editor. `outrasSecoes` alimenta o submenu "Mover para". */
-export function itensDaPerguntaDoModelo(outrasSecoes: readonly { id: string; titulo: string }[]): AcaoItem[] {
+export function itensDaPerguntaDoModelo(
+  outrasSecoes: readonly { id: string; titulo: string }[],
+  escopo: EscopoDoEditor = "modelo",
+): AcaoItem[] {
   return [
     { tipo: "acao", id: "duplicar", rotulo: "Duplicar pergunta", icone: Copy },
     ...(outrasSecoes.length > 0
@@ -55,9 +61,11 @@ export function itensDaPerguntaDoModelo(outrasSecoes: readonly { id: string; tit
       icone: Trash2,
       variant: "destructive",
       confirmar: {
-        titulo: "Excluir esta pergunta do modelo?",
+        titulo: escopo === "projeto" ? "Excluir esta pergunta deste projeto?" : "Excluir esta pergunta do modelo?",
         descricao:
-          "Ela some do formulário (tela e link do cliente). As respostas já dadas ficam guardadas nos projetos, mas deixam de aparecer.",
+          escopo === "projeto"
+            ? "Ela some do formulário deste projeto (tela e link do cliente). A resposta já dada fica guardada, mas deixa de aparecer."
+            : "Ela some do formulário (tela e link do cliente). As respostas já dadas ficam guardadas nos projetos, mas deixam de aparecer.",
         rotuloConfirmar: "Excluir",
       },
     },
@@ -65,7 +73,15 @@ export function itensDaPerguntaDoModelo(outrasSecoes: readonly { id: string; tit
 }
 
 /** Menu de uma seção no editor. */
-export function itensDaSecaoDoModelo(s: { titulo: string; perguntas: number }, ultimaSecao: boolean): AcaoItem[] {
+export function itensDaSecaoDoModelo(
+  s: { titulo: string; perguntas: number },
+  ultimaSecao: boolean,
+  escopo: EscopoDoEditor = "modelo",
+): AcaoItem[] {
+  const respostas =
+    escopo === "projeto"
+      ? "do formulário deste projeto. As respostas já dadas ficam guardadas, mas deixam de aparecer."
+      : "do formulário. As respostas já dadas ficam guardadas nos projetos, mas deixam de aparecer.";
   return [
     {
       tipo: "acao",
@@ -78,7 +94,7 @@ export function itensDaSecaoDoModelo(s: { titulo: string; perguntas: number }, u
         titulo: `Excluir a seção “${s.titulo || "sem título"}”?`,
         descricao:
           s.perguntas > 0
-            ? `${s.perguntas === 1 ? "A pergunta dela sai" : `As ${s.perguntas} perguntas dela saem`} do formulário. As respostas já dadas ficam guardadas nos projetos, mas deixam de aparecer.`
+            ? `${s.perguntas === 1 ? "A pergunta dela sai" : `As ${s.perguntas} perguntas dela saem`} ${respostas}`
             : "A seção está vazia.",
         rotuloConfirmar: "Excluir seção",
       },

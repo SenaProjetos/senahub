@@ -27,7 +27,7 @@ import {
   grupoDoTipo,
   tipoUsaOpcoes,
 } from "@/modules/inputs/modelo-schema";
-import { itensDaPerguntaDoModelo } from "@/modules/inputs/acoes-modelo";
+import { itensDaPerguntaDoModelo, type EscopoDoEditor } from "@/modules/inputs/acoes-modelo";
 import type { AcaoItemAcao } from "@/components/ui/acoes";
 import { BotaoAcoes } from "@/components/ui/acoes-menu";
 import { LinhaComMenu } from "@/components/ui/linha-com-menu";
@@ -70,7 +70,12 @@ export function CampoDoModelo({
   onAcao,
   controladoras,
   onOpcao,
+  escopo = "modelo",
+  oculta = false,
 }: {
+  escopo?: EscopoDoEditor;
+  /** Marcada como oculta neste projeto (aba "Mostrar ou ocultar"). */
+  oculta?: boolean;
   /** Perguntas de escolha que vêm antes desta (podem controlar quando ela aparece). */
   controladoras: CampoBriefing[];
   onOpcao: OperacoesDeOpcao;
@@ -86,7 +91,7 @@ export function CampoDoModelo({
   onAcao: (acao: AcaoItemAcao) => void;
 }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: campo.chave });
-  const itens = itensDaPerguntaDoModelo(outrasSecoes);
+  const itens = itensDaPerguntaDoModelo(outrasSecoes, escopo);
   const incompleta = !campo.label.trim() || (tipoUsaOpcoes(campo.tipo) && campo.tipo !== "checkbox-single" && (campo.opcoes?.length ?? 0) < 2);
 
   return (
@@ -138,6 +143,12 @@ export function CampoDoModelo({
           >
             Incompleta
             <span className="sr-only">: {!campo.label.trim() ? "falta o texto da pergunta." : "informe pelo menos duas opções."}</span>
+          </Badge>
+        )}
+        {oculta && (
+          <Badge variant="secondary" className="shrink-0" title="Oculta neste projeto: o cliente não vê.">
+            Oculta
+            <span className="sr-only">: o cliente não vê.</span>
           </Badge>
         )}
         {campo.condicao && (
@@ -433,7 +444,7 @@ function OpcoesDoCampo({ chave, opcoes, onOpcao }: { chave: string; opcoes: stri
         <Plus className="size-3.5" /> Adicionar opção
       </Button>
       <p className="text-xs text-muted-foreground">
-        Renomear uma opção atualiza também as respostas já dadas a ela, ao salvar o modelo.
+        Renomear uma opção atualiza também as respostas já dadas a ela, ao salvar.
       </p>
     </div>
   );

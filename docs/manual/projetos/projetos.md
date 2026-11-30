@@ -501,9 +501,26 @@ formulário**), a aba mostra o seletor **Modelo do formulário**. Sem escolha va
 briefing é recalculado e as respostas já dadas ficam guardadas (a pergunta que existe nos dois
 modelos aproveita a resposta; a que só existia no modelo antigo some da tela, mas a resposta fica).
 
-**Briefing de Start** — o botão **Personalizar** mostra todas as seções e perguntas do
-briefing com uma marca de "aparece". Desligue a **seção** inteira ou desmarque **perguntas**
-soltas que não se aplicam a este projeto; clique em **Concluir** para voltar ao formulário.
+**Briefing de Start** — o botão **Personalizar** abre duas abas; clique em **Concluir** para
+voltar ao formulário.
+
+**Perguntas** — edite o formulário **deste projeto** como num editor de formulários: em cada
+seção (disciplina), **adicione**, edite, duplique, arraste ou **exclua** perguntas e escolha o
+tipo de resposta (texto curto, parágrafo, sim ou não, escolha única, lista suspensa, caixas de
+marcação, caixa de ciência). Dá para criar seções novas. Termine em **Salvar perguntas**.
+
+- Ao salvar pela primeira vez, o projeto ganha uma **cópia própria** do formulário. Os outros
+  projetos e o modelo não mudam, e **mudanças no modelo deixam de chegar** a este projeto.
+- Excluir pergunta não apaga a resposta já dada; ela só deixa de aparecer.
+- Pergunta já salva só troca para um tipo parecido (por exemplo, escolha única e lista).
+  Para outro tipo, crie uma pergunta nova e exclua a antiga.
+- Aparecem as seções das disciplinas do projeto.
+- **Voltar ao modelo** descarta o ajuste e o projeto volta a seguir o modelo. Escolher um modelo
+  no seletor faz o mesmo. As respostas ficam guardadas; se uma opção foi renomeada no ajuste,
+  a resposta dela pode precisar ser marcada de novo.
+
+**Mostrar ou ocultar** — todas as seções e perguntas com uma marca de "aparece". Desligue a
+**seção** inteira ou desmarque **perguntas** soltas que não se aplicam a este projeto.
 
 - O que fica oculto some da aba e do link do cliente e **não conta no status** (uma
   pergunta obrigatória oculta não deixa o briefing "Em preenchimento").

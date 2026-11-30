@@ -6,7 +6,7 @@ import {
   calcularStatusBriefing,
   secoesDoProjeto,
 } from "@/modules/inputs/briefing-schema";
-import { resolverModelo, type ModeloResolvido } from "@/modules/inputs/modelo-queries";
+import { formularioProprioResolvido, resolverModelo, type ModeloResolvido } from "@/modules/inputs/modelo-queries";
 
 /**
  * Status do briefing persistido por projeto. A regra de "o que o projeto mostra" (modelo → disciplinas →
@@ -30,10 +30,15 @@ export async function formulariosEfetivos(
   await tx.$queryRaw`SELECT 1 FROM "briefing_projeto" WHERE "id" = ANY(${ids}) ORDER BY "id" FOR UPDATE`;
   const briefings = await tx.briefingProjeto.findMany({
     where: { id: { in: ids } },
-    select: { projetoId: true, modeloId: true, projeto: { select: { cliente: { select: { modeloBriefingId: true } } } } },
+    select: { projetoId: true, modeloId: true, esquemaProprio: true, projeto: { select: { cliente: { select: { modeloBriefingId: true } } } } },
   });
   const memo = new Map<string, string | null>();
   for (const b of briefings) {
+    // Formulário próprio não muda com troca de modelo: `null` antes e depois, as ocultações ficam.
+    if (formularioProprioResolvido(b)) {
+      mapa.set(b.projetoId, null);
+      continue;
+    }
     const doCliente = b.projeto.cliente?.modeloBriefingId ?? null;
     const chave = `${b.modeloId ?? ""}|${doCliente ?? ""}`;
     if (!memo.has(chave)) memo.set(chave, (await resolverModelo(b.modeloId, tx, doCliente)).id);
@@ -66,6 +71,7 @@ export async function recalcularBriefingsDosProjetos(
       projetoId: true,
       status: true,
       modeloId: true,
+      esquemaProprio: true,
       respostasJson: true,
       secoesOcultas: true,
       camposOcultos: true,
@@ -77,7 +83,7 @@ export async function recalcularBriefingsDosProjetos(
   for (const b of briefings) {
     const doCliente = b.projeto.cliente?.modeloBriefingId ?? null;
     const chave = `${b.modeloId ?? ""}|${doCliente ?? ""}`;
-    let modelo = memo.get(chave);
+    let modelo = formularioProprioResolvido(b) ?? memo.get(chave);
     if (!modelo) {
       modelo = await resolverModelo(b.modeloId, tx, doCliente);
       memo.set(chave, modelo);

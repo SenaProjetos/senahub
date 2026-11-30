@@ -872,6 +872,11 @@ forma). Condição de seção por disciplina = `SecaoBriefing.disciplinas` (term
 trava otimista por `versao`. Um modelo arquiva (não exclui) e há um só padrão (índice parcial `modelo_briefing_um_padrao`, fora do
 schema.prisma). Trocar o modelo do projeto zera `secoesOcultas/camposOcultos` e recalcula o status; as respostas ficam. As perguntas
 extras por disciplina (`InputTemplate`/`InputProjeto`) são outra coisa e não mudaram. Verificação: `npm run smoke:modelos-briefing`.
+**Formulário próprio do projeto** (`formulario-proprio*.ts`, aba Inputs → Personalizar → Perguntas): `BriefingProjeto.esquemaProprio`
+(JSON do esquema; nulo = segue o modelo) vence qualquer modelo — leia sempre por `resolverModeloDoProjeto(projetoId, briefing)`, com
+`modeloId` E `esquemaProprio` no select. Mudança de modelo não alcança quem tem formulário próprio (`SEM_FORMULARIO_PROPRIO`, dentro de
+`briefingsQueUsam`: nem status nem migração de opção). Salvar, voltar ao modelo e trocar de modelo conferem `esquemaProprioVersao`; o
+salvamento confere também `impressaoDoFormulario` do que o editor abriu. O editor é o mesmo do modelo (`configuracoes/editor-secoes.tsx`).
 
 **Financial import: strict mode and the retroactive cut** (spec `docs/superpowers/specs/2026-11-10-lancamento-retroativo-extrato-design.md`):
 `importacao/cadastros.ts` (pure) is the ONE rule of what the preview shows and what the commit writes — `resolverLinhas` over

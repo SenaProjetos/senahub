@@ -12,7 +12,10 @@ import "dotenv/config";
 import { randomBytes } from "node:crypto";
 import { prisma } from "../src/lib/prisma";
 import { proximoCodigoProjeto } from "../src/modules/projetos/numbering";
-import { resolverModelo } from "../src/modules/inputs/modelo-queries";
+import { resolverModelo, resolverModeloDoProjeto } from "../src/modules/inputs/modelo-queries";
+import { salvarFormularioProprioNoBanco, voltarAoModeloNoBanco } from "../src/modules/inputs/formulario-proprio-service";
+import { salvarModeloNoBanco } from "../src/modules/inputs/modelo-service";
+import { impressaoDoFormulario } from "../src/modules/inputs/formulario-proprio";
 import { inputsPorToken } from "../src/modules/inputs/queries";
 import { PUT as putBriefing } from "../src/app/api/p/inputs/[token]/briefing/route";
 import type { Prisma } from "../src/generated/prisma/client";
@@ -102,6 +105,57 @@ async function main() {
     await prisma.modeloBriefing.update({ where: { id: modelo.id }, data: { esquema: { quebrado: true } } });
     const quebrado = await resolverModelo(modelo.id);
     check("esquema ilegível usa o formulário embutido e sinaliza", quebrado.invalido === true && quebrado.secoes.length === 7);
+
+    // 8) Formulário próprio do projeto: cópia ajustada, que o modelo não alcança mais.
+    await prisma.modeloBriefing.update({ where: { id: modelo.id }, data: { ativo: true, esquema: esquema as unknown as Prisma.InputJsonValue } });
+    const lerBriefing = () => prisma.briefingProjeto.findUniqueOrThrow({ where: { projetoId: projeto.id } });
+    const proprio = [
+      {
+        id: "s1",
+        titulo: "Perfil",
+        campos: [
+          esquema[0].campos[0],
+          { chave: "cMulti", label: "Quais?", tipo: "checkbox", obrigatorio: false, opcoes: ["A1", "B"] },
+          { chave: "cNova", label: "Pergunta só deste projeto", tipo: "textarea", obrigatorio: true },
+        ],
+      },
+    ];
+    const base = impressaoDoFormulario((await resolverModeloDoProjeto(projeto.id, await lerBriefing())).secoes);
+    const salvar = (impressao = base) =>
+      salvarFormularioProprioNoBanco({ projetoId: projeto.id, versao: 0, base: impressao, esquema: proprio, renomeios: [{ chave: "cMulti", de: "A", para: "A1" }] });
+    check("editor aberto sobre formulário que já mudou é recusado", (await Promise.allSettled([salvar("0-velha")]))[0].status === "rejected");
+    // Dois cliques ao mesmo tempo, com a mesma versão lida: um grava, o outro é recusado.
+    const corrida = await Promise.allSettled([salvar(), salvar()]);
+    check("dois salvamentos simultâneos: só um vence", corrida.filter((r) => r.status === "fulfilled").length === 1);
+    let b = await lerBriefing();
+    const efetivo = await resolverModeloDoProjeto(projeto.id, b);
+    check("projeto passa a usar o formulário próprio", efetivo.origem === "proprio" && efetivo.secoes[0].campos.length === 3);
+    check("opção renomeada leva a resposta do projeto", JSON.stringify((b.respostasJson as Record<string, unknown>).cMulti) === '["A1"]');
+    check("pergunta apagada guarda a resposta", (b.respostasJson as Record<string, unknown>).cMail === "fulano@ex.com");
+    check("obrigatória nova sem resposta tira o completo", b.status === "em_preenchimento");
+
+    const r3 = await putBriefing(req({ respostas: { cNova: "resposta do cliente" } }), ctx());
+    const j3 = (await r3.json()) as { status?: string };
+    check("rota pública grava a pergunta nova do projeto", r3.status === 200 && j3.status === "completo");
+
+    const atualModelo = await prisma.modeloBriefing.findUniqueOrThrow({ where: { id: modelo.id } });
+    const modeloRenomeado = [{ ...esquema[0], campos: [esquema[0].campos[0], { ...esquema[0].campos[1], opcoes: ["Z", "B"] }, esquema[0].campos[2]] }];
+    await prisma.briefingProjeto.update({ where: { projetoId: projeto.id }, data: { respostasJson: { cMulti: ["A"] } } });
+    await salvarModeloNoBanco({
+      id: modelo.id,
+      versao: atualModelo.versao,
+      nome: atualModelo.nome,
+      esquema: modeloRenomeado,
+      renomeios: [{ chave: "cMulti", de: "A", para: "Z" }],
+    });
+    b = await lerBriefing();
+    check("mudar o modelo não mexe nas respostas do projeto ajustado", JSON.stringify((b.respostasJson as Record<string, unknown>).cMulti) === '["A"]');
+    check("nem no formulário dele", (await resolverModeloDoProjeto(projeto.id, b)).origem === "proprio");
+
+    await voltarAoModeloNoBanco({ projetoId: projeto.id, versao: b.esquemaProprioVersao });
+    b = await lerBriefing();
+    check("voltar ao modelo: segue o modelo de novo", (await resolverModeloDoProjeto(projeto.id, b)).id === modelo.id);
+    check("voltar ao modelo guarda as respostas", JSON.stringify((b.respostasJson as Record<string, unknown>).cMulti) === '["A"]');
   } finally {
     await prisma.linkPublicoInput.deleteMany({ where: { projetoId: projeto.id } });
     await prisma.briefingProjeto.deleteMany({ where: { projetoId: projeto.id } });

@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { ActionError } from "@/lib/action-error";
 import type { Prisma } from "@/generated/prisma/client";
 import { recalcularBriefingsDosProjetos } from "@/modules/inputs/briefing-status";
-import { briefingsQueUsam } from "@/modules/inputs/modelo-queries";
+import { SEM_FORMULARIO_PROPRIO, briefingsQueUsam } from "@/modules/inputs/modelo-queries";
 import { migrarRespostas, problemaDosRenomeios, problemasDeEvolucao, validarEsquema, type Renomeio } from "@/modules/inputs/modelo-schema";
 
 /**
@@ -64,7 +64,8 @@ export async function salvarModeloNoBanco(input: {
       if (ids.length > 0) await tx.$queryRaw`SELECT 1 FROM "briefing_projeto" WHERE "id" = ANY(${ids}) ORDER BY "id" FOR UPDATE`;
       let total = 0;
       if (input.renomeios.length > 0) {
-        const briefings = await tx.briefingProjeto.findMany({ where: { id: { in: ids } }, select: { id: true, respostasJson: true } });
+        // Relido já travado: projeto que ganhou formulário próprio entre as duas leituras fica de fora.
+        const briefings = await tx.briefingProjeto.findMany({ where: { id: { in: ids }, ...SEM_FORMULARIO_PROPRIO }, select: { id: true, respostasJson: true } });
         for (const b of briefings) {
           const m = migrarRespostas((b.respostasJson ?? {}) as Record<string, unknown>, input.renomeios);
           if (m.alteradas === 0) continue;

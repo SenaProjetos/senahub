@@ -1481,6 +1481,11 @@ model BriefingProjeto {
   /// e os que nunca escolheram), então não há backfill.
   modeloId      String?
   modelo        ModeloBriefing? @relation(fields: [modeloId], references: [id], onDelete: SetNull)
+  /// Formulário PRÓPRIO do projeto (perguntas ajustadas na aba Inputs), no formato do `esquema` do modelo.
+  /// Nulo = o projeto segue o modelo; preenchido = mudança no modelo não chega mais aqui.
+  esquemaProprio       Json?
+  /// Trava otimista do formulário próprio: salvar, voltar ao modelo e trocar de modelo incrementam.
+  esquemaProprioVersao Int @default(0)
   /// Quando a equipe pediu o preenchimento pelo portal do cliente (nulo = nunca pediu). Reabrir limpa `portalEncerradoEm`, não esta.
   portalPedidoEm       DateTime?
   /// Quem pediu (User.id, sem FK: o histórico não depende da conta).

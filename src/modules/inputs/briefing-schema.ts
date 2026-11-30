@@ -324,7 +324,7 @@ export function mesclarRespostasVisiveis(
     if (!aparece) continue;
     naTela.add(campo.chave);
     if (!Object.hasOwn(enviadas, campo.chave)) continue;
-    const v = respostaValida(campo, enviadas[campo.chave]);
+    const v = respostaValida(campo, semOpcoesQueSairam(campo, enviadas[campo.chave], anteriores[campo.chave]));
     if (v.ok) resultado[campo.chave] = v.valor;
   }
   return resultado;
@@ -357,9 +357,20 @@ export function camposDescartadosNoEnvio(
       rotulos.add(ROTULO_PERGUNTA_FORA);
       continue;
     }
-    if (JSON.stringify(v) !== JSON.stringify(anteriores[campo.chave]) && !respostaValida(campo, v).ok) rotulos.add(campo.label);
+    const valido = respostaValida(campo, semOpcoesQueSairam(campo, v, anteriores[campo.chave])).ok;
+    if (JSON.stringify(v) !== JSON.stringify(anteriores[campo.chave]) && !valido) rotulos.add(campo.label);
   }
   return [...rotulos];
+}
+
+/**
+ * Caixas de marcação: a tela devolve junto a opção JÁ GRAVADA que saiu do formulário (ela não tem caixa para
+ * desmarcar), e isso travaria a pergunta para sempre. Sai só o que estava gravado; valor inventado segue recusado.
+ */
+function semOpcoesQueSairam(campo: CampoBriefing, v: unknown, anterior: unknown): unknown {
+  if (campo.tipo !== "checkbox" || !Array.isArray(v) || !Array.isArray(anterior)) return v;
+  const opcoes = campo.opcoes ?? [];
+  return v.filter((x) => opcoes.includes(x as string) || !anterior.includes(x));
 }
 
 /** Limite de tamanho de uma resposta de texto (o link público é aberto ao mundo). */

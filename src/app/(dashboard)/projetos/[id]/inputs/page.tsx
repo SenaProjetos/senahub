@@ -49,8 +49,8 @@ export default async function ProjetoInputsPage({ params }: { params: Promise<{ 
   ]);
   if (!projetoCompleto) notFound();
 
-  const modelo = await resolverModeloDoProjeto(id, briefing?.modeloId);
-  const modelosEscolha = podeGerir ? await modelosParaEscolha(modelo.id) : [];
+  const modelo = await resolverModeloDoProjeto(id, briefing);
+  const modelosEscolha = podeGerir ? await modelosParaEscolha(briefing?.modeloId ?? modelo.id) : [];
 
   const baseUrl = process.env.APP_URL ?? "";
   const disciplinas = projetoCompleto.disciplinas.map((d) => d.disciplinaTextoLegado);
@@ -120,6 +120,7 @@ export default async function ProjetoInputsPage({ params }: { params: Promise<{ 
         modeloSecoes={modelo.secoes}
         modelo={{ id: modelo.id, nome: modelo.nome, invalido: modelo.invalido === true, origem: modelo.origem }}
         modelosEscolha={modelosEscolha}
+        versaoFormulario={briefing?.esquemaProprioVersao ?? 0}
       />
 
       <InputsPanel
