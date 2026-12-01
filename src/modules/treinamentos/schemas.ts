@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { MAX_BLOCOS_POR_ENVIO } from "./blocos";
 import { setorValido } from "./setor";
 import { ID_YOUTUBE, MOTIVO_LINK_INVALIDO } from "./youtube";
 
@@ -42,6 +43,12 @@ export const moverVideoSchema = z.object({
 });
 
 export const previaSchema = z.object({ link: z.string().trim().min(1, MOTIVO_LINK_INVALIDO).max(500, MOTIVO_LINK_INVALIDO) });
+
+export const registroSchema = z.object({
+  videoId: z.string().min(1, "Vídeo inválido."),
+  blocos: z.array(z.number().int().min(0, "Trecho inválido.")).max(MAX_BLOCOS_POR_ENVIO, "Trechos demais num envio."),
+  duracaoSeg: z.number().int().min(1, DURACAO_INVALIDA).max(86400, DURACAO_INVALIDA).nullable(),
+});
 
 export type NovoVideo = z.infer<typeof novoVideoSchema>;
 export type EdicaoVideo = z.infer<typeof edicaoVideoSchema>;

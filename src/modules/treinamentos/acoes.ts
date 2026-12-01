@@ -16,6 +16,8 @@ export type VideoParaAcoes = {
   arquivado: boolean;
   primeiroDoSetor: boolean;
   ultimoDoSetor: boolean;
+  /** Já tem engajamento registrado (E2): não sai de vez nem troca de link. */
+  temVisualizacao: boolean;
 };
 
 export const ACAO_EDITAR = "editar-video";
@@ -31,6 +33,8 @@ export const MOTIVO_JA_PRIMEIRO = "O vídeo já é o primeiro do setor.";
 export const MOTIVO_JA_ULTIMO = "O vídeo já é o último do setor.";
 export const MOTIVO_EXCLUIR_SO_ARQUIVADO = "Arquive o vídeo antes de excluí-lo.";
 export const MOTIVO_ARQUIVADO_NAO_PUBLICA = "Desarquive o vídeo antes de publicá-lo.";
+export const MOTIVO_EXCLUIR_COM_VISUALIZACAO = "Este vídeo já tem visualizações. Arquive em vez de excluir.";
+export const MOTIVO_LINK_COM_VISUALIZACAO = "Este vídeo já tem visualizações. Para trocar o vídeo, arquive este e cadastre outro.";
 
 export const hrefDoVideo = (id: string) => `/guias/treinamentos/${id}`;
 
@@ -44,7 +48,7 @@ export function itensDoVideo(v: VideoParaAcoes, { ordenavel = true }: { ordenave
     rotulo: "Excluir de vez",
     icone: Trash2,
     variant: "destructive",
-    desabilitado: v.arquivado ? undefined : MOTIVO_EXCLUIR_SO_ARQUIVADO,
+    desabilitado: !v.arquivado ? MOTIVO_EXCLUIR_SO_ARQUIVADO : v.temVisualizacao ? MOTIVO_EXCLUIR_COM_VISUALIZACAO : undefined,
     confirmar: { titulo: "Excluir este vídeo?", descricao: "Ele sai do catálogo. O vídeo no YouTube não muda.", rotuloConfirmar: "Excluir" },
   };
 

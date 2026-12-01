@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+
 import { prisma } from "@/lib/prisma";
 import { ActionError } from "@/lib/action-error";
 import type { SessionUser } from "@/lib/session";
@@ -5,10 +7,13 @@ import { Prisma } from "@/generated/prisma/client";
 
 import {
   MOTIVO_ARQUIVADO_NAO_PUBLICA,
+  MOTIVO_EXCLUIR_COM_VISUALIZACAO,
+  MOTIVO_LINK_COM_VISUALIZACAO,
   MOTIVO_EXCLUIR_SO_ARQUIVADO,
   MOTIVO_JA_PRIMEIRO,
   MOTIVO_JA_ULTIMO,
 } from "./acoes";
+import { concluiu, contarBlocos, juntarBlocos, totalDeBlocos } from "./blocos";
 import { lerCapitulos, type Capitulo } from "./capitulos";
 import type { EdicaoVideo, NovoVideo } from "./schemas";
 import { extrairIdDoYoutube, linkNoYoutube, MOTIVO_LINK_INVALIDO } from "./youtube";
@@ -123,8 +128,12 @@ export async function criarVideo(user: SessionUser, i: NovoVideo): Promise<{ id:
 
 export async function editarVideo(_user: SessionUser, i: EdicaoVideo): Promise<void> {
   const capitulos = capitulosOuErro(i.capitulosTexto, i.duracaoSeg);
-  const atual = await prisma.videoTreinamento.findUnique({ where: { id: i.id }, select: { setor: true, disciplinaCatalogoId: true } });
+  const atual = await prisma.videoTreinamento.findUnique({ where: { id: i.id }, select: { setor: true, disciplinaCatalogoId: true, youtubeId: true } });
   if (!atual) throw new ActionError(MOTIVO_VIDEO_INEXISTENTE);
+  // D7a: com engajamento registrado, os blocos descrevem ESTE vídeo; trocar o link mudaria o filme.
+  if (atual.youtubeId !== i.youtubeId && (await temVisualizacao(i.id))) {
+    throw new ActionError(MOTIVO_LINK_COM_VISUALIZACAO, { link: MOTIVO_LINK_COM_VISUALIZACAO });
+  }
   await exigirDisciplina(i.disciplinaCatalogoId, atual.disciplinaCatalogoId);
   const ordem = atual.setor !== i.setor ? await proximaOrdem(i.setor) : undefined;
 
@@ -186,6 +195,8 @@ export async function desarquivarVideo(id: string): Promise<void> {
 }
 
 export async function excluirVideo(id: string): Promise<void> {
+  // D7: o engajamento não some por uma exclusão; a FK Restrict é a rede.
+  if (await temVisualizacao(id)) throw new ActionError(MOTIVO_EXCLUIR_COM_VISUALIZACAO);
   const r = await prisma.videoTreinamento.deleteMany({ where: { id, arquivadoEm: { not: null } } });
   if (r.count === 0) await motivoDeNenhumaLinha(id, MOTIVO_EXCLUIR_SO_ARQUIVADO);
 }
@@ -218,4 +229,56 @@ export async function moverVideo(id: string, direcao: "subir" | "descer"): Promi
       if (nova[k].ordem !== k) await tx.videoTreinamento.update({ where: { id: nova[k].id }, data: { ordem: k } });
     }
   });
+}
+
+// ── Engajamento (E2) ──────────────────────────────────────────────────────────────────────────────
+
+async function temVisualizacao(videoId: string): Promise<boolean> {
+  return (await prisma.visualizacaoTreinamento.count({ where: { videoId } })) > 0;
+}
+
+/**
+ * Junta os blocos de 5 s que o player tocou (OR) na linha da pessoa. Só vídeo publicado e não arquivado (D7b). Recusa
+ * calada (`registrado: false`): a tela nunca mostra erro de gravação. Duas abas ao mesmo tempo somam: a linha é criada
+ * sem conflito e travada antes de juntar.
+ */
+export async function registrarVisualizacao(
+  user: SessionUser,
+  i: { videoId: string; blocos: number[]; duracaoSeg: number | null },
+): Promise<{ registrado: boolean }> {
+  if (i.blocos.length === 0) return { registrado: false };
+  const video = await prisma.videoTreinamento.findUnique({
+    where: { id: i.videoId },
+    select: { publicado: true, arquivadoEm: true, duracaoSeg: true },
+  });
+  if (!video || !video.publicado || video.arquivadoEm) return { registrado: false };
+
+  const duracao = video.duracaoSeg ?? i.duracaoSeg;
+  if (!duracao) return { registrado: false };
+  if (video.duracaoSeg === null) {
+    await prisma.videoTreinamento.updateMany({ where: { id: i.videoId, duracaoSeg: null }, data: { duracaoSeg: duracao } });
+  }
+  const total = totalDeBlocos(duracao);
+
+  await prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`
+      INSERT INTO "visualizacao_treinamento" ("id", "userId", "videoId", "blocos", "totalBlocos", "blocosVistos", "ultimaVezEm")
+      VALUES (${randomUUID()}, ${user.id}, ${i.videoId}, ${new Uint8Array()}, ${total}, 0, now())
+      ON CONFLICT ("userId", "videoId") DO NOTHING`;
+    const [linha] = await tx.$queryRaw<{ id: string; blocos: Uint8Array; totalBlocos: number; concluidoEm: Date | null }[]>`
+      SELECT "id", "blocos", "totalBlocos", "concluidoEm" FROM "visualizacao_treinamento"
+      WHERE "userId" = ${user.id} AND "videoId" = ${i.videoId} FOR UPDATE`;
+    const blocos = juntarBlocos(new Uint8Array(linha.blocos), i.blocos, linha.totalBlocos);
+    const vistos = contarBlocos(blocos, linha.totalBlocos);
+    await tx.visualizacaoTreinamento.update({
+      where: { id: linha.id },
+      data: {
+        blocos,
+        blocosVistos: vistos,
+        ultimaVezEm: new Date(),
+        ...(linha.concluidoEm === null && concluiu(vistos, linha.totalBlocos) ? { concluidoEm: new Date() } : {}),
+      },
+    });
+  });
+  return { registrado: true };
 }
