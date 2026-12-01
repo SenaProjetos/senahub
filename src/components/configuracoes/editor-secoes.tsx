@@ -45,6 +45,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { instrucoesDnd, anunciosDnd } from "./dnd-pt-br";
 import { CampoDoModelo, type OperacoesDeOpcao } from "./editor-modelo-campo";
+import { DisciplinasDaSecao } from "./disciplinas-da-secao";
+import { rotuloDasDisciplinas } from "@/modules/inputs/secao-disciplina";
 
 /**
  * Cartões de seções e perguntas (arrastar, adicionar, excluir, tipos) — o mesmo editor do modelo de formulário e do
@@ -54,10 +56,13 @@ export function EditorDeSecoes({
   secoes,
   setSecoes,
   tiposSalvos,
+  catalogo,
   escopo = "modelo",
   visiveis,
   ocultos,
 }: {
+  /** Nomes das disciplinas do catálogo (ligação seção × disciplina). */
+  catalogo: readonly string[];
   secoes: SecaoBriefing[];
   setSecoes: Dispatch<SetStateAction<SecaoBriefing[]>>;
   /** Tipo com que cada pergunta já está salva (limita a troca de tipo). */
@@ -147,6 +152,7 @@ export function EditorDeSecoes({
                 numero={i + 1}
                 ultima={secoes.length === 1}
                 escopo={escopo}
+                catalogo={catalogo}
                 secaoOculta={ocultos?.secoes.includes(secao.id) ?? false}
                 camposOcultos={ocultos?.campos}
                 outrasSecoes={mostradas.filter((s) => s.id !== secao.id).map((s) => ({ id: s.id, titulo: s.titulo }))}
@@ -187,6 +193,7 @@ function SecaoDoModelo({
   numero,
   ultima,
   escopo,
+  catalogo,
   secaoOculta,
   camposOcultos,
   outrasSecoes,
@@ -203,6 +210,7 @@ function SecaoDoModelo({
   esquema,
   onOpcao,
 }: {
+  catalogo: readonly string[];
   esquema: SecaoBriefing[];
   onOpcao: OperacoesDeOpcao;
   secao: SecaoBriefing;
@@ -272,9 +280,16 @@ function SecaoDoModelo({
             </Label>
             <Input id={`${id}-titulo`} value={secao.titulo} maxLength={120} onChange={(e) => onSecao({ titulo: e.target.value })} />
           </div>
-          {/* No projeto as disciplinas já são as dele: o termo que condiciona a seção é assunto do modelo. */}
-          {escopo === "modelo" && (
-            <TermosDeDisciplina id={`${id}-termos`} termos={secao.disciplinas} onMudar={(disciplinas) => onSecao({ disciplinas })} />
+          {/* A ligação com a disciplina é assunto do modelo; no projeto ela só é mostrada. */}
+          {escopo === "modelo" ? (
+            <DisciplinasDaSecao termos={secao.disciplinas} catalogo={catalogo} onMudar={(disciplinas) => onSecao({ disciplinas })} />
+          ) : (
+            <div className="space-y-1.5">
+              <p className="text-xs font-medium">Disciplina</p>
+              <p className="text-sm text-muted-foreground">
+                {secao.disciplinas?.length ? rotuloDasDisciplinas(secao.disciplinas, catalogo).join(", ") : "Nenhuma: aparece sempre."}
+              </p>
+            </div>
           )}
         </div>
         <div className="space-y-1.5">
@@ -327,37 +342,5 @@ function SecaoDoModelo({
         </Button>
       </div>
     </li>
-  );
-}
-
-/** Termos que condicionam a seção à disciplina do projeto. Texto local; vira lista ao sair do campo. */
-function TermosDeDisciplina({
-  id,
-  termos,
-  onMudar,
-}: {
-  id: string;
-  termos: string[] | undefined;
-  onMudar: (termos: string[] | undefined) => void;
-}) {
-  const [texto, setTexto] = useState((termos ?? []).join(", "));
-  return (
-    <div className="space-y-1.5">
-      <Label htmlFor={id} className="text-xs">
-        Só aparece se o projeto tiver a disciplina (opcional)
-      </Label>
-      <Input
-        id={id}
-        value={texto}
-        placeholder="Ex.: elétrica, hidrossanitário — vazio = sempre aparece"
-        maxLength={200}
-        onChange={(e) => setTexto(e.target.value)}
-        onBlur={() => {
-          const lista = [...new Set(texto.split(",").map((t) => t.trim()).filter(Boolean))];
-          setTexto(lista.join(", "));
-          onMudar(lista.length > 0 ? lista : undefined);
-        }}
-      />
-    </div>
   );
 }

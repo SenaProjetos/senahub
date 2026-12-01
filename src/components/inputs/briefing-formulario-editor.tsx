@@ -3,7 +3,8 @@
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { RotateCcw, Save } from "lucide-react";
+import { Plus, RotateCcw, Save } from "lucide-react";
+import { incluirNoProjeto, rotuloDasDisciplinas, secoesForaDoProjeto } from "@/modules/inputs/secao-disciplina";
 import { salvarFormularioDoProjeto, voltarAoModeloDoBriefing } from "@/modules/inputs/modelo-actions";
 import { filtrarSecoes, type CampoTipo, type OcultosBriefing, type SecaoBriefing } from "@/modules/inputs/briefing-schema";
 import { comOrigens, esquemaParaGravar, renomeiosDoRascunho } from "@/modules/inputs/modelo-editor";
@@ -22,11 +23,13 @@ export function BriefingFormularioEditor({
   projetoId,
   secoes: salvas,
   disciplinas,
+  catalogo,
   versao,
   proprio,
   ocultos,
   onSujo,
 }: {
+  catalogo: readonly string[];
   projetoId: string;
   /** Formulário efetivo COMPLETO (antes do filtro por disciplina e dos ocultos). */
   secoes: SecaoBriefing[];
@@ -49,6 +52,14 @@ export function BriefingFormularioEditor({
   }));
   const sujo = JSON.stringify(secoes) !== inicial.foto;
   const visiveis = new Set(filtrarSecoes(disciplinas, secoes).map((s) => s.id));
+  const fora = secoesForaDoProjeto(disciplinas, secoes);
+
+  function incluir(secaoId: string) {
+    setSecoes((s) => incluirNoProjeto(s, secaoId));
+    toast.success("Seção incluída. Salve as perguntas para valer.");
+    // A seção entra na posição dela, que pode estar fora da vista: leva o foco (e a rolagem) até lá.
+    requestAnimationFrame(() => requestAnimationFrame(() => document.getElementById(`modelo-add-pergunta-${secaoId}`)?.focus()));
+  }
 
   useEffect(() => {
     onSujo(sujo);
@@ -115,10 +126,38 @@ export function BriefingFormularioEditor({
           secoes={secoes}
           setSecoes={setSecoes}
           tiposSalvos={inicial.tipos}
+          catalogo={catalogo}
           escopo="projeto"
           visiveis={visiveis}
           ocultos={ocultos}
         />
+        {fora.length > 0 && (
+          <section aria-labelledby="secoes-fora" className="rounded-sm border border-dashed p-3">
+            <h3 id="secoes-fora" className="text-sm font-medium">
+              Seções de disciplinas não contratadas ({fora.length})
+            </h3>
+            <p className="text-xs text-muted-foreground">
+              Não aparecem para a equipe nem para o cliente. Incluída, a seção passa a aparecer sempre neste projeto; para
+              escondê-la depois, use “Mostrar ou ocultar”.
+            </p>
+            <ul className="mt-2 divide-y">
+              {fora.map((s) => (
+                <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                  <div className="min-w-0">
+                    <p className="text-sm">{s.titulo}</p>
+                    <p className="text-xs text-muted-foreground">
+                      Disciplina: {rotuloDasDisciplinas(s.disciplinas, catalogo).join(", ")} ·{" "}
+                      {s.campos.length === 1 ? "1 pergunta" : `${s.campos.length} perguntas`}
+                    </p>
+                  </div>
+                  <Button type="button" size="sm" variant="outline" aria-label={`Incluir neste projeto: ${s.titulo}`} onClick={() => incluir(s.id)}>
+                    <Plus className="size-3.5" /> Incluir neste projeto
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
       </fieldset>
       {/* Acima da barra de navegação do celular (`lg:hidden`) e alinhada à esquerda, longe do botão flutuante. */}
       <div className="sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] z-10 flex flex-wrap items-center gap-2 border-t bg-card py-2 lg:bottom-0">

@@ -37,7 +37,7 @@ function tiposDe(secoes: readonly SecaoBriefing[]): Map<string, CampoTipo> {
 const instantaneo = (nome: string, descricao: string, secoes: readonly SecaoBriefing[]) => JSON.stringify({ nome, descricao, secoes });
 
 /** Editor de um modelo de formulário: seções e perguntas em cartões, arrastar para ordenar, pré-visualização. */
-export function EditorModeloBriefing({ modelo }: { modelo: Modelo }) {
+export function EditorModeloBriefing({ modelo, catalogo }: { modelo: Modelo; catalogo: string[] }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [nome, setNome] = useState(modelo.nome);
@@ -177,7 +177,7 @@ export function EditorModeloBriefing({ modelo }: { modelo: Modelo }) {
         <TabsContent value="editar" className="mt-3 text-base" keepMounted>
         {/* Enquanto salva, o rascunho não muda: o que fosse editado agora seria sobrescrito pela versão salva. */}
         <fieldset disabled={pending} className="m-0 min-w-0 space-y-3 border-0 p-0">
-          <EditorDeSecoes secoes={secoes} setSecoes={setSecoes} tiposSalvos={salvo.tipos} />
+          <EditorDeSecoes secoes={secoes} setSecoes={setSecoes} tiposSalvos={salvo.tipos} catalogo={catalogo} />
         </fieldset>
         </TabsContent>
       </Tabs>
