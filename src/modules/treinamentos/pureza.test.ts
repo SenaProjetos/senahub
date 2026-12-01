@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
  * banco, a sessão nem o Next. Só `queries.ts`, `service.ts` e `actions.ts` leem ou gravam.
  */
 const PASTA = __dirname;
-const PUROS = ["youtube.ts", "capitulos.ts", "setor.ts", "busca.ts", "acoes.ts", "formulario.ts", "fila-player.ts", "blocos.ts", "coletor.ts"];
+const PUROS = ["youtube.ts", "capitulos.ts", "setor.ts", "busca.ts", "acoes.ts", "formulario.ts", "fila-player.ts", "blocos.ts", "coletor.ts", "engajamento.ts"];
 const PROIBIDO =
   /from\s+["'](@\/lib\/prisma|server-only|next\/[^"']*|@\/generated\/prisma[^"']*|@\/lib\/session|@\/lib\/with-action|node:[^"']*)["']|import\s+["']server-only["']/;
 
