@@ -91,6 +91,7 @@
     "smoke:concluir-pelo-planejado": "tsx --tsconfig tsconfig.server.json scripts/smoke-concluir-pelo-planejado.ts",
     "eap:concluir-pelo-planejado": "tsx --tsconfig tsconfig.server.json scripts/concluir-pelo-planejado.ts",
     "smoke:card-eap-fases": "tsx --tsconfig tsconfig.server.json scripts/smoke-card-eap-fases.ts",
+    "eap:limpar-teste": "tsx --tsconfig tsconfig.server.json scripts/limpar-eap-teste.ts",
     "card-eap:sincronizar": "tsx --tsconfig tsconfig.server.json scripts/card-eap-sincronizar.ts",
     "eap:horas-automaticas": "tsx --tsconfig tsconfig.server.json scripts/horas-automaticas-antigas.ts",
     "smoke:execucao-real": "tsx --tsconfig tsconfig.server.json scripts/smoke-execucao-real.ts",
