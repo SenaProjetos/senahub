@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { PlayCircle, Search, Settings2 } from "lucide-react";
+import { BarChart3, PlayCircle, Search, Settings2 } from "lucide-react";
 
 import { CabecalhoPagina } from "@/components/shell/cabecalho-pagina";
 import { Button } from "@/components/ui/button";
@@ -23,6 +23,7 @@ export function TreinamentosView({
   disciplinas,
   filtros,
   podeGerir,
+  temAlcance,
   progresso,
   algumPublicado,
 }: {
@@ -31,6 +32,8 @@ export function TreinamentosView({
   disciplinas: { id: string; nome: string }[];
   filtros: { setor: string | null; disciplina: string | null; q: string };
   podeGerir: boolean;
+  /** Admin, RH ou líder: vê o Engajamento (E2). */
+  temAlcance: boolean;
   progresso: Record<string, ProgressoDoVideo>;
   algumPublicado: boolean;
 }) {
@@ -45,10 +48,19 @@ export function TreinamentosView({
         titulo="Treinamentos"
         descricao="Vídeos curtos que mostram, na prática, como usar cada parte do SenaHub."
         acoes={
-          podeGerir ? (
-            <Button size="sm" variant="outline" render={<Link href="/guias/treinamentos/gerenciar" />}>
-              <Settings2 className="size-4" aria-hidden /> Gerenciar
-            </Button>
+          podeGerir || temAlcance ? (
+            <>
+              {temAlcance && (
+                <Button size="sm" variant="outline" render={<Link href="/guias/treinamentos/engajamento" />}>
+                  <BarChart3 className="size-4" aria-hidden /> Engajamento
+                </Button>
+              )}
+              {podeGerir && (
+                <Button size="sm" variant="outline" render={<Link href="/guias/treinamentos/gerenciar" />}>
+                  <Settings2 className="size-4" aria-hidden /> Gerenciar
+                </Button>
+              )}
+            </>
           ) : undefined
         }
       />

@@ -16,6 +16,7 @@ import { useFieldErrors } from "@/lib/use-field-errors";
 import { criarVideoAction, editarVideoAction, previaVideoYoutubeAction } from "@/modules/treinamentos/actions";
 import { capitulosParaTexto, formatarTempo, lerCapitulos } from "@/modules/treinamentos/capitulos";
 import type { LinhaGestao } from "@/modules/treinamentos/queries";
+import { MOTIVO_LINK_COM_VISUALIZACAO } from "@/modules/treinamentos/acoes";
 import { linkConfere, tituloDepoisDaPrevia } from "@/modules/treinamentos/formulario";
 import { extrairIdDoYoutube, linkNoYoutube, MOTIVO_LINK_INVALIDO } from "@/modules/treinamentos/youtube";
 
@@ -155,7 +156,9 @@ export function VideoDialog({
               onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), conferirLink())}
               placeholder="https://youtu.be/…"
               autoComplete="off"
+              disabled={video?.temVisualizacao}
             />
+            {video?.temVisualizacao && <p className="text-xs text-muted-foreground">{MOTIVO_LINK_COM_VISUALIZACAO}</p>}
             <FieldError campo={IDS.link} mensagem={fe.erros.link} />
             {consultando && <p className="text-xs text-muted-foreground">Consultando o YouTube…</p>}
             {existenteId ? (
