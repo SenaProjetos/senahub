@@ -32,7 +32,7 @@ export function CapitulosLista({
   return (
     <ol className="divide-y rounded-lg border">
       {capitulos.map((c, i) => (
-        <li key={c.inicioSeg} className={cn("flex items-center gap-1", i === atual && "bg-primary/5")}>
+        <li key={c.inicioSeg} className={cn("flex items-center gap-1", i === atual && "bg-primary/10 shadow-[inset_3px_0_0_var(--primary)]")}>
           <button
             type="button"
             onClick={() => onEscolher(c.inicioSeg)}

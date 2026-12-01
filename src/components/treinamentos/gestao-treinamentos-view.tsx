@@ -56,7 +56,14 @@ const ABAS: { valor: Situacao | null; rotulo: string }[] = [
   { valor: "arquivado", rotulo: "Arquivados" },
 ];
 
-function Situacao({ v }: { v: LinhaGestao }) {
+const VAZIO: Record<Situacao | "uso", { titulo: string; descricao: string }> = {
+  uso: { titulo: "Nenhum vídeo por aqui.", descricao: "Cole o link de um vídeo não listado do YouTube para começar." },
+  rascunho: { titulo: "Nenhum rascunho.", descricao: "Vídeo novo nasce como rascunho até você publicar." },
+  publicado: { titulo: "Nenhum vídeo publicado.", descricao: "Publique um rascunho para a equipe ver." },
+  arquivado: { titulo: "Nenhum vídeo arquivado.", descricao: "Vídeos arquivados somem para a equipe e ficam aqui." },
+};
+
+function BadgeSituacao({ v }: { v: LinhaGestao }) {
   if (v.arquivado) return <StatusBadge tone="neutral">Arquivado</StatusBadge>;
   return v.publicado ? <StatusBadge tone="success">Publicado</StatusBadge> : <StatusBadge tone="warning">Rascunho</StatusBadge>;
 }
@@ -166,13 +173,12 @@ export function GestaoTreinamentosView({
         }
       />
 
-      <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Situação">
+      <div className="flex flex-wrap gap-1.5" role="group" aria-label="Situação">
         {ABAS.map((a) => (
           <Button
             key={a.rotulo}
             size="sm"
-            role="tab"
-            aria-selected={situacao === a.valor}
+            aria-pressed={situacao === a.valor}
             variant={situacao === a.valor ? "secondary" : "ghost"}
             onClick={() => setParams({ situacao: a.valor })}
           >
@@ -184,10 +190,10 @@ export function GestaoTreinamentosView({
       {videos.length === 0 ? (
         <EmptyState
           icon={Video}
-          title={situacao === "arquivado" ? "Nenhum vídeo arquivado." : "Nenhum vídeo por aqui."}
-          description={situacao ? "Troque a aba para ver os outros." : "Cole o link de um vídeo não listado do YouTube para começar."}
+          title={VAZIO[situacao ?? "uso"].titulo}
+          description={VAZIO[situacao ?? "uso"].descricao}
           action={
-            situacao ? undefined : (
+            situacao === "arquivado" ? undefined : (
               <Button size="sm" onClick={() => setDialogo({ video: null })}>
                 <Plus className="size-4" aria-hidden /> Novo vídeo
               </Button>
@@ -271,7 +277,7 @@ function LinhaVideo({
       >
         <Checkbox checked={marcado} onCheckedChange={onAlternar} aria-label={`Selecionar ${v.titulo}`} />
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={urlDaMiniatura(v.youtubeId)} alt="" width={96} height={54} loading="lazy" className="h-[54px] w-24 shrink-0 rounded-sm object-cover" />
+        <img src={urlDaMiniatura(v.youtubeId)} alt="" width={96} height={54} loading="lazy" className="aspect-video w-24 shrink-0 rounded-sm object-cover" />
         <div className="min-w-0 flex-1 basis-48">
           {v.arquivado ? (
             // Arquivado não tem página de assistir (404): sem link.
@@ -287,7 +293,7 @@ function LinhaVideo({
               .join(" · ")}
           </p>
         </div>
-        <Situacao v={v} />
+        <BadgeSituacao v={v} />
         <BotaoAcoes itens={itens} onSelect={onEscolher} rotulo={`Ações do vídeo ${v.titulo}`} className="size-8" />
       </ContextMenuTrigger>
       <ContextMenuContent>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
-import { ExternalLink, Play } from "lucide-react";
+import { ExternalLink, Loader2, Play } from "lucide-react";
 
 import { MAX_BLOCOS_POR_ENVIO } from "@/modules/treinamentos/blocos";
 import { criarColetor } from "@/modules/treinamentos/coletor";
@@ -61,6 +61,8 @@ export function PlayerYoutube({
   const [tocar, setTocar] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [tempoAtual, setTempoAtual] = useState(0);
+  const [pronto, setPronto] = useState(false);
+  const caixa = useRef<HTMLDivElement>(null);
 
   // A API só aceita `seekTo` depois do `onReady`: capítulo clicado antes disso fica na fila.
   const [fila] = useState(() =>
@@ -112,6 +114,8 @@ export function PlayerYoutube({
   useImperativeHandle(ref, () => ({
     irPara(seg: number) {
       fila.pedir(seg);
+      // O foco volta ao vídeo depois de escolher o capítulo (teclado e leitor de tela).
+      caixa.current?.focus();
       // Ainda na fachada: o clique no capítulo também carrega o player, já no trecho.
       if (!carregado) {
         setInicio(seg);
@@ -145,6 +149,7 @@ export function PlayerYoutube({
           events: {
             onReady: (e) => {
               fila.ficarPronto();
+              setPronto(true);
               const d = e.target.getDuration();
               if (d > 0) {
                 duracao.current = Math.round(d);
@@ -192,6 +197,7 @@ export function PlayerYoutube({
       cancelado = true;
       pararRelogio();
       fila.reiniciar();
+      setPronto(false);
       player.current?.destroy();
       player.current = null;
     };
@@ -200,23 +206,33 @@ export function PlayerYoutube({
   }, [carregado, youtubeId]);
 
   return (
-    <div className="relative aspect-video w-full overflow-hidden rounded-lg border bg-black">
+    <div ref={caixa} tabIndex={-1} className="relative aspect-video w-full overflow-hidden rounded-lg border bg-black outline-none">
       {erro ? (
         <div className="absolute inset-0 grid place-items-center bg-muted p-6 text-center">
           <div className="space-y-3">
-            <p className="text-sm font-medium text-foreground">{erro}</p>
+            <p role="alert" className="text-sm font-medium text-foreground">
+              {erro}
+            </p>
             <a
               href={linkNoYoutube(youtubeId, tempoAtual || inicio)}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center gap-1.5 text-sm font-medium text-primary underline underline-offset-2"
             >
-              <ExternalLink className="size-4" aria-hidden /> Abrir no YouTube
+              <ExternalLink className="size-4" aria-hidden /> Abrir no YouTube <span className="sr-only">(abre em nova aba)</span>
             </a>
           </div>
         </div>
       ) : carregado ? (
-        <div ref={alvo} className="absolute inset-0 [&_iframe]:size-full" />
+        <>
+          <div ref={alvo} className="absolute inset-0 [&_iframe]:size-full" />
+          {!pronto && (
+            <div role="status" className="pointer-events-none absolute inset-0 grid place-items-center">
+              <Loader2 className="size-8 animate-spin text-primary" aria-hidden />
+              <span className="sr-only">Carregando o vídeo…</span>
+            </div>
+          )}
+        </>
       ) : (
         <button
           type="button"

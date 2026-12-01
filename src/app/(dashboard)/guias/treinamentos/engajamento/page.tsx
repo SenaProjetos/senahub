@@ -17,6 +17,15 @@ import { setorValido, tituloDoSetor } from "@/modules/treinamentos/setor";
 
 export const metadata: Metadata = { title: "Engajamento — Treinamentos" };
 
+function SemDados() {
+  return (
+    <>
+      <span aria-hidden>—</span>
+      <span className="sr-only">sem dados</span>
+    </>
+  );
+}
+
 /** Relatório de engajamento (E2): admin e RH veem todos; líder só a equipe (o filtro é do servidor). */
 export default async function EngajamentoPage({
   searchParams,
@@ -81,7 +90,7 @@ export default async function EngajamentoPage({
                   </TableCell>
                   <TableCell className="text-right tabular-nums">{v.abriram}</TableCell>
                   <TableCell className="text-right tabular-nums">{v.concluiram}</TableCell>
-                  <TableCell className="text-right tabular-nums">{v.mediaVista === null ? "—" : `${v.mediaVista}%`}</TableCell>
+                  <TableCell className="text-right tabular-nums">{v.mediaVista === null ? <SemDados /> : `${v.mediaVista}%`}</TableCell>
                 </TableRow>
               ))}
             </TableBody>

@@ -51,6 +51,16 @@ export function carregarApiYoutube(): Promise<NamespaceYT> {
       anterior?.();
       if (window.YT) resolve(window.YT);
     };
+    // A API carregou mas nunca avisou (rede bloqueando parte do YouTube): desiste em 10 s, e o player mostra o erro.
+    const desistir = setTimeout(() => {
+      window.__senahubYt = undefined;
+      reject(new Error("O player do YouTube não respondeu."));
+    }, 10_000);
+    const pronto = window.onYouTubeIframeAPIReady;
+    window.onYouTubeIframeAPIReady = () => {
+      clearTimeout(desistir);
+      pronto?.();
+    };
     const script = document.createElement("script");
     script.src = "https://www.youtube.com/iframe_api";
     script.async = true;

@@ -16,38 +16,41 @@ const textoOpcional = (max: number, msg: string) =>
     .transform((v) => (v ? v : null));
 
 const DURACAO_INVALIDA = "Duração inválida: o vídeo pode ter no máximo 24 horas.";
+// Mensagem também no erro de TIPO: a action mostra a primeira mensagem, e a padrão do Zod é em inglês.
+const texto = (msg: string) => z.string({ message: msg });
+const inteiro = (msg: string) => z.number({ message: msg }).int(msg);
 
 const camposDoVideo = {
-  youtubeId: z.string().trim().regex(ID_YOUTUBE, MOTIVO_LINK_INVALIDO),
-  titulo: z.string().trim().min(1, "Informe o título.").max(150, "O título tem no máximo 150 caracteres."),
+  youtubeId: texto(MOTIVO_LINK_INVALIDO).trim().regex(ID_YOUTUBE, MOTIVO_LINK_INVALIDO),
+  titulo: texto("Informe o título.").trim().min(1, "Informe o título.").max(150, "O título tem no máximo 150 caracteres."),
   descricao: textoOpcional(2000, "A descrição tem no máximo 2000 caracteres."),
-  setor: z.string().refine(setorValido, "Escolha o setor."),
-  disciplinaCatalogoId: z.string().min(1, "Disciplina inválida.").nullable(),
-  duracaoSeg: z.number().int().min(1, DURACAO_INVALIDA).max(86400, DURACAO_INVALIDA).nullable(),
-  capitulosTexto: z.string().max(10000, "Os capítulos têm no máximo 10000 caracteres."),
+  setor: texto("Escolha o setor.").refine(setorValido, "Escolha o setor."),
+  disciplinaCatalogoId: texto("Disciplina inválida.").min(1, "Disciplina inválida.").nullable(),
+  duracaoSeg: inteiro(DURACAO_INVALIDA).min(1, DURACAO_INVALIDA).max(86400, DURACAO_INVALIDA).nullable(),
+  capitulosTexto: texto("Capítulos inválidos.").max(10000, "Os capítulos têm no máximo 10000 caracteres."),
 };
 
-export const novoVideoSchema = z.object({ ...camposDoVideo, publicar: z.boolean() });
+export const novoVideoSchema = z.object({ ...camposDoVideo, publicar: z.boolean({ message: "Escolha se publica agora." }) });
 
 export const edicaoVideoSchema = z.object({
   ...camposDoVideo,
-  id: z.string().min(1, "Vídeo inválido."),
-  versao: z.number().int().min(1, "Versão inválida. Recarregue a página."),
+  id: texto("Vídeo inválido.").min(1, "Vídeo inválido."),
+  versao: inteiro("Versão inválida. Recarregue a página.").min(1, "Versão inválida. Recarregue a página."),
 });
 
-export const idVideoSchema = z.object({ id: z.string().min(1, "Vídeo inválido.") });
+export const idVideoSchema = z.object({ id: texto("Vídeo inválido.").min(1, "Vídeo inválido.") });
 
 export const moverVideoSchema = z.object({
-  id: z.string().min(1, "Vídeo inválido."),
+  id: texto("Vídeo inválido.").min(1, "Vídeo inválido."),
   direcao: z.enum(["subir", "descer"], { message: "Direção inválida." }),
 });
 
-export const previaSchema = z.object({ link: z.string().trim().min(1, MOTIVO_LINK_INVALIDO).max(500, MOTIVO_LINK_INVALIDO) });
+export const previaSchema = z.object({ link: texto(MOTIVO_LINK_INVALIDO).trim().min(1, MOTIVO_LINK_INVALIDO).max(500, MOTIVO_LINK_INVALIDO) });
 
 export const registroSchema = z.object({
-  videoId: z.string().min(1, "Vídeo inválido."),
-  blocos: z.array(z.number().int().min(0, "Trecho inválido.")).max(MAX_BLOCOS_POR_ENVIO, "Trechos demais num envio."),
-  duracaoSeg: z.number().int().min(1, DURACAO_INVALIDA).max(86400, DURACAO_INVALIDA).nullable(),
+  videoId: texto("Vídeo inválido.").min(1, "Vídeo inválido."),
+  blocos: z.array(inteiro("Trecho inválido.").min(0, "Trecho inválido."), { message: "Trechos inválidos." }).max(MAX_BLOCOS_POR_ENVIO, "Trechos demais num envio."),
+  duracaoSeg: inteiro(DURACAO_INVALIDA).min(1, DURACAO_INVALIDA).max(86400, DURACAO_INVALIDA).nullable(),
 });
 
 export type NovoVideo = z.infer<typeof novoVideoSchema>;
