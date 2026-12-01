@@ -68,6 +68,15 @@ describe("montarPlanejador", () => {
     ]);
   });
 
+  it("pessoa desligada mantém a faixa com a marca; sem a informação, não é desligada", () => {
+    const p = montarPlanejador({ ...base, pessoas: pessoas.map((x) => (x.userId === "joao" ? { ...x, desligado: true } : x)) });
+    expect(p.faixas.map((f) => [f.userId, f.desligado])).toEqual([
+      ["gicelly", false],
+      ["joao", true],
+      ["mireli", false],
+    ]);
+  });
+
   it("cor do projeto (escolhida ou automática), rascunho marcado, fora da janela e terceiro ficam de fora", () => {
     const p = montarPlanejador(base);
     expect(p.faixas.find((f) => f.userId === "mireli")!.barras[0].cor).toBe("projeto-1");

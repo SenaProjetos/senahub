@@ -111,11 +111,13 @@ function Responsaveis({ l, periodo }: { l: LinhaGeral; periodo: { de: string; at
         >
           <span aria-hidden>● </span>
           {r.nome}
+          {r.desligado && <span className="text-muted-foreground"> (desligado)</span>}
           <span className="sr-only"> (conflito em {textoDosDias(dias)})</span>
         </Link>
       ) : (
         <Link key={r.userId} href={destino} className="underline-offset-2 hover:underline" title={`Abrir a faixa de ${r.nome} em Recursos`}>
           {r.nome}
+          {r.desligado && <span className="text-muted-foreground"> (desligado)</span>}
         </Link>
       ),
     );

@@ -9,6 +9,7 @@ import { sugestoesDaSobrecarga } from "@/modules/planejamento/recursos-actions";
 import type { CargaDaEquipe, SobrecargaComSugestao } from "@/modules/planejamento/recursos-queries";
 import type { Sugestoes } from "@/modules/planejamento/sugestoes-recursos";
 import type { ProjetoRef } from "@/modules/planejamento/recursos-filtros";
+import { MarcaDesligado } from "@/components/recursos/marca-desligado";
 import { SinalSemCronograma } from "@/components/recursos/sinal-sem-cronograma";
 import { formatarCodigo } from "@/modules/projetos/numbering";
 import { formatarData } from "@/lib/utils";
@@ -135,6 +136,7 @@ export function CargaPlanejadaView({
                   <div className="flex items-center gap-2">
                     <AvatarUsuario nome={p.nome} image={p.image} size="sm" className="size-6 shrink-0" />
                     {p.nome}
+                    {p.desligado && <MarcaDesligado />}
                     <SinalSemCronograma projetos={sinaisPorUser[p.userId] ?? []} />
                   </div>
                 </td>

@@ -43,7 +43,7 @@ export type PlanejadorDaTela = Planejador & {
   /** Só para quem monta a EAP (`planejamento:gerir`), e só das disciplinas de projetos que a pessoa enxerga. */
   dedicacoes: Record<string, DedicacaoNaTela[]> | null;
   /** Todas as pessoas da carga, para o filtro (a lista não encolhe quando uma está escolhida). */
-  pessoas: { userId: string; nome: string }[];
+  pessoas: { userId: string; nome: string; desligado: boolean }[];
   /**
    * Arrastar (parte 4): só para quem monta cronograma (`planejamento:gerir`). Por projeto com barra na janela; projeto
    * fora do escopo vem `editavel: false` ("Sem permissão neste projeto").
@@ -74,7 +74,7 @@ export async function planejadorDaEquipe(
   const parceiros = await parceirosParaEscolha();
   const planejador = montarPlanejador({
     linhas: carga.linhasAgendadas,
-    pessoas: carga.pessoas.map((p) => ({ userId: p.userId, nome: p.nome, horasPorDia: p.horasPorDia, disciplinas: p.disciplinas })),
+    pessoas: carga.pessoas.map((p) => ({ userId: p.userId, nome: p.nome, horasPorDia: p.horasPorDia, disciplinas: p.disciplinas, desligado: p.desligado })),
     sobrecargas: carga.sobrecargasDiarias,
     projetos: carga.rotulos.projetos,
     linhasNomes: carga.rotulos.linhas,
@@ -168,6 +168,6 @@ export async function planejadorDaEquipe(
     feriados,
     calendario: { diasUteis: [...calendario.diasSemana], feriados: [...calendario.feriados] },
     dedicacoes,
-    pessoas: carga.pessoas.map((p) => ({ userId: p.userId, nome: p.nome })).sort((a, b) => a.nome.localeCompare(b.nome)),
+    pessoas: carga.pessoas.map((p) => ({ userId: p.userId, nome: p.nome, desligado: p.desligado })).sort((a, b) => a.nome.localeCompare(b.nome)),
   };
 }

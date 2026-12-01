@@ -78,7 +78,8 @@ export function conflitosPorLinha(sobrecargas: readonly SobrecargaDia[], periodo
 // As linhas de um projeto
 // ─────────────────────────────────────────────────────────────
 
-export type ResponsavelGeral = { userId: string; nome: string; conflitos: Dia[] };
+/** `desligado`: usuário desativado que segue na linha (a tela marca "Desligado" — a tarefa precisa de outra pessoa). */
+export type ResponsavelGeral = { userId: string; nome: string; conflitos: Dia[]; desligado?: boolean };
 
 export type LinhaGeral = {
   id: string;
@@ -129,7 +130,7 @@ export type LinhaBruta = {
   encerrada: boolean;
   progresso: number;
   disciplina: string | null;
-  atribuicoes: { userId: string | null; nome: string | null; papel: string; rotuloPapel: string; parceiro?: string | null }[];
+  atribuicoes: { userId: string | null; nome: string | null; papel: string; rotuloPapel: string; parceiro?: string | null; desligado?: boolean }[];
   trechos?: readonly Trecho[] | null;
 };
 
@@ -149,7 +150,12 @@ export function montarLinhasDoProjeto(linhas: readonly LinhaBruta[], conflitos: 
       }
       if (vistos.has(a.userId)) continue;
       vistos.add(a.userId);
-      responsaveis.push({ userId: a.userId, nome: a.nome ?? "Pessoa", conflitos: porPessoa?.get(a.userId) ?? [] });
+      responsaveis.push({
+        userId: a.userId,
+        nome: a.nome ?? "Pessoa",
+        conflitos: porPessoa?.get(a.userId) ?? [],
+        ...(a.desligado ? { desligado: true } : {}),
+      });
     }
     return {
       id: t.id,

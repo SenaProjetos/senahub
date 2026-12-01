@@ -41,6 +41,7 @@ import { useSetParams } from "@/lib/use-set-param";
 import { cn } from "@/lib/utils";
 import { CabecalhoPagina } from "@/components/shell/cabecalho-pagina";
 import { AbasRecursos } from "@/components/recursos/abas-recursos";
+import { MarcaDesligado } from "@/components/recursos/marca-desligado";
 import { LinhaDedicacao } from "@/components/planejamento/dedicacao-disciplina";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -131,6 +132,8 @@ export function PlanejadorEquipeView({
     [dados.calendario],
   );
   const nomeDe = new Map(dados.pessoas.map((p) => [p.userId, p.nome]));
+  // Desligado não recebe tarefa (o servidor recusa: "Escolha uma pessoa ativa da equipe."), então nem é opção na troca.
+  const pessoasQueRecebem = dados.pessoas.filter((p) => !p.desligado);
   const px = PX_DIA[dados.escala];
   const totalDias = Math.round((Date.parse(`${dados.janela.ate}T00:00:00Z`) - Date.parse(`${dados.janela.de}T00:00:00Z`)) / 86_400_000) + 1;
   const dias = Array.from({ length: totalDias }, (_, i) => somarDias(dados.janela.de, i));
@@ -405,7 +408,7 @@ export function PlanejadorEquipeView({
               pessoa={pessoa}
               parceiro={parceiro?.nome}
               edicao={dados.edicao ? edicao : undefined}
-              pessoas={dados.pessoas}
+              pessoas={pessoasQueRecebem}
               diaClicado={diaClicado}
               calendario={calendario}
               onMudar={(m) => {
@@ -470,7 +473,7 @@ export function PlanejadorEquipeView({
             <SelectItem value={TODOS}>Todas as pessoas</SelectItem>
             {dados.pessoas.map((p) => (
               <SelectItem key={p.userId} value={p.userId}>
-                {p.nome}
+                {p.desligado ? `${p.nome} (desligado)` : p.nome}
               </SelectItem>
             ))}
           </SelectContent>
@@ -586,6 +589,7 @@ export function PlanejadorEquipeView({
                     <p className="truncate text-sm font-medium" title={f.nome}>
                       {f.nome}
                     </p>
+                    {f.desligado && <MarcaDesligado />}
                     <p className="truncate text-xs text-muted-foreground" title={f.disciplinas.join(", ")}>
                       {[f.disciplinas.slice(0, 2).join(", ") + (f.disciplinas.length > 2 ? "…" : ""), f.horasPorDia > 0 ? `${horas(f.horasPorDia)} por dia` : null]
                         .filter(Boolean)

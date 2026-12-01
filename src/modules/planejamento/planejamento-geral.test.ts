@@ -110,6 +110,25 @@ describe("montarLinhasDoProjeto", () => {
     expect(linhas[2].fim).toBe("2026-12-10");
   });
 
+  it("pessoa desligada segue na linha, com a marca", () => {
+    const [l] = montarLinhasDoProjeto(
+      [
+        linha({
+          id: "A",
+          atribuicoes: [
+            { userId: "u1", nome: "Mireli", papel: "pro", rotuloPapel: "Projetista", desligado: true },
+            { userId: "u2", nome: "João", papel: "pro", rotuloPapel: "Projetista", desligado: false },
+          ],
+        }),
+      ],
+      new Map(),
+    );
+    expect(l.responsaveis).toEqual([
+      { userId: "u1", nome: "Mireli", conflitos: [], desligado: true },
+      { userId: "u2", nome: "João", conflitos: [] },
+    ]);
+  });
+
   it("dividir tarefa: a atividade leva os pedaços do motor; agrupamento e marco não", () => {
     const trechos = [
       { inicio: "2026-12-01", fim: "2026-12-01" },

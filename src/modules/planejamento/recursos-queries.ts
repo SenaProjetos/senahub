@@ -73,6 +73,11 @@ export type PessoaCarga = {
   disciplinas: string[];
   /** Jornada de um dia útil típico × o padrão do cadastro de Recursos ("8 h por dia") — a etiqueta da tela por pessoa. */
   horasPorDia: number;
+  /**
+   * Usuário desativado (desligado). Só chega aqui por hora em linha da EAP — o pool (`RECURSO_NO_POOL`) já o tira —, então
+   * a tela marca "Desligado": é trabalho a passar para outra pessoa, e ele nunca é opção para receber tarefa.
+   */
+  desligado: boolean;
 };
 
 /**
@@ -148,6 +153,14 @@ export type CargaDaEquipe = {
 };
 
 const iso = (d: Date) => d.toISOString().slice(0, 10);
+
+/**
+ * Quem está no pool de recursos: o `Recurso` ativo DE uma pessoa ativa. Desativar o usuário (desligamento) não mexe no
+ * `Recurso`, então sem o filtro do usuário a pessoa desligada seguia na matriz, na carga real e na planejada. Filtrar
+ * na leitura (e não desligar o `Recurso` junto) faz a pessoa reativada voltar com a mesma capacidade e custo.
+ * Quem está desligado mas ainda tem hora em linha da EAP continua aparecendo pela linha — é trabalho a redistribuir.
+ */
+export const RECURSO_NO_POOL = { ativo: true, user: { ativo: true } } as const;
 
 /** Média dos dias ativos da escala × o multiplicador (uma casa). */
 function horasDoDiaTipico(p: PessoaCapacidade): number {
@@ -288,13 +301,13 @@ export async function cargaDaEquipe(
     [...linhasCarga, ...linhasRascunho].flatMap((l) => l.atribuicoes.map((a) => a.userId)).filter((u): u is string => u != null),
   );
   const [recursos, alocacoes] = await Promise.all([
-    prisma.recurso.findMany({ where: { ativo: true }, select: { userId: true, capacidade: true } }),
+    prisma.recurso.findMany({ where: RECURSO_NO_POOL, select: { userId: true, capacidade: true } }),
     opcoes.incluirDigitada === false
       ? Promise.resolve([])
       : prisma.alocacao.findMany({
           where: {
             projetoId: { notIn: aprovados },
-            recurso: { ativo: true },
+            recurso: RECURSO_NO_POOL,
             AND: [
               { OR: [{ inicio: null }, { inicio: { lte: new Date(`${fim}T00:00:00Z`) } }] },
               { OR: [{ fim: null }, { fim: { gte: new Date(`${inicio}T00:00:00Z`) } }] },
@@ -309,7 +322,7 @@ export async function cargaDaEquipe(
   const [usuarios, ferias, abonos, calendario] = await Promise.all([
     prisma.user.findMany({
       where: { id: { in: userIds } },
-      select: { id: true, name: true, image: true, contratacao: true },
+      select: { id: true, name: true, image: true, contratacao: true, ativo: true },
       orderBy: { name: "asc" },
     }),
     prisma.ferias.findMany({
@@ -485,6 +498,7 @@ export async function cargaDaEquipe(
       ),
       disciplinas: [...(disciplinasPorUser.get(u.id) ?? [])].sort((x, y) => x.localeCompare(y)),
       horasPorDia: p ? horasDoDiaTipico(p) : 0,
+      desligado: !u.ativo,
     };
   });
 

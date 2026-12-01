@@ -50,7 +50,7 @@ export type FaixaDoParceiro = {
   niveis: number;
 };
 
-export type PessoaDoPlanejador = { userId: string; nome: string; horasPorDia: number; disciplinas: readonly string[] };
+export type PessoaDoPlanejador = { userId: string; nome: string; horasPorDia: number; disciplinas: readonly string[]; desligado?: boolean };
 
 export type ProjetoDoPlanejador = { codigo: string; nome: string; cor: string | null };
 
@@ -97,6 +97,8 @@ export type FaixaDaPessoa = {
   nome: string;
   disciplinas: string[];
   horasPorDia: number;
+  /** Usuário desativado que ainda tem tarefa na janela (a faixa ganha a marca "Desligado"). */
+  desligado: boolean;
   barras: BarraDoPlanejador[];
   niveis: number;
   conflitos: DiaDeConflito[];
@@ -235,6 +237,7 @@ export function montarPlanejador(entrada: {
         a.localeCompare(b),
       ),
       horasPorDia: p.horasPorDia,
+      desligado: p.desligado ?? false,
       barras,
       niveis,
       conflitos: (conflitosPorPessoa.get(p.userId) ?? []).sort((a, b) => a.dia.localeCompare(b.dia)),

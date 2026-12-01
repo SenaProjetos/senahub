@@ -18,7 +18,7 @@ import {
   type ValorReal,
 } from "@/modules/planejamento/execucao-real";
 import type { Prisma } from "@/generated/prisma/client";
-import { cargaDaEquipe } from "@/modules/planejamento/recursos-queries";
+import { cargaDaEquipe, RECURSO_NO_POOL } from "@/modules/planejamento/recursos-queries";
 import { ehEtapaDeTerceiro, ROTULO_PAPEL } from "@/modules/planejamento/recursos";
 import { percentualDaCapacidade } from "@/modules/planejamento/heatmap-recursos";
 import { projetosSemCronogramaPorPessoa } from "@/modules/planejamento/recursos-filtros";
@@ -655,7 +655,7 @@ export async function cargaSemanalPorRecurso(semanas = 12) {
   const fimVigencia = new Date(`${fimExclusivo}T00:00:00Z`);
 
   const recursos = await prisma.recurso.findMany({
-    where: { ativo: true },
+    where: RECURSO_NO_POOL,
     select: {
       capacidade: true,
       user: { select: { id: true, name: true, image: true, contratacao: true } },
@@ -763,7 +763,7 @@ export async function matrizRecursos(opcoes: { verCusto: boolean }) {
 
   const [recursos, projetos, usuariosSemRecurso, ferias, abonos, feriados, carga, semCronograma] = await Promise.all([
     prisma.recurso.findMany({
-      where: { ativo: true },
+      where: RECURSO_NO_POOL,
       include: {
         user: { select: { id: true, name: true, contratacao: true, image: true } },
       },

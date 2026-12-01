@@ -76,6 +76,15 @@ com atividade aberta) ganha o selo **sem cronograma**, com um link para a EAP do
 um **aviso**: não soma horas e não pinta sobrecarga — essa carga ainda não existe em lugar nenhum. Ele
 aparece nas quatro visões. Aprove o cronograma do projeto para a carga entrar.
 
+### Pessoa desligada
+
+Quem foi **desativado** em Configurações → Usuários sai da Matriz, do Heatmap e da Carga real. Se a
+pessoa ainda tem horas em alguma atividade de uma EAP, ela continua na **Carga planejada**, na tela
+**Por pessoa** e no **Planejamento geral** com a marca **Desligado**. Essa atividade precisa ir para
+outra pessoa: troque na EAP do projeto ou na barra da tela Por pessoa. A pessoa desligada não aparece
+como opção para receber tarefa. Se a pessoa for reativada, ela volta com a mesma capacidade e o mesmo
+custo.
+
 ### Sobrecarga
 
 A barra de cada pessoa mostra a carga contra a capacidade (100%) e o quanto está ocupado **hoje**.

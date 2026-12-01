@@ -52,7 +52,7 @@ export async function planejamentoGeral(periodo: Periodo, hoje: Dia): Promise<Pl
         inicioPrevisto: true,
         fimPrevisto: true,
         disciplina: { select: { disciplinaTextoLegado: true, catalogo: { select: { nome: true } } } },
-        atribuicoes: { select: { userId: true, papel: true, user: { select: { name: true } }, parceiro: { select: { nome: true } } } },
+        atribuicoes: { select: { userId: true, papel: true, user: { select: { name: true, ativo: true } }, parceiro: { select: { nome: true } } } },
       },
     }),
     Promise.all(ids.map(async (id) => [id, await planoDoProjeto(id)] as const)),
@@ -103,6 +103,7 @@ export async function planejamentoGeral(periodo: Periodo, hoje: Dia): Promise<Pl
             atribuicoes: l.atribuicoes.map((x) => ({
               userId: x.userId,
               nome: x.user?.name ?? null,
+              desligado: x.user ? !x.user.ativo : false,
               papel: x.papel,
               rotuloPapel: ROTULO_PAPEL[x.papel as Papel] ?? x.papel,
               parceiro: x.parceiro?.nome ?? null,
