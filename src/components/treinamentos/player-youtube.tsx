@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
 import { ExternalLink, Play } from "lucide-react";
 
+import { MAX_BLOCOS_POR_ENVIO } from "@/modules/treinamentos/blocos";
 import { criarColetor } from "@/modules/treinamentos/coletor";
 import { criarFilaDoPlayer } from "@/modules/treinamentos/fila-player";
 import { linkNoYoutube, urlDaMiniatura } from "@/modules/treinamentos/youtube";
@@ -84,7 +85,7 @@ export function PlayerYoutube({
     const registrar = avisos.current.aoRegistrar;
     if (!registrar || duracao.current <= 0 || !coletor.temPendentes()) return;
     segundosDesdeEnvio.current = 0;
-    const blocos = coletor.retirar();
+    const blocos = coletor.retirar(MAX_BLOCOS_POR_ENVIO);
     registrar(blocos, duracao.current)
       .then((ok) => {
         if (!ok) coletor.devolver(blocos);

@@ -13,10 +13,12 @@ export function criarColetor() {
       if (!enviados.has(b)) pendentes.add(b);
     },
     /** Blocos a enviar, em ordem; passam a contar como enviados até um `devolver`. */
-    retirar(): number[] {
-      const lista = [...pendentes].sort((a, b) => a - b);
-      pendentes.clear();
-      for (const b of lista) enviados.add(b);
+    retirar(limite = Number.POSITIVE_INFINITY): number[] {
+      const lista = [...pendentes].sort((a, b) => a - b).slice(0, limite);
+      for (const b of lista) {
+        pendentes.delete(b);
+        enviados.add(b);
+      }
       return lista;
     },
     /** O envio falhou: os blocos voltam para a fila. */

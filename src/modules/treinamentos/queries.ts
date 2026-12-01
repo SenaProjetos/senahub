@@ -286,12 +286,12 @@ export async function engajamentoDoVideo(videoId: string, alcance: Alcance, peri
     select: { id: true, titulo: true, arquivadoEm: true, duracaoSeg: true, capitulos: true, publicado: true },
   });
   if (!v) return null;
+  // Rascunho/arquivado só existe no relatório se alguém do alcance já abriu, em qualquer período.
+  if (!v.publicado && (await prisma.visualizacaoTreinamento.count({ where: { videoId, ...ondeVisualizacao(alcance, "tudo") } })) === 0) return null;
   const linhas = await prisma.visualizacaoTreinamento.findMany({
     where: { videoId, ...ondeVisualizacao(alcance, periodo) },
     select: { userId: true, blocos: true, totalBlocos: true, blocosVistos: true, concluidoEm: true, ultimaVezEm: true, user: { select: { name: true } } },
   });
-  // Rascunho sem engajamento não entra no relatório (nunca foi da equipe).
-  if (!v.publicado && linhas.length === 0) return null;
   const capitulos = capitulosDoBanco(v.capitulos);
   const resumo = resumoDoVideo(
     linhas.map((l) => ({
@@ -319,10 +319,19 @@ export async function engajamentoPorPessoa(alcance: Alcance, periodo: Periodo): 
     where: ondeVisualizacao(alcance, periodo),
     select: { userId: true, concluidoEm: true, ultimaVezEm: true },
   });
-  return resumoPorPessoa(
+  const porPessoa = resumoPorPessoa(
     linhas.map((l) => ({ userId: l.userId, concluido: l.concluidoEm !== null, ultimaVezEm: l.ultimaVezEm })),
     await publicoDoAlcance(alcance),
   );
+  if (periodo === "tudo") return porPessoa;
+  // Com período, "última vez" continua sendo a real: quem viu antes do período não vira "nunca" (D6).
+  const ultimas = await prisma.visualizacaoTreinamento.groupBy({
+    by: ["userId"],
+    where: ondeVisualizacao(alcance, "tudo"),
+    _max: { ultimaVezEm: true },
+  });
+  const ultimaDe = new Map(ultimas.map((u) => [u.userId, u._max.ultimaVezEm]));
+  return porPessoa.map((p) => ({ ...p, ultimaVezEm: ultimaDe.get(p.userId) ?? null }));
 }
 
 export type VideoDaPessoa = {

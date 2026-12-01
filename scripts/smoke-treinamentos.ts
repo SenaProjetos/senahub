@@ -194,12 +194,18 @@ async function main() {
 
     const semDuracao = await criarVideo(admin, dados({ titulo: `${tag} E2 sem duração`, duracaoSeg: null, publicar: true, capitulosTexto: "" }));
     check("E2: vídeo sem duração aprende pelo player", (await registrarVisualizacao(quem, { videoId: semDuracao.id, blocos: [0], duracaoSeg: 60 })).registrado);
+    const semDuracao2 = await criarVideo(admin, dados({ titulo: `${tag} E2 duração forjada`, duracaoSeg: null, publicar: true, capitulosTexto: "" }));
+    check("E2: duração implausível do player não entra no catálogo", !(await registrarVisualizacao(quem, { videoId: semDuracao2.id, blocos: [0], duracaoSeg: 1 })).registrado && (await prisma.videoTreinamento.findUniqueOrThrow({ where: { id: semDuracao2.id } })).duracaoSeg === null);
     check("E2: duração gravada e 12 blocos", (await prisma.videoTreinamento.findUniqueOrThrow({ where: { id: semDuracao.id } })).duracaoSeg === 60 && (await vis(semPermissao.id, semDuracao.id))?.totalBlocos === 12);
 
     const linhaV20 = await prisma.videoTreinamento.findUniqueOrThrow({ where: { id: v20.id } });
     const edicaoV20 = { ...dados(), youtubeId: linhaV20.youtubeId, id: v20.id, versao: linhaV20.versao, duracaoSeg: 100, capitulosTexto: "" };
     check("E2: trocar o link com visualização recusa", (await erroDe(editarVideo(admin, { ...edicaoV20, youtubeId: idFalso() }))) === MOTIVO_LINK_COM_VISUALIZACAO);
     check("E2: mudar só o título passa", (await erroDe(editarVideo(admin, { ...edicaoV20, titulo: `${tag} E2 novo título` }))) === null);
+    const v20b = await prisma.videoTreinamento.findUniqueOrThrow({ where: { id: v20.id } });
+    check("E2: corrigir a duração com visualização passa", (await erroDe(editarVideo(admin, { ...edicaoV20, versao: v20b.versao, titulo: v20b.titulo, duracaoSeg: 200 }))) === null);
+    const reescalada = await vis(semPermissao.id, v20.id);
+    check("E2: linhas acompanham a nova duração (40 blocos, mesma proporção)", reescalada?.totalBlocos === 40 && reescalada.blocosVistos === 38 && reescalada.concluidoEm !== null, JSON.stringify({ t: reescalada?.totalBlocos, v: reescalada?.blocosVistos }));
     const passageiro = await novoUsuario("passageiro", "interno");
     await registrarVisualizacao(sessao(passageiro), { videoId: v20.id, blocos: [3], duracaoSeg: 100 });
     await prisma.user.delete({ where: { id: passageiro.id } });
@@ -232,6 +238,13 @@ async function main() {
     check("E2: gestão marca temVisualizacao", (await videosParaGestao()).find((v) => v.id === v20.id)?.temVisualizacao === true);
     await arquivarVideo(v20.id);
     check("E2: arquivado continua no relatório", (await engajamentoPorVideo({ tipo: "todos" }, "tudo")).find((v) => v.videoId === v20.id)?.arquivado === true);
+    // Revisão final: período no detalhe de vídeo arquivado e na aba por pessoa
+    await prisma.visualizacaoTreinamento.updateMany({ where: { videoId: v20.id }, data: { ultimaVezEm: new Date(Date.now() - 60 * 86400000) } });
+    const arquivado30 = await engajamentoDoVideo(v20.id, { tipo: "todos" }, "30");
+    check("E2: arquivado com período sem ninguém abre o detalhe (não 404)", arquivado30 !== null && arquivado30.resumo.abriram === 0);
+    const pessoas30 = await engajamentoPorPessoa({ tipo: "todos" }, "30");
+    const viuAntes = pessoas30.find((p) => p.userId === gestor.id);
+    check("E2: por pessoa no período mostra a última vez real de quem viu antes", viuAntes?.abertos === 0 && viuAntes.ultimaVezEm !== null, JSON.stringify(viuAntes));
     check("E2: arquivado não registra", !(await registrarVisualizacao(quem, { videoId: v20.id, blocos: [0], duracaoSeg: 100 })).registrado);
     check("E2: excluir arquivado com visualização recusa", (await erroDe(excluirVideo(v20.id))) === MOTIVO_EXCLUIR_COM_VISUALIZACAO);
   } finally {

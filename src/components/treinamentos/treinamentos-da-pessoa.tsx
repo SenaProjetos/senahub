@@ -30,7 +30,7 @@ export function TreinamentosDaPessoa({ videos }: { videos: VideoDaPessoa[] }) {
           {v.concluido ? (
             <StatusBadge tone="success">Assistido</StatusBadge>
           ) : (
-            <span className="text-sm tabular-nums text-muted-foreground">{v.percentual}%</span>
+            <span className="text-sm tabular-nums text-muted-foreground">{v.percentual}% assistido</span>
           )}
         </li>
       ))}

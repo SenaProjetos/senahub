@@ -5,6 +5,8 @@ import {
   concluiu,
   contarBlocos,
   curvaDeAbandono,
+  duracaoPlausivel,
+  reescalarBlocos,
   faixasDoVideo,
   juntarBlocos,
   percentualVisto,
@@ -50,6 +52,33 @@ describe("blocos de 5 s", () => {
     const vistos = contarBlocos(r, 463);
     expect(concluiu(vistos, 463)).toBe(false);
     expect(percentualVisto(vistos, 463)).toBe(0);
+  });
+});
+
+describe("reescalar quando a duração do vídeo muda", () => {
+  it("de 20 para 40 blocos: cada bloco vira os dois que cobre", () => {
+    const r = reescalarBlocos(blocosDe([0, 19], 20), 20, 40);
+    expect(contarBlocos(r, 40)).toBe(4);
+    expect([0, 1, 38, 39].every((i) => contarBlocos(juntarBlocos(new Uint8Array(), [i], 40), 40) === 1)).toBe(true);
+  });
+
+  it("de 40 para 20: o bloco grosso fica visto se algum fino estava", () => {
+    expect(contarBlocos(reescalarBlocos(blocosDe([1, 2, 3], 40), 40, 20), 20)).toBe(2);
+  });
+
+  it("mesmo total devolve igual", () => {
+    expect(contarBlocos(reescalarBlocos(blocosDe([0, 5], 10), 10, 10), 10)).toBe(2);
+  });
+});
+
+describe("duração mandada pelo player", () => {
+  it("só vale de 30 s a 24 h e depois do último capítulo", () => {
+    expect(duracaoPlausivel(1, [])).toBe(false);
+    expect(duracaoPlausivel(29, [])).toBe(false);
+    expect(duracaoPlausivel(30, [])).toBe(true);
+    expect(duracaoPlausivel(86401, [])).toBe(false);
+    expect(duracaoPlausivel(100, [{ inicioSeg: 120 }])).toBe(false);
+    expect(duracaoPlausivel(200, [{ inicioSeg: 120 }])).toBe(true);
   });
 });
 

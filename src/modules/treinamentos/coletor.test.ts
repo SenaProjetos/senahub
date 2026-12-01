@@ -15,6 +15,14 @@ describe("coletor do player", () => {
     expect(c.retirar()).toEqual([]);
   });
 
+  it("retira no máximo o limite e deixa o resto na fila", () => {
+    const c = criarColetor();
+    for (let s = 0; s < 50; s += 5) c.marcar(s);
+    expect(c.retirar(4)).toEqual([0, 1, 2, 3]);
+    expect(c.temPendentes()).toBe(true);
+    expect(c.retirar(100)).toEqual([4, 5, 6, 7, 8, 9]);
+  });
+
   it("envio que falhou volta para a fila", () => {
     const c = criarColetor();
     c.marcar(6);

@@ -64,8 +64,13 @@ export default async function EngajamentoVideoPage({
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <section className="min-w-0 rounded-lg border p-4">
-          <CurvaAbandono curva={resumo.abriram > 0 ? curva : []} />
-          {resumo.abriram === 0 && video.duracaoSeg ? <p className="text-sm text-muted-foreground">Ninguém abriu este vídeo ainda.</p> : null}
+          {resumo.abriram === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              Ninguém abriu este vídeo {periodo === "tudo" ? "ainda" : "no período"}.
+            </p>
+          ) : (
+            <CurvaAbandono curva={curva} />
+          )}
         </section>
 
         <section className="min-w-0 space-y-2">
@@ -83,7 +88,7 @@ export default async function EngajamentoVideoPage({
                     <span>nunca abriu</span>
                   ) : (
                     <>
-                      {p.concluido ? <StatusBadge tone="success">Assistido</StatusBadge> : <span className="tabular-nums">{p.percentual}%</span>}
+                      {p.concluido ? <StatusBadge tone="success">Assistido</StatusBadge> : <span className="tabular-nums">{p.percentual}% assistido</span>}
                       <span className="text-xs text-muted-foreground">{p.ultimaVezEm ? formatarData(p.ultimaVezEm) : ""}</span>
                     </>
                   )}

@@ -54,7 +54,7 @@ export default async function EngajamentoPage({
         />
       )}
 
-      {aba === "videos" && videos.length > 0 && (
+      {aba === "videos" && !vazio && videos.length > 0 && (
         <div className="overflow-x-auto rounded-lg border">
           <Table>
             <TableHeader>
@@ -69,7 +69,7 @@ export default async function EngajamentoPage({
               {videos.map((v) => (
                 <TableRow key={v.videoId}>
                   <TableCell>
-                    <Link href={`/guias/treinamentos/engajamento/video/${v.videoId}`} className="font-medium hover:underline">
+                    <Link href={`/guias/treinamentos/engajamento/video/${v.videoId}${periodo === "tudo" ? "" : `?periodo=${periodo}`}`} className="font-medium hover:underline">
                       {v.titulo}
                     </Link>
                     <span className="ml-2 text-xs text-muted-foreground">{tituloDoSetor(v.setor)}</span>
@@ -89,7 +89,7 @@ export default async function EngajamentoPage({
         </div>
       )}
 
-      {aba === "pessoas" && pessoas.length > 0 && (
+      {aba === "pessoas" && (!vazio || periodo !== "tudo") && pessoas.length > 0 && (
         <div className="overflow-x-auto rounded-lg border">
           <Table>
             <TableHeader>

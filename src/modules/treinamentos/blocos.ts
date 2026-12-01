@@ -30,6 +30,31 @@ export function juntarBlocos(atual: Uint8Array, novos: readonly number[], total:
   return r;
 }
 
+/**
+ * A duração do vídeo mudou: leva o mapa para o novo total. Cada bloco novo fica visto se algum bloco antigo que ele cobre
+ * estava visto (a proporção assistida se mantém).
+ */
+export function reescalarBlocos(mapa: Uint8Array, de: number, para: number): Uint8Array<ArrayBuffer> {
+  if (de === para) return juntarBlocos(mapa, [], para);
+  const vistos: number[] = [];
+  for (let j = 0; j < para; j++) {
+    const ini = Math.floor((j * de) / para);
+    const fim = Math.max(ini + 1, Math.ceil(((j + 1) * de) / para));
+    for (let i = ini; i < fim && i < de; i++) {
+      if (blocoVisto(mapa, i)) {
+        vistos.push(j);
+        break;
+      }
+    }
+  }
+  return juntarBlocos(new Uint8Array(), vistos, para);
+}
+
+/** Duração que o player manda só vale entre 30 s e 24 h e depois do último capítulo (o catálogo é de todos). */
+export function duracaoPlausivel(duracaoSeg: number, capitulos: { inicioSeg: number }[]): boolean {
+  return Number.isInteger(duracaoSeg) && duracaoSeg >= 30 && duracaoSeg <= 86400 && (capitulos.at(-1)?.inicioSeg ?? 0) < duracaoSeg;
+}
+
 export function blocoVisto(mapa: Uint8Array, i: number): boolean {
   return ((mapa[i >> 3] ?? 0) & (1 << (i & 7))) !== 0;
 }

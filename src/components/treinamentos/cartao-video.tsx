@@ -28,7 +28,7 @@ export function CartaoVideo({ v, progresso }: { v: Cartao; progresso?: Progresso
         ) : progresso ? (
           <span
             role="progressbar"
-            aria-label={`Assistido ${progresso.percentual}%`}
+            aria-label={`Progresso: ${progresso.percentual}% assistido`}
             aria-valuenow={progresso.percentual}
             aria-valuemin={0}
             aria-valuemax={100}
