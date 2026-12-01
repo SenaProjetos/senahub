@@ -2,6 +2,38 @@
 
 Todas as mudanças relevantes do SenaHub. Formato baseado em Conventional Commits; versionamento SemVer.
 
+## [1.37.0](https://github.com/SenaProjetos/senahub/compare/v1.36.0...v1.37.0) (2026-12-01)
+
+
+### ✨ Funcionalidades
+
+* **inputs:** disciplina da seção pelo catálogo e inclusão no projeto ([d635df3](https://github.com/SenaProjetos/senahub/commit/d635df3becaab33e3f9135bf8b0599b549d7af37))
+* **inputs:** perguntas do briefing editáveis por projeto ([65e1ca9](https://github.com/SenaProjetos/senahub/commit/65e1ca9fb6cab63b267bf50b3830b47840cd972d))
+* **treinamentos:** ações do vídeo na gestão ([2b0a24d](https://github.com/SenaProjetos/senahub/commit/2b0a24d769b1a3322006b679f3b63ddc18faa180))
+* **treinamentos:** alcance e resumo do engajamento ([f07987d](https://github.com/SenaProjetos/senahub/commit/f07987da7d226fc88e8e21cb01a55b0a6a5abc29))
+* **treinamentos:** leitura, actions e smoke do catálogo ([cf864c1](https://github.com/SenaProjetos/senahub/commit/cf864c15b383668948baa9ad764b87fe9df7b95c))
+* **treinamentos:** leituras do engajamento por vídeo e por pessoa ([0edf537](https://github.com/SenaProjetos/senahub/commit/0edf537e700c89628e5e9674252158df93cad243))
+* **treinamentos:** lista, página do vídeo e ligação com os guias ([ee6f214](https://github.com/SenaProjetos/senahub/commit/ee6f2140ce4321b7efbc24fa8536d20af012726d))
+* **treinamentos:** player do YouTube com fachada e capítulos ([e4dfd96](https://github.com/SenaProjetos/senahub/commit/e4dfd962799623eaa2147ed9229c68f7249fb84c))
+* **treinamentos:** player registra o que foi assistido e a pessoa vê o próprio progresso ([b4bff84](https://github.com/SenaProjetos/senahub/commit/b4bff84cbd88df9b2da67feb9bbdc4eea8ab4db7))
+* **treinamentos:** prévia do YouTube e escrita do catálogo ([500469d](https://github.com/SenaProjetos/senahub/commit/500469debbacf52b573a42f175dc375d60446aaf))
+* **treinamentos:** registra trechos assistidos e trava excluir e trocar link ([a6b3a88](https://github.com/SenaProjetos/senahub/commit/a6b3a884ead20724957f6a0bcae069ead26dd7c4))
+* **treinamentos:** regras de blocos assistidos e coletor do player ([75f90ad](https://github.com/SenaProjetos/senahub/commit/75f90adf6fed505d35d5a25036b8f3143c6f58f8))
+* **treinamentos:** regras de link do YouTube, capítulos, setor e busca ([172f60f](https://github.com/SenaProjetos/senahub/commit/172f60f575eed72e278fdcfaac2ffd8adf5c42e5))
+* **treinamentos:** relatório de engajamento por vídeo e por pessoa ([a254d4d](https://github.com/SenaProjetos/senahub/commit/a254d4d9fb3f960a167daba7ad6269d0b4d59bfb))
+* **treinamentos:** tabela de vídeos de treinamento e permissão de gestão ([e1ff435](https://github.com/SenaProjetos/senahub/commit/e1ff43584f819bc862772d8da49a8e394af28199))
+* **treinamentos:** tabela de visualizações dos vídeos ([16a3494](https://github.com/SenaProjetos/senahub/commit/16a3494bd5794865e9ff1b35a7f6f769539b578d))
+* **treinamentos:** tela de gestão dos vídeos ([d4ab7a8](https://github.com/SenaProjetos/senahub/commit/d4ab7a8c5db4371a0595d380fe941f994cfb4d3b))
+
+
+### 🐛 Correções
+
+* **treinamentos:** acabamento de telas, acessibilidade e mensagens ([2d2f952](https://github.com/SenaProjetos/senahub/commit/2d2f9524020f9ad077f850609af282ecda2e7877))
+* **treinamentos:** achados da revisão do engajamento ([02319e2](https://github.com/SenaProjetos/senahub/commit/02319e250e683b67b5e953e4e3ae998e095902f0))
+* **treinamentos:** achados da revisão no formulário, no player e na disciplina ([6dc46cb](https://github.com/SenaProjetos/senahub/commit/6dc46cbd33802b8eb60b2ae5f7e742c284d95951))
+* **treinamentos:** capítulo com minutos inválidos, linha vazia de visualização e vídeo fora do ar ([1aba49f](https://github.com/SenaProjetos/senahub/commit/1aba49fce619394222f047e5855bee8785c340d1))
+* **treinamentos:** faixa do guia carrega em Suspense, sem divergir a hidratação ([aadac6c](https://github.com/SenaProjetos/senahub/commit/aadac6c8c162fde692c6da8093a217dfb54218b9))
+
 ## [1.36.0](https://github.com/SenaProjetos/senahub/compare/v1.35.0...v1.36.0) (2026-11-29)
 
 
