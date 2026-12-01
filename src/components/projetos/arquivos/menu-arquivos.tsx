@@ -1,6 +1,6 @@
 "use client";
 
-import { ListChecks, Mail, Maximize2, MoreHorizontal, Settings2, Share2, Tags } from "lucide-react";
+import { ListChecks, Mail, Maximize2, MoreHorizontal, Settings2, Share2, Sheet, Tags } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -28,12 +28,15 @@ const disparar = (evento: string) => window.dispatchEvent(new Event(evento));
  */
 export function MenuArquivos({
   listaMestre,
+  registroHref,
   linkPublico,
   configCiclo = false,
   acompanhamento = false,
 }: {
   /** null = a pessoa não gera Lista Mestre; false = sem disciplina que use a lista. */
   listaMestre: boolean | null;
+  /** Download do Registro de documentos do projeto (`.xlsx`, só leitura). */
+  registroHref: string;
   /** null = sem permissão para links; número = links ativos. */
   linkPublico: number | null;
   /** Admin: configura o ciclo documental do projeto (A9). */
@@ -45,7 +48,7 @@ export function MenuArquivos({
     <DropdownMenu>
       <DropdownMenuTrigger
         render={
-          <Button variant="outline" size="icon" className="size-8 shrink-0" aria-label="Mais ações de Arquivos" title="Nomenclatura · Lista Mestre · Link público · E-mail de acompanhamento">
+          <Button variant="outline" size="icon" className="size-8 shrink-0" aria-label="Mais ações de Arquivos" title="Nomenclatura · Lista Mestre · Registro de documentos · Link público · E-mail de acompanhamento">
             <MoreHorizontal className="size-4" />
           </Button>
         }
@@ -59,6 +62,9 @@ export function MenuArquivos({
             <ListChecks className="size-4" /> Gerar Lista Mestre
           </DropdownMenuItem>
         )}
+        <DropdownMenuItem className="gap-2" render={<a href={registroHref} />}>
+          <Sheet className="size-4" /> Registro de documentos
+        </DropdownMenuItem>
         {linkPublico !== null && (
           <DropdownMenuItem className="gap-2" onClick={() => disparar(EVENTO_ARQUIVOS.linkPublico)}>
             <Share2 className="size-4" /> Link público

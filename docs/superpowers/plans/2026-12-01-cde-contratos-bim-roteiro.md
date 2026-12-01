@@ -117,17 +117,19 @@ sem buraco sob corrida, recebido uma vez, outro cliente não vê).
 
 ---
 
-## Fase 4 — Lista mestra e entrega do acervo
+## Fase 4 — Registro de documentos e entrega do acervo
 
 **Duas entregas, a primeira rápida.**
 
-**4a — Lista mestra de documentos (Excel):** todos os documentos do projeto com revisão vigente, códigos ISO, estado,
-datas de cada transição, GRDs em que saiu e situação no cliente. Rota `GET /api/projetos/[id]/lista-mestra`
-(exceljs, como `eap-export`). Na equipe e, opcionalmente, no portal. **Tamanho:** P.
+**4a — Registro de documentos (Excel) — FEITA em 2026-12-01** (spec `docs/superpowers/specs/2026-12-01-registro-documentos-design.md`):
+todos os documentos do projeto com revisão vigente, estado, datas das transições, cliente, obra e aprovação. Rota
+`GET /api/projetos/[id]/registro-documentos`, item no ⋯ da aba Arquivos, só a equipe (portal fica para quando o fiscal
+pedir). NÃO é a Lista Mestre, que já existia como entregável por disciplina. Códigos ISO (Fase 1) e GRD (Fase 3) entram
+como colunas novas quando existirem.
 
 **4b — Pacote do acervo (fim do contrato):** job pg-boss `gerar-acervo-projeto` que monta no disco um .zip com:
 - arquivos de cada revisão (vigente e anteriores, por opção), na estrutura de pastas do projeto;
-- lista mestra (4a), histórico de eventos (`DocumentoEvento`) em CSV, GRDs em PDF;
+- registro de documentos (4a), histórico de eventos (`DocumentoEvento`) em CSV, GRDs em PDF;
 - apontamentos em BCF (exportador existente) e o IFC federado mais recente;
 - `manifesto.json` com SHA-256 de cada arquivo.
 Download por rota de streaming, com status da geração na tela (mesmo padrão do IFC federado). Pacote apagado
@@ -196,8 +198,8 @@ linha de base da EAP e com o que já saiu em GRD. Leitura só, sem modelo novo.
 | Ordem | Fase | Motivo |
 |---|---|---|
 | 1 | 0 — Matriz do TR | Define o que realmente cobrar das outras fases |
-| 2 | 4a — Lista mestra | Rápida, útil já hoje, é base da GRD e do acervo |
-| 3 | 1 — Códigos ISO | Aparece em quase todo caderno BIM; a GRD e a lista mestra mostram os códigos |
+| 2 | 4a — Registro de documentos (feita) | Rápida, útil já hoje, é base da GRD e do acervo |
+| 3 | 1 — Códigos ISO | Aparece em quase todo caderno BIM; a GRD e o registro mostram os códigos |
 | 4 | 3 — GRD | Documento que o fiscal mais cobra no dia a dia |
 | 5 | 2 — Nomenclatura estrita | Depende do caderno do órgão (valores da lista) |
 | 6 | 4b — Acervo | Só é cobrado no fim do contrato |
