@@ -42,7 +42,7 @@ export async function generateMetadata({
 }
 
 export default async function GuiaSetorPage({ params }: { params: Promise<{ setor: string }> }) {
-  await requireInterno();
+  const user = await requireInterno();
 
   const { setor } = await params;
   const ficha = acharGuiaPublicado(setor);
@@ -53,7 +53,7 @@ export default async function GuiaSetorPage({ params }: { params: Promise<{ seto
     <View
       faixa={
         <Suspense fallback={null}>
-          <FaixaTreinamentosSetor setor={setor} />
+          <FaixaTreinamentosSetor setor={setor} userId={user.id} />
         </Suspense>
       }
     />

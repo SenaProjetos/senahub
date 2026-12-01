@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { requireInterno } from "@/lib/session";
 import { acharGuiaPublicado, rotaGuia } from "@/lib/guias";
 import { AssistirVideoView } from "@/components/treinamentos/assistir-video-view";
-import { maisDoSetor, podeGerirTreinamentos, videoParaAssistir } from "@/modules/treinamentos/queries";
+import { maisDoSetor, meuProgresso, podeGerirTreinamentos, videoParaAssistir } from "@/modules/treinamentos/queries";
 import { tituloDoSetor } from "@/modules/treinamentos/setor";
 
 type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ t?: string }> };
@@ -35,6 +35,7 @@ export default async function VideoTreinamentoPage({ params, searchParams }: Pro
       guiaDoSetor={guia ? rotaGuia(guia.chave) : null}
       inicioSeg={inicioSeg}
       maisDoSetor={await maisDoSetor(video.setor, video.id)}
+      progresso={await meuProgresso(user.id)}
     />
   );
 }

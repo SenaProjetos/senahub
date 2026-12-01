@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { defineAction } from "@/lib/with-action";
 import { prisma } from "@/lib/prisma";
 
-import { edicaoVideoSchema, idVideoSchema, moverVideoSchema, novoVideoSchema, previaSchema } from "./schemas";
+import { edicaoVideoSchema, idVideoSchema, moverVideoSchema, novoVideoSchema, previaSchema, registroSchema } from "./schemas";
 import {
   arquivarVideo,
   criarVideo,
@@ -16,6 +16,7 @@ import {
   moverVideo,
   previaDoYoutube,
   publicarVideo,
+  registrarVisualizacao,
 } from "./service";
 
 // Gestão do catálogo: só `treinamentos:gerir` (o admin, por bypass) e só interno. Assistir não passa por aqui.
@@ -96,4 +97,11 @@ export const excluirVideoAction = defineAction(
     await excluirVideo(i.id);
     atualizar();
   },
+);
+
+// Assistir é de todo interno: sem permissão de catálogo. Progresso não é mutação de negócio, e auditar a cada 15 s
+// encheria o AuditLog (spec E2).
+export const registrarVisualizacaoAction = defineAction(
+  { modulo: "treinamentos", acao: "registrar-visualizacao", interno: true, schema: registroSchema, audit: false },
+  async (i, { user }) => registrarVisualizacao(user, i),
 );

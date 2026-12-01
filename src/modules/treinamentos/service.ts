@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+
 import { prisma } from "@/lib/prisma";
 import { ActionError } from "@/lib/action-error";
 import type { SessionUser } from "@/lib/session";
@@ -5,11 +7,14 @@ import { Prisma } from "@/generated/prisma/client";
 
 import {
   MOTIVO_ARQUIVADO_NAO_PUBLICA,
+  MOTIVO_EXCLUIR_COM_VISUALIZACAO,
+  MOTIVO_LINK_COM_VISUALIZACAO,
   MOTIVO_EXCLUIR_SO_ARQUIVADO,
   MOTIVO_JA_PRIMEIRO,
   MOTIVO_JA_ULTIMO,
 } from "./acoes";
-import { lerCapitulos, type Capitulo } from "./capitulos";
+import { concluiu, contarBlocos, duracaoPlausivel, juntarBlocos, reescalarBlocos, totalDeBlocos } from "./blocos";
+import { capitulosDoBanco, lerCapitulos, type Capitulo } from "./capitulos";
 import type { EdicaoVideo, NovoVideo } from "./schemas";
 import { extrairIdDoYoutube, linkNoYoutube, MOTIVO_LINK_INVALIDO } from "./youtube";
 
@@ -123,8 +128,12 @@ export async function criarVideo(user: SessionUser, i: NovoVideo): Promise<{ id:
 
 export async function editarVideo(_user: SessionUser, i: EdicaoVideo): Promise<void> {
   const capitulos = capitulosOuErro(i.capitulosTexto, i.duracaoSeg);
-  const atual = await prisma.videoTreinamento.findUnique({ where: { id: i.id }, select: { setor: true, disciplinaCatalogoId: true } });
+  const atual = await prisma.videoTreinamento.findUnique({ where: { id: i.id }, select: { setor: true, disciplinaCatalogoId: true, youtubeId: true, duracaoSeg: true } });
   if (!atual) throw new ActionError(MOTIVO_VIDEO_INEXISTENTE);
+  // D7a: com engajamento registrado, os blocos descrevem ESTE vídeo; trocar o link mudaria o filme.
+  if (atual.youtubeId !== i.youtubeId && (await temVisualizacao(i.id))) {
+    throw new ActionError(MOTIVO_LINK_COM_VISUALIZACAO, { link: MOTIVO_LINK_COM_VISUALIZACAO });
+  }
   await exigirDisciplina(i.disciplinaCatalogoId, atual.disciplinaCatalogoId);
   const ordem = atual.setor !== i.setor ? await proximaOrdem(i.setor) : undefined;
 
@@ -145,6 +154,8 @@ export async function editarVideo(_user: SessionUser, i: EdicaoVideo): Promise<v
     }),
   );
   if (r.count === 0) await motivoDeNenhumaLinha(i.id, MOTIVO_EDITADO_POR_OUTRA_PESSOA);
+  // E2: duração corrigida leva o engajamento junto (cada linha na mesma proporção, no novo total).
+  if (i.duracaoSeg && atual.duracaoSeg !== i.duracaoSeg) await reescalarVisualizacoes(i.id, i.duracaoSeg);
 }
 
 async function motivoDeNenhumaLinha(id: string, motivoSeExiste: string): Promise<never> {
@@ -186,6 +197,8 @@ export async function desarquivarVideo(id: string): Promise<void> {
 }
 
 export async function excluirVideo(id: string): Promise<void> {
+  // D7: o engajamento não some por uma exclusão; a FK Restrict é a rede.
+  if (await temVisualizacao(id)) throw new ActionError(MOTIVO_EXCLUIR_COM_VISUALIZACAO);
   const r = await prisma.videoTreinamento.deleteMany({ where: { id, arquivadoEm: { not: null } } });
   if (r.count === 0) await motivoDeNenhumaLinha(id, MOTIVO_EXCLUIR_SO_ARQUIVADO);
 }
@@ -216,6 +229,82 @@ export async function moverVideo(id: string, direcao: "subir" | "descer"): Promi
     [nova[i], nova[j]] = [nova[j], nova[i]];
     for (let k = 0; k < nova.length; k++) {
       if (nova[k].ordem !== k) await tx.videoTreinamento.update({ where: { id: nova[k].id }, data: { ordem: k } });
+    }
+  });
+}
+
+// ── Engajamento (E2) ──────────────────────────────────────────────────────────────────────────────
+
+async function temVisualizacao(videoId: string): Promise<boolean> {
+  return (await prisma.visualizacaoTreinamento.count({ where: { videoId } })) > 0;
+}
+
+/**
+ * Junta os blocos de 5 s que o player tocou (OR) na linha da pessoa. Só vídeo publicado e não arquivado (D7b). Recusa
+ * calada (`registrado: false`): a tela nunca mostra erro de gravação. Duas abas ao mesmo tempo somam: a linha é criada
+ * sem conflito e travada antes de juntar.
+ */
+export async function registrarVisualizacao(
+  user: SessionUser,
+  i: { videoId: string; blocos: number[]; duracaoSeg: number | null },
+): Promise<{ registrado: boolean }> {
+  if (i.blocos.length === 0) return { registrado: false };
+  const video = await prisma.videoTreinamento.findUnique({
+    where: { id: i.videoId },
+    select: { publicado: true, arquivadoEm: true, duracaoSeg: true, capitulos: true },
+  });
+  if (!video || !video.publicado || video.arquivadoEm) return { registrado: false };
+
+  let duracao = video.duracaoSeg;
+  if (duracao === null) {
+    // O catálogo é de todos: só aprende uma duração plausível, e quem chega primeiro vale (relida depois de gravar).
+    if (i.duracaoSeg === null || !duracaoPlausivel(i.duracaoSeg, capitulosDoBanco(video.capitulos))) return { registrado: false };
+    await prisma.videoTreinamento.updateMany({ where: { id: i.videoId, duracaoSeg: null }, data: { duracaoSeg: i.duracaoSeg } });
+    duracao = (await prisma.videoTreinamento.findUnique({ where: { id: i.videoId }, select: { duracaoSeg: true } }))?.duracaoSeg ?? null;
+    if (!duracao) return { registrado: false };
+  }
+  const total = totalDeBlocos(duracao);
+
+  await prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`
+      INSERT INTO "visualizacao_treinamento" ("id", "userId", "videoId", "blocos", "totalBlocos", "blocosVistos", "ultimaVezEm")
+      VALUES (${randomUUID()}, ${user.id}, ${i.videoId}, ${new Uint8Array()}, ${total}, 0, now())
+      ON CONFLICT ("userId", "videoId") DO NOTHING`;
+    const [linha] = await tx.$queryRaw<{ id: string; blocos: Uint8Array; totalBlocos: number; concluidoEm: Date | null }[]>`
+      SELECT "id", "blocos", "totalBlocos", "concluidoEm" FROM "visualizacao_treinamento"
+      WHERE "userId" = ${user.id} AND "videoId" = ${i.videoId} FOR UPDATE`;
+    // Linha gravada com outra duração: leva para o total atual antes de juntar.
+    const base = linha.totalBlocos === total ? new Uint8Array(linha.blocos) : reescalarBlocos(new Uint8Array(linha.blocos), linha.totalBlocos, total);
+    const blocos = juntarBlocos(base, i.blocos, total);
+    const vistos = contarBlocos(blocos, total);
+    await tx.visualizacaoTreinamento.update({
+      where: { id: linha.id },
+      data: {
+        blocos,
+        totalBlocos: total,
+        blocosVistos: vistos,
+        ultimaVezEm: new Date(),
+        ...(linha.concluidoEm === null && concluiu(vistos, total) ? { concluidoEm: new Date() } : {}),
+      },
+    });
+  });
+  return { registrado: true };
+}
+
+/** Duração do vídeo mudou: reescala cada linha para o novo total, numa transação com as linhas travadas. */
+async function reescalarVisualizacoes(videoId: string, duracaoSeg: number): Promise<void> {
+  const total = totalDeBlocos(duracaoSeg);
+  await prisma.$transaction(async (tx) => {
+    const linhas = await tx.$queryRaw<{ id: string; blocos: Uint8Array; totalBlocos: number; concluidoEm: Date | null }[]>`
+      SELECT "id", "blocos", "totalBlocos", "concluidoEm" FROM "visualizacao_treinamento" WHERE "videoId" = ${videoId} FOR UPDATE`;
+    for (const l of linhas) {
+      if (l.totalBlocos === total) continue;
+      const blocos = reescalarBlocos(new Uint8Array(l.blocos), l.totalBlocos, total);
+      const vistos = contarBlocos(blocos, total);
+      await tx.visualizacaoTreinamento.update({
+        where: { id: l.id },
+        data: { blocos, totalBlocos: total, blocosVistos: vistos, ...(l.concluidoEm === null && concluiu(vistos, total) ? { concluidoEm: new Date() } : {}) },
+      });
     }
   });
 }

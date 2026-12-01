@@ -7,6 +7,8 @@ import { prisma } from "@/lib/prisma";
 import { desenvolvimentoDaPessoa, liderancaAtiva } from "@/modules/rh/desenvolvimento/queries";
 import { listarHabilidades } from "@/modules/rh/habilidades/queries";
 import { DesenvolvimentoPessoa } from "@/components/rh/desenvolvimento-pessoa";
+import { TreinamentosDaPessoa } from "@/components/treinamentos/treinamentos-da-pessoa";
+import { engajamentoDaPessoa } from "@/modules/treinamentos/queries";
 
 export const metadata: Metadata = { title: "Liderado" };
 
@@ -26,6 +28,11 @@ export default async function LideradoPage({ params }: { params: Promise<{ userI
       <CabecalhoPagina titulo={pessoa?.name ?? "Liderado"} descricao="Objetivos de desenvolvimento e encontros 1:1." />
       <Link href="/rh/minha-equipe" className="text-sm text-muted-foreground hover:underline">← Minha equipe</Link>
       <DesenvolvimentoPessoa userId={userId} dados={dados} papel="lider" competencias={competencias} />
+      <section className="space-y-2">
+        <h2 className="text-sm font-semibold">Treinamentos</h2>
+        {/* A página já garantiu a liderança ativa; o alcance de líder fica restrito a esta pessoa. */}
+        <TreinamentosDaPessoa videos={(await engajamentoDaPessoa(userId, { tipo: "equipe", userIds: [userId] }))?.videos ?? []} />
+      </section>
     </div>
   );
 }

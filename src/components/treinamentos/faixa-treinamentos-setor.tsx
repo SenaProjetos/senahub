@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ArrowRight, PlayCircle } from "lucide-react";
 
-import { videosPublicados } from "@/modules/treinamentos/queries";
+import { meuProgresso, videosPublicados } from "@/modules/treinamentos/queries";
 
 import { CartaoVideo, GRADE_VIDEOS } from "./cartao-video";
 
@@ -9,8 +9,9 @@ import { CartaoVideo, GRADE_VIDEOS } from "./cartao-video";
  * Faixa "Treinamentos deste setor" no guia do setor. Sem vídeo, não renderiza nada. Busca os próprios vídeos e vai num
  * `<Suspense>`: a página do guia não espera o banco (esperar fazia a barra lateral divergir na hidratação).
  */
-export async function FaixaTreinamentosSetor({ setor }: { setor: string }) {
+export async function FaixaTreinamentosSetor({ setor, userId }: { setor: string; userId: string }) {
   const videos = await videosPublicados({ setor });
+  const progresso = videos.length > 0 ? await meuProgresso(userId) : {};
   if (videos.length === 0) return null;
   return (
     <section className="space-y-3 rounded-lg border bg-muted/20 p-4">
@@ -24,7 +25,7 @@ export async function FaixaTreinamentosSetor({ setor }: { setor: string }) {
       </div>
       <div className={GRADE_VIDEOS}>
         {videos.slice(0, 4).map((v) => (
-          <CartaoVideo key={v.id} v={v} />
+          <CartaoVideo key={v.id} v={v} progresso={progresso[v.id]} />
         ))}
       </div>
     </section>

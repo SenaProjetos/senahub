@@ -20,6 +20,12 @@ funcionalidade, veja a seção correspondente no [manual](README.md).
 > automaticamente a partir dos commits a cada publicação e lista *todas* as mudanças —
 > inclusive as internas. Esta aqui é a leitura em linguagem do dia a dia.
 
+## Engajamento dos treinamentos (dezembro/2026)
+
+- **Treinamentos → Engajamento**: quantos abriram e concluíram cada vídeo, a média vista e onde o pessoal para; e o que
+  cada pessoa assistiu. Administrador e RH veem todos; o líder, só a equipe (também em Minha equipe).
+- Cada pessoa vê o próprio progresso nos vídeos (selo **Assistido** ou barra). Detalhes em [Treinamentos](sistema/treinamentos.md).
+
 ## Perguntas do briefing por projeto (novembro/2026)
 
 - Na aba **Inputs** do projeto, **Personalizar → Perguntas** deixa adicionar, editar e excluir perguntas **dentro de cada

@@ -4,6 +4,7 @@ import type { AcaoItem, AcaoItemAcao, AcaoItemLink } from "@/components/ui/acoes
 
 import {
   ACAO_EXCLUIR,
+  MOTIVO_EXCLUIR_COM_VISUALIZACAO,
   MOTIVO_EXCLUIR_SO_ARQUIVADO,
   MOTIVO_JA_PRIMEIRO,
   MOTIVO_JA_ULTIMO,
@@ -19,6 +20,7 @@ const base: VideoParaAcoes = {
   arquivado: false,
   primeiroDoSetor: false,
   ultimoDoSetor: false,
+  temVisualizacao: false,
 };
 
 const ids = (itens: AcaoItem[]) => itens.filter((i) => i.tipo !== "separador").map((i) => i.id);
@@ -56,6 +58,12 @@ describe("itensDoVideo", () => {
     expect(excluir.variant).toBe("destructive");
     expect(excluir.confirmar).toBeDefined();
     expect(excluir.desabilitado).toBeUndefined();
+  });
+
+  it("arquivado com visualização não exclui (arquivar basta)", () => {
+    const comVisualizacao = item(itensDoVideo({ ...base, arquivado: true, temVisualizacao: true }), ACAO_EXCLUIR) as AcaoItemAcao;
+    expect(comVisualizacao.desabilitado).toBe("Este vídeo já tem visualizações. Arquive em vez de excluir.");
+    expect(MOTIVO_EXCLUIR_COM_VISUALIZACAO).toBe(comVisualizacao.desabilitado);
   });
 
   it("não arquivado não exclui", () => {

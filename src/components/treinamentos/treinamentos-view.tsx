@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { PlayCircle, Search, Settings2 } from "lucide-react";
+import { BarChart3, PlayCircle, Search, Settings2 } from "lucide-react";
 
 import { CabecalhoPagina } from "@/components/shell/cabecalho-pagina";
 import { Button } from "@/components/ui/button";
@@ -13,7 +13,7 @@ import { SETORES_GUIA } from "@/lib/guias";
 import { useSetParams } from "@/lib/use-set-param";
 import type { CartaoVideo as Cartao } from "@/modules/treinamentos/queries";
 
-import { CartaoVideo, GRADE_VIDEOS } from "./cartao-video";
+import { CartaoVideo, GRADE_VIDEOS, type ProgressoDoVideo } from "./cartao-video";
 
 const TODAS = "__todas";
 
@@ -23,6 +23,8 @@ export function TreinamentosView({
   disciplinas,
   filtros,
   podeGerir,
+  temAlcance,
+  progresso,
   algumPublicado,
 }: {
   videos: Cartao[];
@@ -30,6 +32,9 @@ export function TreinamentosView({
   disciplinas: { id: string; nome: string }[];
   filtros: { setor: string | null; disciplina: string | null; q: string };
   podeGerir: boolean;
+  /** Admin, RH ou líder: vê o Engajamento (E2). */
+  temAlcance: boolean;
+  progresso: Record<string, ProgressoDoVideo>;
   algumPublicado: boolean;
 }) {
   const setParams = useSetParams();
@@ -43,10 +48,19 @@ export function TreinamentosView({
         titulo="Treinamentos"
         descricao="Vídeos curtos que mostram, na prática, como usar cada parte do SenaHub."
         acoes={
-          podeGerir ? (
-            <Button size="sm" variant="outline" render={<Link href="/guias/treinamentos/gerenciar" />}>
-              <Settings2 className="size-4" aria-hidden /> Gerenciar
-            </Button>
+          podeGerir || temAlcance ? (
+            <>
+              {temAlcance && (
+                <Button size="sm" variant="outline" render={<Link href="/guias/treinamentos/engajamento" />}>
+                  <BarChart3 className="size-4" aria-hidden /> Engajamento
+                </Button>
+              )}
+              {podeGerir && (
+                <Button size="sm" variant="outline" render={<Link href="/guias/treinamentos/gerenciar" />}>
+                  <Settings2 className="size-4" aria-hidden /> Gerenciar
+                </Button>
+              )}
+            </>
           ) : undefined
         }
       />
@@ -137,7 +151,7 @@ export function TreinamentosView({
             </h3>
             <div className={GRADE_VIDEOS}>
               {g.itens.map((v) => (
-                <CartaoVideo key={v.id} v={v} />
+                <CartaoVideo key={v.id} v={v} progresso={progresso[v.id]} />
               ))}
             </div>
           </section>

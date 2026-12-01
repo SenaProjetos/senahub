@@ -327,6 +327,8 @@ model User {
   pedidosRevisaoCliente     PedidoRevisaoCliente[] @relation("PedidoRevisaoAutor")
   pedidosRevisaoRespondidos PedidoRevisaoCliente[] @relation("PedidoRevisaoRespondidoPor")
   geracoesModeloFederado GeracaoModeloFederado[] @relation("GeracaoFederadoAutor")
+  /// Quanto a pessoa assistiu de cada vídeo de treinamento (Treinamentos E2).
+  visualizacoesTreinamento VisualizacaoTreinamento[]
 
   @@index([tipo, setor])
   @@index([contratacao])
@@ -1174,10 +1176,36 @@ model VideoTreinamento {
   criadoPorId          String?
   createdAt            DateTime            @default(now())
   updatedAt            DateTime            @updatedAt
+  /// Engajamento (E2). Com alguma linha, o vídeo não é excluído de vez nem troca de link.
+  visualizacoes        VisualizacaoTreinamento[]
 
   @@index([setor, publicado, ordem])
   @@index([disciplinaCatalogoId])
   @@map("video_treinamento")
+}
+
+/// Quanto uma pessoa assistiu de um vídeo de treinamento (E2, engajamento — spec
+/// `docs/superpowers/specs/2026-11-30-treinamentos-engajamento-design.md`). Uma linha por pessoa e vídeo.
+model VisualizacaoTreinamento {
+  id            String           @id @default(cuid())
+  userId        String
+  user          User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  videoId       String
+  video         VideoTreinamento @relation(fields: [videoId], references: [id], onDelete: Restrict)
+  /// Mapa de bits dos blocos de 5 s tocados (bit i = bloco i). Só cresce (OR).
+  blocos        Bytes
+  /// Total de blocos do vídeo quando foi gravado = ceil(duração ÷ 5).
+  totalBlocos   Int
+  /// Quantos bits ligados em `blocos` (guardado para o relatório não decodificar tudo).
+  blocosVistos  Int
+  primeiraVezEm DateTime         @default(now())
+  ultimaVezEm   DateTime
+  /// Primeira vez que chegou a 90%. Nunca volta a nulo.
+  concluidoEm   DateTime?
+
+  @@unique([userId, videoId])
+  @@index([videoId])
+  @@map("visualizacao_treinamento")
 }
 
 /// Biblioteca de padrões técnicos por disciplina (pranchas, carimbos, detalhes, notas).
