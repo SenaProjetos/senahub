@@ -1,13 +1,17 @@
 import Link from "next/link";
 import { Clock, ListOrdered } from "lucide-react";
 
+import { StatusBadge } from "@/components/ui/status-badge";
+
 import { iconeDisciplina } from "@/lib/disciplinas";
 import { formatarTempo } from "@/modules/treinamentos/capitulos";
 import type { CartaoVideo as Cartao } from "@/modules/treinamentos/queries";
 import { urlDaMiniatura } from "@/modules/treinamentos/youtube";
 
 /** Cartão de um vídeo na lista: só a miniatura (nenhum iframe na lista — spec, antiobjetivos). */
-export function CartaoVideo({ v }: { v: Cartao }) {
+export type ProgressoDoVideo = { percentual: number; concluido: boolean };
+
+export function CartaoVideo({ v, progresso }: { v: Cartao; progresso?: ProgressoDoVideo }) {
   const Icone = v.disciplina ? iconeDisciplina(v.disciplina.nome) : null;
   return (
     <Link
@@ -17,6 +21,22 @@ export function CartaoVideo({ v }: { v: Cartao }) {
       <div className="relative aspect-video bg-muted">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={urlDaMiniatura(v.youtubeId)} alt="" width={480} height={360} loading="lazy" className="absolute inset-0 size-full object-cover" />
+        {progresso?.concluido ? (
+          <StatusBadge tone="success" className="absolute left-1.5 top-1.5 bg-background/90">
+            Assistido
+          </StatusBadge>
+        ) : progresso ? (
+          <span
+            role="progressbar"
+            aria-label={`Assistido ${progresso.percentual}%`}
+            aria-valuenow={progresso.percentual}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            className="absolute inset-x-0 bottom-0 h-1 bg-black/40"
+          >
+            <span className="block h-full bg-primary" style={{ width: `${progresso.percentual}%` }} />
+          </span>
+        ) : null}
         {v.duracaoSeg ? (
           <span className="absolute bottom-1.5 right-1.5 rounded-sm bg-black/75 px-1.5 py-0.5 font-mono text-xs text-white">
             {formatarTempo(v.duracaoSeg)}

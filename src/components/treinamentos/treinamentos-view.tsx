@@ -13,7 +13,7 @@ import { SETORES_GUIA } from "@/lib/guias";
 import { useSetParams } from "@/lib/use-set-param";
 import type { CartaoVideo as Cartao } from "@/modules/treinamentos/queries";
 
-import { CartaoVideo, GRADE_VIDEOS } from "./cartao-video";
+import { CartaoVideo, GRADE_VIDEOS, type ProgressoDoVideo } from "./cartao-video";
 
 const TODAS = "__todas";
 
@@ -23,6 +23,7 @@ export function TreinamentosView({
   disciplinas,
   filtros,
   podeGerir,
+  progresso,
   algumPublicado,
 }: {
   videos: Cartao[];
@@ -30,6 +31,7 @@ export function TreinamentosView({
   disciplinas: { id: string; nome: string }[];
   filtros: { setor: string | null; disciplina: string | null; q: string };
   podeGerir: boolean;
+  progresso: Record<string, ProgressoDoVideo>;
   algumPublicado: boolean;
 }) {
   const setParams = useSetParams();
@@ -137,7 +139,7 @@ export function TreinamentosView({
             </h3>
             <div className={GRADE_VIDEOS}>
               {g.itens.map((v) => (
-                <CartaoVideo key={v.id} v={v} />
+                <CartaoVideo key={v.id} v={v} progresso={progresso[v.id]} />
               ))}
             </div>
           </section>

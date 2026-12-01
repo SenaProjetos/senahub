@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 
 import { requireInterno } from "@/lib/session";
 import { TreinamentosView } from "@/components/treinamentos/treinamentos-view";
-import { contagemPorSetor, disciplinasComVideo, podeGerirTreinamentos, videosPublicados } from "@/modules/treinamentos/queries";
+import { contagemPorSetor, disciplinasComVideo, meuProgresso, podeGerirTreinamentos, videosPublicados } from "@/modules/treinamentos/queries";
 import { setorValido } from "@/modules/treinamentos/setor";
 
 export const metadata: Metadata = {
@@ -34,6 +34,7 @@ export default async function TreinamentosPage({
       disciplinas={disciplinas}
       filtros={{ setor, disciplina, q }}
       podeGerir={podeGerir}
+      progresso={await meuProgresso(user.id)}
       algumPublicado={Object.keys(contagem).length > 0}
     />
   );

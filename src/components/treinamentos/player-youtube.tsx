@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
 import { ExternalLink, Play } from "lucide-react";
 
+import { criarColetor } from "@/modules/treinamentos/coletor";
 import { criarFilaDoPlayer } from "@/modules/treinamentos/fila-player";
 import { linkNoYoutube, urlDaMiniatura } from "@/modules/treinamentos/youtube";
 
@@ -34,6 +35,7 @@ export function PlayerYoutube({
   onProgresso,
   onTerminou,
   onErro,
+  aoRegistrar,
   ref,
 }: {
   youtubeId: string;
@@ -45,6 +47,8 @@ export function PlayerYoutube({
   onProgresso?(seg: number, duracao: number): void;
   onTerminou?(): void;
   onErro?(mensagem: string): void;
+  /** Engajamento (E2): recebe os blocos de 5 s tocados; `false` ou erro = devolve para a fila. Sem ele, nada é coletado. */
+  aoRegistrar?(blocos: number[], duracaoSeg: number): Promise<boolean>;
   ref?: Ref<ControlePlayer>;
 }) {
   const alvo = useRef<HTMLDivElement>(null);
@@ -66,10 +70,38 @@ export function PlayerYoutube({
   );
 
   // Callbacks em ref: o player é criado uma vez, mas deve chamar sempre a versão mais nova.
-  const avisos = useRef({ onDuracao, onTempo, onProgresso, onTerminou, onErro });
+  const avisos = useRef({ onDuracao, onTempo, onProgresso, onTerminou, onErro, aoRegistrar });
   useEffect(() => {
-    avisos.current = { onDuracao, onTempo, onProgresso, onTerminou, onErro };
+    avisos.current = { onDuracao, onTempo, onProgresso, onTerminou, onErro, aoRegistrar };
   });
+
+  // Engajamento: blocos tocados vão a cada 15 s, ao pausar/terminar, ao esconder a aba e ao sair. Falha não aparece na
+  // tela: os blocos voltam para a fila e seguem no próximo envio.
+  const [coletor] = useState(() => criarColetor());
+  const duracao = useRef(0);
+  const segundosDesdeEnvio = useRef(0);
+  const enviar = useCallback(() => {
+    const registrar = avisos.current.aoRegistrar;
+    if (!registrar || duracao.current <= 0 || !coletor.temPendentes()) return;
+    segundosDesdeEnvio.current = 0;
+    const blocos = coletor.retirar();
+    registrar(blocos, duracao.current)
+      .then((ok) => {
+        if (!ok) coletor.devolver(blocos);
+      })
+      .catch(() => coletor.devolver(blocos));
+  }, [coletor]);
+
+  useEffect(() => {
+    const aoEsconder = () => {
+      if (document.visibilityState === "hidden") enviar();
+    };
+    document.addEventListener("visibilitychange", aoEsconder);
+    return () => {
+      document.removeEventListener("visibilitychange", aoEsconder);
+      enviar();
+    };
+  }, [enviar]);
 
   const pararRelogio = useCallback(() => {
     if (relogio.current) clearInterval(relogio.current);
@@ -113,7 +145,10 @@ export function PlayerYoutube({
             onReady: (e) => {
               fila.ficarPronto();
               const d = e.target.getDuration();
-              if (d > 0) avisos.current.onDuracao?.(Math.round(d));
+              if (d > 0) {
+                duracao.current = Math.round(d);
+                avisos.current.onDuracao?.(Math.round(d));
+              }
             },
             onStateChange: (e) => {
               if (e.data === 1) {
@@ -123,11 +158,18 @@ export function PlayerYoutube({
                   if (!p) return;
                   const t = p.getCurrentTime();
                   setTempoAtual(t);
+                  if (avisos.current.aoRegistrar) {
+                    if (duracao.current <= 0) duracao.current = Math.round(p.getDuration());
+                    coletor.marcar(t);
+                    segundosDesdeEnvio.current += 1;
+                    if (segundosDesdeEnvio.current >= 15) enviar();
+                  }
                   avisos.current.onTempo?.(t);
                   avisos.current.onProgresso?.(t, p.getDuration());
                 }, 1000);
               } else {
                 pararRelogio();
+                if (e.data === 2 || e.data === 0) enviar();
                 if (e.data === 0) avisos.current.onTerminou?.();
               }
             },
