@@ -20,7 +20,7 @@ export function blocoDoTempo(seg: number): number {
 }
 
 /** OR dos blocos novos sobre o mapa atual (nunca altera `atual`). Índice fora de [0, total) ou não inteiro é ignorado. */
-export function juntarBlocos(atual: Uint8Array, novos: readonly number[], total: number): Uint8Array {
+export function juntarBlocos(atual: Uint8Array, novos: readonly number[], total: number): Uint8Array<ArrayBuffer> {
   const r = new Uint8Array(Math.ceil(total / 8));
   r.set(atual.subarray(0, r.length));
   for (const i of novos) {

@@ -4,8 +4,20 @@ import { can } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
 import type { SessionUser } from "@/lib/session";
 
+import { curvaDeAbandono, faixasDoVideo, percentualVisto } from "./blocos";
 import { casaBusca } from "./busca";
 import { capitulosDoBanco, type Capitulo } from "./capitulos";
+import {
+  alcanceDoEngajamento,
+  desdeDoPeriodo,
+  resumoDoVideo,
+  resumoPorPessoa,
+  type Alcance,
+  type LinhaPessoa,
+  type Periodo,
+  type Pessoa,
+  type ResumoVideo,
+} from "./engajamento";
 import { ordemDoSetor } from "./setor";
 
 /** Leituras do catálogo de Treinamentos. O gate de página (`requireInterno`) é de quem chama. */
@@ -31,6 +43,8 @@ export type LinhaGestao = VideoDetalhe & {
   atualizadoEm: Date;
   primeiroDoSetor: boolean;
   ultimoDoSetor: boolean;
+  /** Já tem engajamento registrado: não sai de vez nem troca de link (E2). */
+  temVisualizacao: boolean;
 };
 
 const SELECT = {
@@ -141,6 +155,10 @@ export async function videosParaGestao(situacao?: "rascunho" | "publicado" | "ar
     for (const a of ativos) ativosPorSetor.set(a.setor, [...(ativosPorSetor.get(a.setor) ?? []), a.id]);
   }
 
+  const comVisualizacao = new Set(
+    (await prisma.visualizacaoTreinamento.groupBy({ by: ["videoId"], where: { videoId: { in: linhas.map((l) => l.id) } } })).map((g) => g.videoId),
+  );
+
   return linhas.map((l) => {
     const doSetor = ativosPorSetor.get(l.setor) ?? [];
     return {
@@ -152,6 +170,7 @@ export async function videosParaGestao(situacao?: "rascunho" | "publicado" | "ar
       atualizadoEm: l.updatedAt,
       primeiroDoSetor: doSetor[0] === l.id,
       ultimoDoSetor: doSetor.at(-1) === l.id,
+      temVisualizacao: comVisualizacao.has(l.id),
     };
   });
 }
@@ -180,4 +199,178 @@ export async function opcoesDeDisciplina(): Promise<{ id: string; nome: string }
 
 export async function podeGerirTreinamentos(user: SessionUser): Promise<boolean> {
   return user.tipo === "interno" && (await can(user, "treinamentos", "gerir"));
+}
+
+// ── Engajamento (E2) ──────────────────────────────────────────────────────────────────────────────
+// O alcance (todos × equipe) entra no `where` de toda leitura: pessoa fora dele nunca sai do servidor (D4).
+
+export async function alcanceDoUsuario(user: SessionUser): Promise<Alcance | null> {
+  const liderados = await prisma.liderancaPessoa.findMany({
+    where: { liderId: user.id, fim: null, liderado: { ativo: true } },
+    select: { userId: true },
+  });
+  return alcanceDoEngajamento({
+    podeGerir: await podeGerirTreinamentos(user),
+    gereRh: user.gereRh === true,
+    lideradosAtivos: liderados.map((l) => l.userId),
+  });
+}
+
+/** Quem deveria assistir (D5): internos ativos, ou os liderados ativos. */
+export async function publicoDoAlcance(alcance: Alcance): Promise<Pessoa[]> {
+  const pessoas = await prisma.user.findMany({
+    where: { tipo: "interno", ativo: true, ...(alcance.tipo === "equipe" ? { id: { in: alcance.userIds } } : {}) },
+    select: { id: true, name: true },
+  });
+  return pessoas.map((p) => ({ userId: p.id, nome: p.name }));
+}
+
+function ondeVisualizacao(alcance: Alcance, periodo: Periodo) {
+  const desde = desdeDoPeriodo(periodo, new Date());
+  return {
+    blocosVistos: { gt: 0 },
+    ...(alcance.tipo === "equipe" ? { userId: { in: alcance.userIds } } : {}),
+    ...(desde ? { ultimaVezEm: { gte: desde } } : {}),
+  };
+}
+
+export type LinhaEngajamentoVideo = {
+  videoId: string;
+  titulo: string;
+  setor: string;
+  arquivado: boolean;
+  abriram: number;
+  concluiram: number;
+  mediaVista: number | null;
+};
+
+export async function engajamentoPorVideo(alcance: Alcance, periodo: Periodo, setor?: string): Promise<LinhaEngajamentoVideo[]> {
+  const linhas = await prisma.visualizacaoTreinamento.findMany({
+    where: ondeVisualizacao(alcance, periodo),
+    select: { videoId: true, blocosVistos: true, totalBlocos: true, concluidoEm: true },
+  });
+  const comLinha = [...new Set(linhas.map((l) => l.videoId))];
+  const videos = await prisma.videoTreinamento.findMany({
+    where: {
+      OR: [{ publicado: true, arquivadoEm: null }, { id: { in: comLinha } }],
+      ...(setor ? { setor } : {}),
+    },
+    select: { id: true, titulo: true, setor: true, arquivadoEm: true },
+  });
+  return videos
+    .map((v) => {
+      const dele = linhas.filter((l) => l.videoId === v.id);
+      const percentuais = dele.map((l) => percentualVisto(l.blocosVistos, l.totalBlocos));
+      return {
+        videoId: v.id,
+        titulo: v.titulo,
+        setor: v.setor,
+        arquivado: v.arquivadoEm !== null,
+        abriram: dele.length,
+        concluiram: dele.filter((l) => l.concluidoEm !== null).length,
+        mediaVista: dele.length > 0 ? Math.round(percentuais.reduce((a, b) => a + b, 0) / dele.length) : null,
+      };
+    })
+    .sort((a, b) => b.abriram - a.abriram || a.titulo.localeCompare(b.titulo, "pt-BR"));
+}
+
+export type EngajamentoDoVideo = {
+  video: { id: string; titulo: string; arquivado: boolean; duracaoSeg: number | null; capitulos: Capitulo[] };
+  resumo: ResumoVideo;
+  curva: { rotulo: string; percentual: number }[];
+};
+
+export async function engajamentoDoVideo(videoId: string, alcance: Alcance, periodo: Periodo): Promise<EngajamentoDoVideo | null> {
+  const v = await prisma.videoTreinamento.findUnique({
+    where: { id: videoId },
+    select: { id: true, titulo: true, arquivadoEm: true, duracaoSeg: true, capitulos: true, publicado: true },
+  });
+  if (!v) return null;
+  const linhas = await prisma.visualizacaoTreinamento.findMany({
+    where: { videoId, ...ondeVisualizacao(alcance, periodo) },
+    select: { userId: true, blocos: true, totalBlocos: true, blocosVistos: true, concluidoEm: true, ultimaVezEm: true, user: { select: { name: true } } },
+  });
+  // Rascunho sem engajamento não entra no relatório (nunca foi da equipe).
+  if (!v.publicado && linhas.length === 0) return null;
+  const capitulos = capitulosDoBanco(v.capitulos);
+  const resumo = resumoDoVideo(
+    linhas.map((l) => ({
+      userId: l.userId,
+      nome: l.user.name,
+      percentual: percentualVisto(l.blocosVistos, l.totalBlocos),
+      concluido: l.concluidoEm !== null,
+      ultimaVezEm: l.ultimaVezEm,
+    })),
+    await publicoDoAlcance(alcance),
+    periodo === "tudo",
+  );
+  const curva = v.duracaoSeg
+    ? curvaDeAbandono(
+        linhas.map((l) => ({ blocos: new Uint8Array(l.blocos), totalBlocos: l.totalBlocos })),
+        faixasDoVideo(v.duracaoSeg, capitulos),
+        v.duracaoSeg,
+      )
+    : [];
+  return { video: { id: v.id, titulo: v.titulo, arquivado: v.arquivadoEm !== null, duracaoSeg: v.duracaoSeg, capitulos }, resumo, curva };
+}
+
+export async function engajamentoPorPessoa(alcance: Alcance, periodo: Periodo): Promise<LinhaPessoa[]> {
+  const linhas = await prisma.visualizacaoTreinamento.findMany({
+    where: ondeVisualizacao(alcance, periodo),
+    select: { userId: true, concluidoEm: true, ultimaVezEm: true },
+  });
+  return resumoPorPessoa(
+    linhas.map((l) => ({ userId: l.userId, concluido: l.concluidoEm !== null, ultimaVezEm: l.ultimaVezEm })),
+    await publicoDoAlcance(alcance),
+  );
+}
+
+export type VideoDaPessoa = {
+  videoId: string;
+  titulo: string;
+  setor: string;
+  arquivado: boolean;
+  percentual: number;
+  concluido: boolean;
+  ultimaVezEm: Date;
+};
+
+export async function engajamentoDaPessoa(userId: string, alcance: Alcance): Promise<{ nome: string; videos: VideoDaPessoa[] } | null> {
+  if (alcance.tipo === "equipe" && !alcance.userIds.includes(userId)) return null;
+  const pessoa = await prisma.user.findUnique({ where: { id: userId }, select: { name: true, tipo: true } });
+  if (!pessoa || pessoa.tipo !== "interno") return null;
+  const linhas = await prisma.visualizacaoTreinamento.findMany({
+    where: { userId, blocosVistos: { gt: 0 } },
+    select: {
+      blocosVistos: true,
+      totalBlocos: true,
+      concluidoEm: true,
+      ultimaVezEm: true,
+      video: { select: { id: true, titulo: true, setor: true, arquivadoEm: true } },
+    },
+    orderBy: { ultimaVezEm: "desc" },
+  });
+  return {
+    nome: pessoa.name,
+    videos: linhas.map((l) => ({
+      videoId: l.video.id,
+      titulo: l.video.titulo,
+      setor: l.video.setor,
+      arquivado: l.video.arquivadoEm !== null,
+      percentual: percentualVisto(l.blocosVistos, l.totalBlocos),
+      concluido: l.concluidoEm !== null,
+      ultimaVezEm: l.ultimaVezEm,
+    })),
+  };
+}
+
+/** Progresso da própria pessoa, para os selos da lista e da página do vídeo. */
+export async function meuProgresso(userId: string): Promise<Record<string, { percentual: number; concluido: boolean }>> {
+  const linhas = await prisma.visualizacaoTreinamento.findMany({
+    where: { userId, blocosVistos: { gt: 0 } },
+    select: { videoId: true, blocosVistos: true, totalBlocos: true, concluidoEm: true },
+  });
+  return Object.fromEntries(
+    linhas.map((l) => [l.videoId, { percentual: percentualVisto(l.blocosVistos, l.totalBlocos), concluido: l.concluidoEm !== null }]),
+  );
 }

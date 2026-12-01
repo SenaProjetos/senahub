@@ -20,7 +20,13 @@ import {
   MOTIVO_LINK_COM_VISUALIZACAO,
 } from "../src/modules/treinamentos/acoes";
 import {
+  alcanceDoUsuario,
   contagemPorSetor,
+  engajamentoDaPessoa,
+  engajamentoDoVideo,
+  engajamentoPorPessoa,
+  engajamentoPorVideo,
+  meuProgresso,
   podeGerirTreinamentos,
   videoParaAssistir,
   videosParaGestao,
@@ -82,6 +88,7 @@ async function main() {
       data: { userId: u.id, recurso: "treinamentos", acao: "gerir", permitido: true, motivo: `smoke ${tag}` },
     });
   }
+  const extras: string[] = [];
   const disciplina = await prisma.disciplinaCatalogo.create({ data: { nome: `${tag}_disc` } });
 
   const dados = (over: Partial<NovoVideo> = {}): NovoVideo => ({
@@ -197,14 +204,41 @@ async function main() {
     await registrarVisualizacao(sessao(passageiro), { videoId: v20.id, blocos: [3], duracaoSeg: 100 });
     await prisma.user.delete({ where: { id: passageiro.id } });
     check("E2: usuário apagado leva as visualizações (Cascade)", (await prisma.visualizacaoTreinamento.count({ where: { userId: passageiro.id } })) === 0);
+    // 11) Alcance e período do relatório (E2)
+    const lider = await novoUsuario("lider", "interno");
+    const ninguem = await novoUsuario("ninguem", "interno");
+    extras.push(lider.id, ninguem.id);
+    await prisma.liderancaPessoa.create({ data: { liderId: lider.id, userId: semPermissao.id, criadoPorId: adminDb.id } });
+    await prisma.liderancaPessoa.create({ data: { liderId: lider.id, userId: gestor.id, criadoPorId: adminDb.id, fim: new Date() } });
+    const alcLider = await alcanceDoUsuario(sessao(lider));
+    check("E2: líder alcança só o liderado ativo", alcLider?.tipo === "equipe" && alcLider.userIds.join() === semPermissao.id, JSON.stringify(alcLider));
+    check("E2: sem papel não alcança ninguém", (await alcanceDoUsuario(sessao(ninguem))) === null);
+    check("E2: quem gerencia alcança todos", (await alcanceDoUsuario(sessao(gestor)))?.tipo === "todos");
+    const doLider = await engajamentoDoVideo(v20.id, alcLider!, "tudo");
+    check("E2: líder vê só a equipe no vídeo", doLider?.resumo.abriram === 1 && doLider.resumo.pessoas.map((p) => p.userId).join() === semPermissao.id, JSON.stringify(doLider?.resumo));
+    const deTodos = await engajamentoDoVideo(v20.id, { tipo: "todos" }, "tudo");
+    check("E2: todos vê os dois", (deTodos?.resumo.abriram ?? 0) >= 2 && deTodos!.curva.length === 10);
+    check("E2: pessoa fora da equipe = nulo", (await engajamentoDaPessoa(gestor.id, alcLider!)) === null);
+    check("E2: pessoa da equipe aparece", (await engajamentoDaPessoa(semPermissao.id, alcLider!))?.videos.some((v) => v.videoId === v20.id) === true);
+    const porPessoaLider = await engajamentoPorPessoa(alcLider!, "tudo");
+    check("E2: por pessoa do líder só tem a equipe", porPessoaLider.map((p) => p.userId).join() === semPermissao.id);
+    check("E2: por vídeo do líder conta só a equipe", (await engajamentoPorVideo(alcLider!, "tudo")).find((v) => v.videoId === v20.id)?.abriram === 1);
+    await prisma.visualizacaoTreinamento.update({ where: { userId_videoId: { userId: gestor.id, videoId: v20.id } }, data: { ultimaVezEm: new Date(Date.now() - 60 * 86400000) } });
+    const em30 = await engajamentoDoVideo(v20.id, { tipo: "todos" }, "30");
+    check("E2: período deixa de fora quem viu antes", !em30!.resumo.pessoas.some((p) => p.userId === gestor.id) && em30!.resumo.abriram === (deTodos!.resumo.abriram - 1));
+    check("E2: em 'tudo' ele volta", (await engajamentoDoVideo(v20.id, { tipo: "todos" }, "tudo"))!.resumo.pessoas.some((p) => p.userId === gestor.id && p.percentual !== null));
+    const meu = (await meuProgresso(semPermissao.id))[v20.id];
+    check("E2: meu progresso", meu?.percentual === 95 && meu.concluido === true, JSON.stringify(meu));
+    check("E2: gestão marca temVisualizacao", (await videosParaGestao()).find((v) => v.id === v20.id)?.temVisualizacao === true);
     await arquivarVideo(v20.id);
+    check("E2: arquivado continua no relatório", (await engajamentoPorVideo({ tipo: "todos" }, "tudo")).find((v) => v.videoId === v20.id)?.arquivado === true);
     check("E2: arquivado não registra", !(await registrarVisualizacao(quem, { videoId: v20.id, blocos: [0], duracaoSeg: 100 })).registrado);
     check("E2: excluir arquivado com visualização recusa", (await erroDe(excluirVideo(v20.id))) === MOTIVO_EXCLUIR_COM_VISUALIZACAO);
   } finally {
     await prisma.visualizacaoTreinamento.deleteMany({ where: { video: { titulo: { startsWith: tag } } } }).catch((e) => console.error("limpeza das visualizações:", e));
     await prisma.videoTreinamento.deleteMany({ where: { titulo: { startsWith: tag } } }).catch((e) => console.error("limpeza dos vídeos:", e));
     await prisma.disciplinaCatalogo.deleteMany({ where: { id: disciplina.id } }).catch(() => {});
-    await prisma.user.deleteMany({ where: { id: { in: [semPermissao.id, gestor.id, externo.id] } } }).catch((e) => console.error("limpeza dos usuários:", e));
+    await prisma.user.deleteMany({ where: { id: { in: [semPermissao.id, gestor.id, externo.id, ...extras] } } }).catch((e) => console.error("limpeza dos usuários:", e));
   }
 
   console.log(ok ? "\nTUDO CERTO" : "\nHÁ FALHAS");
