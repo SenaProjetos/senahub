@@ -39,6 +39,23 @@ Vídeos curtos que mostram, na prática, como usar cada parte do SenaHub. Estão
 Situações: **rascunho** (em preparo) → **publicado** (a equipe vê) → **arquivado** (some de tudo; só um arquivado pode
 ser excluído de vez). Excluir aqui não apaga o vídeo no YouTube.
 
+## Engajamento: quem assistiu e quanto
+
+O SenaHub registra, para cada pessoa e vídeo, os trechos que **tocaram de verdade**, em blocos de 5 segundos. Na página
+de cada vídeo há um aviso de que o progresso fica registrado.
+
+- **Assistido** = passou de 90% do vídeo. Pular direto para o fim não conta.
+- Cada pessoa vê o próprio progresso: selo **Assistido** ou uma barra com o quanto viu, na lista e no vídeo.
+- **Treinamentos → Engajamento** mostra, por vídeo, quantos abriram, quantos concluíram, a média vista e **onde o pessoal
+  para** (por capítulo ou em 10 partes); e, por pessoa, o que cada um viu. O filtro de período olha a última vez que a
+  pessoa assistiu.
+- **Quem vê:** o administrador e o RH veem todos; o **líder** vê só a própria equipe, também em **Minha equipe**, na
+  página de cada liderado. Colegas não veem o progresso uns dos outros.
+- Vídeo **em rascunho** não registra (nem a prévia do administrador).
+- Vídeo com visualizações **não pode ser excluído de vez** nem **trocar de link**: arquive-o (ele some para a equipe e
+  continua no relatório) e, se for o caso, cadastre o vídeo novo.
+- Só conta o que foi assistido depois desta função entrar (dezembro/2026).
+
 ## Cuidado: não listado não é privado
 
 Quem tiver o link assiste, mesmo fora da empresa. Grave sempre com **dados de demonstração**: nunca dados reais de

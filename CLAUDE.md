@@ -931,8 +931,13 @@ catálogo de vídeos não listados do YouTube dentro dos Guias de uso. Só o cat
 setor = chave de `SETORES_GUIA` (nunca enum), disciplina opcional do `DisciplinaCatalogo`. Assistir = `requireInterno()`;
 gerir = `treinamentos:gerir`, sem semente (só superusuário por bypass). Escrita em `service.ts` (trava otimista por `versao`,
 ordem por setor sob advisory lock); player com fachada (`components/treinamentos/player-youtube.tsx`, `youtube-nocookie.com`) —
-nunca iframe em lista, nunca `referrerpolicy="no-referrer"`. Smoke: `npm run smoke:treinamentos`. Trilhas/"assistido" (E2) e
-vídeo por tela (E3) estão só desenhados na spec.
+nunca iframe em lista, nunca `referrerpolicy="no-referrer"`. Smoke: `npm run smoke:treinamentos`.
+**Engajamento (E2, spec `docs/superpowers/specs/2026-11-30-treinamentos-engajamento-design.md`):** `VisualizacaoTreinamento` = mapa
+de bits dos blocos de 5 s tocados por pessoa e vídeo (`blocos.ts` puro; concluído = 90%, nunca volta). O player junta pelo
+`coletor.ts` e manda a cada 15 s/pausa/aba oculta por `registrarVisualizacaoAction` (interno, sem permissão, `audit: false`); o
+serviço faz OR sob `FOR UPDATE`. Só vídeo publicado registra. Alcance (`engajamento.ts`): admin/RH todos, líder só liderados
+ativos — aplicado no `where` das leituras, nunca na tela. Com visualização, excluir e trocar o link são recusados (FK `Restrict`).
+Trilhas/obrigatoriedade e vídeo por tela (E3) ficaram fora.
 
 **Entrada e saída de pessoas** (`modules/rh/ciclo/`, Gestão de Pessoas F4, spec §9.2 of
 `docs/superpowers/plans/2026-08-26-rh-gestao-pessoas-recursos.md`): `OnboardingProcesso` is a CYCLE (`tipo` entrada|saida,
