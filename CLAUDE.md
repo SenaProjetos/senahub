@@ -867,7 +867,9 @@ o briefing de Start NÃO é mais só a constante `BRIEFING_SCHEMA` — ela é o 
 leitor do briefing resolve o modelo, nunca importa `BRIEFING_SCHEMA` direto. A resposta é gravada por `campo.chave`, que é **imutável**
 (gerada em `novaChave`; renomear a pergunta não muda a chave) — por isso pergunta de mesma chave em modelos diferentes compartilha a
 resposta e pergunta já salva só troca de tipo dentro do mesmo grupo (`grupoDoTipo`/`problemasDeEvolucao`: a resposta gravada não muda de
-forma). Condição de seção por disciplina = `SecaoBriefing.disciplinas` (termos sem acento/caixa). Esquema validado por `validarEsquema`
+forma). Condição de seção por disciplina = `SecaoBriefing.disciplinas` (termos sem acento/caixa; a tela escolhe pelo catálogo — o termo é
+o nome da disciplina — e traduz os antigos, regras em `secao-disciplina.ts`; "Incluir neste projeto" tira a condição no formulário
+próprio). Esquema validado por `validarEsquema`
 (Zod, `modelo-schema.ts`); o editor (`modelo-editor.ts`, puro) trabalha em rascunho e `salvarModeloBriefing` grava o modelo INTEIRO com
 trava otimista por `versao`. Um modelo arquiva (não exclui) e há um só padrão (índice parcial `modelo_briefing_um_padrao`, fora do
 schema.prisma). Trocar o modelo do projeto zera `secoesOcultas/camposOcultos` e recalcula o status; as respostas ficam. As perguntas

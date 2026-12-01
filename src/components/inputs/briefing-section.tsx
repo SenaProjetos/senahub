@@ -33,7 +33,10 @@ export function BriefingSection({
   modelo,
   modelosEscolha,
   versaoFormulario,
+  catalogo,
 }: {
+  /** Nomes das disciplinas do catálogo (para mostrar a quais cada seção pertence). */
+  catalogo: string[];
   projetoId: string;
   respostasIniciais: Record<string, unknown>;
   disciplinas: string[];
@@ -136,6 +139,7 @@ export function BriefingSection({
                 projetoId={projetoId}
                 secoes={modeloSecoes}
                 disciplinas={disciplinas}
+                catalogo={catalogo}
                 versao={versaoFormulario}
                 proprio={proprio}
                 ocultos={ocultos}

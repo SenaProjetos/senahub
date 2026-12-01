@@ -51,7 +51,8 @@ lugar.
 - **Modelos de formulário** — monte o formulário de briefing do cliente como num editor de
   formulários: tipos de pergunta (texto curto, parágrafo, sim/não, escolha única, lista suspensa,
   caixas de marcação, caixa de ciência), **arrastar para reordenar** seções, perguntas e opções,
-  perguntas obrigatórias e **pré-visualização**. Cada projeto usa um modelo: o escolhido na aba
+  perguntas obrigatórias e **pré-visualização**. Em cada seção, escolha no catálogo as **disciplinas**
+  a que ela pertence (sem nenhuma, aparece em todos os projetos). Cada projeto usa um modelo: o escolhido na aba
   Inputs, senão o **padrão do cliente** (na ficha do cliente, cartão **Formulário de briefing**),
   senão o **padrão do sistema**; crie um por perfil de cliente (**Duplicar** copia as perguntas).
   **Pergunta condicional:** abra a pergunta e ligue "Mostrar só quando outra pergunta tiver certa

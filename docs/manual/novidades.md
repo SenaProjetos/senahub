@@ -30,6 +30,8 @@ funcionalidade, veja a seção correspondente no [manual](README.md).
 
 - Na aba **Inputs** do projeto, **Personalizar → Perguntas** deixa adicionar, editar e excluir perguntas **dentro de cada
   seção**, escolhendo o tipo de resposta. Vale só para aquele projeto. → [Projetos](projetos/projetos.md)
+- A disciplina de cada seção agora é **escolhida no catálogo** (Configurações → Modelos de formulário). No projeto, as
+  seções de disciplina não contratada ficam listadas, com **Incluir neste projeto**.
 
 ## Treinamentos em vídeo (novembro/2026)
 

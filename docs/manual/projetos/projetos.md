@@ -514,7 +514,9 @@ marcação, caixa de ciência). Dá para criar seções novas. Termine em **Salv
 - Excluir pergunta não apaga a resposta já dada; ela só deixa de aparecer.
 - Pergunta já salva só troca para um tipo parecido (por exemplo, escolha única e lista).
   Para outro tipo, crie uma pergunta nova e exclua a antiga.
-- Aparecem as seções das disciplinas do projeto.
+- Aparecem as seções das disciplinas do projeto, cada uma com a **Disciplina** a que pertence. As de
+  disciplina não contratada ficam listadas no fim, com **Incluir neste projeto**: incluída e salva, a
+  seção passa a aparecer sempre neste projeto (para esconder depois, use **Mostrar ou ocultar**).
 - **Voltar ao modelo** descarta o ajuste e o projeto volta a seguir o modelo. Escolher um modelo
   no seletor faz o mesmo. As respostas ficam guardadas; se uma opção foi renomeada no ajuste,
   a resposta dela pode precisar ser marcada de novo.

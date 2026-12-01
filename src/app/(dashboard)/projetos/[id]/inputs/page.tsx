@@ -13,6 +13,7 @@ import {
   resumoPortalBriefing,
 } from "@/modules/inputs/queries";
 import { resolverModeloDoProjeto, modelosParaEscolha } from "@/modules/inputs/modelo-queries";
+import { disciplinasDoCatalogo } from "@/modules/planejamento/parceiros/queries";
 import {
   secoesDoProjeto,
   prePopularRespostas,
@@ -51,6 +52,7 @@ export default async function ProjetoInputsPage({ params }: { params: Promise<{ 
 
   const modelo = await resolverModeloDoProjeto(id, briefing);
   const modelosEscolha = podeGerir ? await modelosParaEscolha(briefing?.modeloId ?? modelo.id) : [];
+  const catalogo = podeGerir ? (await disciplinasDoCatalogo()).map((d) => d.nome) : [];
 
   const baseUrl = process.env.APP_URL ?? "";
   const disciplinas = projetoCompleto.disciplinas.map((d) => d.disciplinaTextoLegado);
@@ -88,26 +90,28 @@ export default async function ProjetoInputsPage({ params }: { params: Promise<{ 
 
   return (
     <div className="space-y-4">
-      {podeGerir && resumoPortal && <PortalBriefingCard projetoId={id} resumo={resumoPortal} />}
-
+      {/* Os dois caminhos do cliente (portal e link) lado a lado em tela larga. */}
       {podeGerir && (
-        <Card>
-          <CardHeader className="flex-row items-center justify-between gap-3 space-y-0">
-            <div className="min-w-0">
-              <CardTitle className="text-base">Link para quem não tem conta no portal</CardTitle>
-              <CardDescription>{descricaoLink}</CardDescription>
-            </div>
-            <LinkPublicoInputsButton
-              projetoId={id}
-              baseUrl={baseUrl}
-              link={
-                link
-                  ? { token: link.token, ativo: link.ativo, expiraEm: link.expiraEm?.toISOString() ?? null }
-                  : null
-              }
-            />
-          </CardHeader>
-        </Card>
+        <div className="grid gap-4 lg:grid-cols-2">
+          {resumoPortal && <PortalBriefingCard projetoId={id} resumo={resumoPortal} />}
+          <Card>
+            <CardHeader className="flex-row items-center justify-between gap-3 space-y-0">
+              <div className="min-w-0">
+                <CardTitle className="text-base">Link para quem não tem conta no portal</CardTitle>
+                <CardDescription>{descricaoLink}</CardDescription>
+              </div>
+              <LinkPublicoInputsButton
+                projetoId={id}
+                baseUrl={baseUrl}
+                link={
+                  link
+                    ? { token: link.token, ativo: link.ativo, expiraEm: link.expiraEm?.toISOString() ?? null }
+                    : null
+                }
+              />
+            </CardHeader>
+          </Card>
+        </div>
       )}
 
       <BriefingSection
@@ -121,6 +125,7 @@ export default async function ProjetoInputsPage({ params }: { params: Promise<{ 
         modelo={{ id: modelo.id, nome: modelo.nome, invalido: modelo.invalido === true, origem: modelo.origem }}
         modelosEscolha={modelosEscolha}
         versaoFormulario={briefing?.esquemaProprioVersao ?? 0}
+        catalogo={catalogo}
       />
 
       <InputsPanel
