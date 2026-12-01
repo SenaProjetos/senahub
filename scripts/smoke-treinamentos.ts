@@ -43,6 +43,7 @@ import {
   excluirVideo,
   moverVideo,
   publicarVideo,
+  despublicarVideo,
 } from "../src/modules/treinamentos/service";
 import type { NovoVideo } from "../src/modules/treinamentos/schemas";
 
@@ -246,6 +247,16 @@ async function main() {
     const viuAntes = pessoas30.find((p) => p.userId === gestor.id);
     check("E2: por pessoa no período mostra a última vez real de quem viu antes", viuAntes?.abertos === 0 && viuAntes.ultimaVezEm !== null, JSON.stringify(viuAntes));
     check("E2: arquivado não registra", !(await registrarVisualizacao(quem, { videoId: v20.id, blocos: [0], duracaoSeg: 100 })).registrado);
+    // Acabamento: linha com 0 blocos não conta como visualização; vídeo que voltou a rascunho sai da lista da pessoa
+    const zerado = await criarVideo(admin, dados({ titulo: `${tag} E2 zerado`, duracaoSeg: 60, publicar: true, capitulosTexto: "" }));
+    await registrarVisualizacao(quem, { videoId: zerado.id, blocos: [500], duracaoSeg: 60 });
+    await arquivarVideo(zerado.id);
+    check("acabamento: linha sem bloco não trava excluir", (await erroDe(excluirVideo(zerado.id))) === null, String(await erroDe(excluirVideo(zerado.id))));
+    const voltou = await criarVideo(admin, dados({ titulo: `${tag} E2 voltou`, duracaoSeg: 60, publicar: true, capitulosTexto: "" }));
+    await registrarVisualizacao(quem, { videoId: voltou.id, blocos: [0], duracaoSeg: 60 });
+    await despublicarVideo(voltou.id);
+    const daPessoa = await engajamentoDaPessoa(semPermissao.id, { tipo: "todos" });
+    check("acabamento: vídeo de volta ao rascunho vem marcado (sem link)", daPessoa?.videos.find((v) => v.videoId === voltou.id)?.disponivel === false);
     check("E2: excluir arquivado com visualização recusa", (await erroDe(excluirVideo(v20.id))) === MOTIVO_EXCLUIR_COM_VISUALIZACAO);
   } finally {
     await prisma.visualizacaoTreinamento.deleteMany({ where: { video: { titulo: { startsWith: tag } } } }).catch((e) => console.error("limpeza das visualizações:", e));

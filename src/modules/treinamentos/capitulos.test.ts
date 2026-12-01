@@ -36,6 +36,11 @@ describe("lerCapitulos", () => {
     expect(lerCapitulos("0:00 A\n2:30 B", null).ok).toBe(true);
   });
 
+  it("com horas, minutos acima de 59 não valem", () => {
+    expect(lerCapitulos("1:75:00 A")).toEqual({ ok: true, capitulos: [] });
+    expect(lerCapitulos("1:05:00 A")).toEqual({ ok: true, capitulos: [{ inicioSeg: 3900, titulo: "A" }] });
+  });
+
   it("ignora segundos inválidos", () => {
     expect(lerCapitulos("0:75 A")).toEqual({ ok: true, capitulos: [] });
   });

@@ -1,8 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useTransition } from "react";
 import Link from "next/link";
 import { BarChart3, PlayCircle, Search, Settings2 } from "lucide-react";
+
+import { cn } from "@/lib/utils";
 
 import { CabecalhoPagina } from "@/components/shell/cabecalho-pagina";
 import { Button } from "@/components/ui/button";
@@ -37,8 +39,10 @@ export function TreinamentosView({
   progresso: Record<string, ProgressoDoVideo>;
   algumPublicado: boolean;
 }) {
-  const setParams = useSetParams();
-  const [q, setQ] = useState(filtros.q);
+  const setParamsDireto = useSetParams();
+  // Filtro trocado: a lista atual esmaece até a nova chegar.
+  const [pendente, startTransition] = useTransition();
+  const setParams = (u: Record<string, string | null>) => startTransition(() => setParamsDireto(u));
   const comFiltro = !!(filtros.setor || filtros.disciplina || filtros.q);
   const grupos = SETORES_GUIA.map((s) => ({ ...s, itens: videos.filter((v) => v.setor === s.chave) })).filter((g) => g.itens.length > 0);
 
@@ -68,16 +72,19 @@ export function TreinamentosView({
       {algumPublicado && (
         <div className="space-y-3">
           <form
+            // `key`: voltar/avançar no navegador muda a busca da URL e o campo acompanha.
+            key={filtros.q}
             role="search"
             className="flex flex-wrap items-center gap-2"
             onSubmit={(e) => {
               e.preventDefault();
-              setParams({ q: q.trim() || null });
+              const q = String(new FormData(e.currentTarget).get("q") ?? "").trim();
+              setParams({ q: q || null });
             }}
           >
             <div className="relative min-w-0 flex-1 basis-64">
               <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
-              <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar por título, descrição ou capítulo" aria-label="Buscar treinamentos" className="pl-8" />
+              <Input name="q" defaultValue={filtros.q} placeholder="Buscar por título, descrição ou capítulo" aria-label="Buscar treinamentos" className="pl-8" />
             </div>
             {disciplinas.length > 0 && (
               <Select value={filtros.disciplina ?? TODAS} onValueChange={(v) => setParams({ disciplina: !v || v === TODAS ? null : v })}>
@@ -99,7 +106,7 @@ export function TreinamentosView({
             </Button>
           </form>
 
-          <div className="flex flex-wrap gap-1.5" aria-label="Setor">
+          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Setor">
             <Button size="sm" variant={!filtros.setor ? "secondary" : "ghost"} aria-pressed={!filtros.setor} onClick={() => setParams({ setor: null })}>
               Todos
             </Button>
@@ -128,7 +135,6 @@ export function TreinamentosView({
                 size="sm"
                 variant="outline"
                 onClick={() => {
-                  setQ("");
                   setParams({ setor: null, disciplina: null, q: null });
                 }}
               >
@@ -141,6 +147,13 @@ export function TreinamentosView({
             icon={PlayCircle}
             title="Ainda não há treinamentos publicados."
             description={podeGerir ? "Cadastre o primeiro vídeo em Gerenciar." : "Quando a equipe publicar um vídeo, ele aparece aqui."}
+            action={
+              podeGerir ? (
+                <Button size="sm" render={<Link href="/guias/treinamentos/gerenciar" />}>
+                  <Settings2 className="size-4" aria-hidden /> Gerenciar
+                </Button>
+              ) : undefined
+            }
           />
         )
       ) : (
@@ -149,7 +162,7 @@ export function TreinamentosView({
             <h3 className="flex items-center gap-2 text-sm font-bold">
               <g.icone className="size-4 text-muted-foreground" aria-hidden /> {g.titulo}
             </h3>
-            <div className={GRADE_VIDEOS}>
+            <div className={cn(GRADE_VIDEOS, pendente && "opacity-60 transition-opacity")} aria-busy={pendente}>
               {g.itens.map((v) => (
                 <CartaoVideo key={v.id} v={v} progresso={progresso[v.id]} />
               ))}

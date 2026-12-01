@@ -156,7 +156,7 @@ export async function videosParaGestao(situacao?: "rascunho" | "publicado" | "ar
   }
 
   const comVisualizacao = new Set(
-    (await prisma.visualizacaoTreinamento.groupBy({ by: ["videoId"], where: { videoId: { in: linhas.map((l) => l.id) } } })).map((g) => g.videoId),
+    (await prisma.visualizacaoTreinamento.groupBy({ by: ["videoId"], where: { videoId: { in: linhas.map((l) => l.id) }, blocosVistos: { gt: 0 } } })).map((g) => g.videoId),
   );
 
   return linhas.map((l) => {
@@ -339,6 +339,8 @@ export type VideoDaPessoa = {
   titulo: string;
   setor: string;
   arquivado: boolean;
+  /** Publicado e não arquivado: a equipe consegue abrir. */
+  disponivel: boolean;
   percentual: number;
   concluido: boolean;
   ultimaVezEm: Date;
@@ -355,7 +357,7 @@ export async function engajamentoDaPessoa(userId: string, alcance: Alcance): Pro
       totalBlocos: true,
       concluidoEm: true,
       ultimaVezEm: true,
-      video: { select: { id: true, titulo: true, setor: true, arquivadoEm: true } },
+      video: { select: { id: true, titulo: true, setor: true, arquivadoEm: true, publicado: true } },
     },
     orderBy: { ultimaVezEm: "desc" },
   });
@@ -366,6 +368,7 @@ export async function engajamentoDaPessoa(userId: string, alcance: Alcance): Pro
       titulo: l.video.titulo,
       setor: l.video.setor,
       arquivado: l.video.arquivadoEm !== null,
+      disponivel: l.video.publicado && l.video.arquivadoEm === null,
       percentual: percentualVisto(l.blocosVistos, l.totalBlocos),
       concluido: l.concluidoEm !== null,
       ultimaVezEm: l.ultimaVezEm,

@@ -42,7 +42,7 @@ export default async function GuiasPage() {
         </p>
       </header>
 
-      <Card className="relative border-primary/20 bg-primary/5 transition-colors hover:border-primary/40">
+      <Card className="relative border-primary/20 bg-primary/5 transition-colors hover:border-primary/40 has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-ring">
         <CardHeader>
           <div className="flex items-start gap-3">
             <div className="grid size-9 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
@@ -70,7 +70,7 @@ export default async function GuiasPage() {
         <div className="grid gap-3 sm:grid-cols-2">
           {/* `relative` no card + `after:inset-0` no link fazem o card inteiro virar área de clique. */}
           {prontos.map((setor) => (
-            <Card key={setor.chave} className="relative transition-colors hover:border-primary/40">
+            <Card key={setor.chave} className="relative transition-colors hover:border-primary/40 has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-ring">
               <CardHeader>
                 <div className="flex items-start gap-3">
                   <div className="grid size-9 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
@@ -115,7 +115,7 @@ export default async function GuiasPage() {
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
                       <CardTitle className="text-base text-muted-foreground">{setor.titulo}</CardTitle>
-                      <Badge variant="outline" className="text-[10px] uppercase tracking-wider">
+                      <Badge variant="outline" className="text-xs uppercase tracking-wider">
                         Em breve
                       </Badge>
                     </div>

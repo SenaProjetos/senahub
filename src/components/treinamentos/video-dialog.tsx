@@ -160,16 +160,20 @@ export function VideoDialog({
             />
             {video?.temVisualizacao && <p className="text-xs text-muted-foreground">{MOTIVO_LINK_COM_VISUALIZACAO}</p>}
             <FieldError campo={IDS.link} mensagem={fe.erros.link} />
-            {consultando && <p className="text-xs text-muted-foreground">Consultando o YouTube…</p>}
+            {consultando && (
+              <p role="status" className="text-xs text-muted-foreground">
+                Consultando o YouTube…
+              </p>
+            )}
             {existenteId ? (
-              <p className="flex flex-wrap items-center gap-2 text-xs text-warning">
+              <p role="status" className="flex flex-wrap items-center gap-2 text-xs text-warning-text">
                 <AlertTriangle className="size-3.5" aria-hidden /> {aviso}
                 <Button type="button" size="sm" variant="link" className="h-auto p-0 text-xs" onClick={() => onEditarExistente(existenteId)}>
                   Editar o vídeo cadastrado
                 </Button>
               </p>
             ) : aviso ? (
-              <p className="flex items-start gap-1.5 text-xs text-warning">
+              <p role="status" className="flex items-start gap-1.5 text-xs text-warning-text">
                 <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden /> {aviso}
               </p>
             ) : null}
@@ -186,7 +190,9 @@ export function VideoDialog({
                 onErro={setErroPlayer}
               />
               {erroPlayer ? (
-                <p className="text-xs font-medium text-destructive">{erroPlayer}</p>
+                <p role="alert" className="text-xs font-medium text-destructive">
+                  {erroPlayer}
+                </p>
               ) : (
                 <p className="text-xs text-muted-foreground">
                   Prévia do player.{duracaoSeg ? ` Duração: ${formatarTempo(duracaoSeg)}.` : " A duração aparece quando o player carrega."}
@@ -199,7 +205,12 @@ export function VideoDialog({
             <div className="space-y-1.5">
               <Label htmlFor={IDS.setor}>Setor</Label>
               <Select value={setor || null} onValueChange={(v) => setSetor(v ?? "")}>
-                <SelectTrigger id={IDS.setor} className="w-full" aria-invalid={!!fe.erros.setor || undefined}>
+                <SelectTrigger
+                  id={IDS.setor}
+                  className="w-full"
+                  aria-invalid={!!fe.erros.setor || undefined}
+                  aria-describedby={fe.erros.setor ? `${IDS.setor}-erro` : undefined}
+                >
                   <SelectValue placeholder="Escolha o setor" />
                 </SelectTrigger>
                 <SelectContent>
@@ -248,6 +259,7 @@ export function VideoDialog({
             <textarea
               {...fe.campo("capitulosTexto")}
               aria-invalid={!capitulos.ok || !!fe.erros.capitulosTexto || undefined}
+              aria-describedby={!capitulos.ok ? "video-capitulos-ao-vivo" : fe.campo("capitulosTexto")["aria-describedby"]}
               value={capitulosTexto}
               onChange={(e) => {
                 setCapitulosTexto(e.target.value);
@@ -260,10 +272,12 @@ export function VideoDialog({
             {capitulos.ok ? (
               <p className="text-xs text-muted-foreground">
                 Um por linha, como na descrição do YouTube (pode colar a descrição inteira).
-                {capitulos.capitulos.length > 0 && ` ${capitulos.capitulos.length} capítulo(s).`}
+                {capitulos.capitulos.length > 0 && ` ${capitulos.capitulos.length} ${capitulos.capitulos.length === 1 ? "capítulo" : "capítulos"}.`}
               </p>
             ) : (
-              <p className="text-xs text-destructive">{capitulos.erro}</p>
+              <p id="video-capitulos-ao-vivo" role="alert" className="text-xs text-destructive">
+                {capitulos.erro}
+              </p>
             )}
             <FieldError campo={IDS.capitulosTexto} mensagem={capitulos.ok ? fe.erros.capitulosTexto : undefined} />
           </div>

@@ -6,7 +6,7 @@ import { StatusBadge } from "@/components/ui/status-badge";
 import { iconeDisciplina } from "@/lib/disciplinas";
 import { formatarTempo } from "@/modules/treinamentos/capitulos";
 import type { CartaoVideo as Cartao } from "@/modules/treinamentos/queries";
-import { urlDaMiniatura } from "@/modules/treinamentos/youtube";
+import { MiniaturaVideo } from "./miniatura-video";
 
 /** Cartão de um vídeo na lista: só a miniatura (nenhum iframe na lista — spec, antiobjetivos). */
 export type ProgressoDoVideo = { percentual: number; concluido: boolean };
@@ -19,8 +19,7 @@ export function CartaoVideo({ v, progresso }: { v: Cartao; progresso?: Progresso
       className="group flex flex-col overflow-hidden rounded-lg border bg-card outline-none transition-colors hover:border-primary/40 focus-visible:ring-2 focus-visible:ring-ring"
     >
       <div className="relative aspect-video bg-muted">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={urlDaMiniatura(v.youtubeId)} alt="" width={480} height={360} loading="lazy" className="absolute inset-0 size-full object-cover" />
+        <MiniaturaVideo youtubeId={v.youtubeId} />
         {progresso?.concluido ? (
           <StatusBadge tone="success" className="absolute left-1.5 top-1.5 bg-background/90">
             Assistido

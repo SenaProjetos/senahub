@@ -18,7 +18,16 @@ function Numero({ rotulo, valor }: { rotulo: string; valor: string }) {
   return (
     <div className="rounded-lg border p-3">
       <p className="text-xs text-muted-foreground">{rotulo}</p>
-      <p className="text-2xl font-semibold tabular-nums">{valor}</p>
+      <p className="text-2xl font-semibold tabular-nums">
+        {valor === "—" ? (
+          <>
+            <span aria-hidden>—</span>
+            <span className="sr-only">sem dados</span>
+          </>
+        ) : (
+          valor
+        )}
+      </p>
     </div>
   );
 }

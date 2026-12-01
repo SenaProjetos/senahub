@@ -62,6 +62,7 @@ export function AssistirVideoView({
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="min-w-0 space-y-4">
           <PlayerYoutube
+            key={video.youtubeId}
             ref={player}
             youtubeId={video.youtubeId}
             titulo={video.titulo}
@@ -101,10 +102,10 @@ export function AssistirVideoView({
           ) : null}
         </div>
 
-        <aside className="min-w-0 space-y-5">
+        <aside className="min-w-0 space-y-5" aria-label="Capítulos e outros vídeos do setor">
           {video.capitulos.length > 0 && (
             <section className="space-y-2">
-              <h3 className="text-sm font-bold">Capítulos</h3>
+              <h2 className="text-sm font-bold">Capítulos</h2>
               <CapitulosLista
                 capitulos={video.capitulos}
                 atual={atual}
@@ -118,7 +119,7 @@ export function AssistirVideoView({
           )}
           {maisDoSetor.length > 0 && (
             <section className="space-y-2">
-              <h3 className="text-sm font-bold">Mais de {tituloSetor}</h3>
+              <h2 className="text-sm font-bold">Mais de {tituloSetor}</h2>
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1">
                 {maisDoSetor.map((v) => (
                   <CartaoVideo key={v.id} v={v} progresso={progresso[v.id]} />
