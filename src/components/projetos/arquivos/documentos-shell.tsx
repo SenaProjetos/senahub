@@ -359,6 +359,7 @@ export function DocumentosShell({
               </div>
               <MenuArquivos
                 listaMestre={dadosUploader ? dadosUploader.disciplinas.some((d) => !d.usaPastas) : null}
+                registroHref={`/api/projetos/${projeto.id}/registro-documentos`}
                 linkPublico={linkPublico ? linkPublico.links.filter((l) => l.ativo).length : null}
                 configCiclo={configCiclo !== null}
                 acompanhamento={acompanhamento !== null}
