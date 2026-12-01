@@ -32,6 +32,7 @@ export const AVISO_JA_NO_CATALOGO = "Este vídeo já está no catálogo.";
 export const MOTIVO_JA_NO_CATALOGO = "Este vídeo já está no catálogo.";
 export const MOTIVO_EDITADO_POR_OUTRA_PESSOA = "Outra pessoa editou este vídeo. Recarregue a página.";
 export const MOTIVO_VIDEO_INEXISTENTE = "Vídeo não encontrado.";
+export const MOTIVO_LISTA_MUDOU = "A lista mudou enquanto você mexia. Recarregue a página.";
 export const MOTIVO_DISCIPLINA_INEXISTENTE = "Disciplina não encontrada.";
 
 export type PreviaYoutube = { youtubeId: string; titulo: string | null; aviso: string | null; existenteId: string | null };
@@ -199,6 +200,8 @@ export async function desarquivarVideo(id: string): Promise<void> {
 export async function excluirVideo(id: string): Promise<void> {
   // D7: o engajamento não some por uma exclusão; a FK Restrict é a rede.
   if (await temVisualizacao(id)) throw new ActionError(MOTIVO_EXCLUIR_COM_VISUALIZACAO);
+  // Linhas sem bloco (anteriores a esta regra) não são engajamento e não podem segurar a exclusão.
+  await prisma.visualizacaoTreinamento.deleteMany({ where: { videoId: id, blocosVistos: 0, video: { arquivadoEm: { not: null } } } });
   const r = await prisma.videoTreinamento.deleteMany({ where: { id, arquivadoEm: { not: null } } });
   if (r.count === 0) await motivoDeNenhumaLinha(id, MOTIVO_EXCLUIR_SO_ARQUIVADO);
 }
@@ -221,6 +224,8 @@ export async function moverVideo(id: string, direcao: "subir" | "descer"): Promi
       select: { id: true, ordem: true },
     });
     const i = lista.findIndex((x) => x.id === id);
+    // Arquivado ou trocado de setor por outra pessoa entre a leitura e a trava.
+    if (i === -1) throw new ActionError(MOTIVO_LISTA_MUDOU);
     const j = direcao === "subir" ? i - 1 : i + 1;
     if (j < 0) throw new ActionError(MOTIVO_JA_PRIMEIRO);
     if (j >= lista.length) throw new ActionError(MOTIVO_JA_ULTIMO);
@@ -236,7 +241,7 @@ export async function moverVideo(id: string, direcao: "subir" | "descer"): Promi
 // ── Engajamento (E2) ──────────────────────────────────────────────────────────────────────────────
 
 async function temVisualizacao(videoId: string): Promise<boolean> {
-  return (await prisma.visualizacaoTreinamento.count({ where: { videoId } })) > 0;
+  return (await prisma.visualizacaoTreinamento.count({ where: { videoId, blocosVistos: { gt: 0 } } })) > 0;
 }
 
 /**
@@ -264,6 +269,8 @@ export async function registrarVisualizacao(
     if (!duracao) return { registrado: false };
   }
   const total = totalDeBlocos(duracao);
+  // Nenhum bloco dentro do vídeo: nada a gravar (uma linha vazia travaria excluir e trocar o link).
+  if (!i.blocos.some((b) => Number.isInteger(b) && b >= 0 && b < total)) return { registrado: false };
 
   await prisma.$transaction(async (tx) => {
     await tx.$executeRaw`

@@ -10,7 +10,8 @@ export const MAX_CAPITULOS = 100;
 export const MAX_TITULO_CAPITULO = 120;
 
 // [h:]m:ss, separador opcional (- – — : |) e o título.
-const LINHA = /^\s*(?:(\d{1,2}):)?(\d{1,2}):([0-5]\d)\s*(?:[-–—:|]\s*)?(.*)$/;
+// Com horas, os minutos vão de 00 a 59 (`1:75:00` não é tempo).
+const LINHA = /^\s*(?:(\d{1,2}):([0-5]\d)|(\d{1,2})):([0-5]\d)\s*(?:[-–—:|]\s*)?(.*)$/;
 
 export function formatarTempo(seg: number): string {
   const total = Math.max(0, Math.floor(seg));
@@ -30,8 +31,8 @@ export function lerCapitulos(
     const m = LINHA.exec(linhas[i]);
     if (!m) continue;
     const n = i + 1;
-    const inicioSeg = Number(m[1] ?? 0) * 3600 + Number(m[2]) * 60 + Number(m[3]);
-    const titulo = m[4].trim().slice(0, MAX_TITULO_CAPITULO);
+    const inicioSeg = Number(m[1] ?? 0) * 3600 + Number(m[2] ?? m[3]) * 60 + Number(m[4]);
+    const titulo = m[5].trim().slice(0, MAX_TITULO_CAPITULO);
     if (!titulo) return { ok: false, erro: `Linha ${n}: falta o título do capítulo.` };
     const anterior = capitulos.at(-1);
     if (anterior && inicioSeg <= anterior.inicioSeg) {
