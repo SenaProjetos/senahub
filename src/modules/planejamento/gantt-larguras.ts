@@ -7,6 +7,11 @@
  */
 
 export const CHAVE_PREF_LARGURAS_GANTT = "gantt_larguras_colunas";
+/**
+ * O Planejamento geral tem colunas próprias (EDT, nome, responsável, início, término) e outras larguras padrão: chave
+ * separada, para ajustar uma tela não mexer na outra.
+ */
+export const CHAVE_PREF_LARGURAS_PLANEJAMENTO_GERAL = "planejamento_geral_larguras_colunas";
 
 /** Piso: abaixo disso nem o rótulo curto ("Nº", "%") cabe. */
 export const LARGURA_MINIMA = 44;

@@ -23,8 +23,6 @@ import { montarEscala, ZOOMS_GANTT, type CalendarioGantt, type EscalaGantt, type
 import { caminhoDaSeta, type PosicaoBarra } from "@/modules/planejamento/gantt-setas";
 import {
   CHAVE_PREF_LARGURAS_GANTT,
-  PASSO_TECLADO,
-  LARGURA_MAXIMA,
   LARGURA_MINIMA,
   comLargura,
   larguraDaColuna,
@@ -40,6 +38,7 @@ import { brl, cn } from "@/lib/utils";
 import { useAlturaRestante } from "@/lib/use-altura-restante";
 import type { AcaoItem, AcaoItemAcao } from "@/components/ui/acoes";
 import { BotaoAcoes } from "@/components/ui/acoes-menu";
+import { AlcaLarguraColuna } from "@/components/planejamento/alca-largura-coluna";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { LinhaComMenu } from "@/components/ui/linha-com-menu";
@@ -274,7 +273,6 @@ export function PlanoGantt({
   const [larguras, setLarguras] = useState<Larguras>(largurasIniciais ?? {});
   // Espelho do estado para gravar a preferência ao soltar a alça (o handler de soltar enxergaria o estado velho).
   const larguraRef = useRef<Larguras>(largurasIniciais ?? {});
-  const redimensionando = useRef<{ id: string; x0: number; w0: number; padrao: number } | null>(null);
   const [recolhidos, setRecolhidos] = useState<ReadonlySet<string>>(new Set());
   // Com gráfico, a tabela abre compacta (como o Project abre só com as colunas básicas): a completa deixa o gráfico
   // com uma nesga de tela. Sem gráfico (sem datas) não há o que poupar.
@@ -1216,45 +1214,12 @@ export function PlanoGantt({
                     style={{ width: c.w }}
                   >
                     {c.rotulo}
-                    {/* Alça de largura (reunião de 29/09/2026): arrastar, ou setas no teclado; duplo clique volta ao padrão. */}
-                    <div
-                      role="separator"
-                      aria-orientation="vertical"
-                      aria-label={`Largura da coluna ${c.rotulo}`}
-                      aria-valuenow={c.w}
-                      aria-valuemin={LARGURA_MINIMA}
-                      aria-valuemax={LARGURA_MAXIMA}
-                      tabIndex={0}
-                      title="Arraste para mudar a largura · duplo clique volta ao padrão"
-                      className="absolute inset-y-0 right-0 z-10 w-1.5 cursor-col-resize touch-none hover:bg-primary/50 focus-visible:bg-primary/60 focus-visible:outline-none active:bg-primary"
-                      onPointerDown={(e) => {
-                        e.preventDefault();
-                        e.stopPropagation();
-                        e.currentTarget.setPointerCapture(e.pointerId);
-                        redimensionando.current = { id: c.id, x0: e.clientX, w0: c.w, padrao: padraoDe(c.id) };
-                      }}
-                      onPointerMove={(e) => {
-                        const r = redimensionando.current;
-                        if (r) aplicarLargura(r.id, r.w0 + e.clientX - r.x0, r.padrao);
-                      }}
-                      onPointerUp={() => {
-                        if (redimensionando.current) gravarLarguras();
-                        redimensionando.current = null;
-                      }}
-                      onPointerCancel={() => {
-                        redimensionando.current = null;
-                      }}
-                      onDoubleClick={(e) => {
-                        e.stopPropagation();
-                        aplicarLargura(c.id, padraoDe(c.id), padraoDe(c.id));
-                        gravarLarguras();
-                      }}
-                      onKeyDown={(e) => {
-                        if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
-                        e.preventDefault();
-                        aplicarLargura(c.id, c.w + (e.key === "ArrowRight" ? PASSO_TECLADO : -PASSO_TECLADO), padraoDe(c.id));
-                        gravarLarguras();
-                      }}
+                    <AlcaLarguraColuna
+                      rotulo={c.rotulo}
+                      largura={c.w}
+                      padrao={padraoDe(c.id)}
+                      onMudar={(px) => aplicarLargura(c.id, px, padraoDe(c.id))}
+                      onSoltar={gravarLarguras}
                     />
                   </div>
                 ))}

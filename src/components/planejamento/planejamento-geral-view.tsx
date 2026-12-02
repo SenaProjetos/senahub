@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useMemo, useState, type CSSProperties } from "react";
+import { Fragment, useMemo, useRef, useState, type CSSProperties } from "react";
 import Link from "next/link";
 import { ChevronDown, ChevronRight, ExternalLink, ListTree } from "lucide-react";
 import type { PlanejamentoGeralDaTela } from "@/modules/planejamento/planejamento-geral-queries";
@@ -19,6 +19,14 @@ import { montarEscala, ZOOMS_GANTT, type EscalaGantt, type ZoomGantt } from "@/m
 import { FUNDO_COR_PROJETO } from "@/modules/planejamento/cor-projeto";
 import { cortarTrechos, pedacosNaBarra } from "@/modules/planejamento/gantt-geometria";
 import { rotuloDoExterno } from "@/modules/planejamento/parceiros/regras";
+import {
+  CHAVE_PREF_LARGURAS_PLANEJAMENTO_GERAL,
+  comLargura,
+  larguraDaColuna,
+  type Larguras,
+} from "@/modules/planejamento/gantt-larguras";
+import { salvarPreferencia } from "@/modules/usuarios/preferencias/actions";
+import { AlcaLarguraColuna } from "@/components/planejamento/alca-largura-coluna";
 import { CabecalhoEscala, HEAD_H, ROW_H } from "@/components/planejamento/gantt-barra";
 import { AbasPlanejamento } from "@/components/planejamento/abas-planejamento";
 import { AtalhoPoolRecursos } from "@/components/planejamento/atalho-pool-recursos";
@@ -49,8 +57,19 @@ const HACHURA: CSSProperties = {
     "repeating-linear-gradient(135deg, color-mix(in oklab, var(--destructive) 55%, transparent) 0 3px, transparent 3px 6px)",
 };
 
-/** Larguras das colunas (classes estáticas, para o Tailwind gerar). */
-const COL = { edt: "w-14", nome: "w-44 sm:w-60", resp: "w-48", data: "w-20" } as const;
+/**
+ * Colunas da tabela e a largura padrão de cada uma, em px. Cada uma muda pela alça do cabeçalho e a escolha fica na
+ * preferência da pessoa (`CHAVE_PREF_LARGURAS_PLANEJAMENTO_GERAL`), só o que difere do padrão.
+ */
+const COLUNAS = [
+  { id: "edt", rotulo: "EDT", padrao: 56 },
+  { id: "nome", rotulo: "Nome da tarefa", padrao: 340 },
+  { id: "resp", rotulo: "Responsável", padrao: 192 },
+  { id: "inicio", rotulo: "Início", padrao: 80 },
+  { id: "termino", rotulo: "Término", padrao: 80 },
+] as const;
+type IdColuna = (typeof COLUNAS)[number]["id"];
+const PADRAO = Object.fromEntries(COLUNAS.map((c) => [c.id, c.padrao])) as Record<IdColuna, number>;
 
 type Linha = { tipo: "projeto"; p: ProjetoVisto } | { tipo: "linha"; p: ProjetoVisto; l: LinhaGeral };
 
@@ -137,8 +156,22 @@ function Responsaveis({ l, periodo }: { l: LinhaGeral; periodo: { de: string; at
   );
 }
 
-export function PlanejamentoGeralView({ dados }: { dados: PlanejamentoGeralDaTela }) {
+export function PlanejamentoGeralView({ dados, largurasIniciais }: { dados: PlanejamentoGeralDaTela; largurasIniciais?: Larguras }) {
   const setParams = useSetParams();
+  const [larguras, setLarguras] = useState<Larguras>(largurasIniciais ?? {});
+  // Espelho do estado para gravar ao soltar a alça (o handler de soltar enxergaria o estado velho).
+  const larguraRef = useRef<Larguras>(largurasIniciais ?? {});
+  const w = (id: IdColuna) => larguraDaColuna(id, PADRAO[id], larguras);
+  const mudarLargura = (id: IdColuna, px: number) => {
+    larguraRef.current = comLargura(larguraRef.current, id, px, PADRAO[id]);
+    setLarguras(larguraRef.current);
+  };
+  const gravarLarguras = () => void salvarPreferencia({ chave: CHAVE_PREF_LARGURAS_PLANEJAMENTO_GERAL, valor: larguraRef.current });
+  const restaurarLarguras = () => {
+    larguraRef.current = {};
+    setLarguras({});
+    gravarLarguras();
+  };
   const [visao, setVisao] = useState<Visao>("ambos");
   const [zoom, setZoom] = useState<ZoomGantt>("semanas");
   const [filtros, setFiltros] = useState<FiltrosDoPlanejamentoGeral>(SEM_FILTRO);
@@ -165,6 +198,13 @@ export function PlanejamentoGeralView({ dados }: { dados: PlanejamentoGeralDaTel
   const mostraTabela = visao !== "gantt";
   const mostraGantt = visao !== "tabela";
   const xHoje = escala.contem(dados.hoje) ? escala.x(dados.hoje) : null;
+  // Na visão só Tabela o nome ocupa a sobra (`flex-1`): a largura escolhida vira o mínimo dele.
+  const estica = visao === "tabela";
+  const larguraDaCelula = (id: IdColuna, px: number = w(id)): CSSProperties =>
+    id === "nome" && estica ? { minWidth: px } : { width: px };
+  // A linha do projeto junta EDT + nome numa célula só (o nome do projeto cabe inteiro sem o recuo da EDT).
+  const larguraNomeProjeto = mostraTabela ? w("edt") + w("nome") : w("nome");
+  const temLarguraEscolhida = Object.keys(larguras).length > 0;
   const totalConflitos = filtrado.conflitos;
 
   const alternar = (id: string) =>
@@ -297,6 +337,11 @@ export function PlanejamentoGeralView({ dados }: { dados: PlanejamentoGeralDaTel
         >
           {abertos.size > 0 ? "Recolher todos" : "Expandir todos"}
         </Button>
+        {temLarguraEscolhida && (
+          <Button variant="ghost" size="sm" className="h-8" onClick={restaurarLarguras} title="Devolve todas as colunas à largura padrão">
+            Larguras padrão
+          </Button>
+        )}
         <div className="ml-auto flex flex-wrap items-center gap-2">
           {grupoDeBotoes("Visão", VISOES, visao, setVisao)}
           {mostraGantt && grupoDeBotoes("Escala de tempo", ZOOMS_GANTT as { id: ZoomGantt; rotulo: string }[], zoom, setZoom)}
@@ -352,22 +397,30 @@ export function PlanejamentoGeralView({ dados }: { dados: PlanejamentoGeralDaTel
             >
               <div role="rowgroup" className="sticky top-0 z-10 bg-muted">
                 <div role="row" className="flex items-end border-b text-[11px] font-medium text-muted-foreground" style={{ height: HEAD_H }}>
-                  {mostraTabela && <div role="columnheader" className={cn(COL.edt, "shrink-0 px-2 pb-1")}>EDT</div>}
-                  <div role="columnheader" className={cn(COL.nome, "shrink-0 px-2 pb-1", visao === "tabela" && "flex-1")}>Nome da tarefa</div>
-                  {mostraTabela && (
-                    <>
-                      <div role="columnheader" className={cn(COL.resp, "shrink-0 px-2 pb-1")}>Responsável</div>
-                      <div role="columnheader" className={cn(COL.data, "shrink-0 px-2 pb-1")}>Início</div>
-                      <div role="columnheader" className={cn(COL.data, "shrink-0 px-2 pb-1")}>Término</div>
-                    </>
-                  )}
+                  {COLUNAS.filter((c) => mostraTabela || c.id === "nome").map((c) => (
+                    <div
+                      key={c.id}
+                      role="columnheader"
+                      className={cn("relative flex h-full shrink-0 items-end border-r border-border/60 px-2 pb-1 last:border-r-0", c.id === "nome" && estica && "flex-1")}
+                      style={larguraDaCelula(c.id)}
+                    >
+                      <span className="truncate">{c.rotulo}</span>
+                      <AlcaLarguraColuna
+                        rotulo={c.rotulo}
+                        largura={w(c.id)}
+                        padrao={c.padrao}
+                        onMudar={(px) => mudarLargura(c.id, px)}
+                        onSoltar={gravarLarguras}
+                      />
+                    </div>
+                  ))}
                 </div>
               </div>
               <div role="rowgroup">
                 {linhas.map((x) =>
                   x.tipo === "projeto" ? (
                     <div key={x.p.id} role="row" className="flex items-center border-b bg-muted/40 text-xs" style={{ height: ROW_H }}>
-                      <div role="cell" className={cn("flex shrink-0 items-center gap-1.5 px-1", mostraTabela ? "w-[calc(3.5rem+11rem)] sm:w-[calc(3.5rem+15rem)]" : COL.nome, visao === "tabela" && "flex-1")}>
+                      <div role="cell" className={cn("flex shrink-0 items-center gap-1.5 px-1", estica && "flex-1")} style={larguraDaCelula("nome", larguraNomeProjeto)}>
                         <button
                           type="button"
                           aria-expanded={abertos.has(x.p.id)}
@@ -393,7 +446,7 @@ export function PlanejamentoGeralView({ dados }: { dados: PlanejamentoGeralDaTel
                       </div>
                       {mostraTabela && (
                         <>
-                          <div role="cell" className={cn(COL.resp, "shrink-0 truncate px-2")}>
+                          <div role="cell" className="shrink-0 truncate px-2" style={larguraDaCelula("resp")}>
                             {x.p.conflitos > 0 ? (
                               <span className="font-medium text-destructive-text">
                                 <span aria-hidden>● </span>
@@ -403,8 +456,8 @@ export function PlanejamentoGeralView({ dados }: { dados: PlanejamentoGeralDaTel
                               <span className="text-muted-foreground">{x.p.linhas.filter((l) => !l.temFilhos).length} tarefa(s)</span>
                             )}
                           </div>
-                          <div role="cell" className={cn(COL.data, "shrink-0 px-2 font-mono")}>{dataCurta(x.p.inicio)}</div>
-                          <div role="cell" className={cn(COL.data, "shrink-0 px-2 font-mono")}>{dataCurta(x.p.fim)}</div>
+                          <div role="cell" className="shrink-0 truncate px-2 font-mono" style={larguraDaCelula("inicio")}>{dataCurta(x.p.inicio)}</div>
+                          <div role="cell" className="shrink-0 truncate px-2 font-mono" style={larguraDaCelula("termino")}>{dataCurta(x.p.fim)}</div>
                         </>
                       )}
                     </div>
@@ -415,11 +468,15 @@ export function PlanejamentoGeralView({ dados }: { dados: PlanejamentoGeralDaTel
                       className={cn("flex items-center border-b border-border/50 text-xs", !x.p.aprovado && "text-muted-foreground")}
                       style={{ height: ROW_H }}
                     >
-                      {mostraTabela && <div role="cell" className={cn(COL.edt, "shrink-0 px-2 font-mono text-muted-foreground")}>{x.l.codigo}</div>}
+                      {mostraTabela && (
+                        <div role="cell" className="shrink-0 truncate px-2 font-mono text-muted-foreground" style={larguraDaCelula("edt")}>
+                          {x.l.codigo}
+                        </div>
+                      )}
                       <div
                         role="cell"
-                        className={cn(COL.nome, "shrink-0 truncate px-2", x.l.temFilhos && "font-medium", visao === "tabela" && "flex-1")}
-                        style={{ paddingLeft: 8 + (x.l.nivel - 1) * 12 }}
+                        className={cn("shrink-0 truncate px-2", x.l.temFilhos && "font-medium", estica && "flex-1")}
+                        style={{ ...larguraDaCelula("nome"), paddingLeft: 8 + (x.l.nivel - 1) * 12 }}
                         title={x.l.nome}
                       >
                         {x.l.nome}
@@ -433,11 +490,11 @@ export function PlanejamentoGeralView({ dados }: { dados: PlanejamentoGeralDaTel
                       </div>
                       {mostraTabela && (
                         <>
-                          <div role="cell" className={cn(COL.resp, "shrink-0 truncate px-2")}>
+                          <div role="cell" className="shrink-0 truncate px-2" style={larguraDaCelula("resp")}>
                             {x.l.temFilhos ? null : <Responsaveis l={x.l} periodo={dados.periodo} />}
                           </div>
-                          <div role="cell" className={cn(COL.data, "shrink-0 px-2 font-mono")}>{dataCurta(x.l.inicio)}</div>
-                          <div role="cell" className={cn(COL.data, "shrink-0 px-2 font-mono")}>{dataCurta(x.l.fim)}</div>
+                          <div role="cell" className="shrink-0 truncate px-2 font-mono" style={larguraDaCelula("inicio")}>{dataCurta(x.l.inicio)}</div>
+                          <div role="cell" className="shrink-0 truncate px-2 font-mono" style={larguraDaCelula("termino")}>{dataCurta(x.l.fim)}</div>
                         </>
                       )}
                     </div>

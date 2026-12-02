@@ -6,6 +6,8 @@ import { podeVerDatasDoPlanejamento } from "@/modules/planejamento/acesso";
 import { paraDia } from "@/modules/planejamento/agenda";
 import { periodoDoPlanejamentoGeral } from "@/modules/planejamento/planejamento-geral";
 import { planejamentoGeral } from "@/modules/planejamento/planejamento-geral-queries";
+import { CHAVE_PREF_LARGURAS_PLANEJAMENTO_GERAL, lerLarguras } from "@/modules/planejamento/gantt-larguras";
+import { getPreferencias } from "@/modules/usuarios/preferencias/queries";
 import { PlanejamentoGeralView } from "@/components/planejamento/planejamento-geral-view";
 import { CabecalhoPagina } from "@/components/shell/cabecalho-pagina";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -36,6 +38,9 @@ export default async function PlanejamentoGeralPage({ searchParams }: { searchPa
   const sp = await searchParams;
   // `hoje` do servidor: a marca do dia tem de ser a mesma no HTML e depois da hidratação.
   const hoje = paraDia(inicioDoDiaUtc());
-  const dados = await planejamentoGeral(periodoDoPlanejamentoGeral(sp.de, sp.ate, hoje), hoje);
-  return <PlanejamentoGeralView dados={dados} />;
+  const [dados, preferencias] = await Promise.all([
+    planejamentoGeral(periodoDoPlanejamentoGeral(sp.de, sp.ate, hoje), hoje),
+    getPreferencias(user.id),
+  ]);
+  return <PlanejamentoGeralView dados={dados} largurasIniciais={lerLarguras(preferencias[CHAVE_PREF_LARGURAS_PLANEJAMENTO_GERAL])} />;
 }
