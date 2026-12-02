@@ -20,6 +20,13 @@ funcionalidade, veja a seção correspondente no [manual](README.md).
 > automaticamente a partir dos commits a cada publicação e lista *todas* as mudanças —
 > inclusive as internas. Esta aqui é a leitura em linguagem do dia a dia.
 
+## Certidões: site do órgão e documento na lista (dezembro/2026)
+
+- Cada certidão pode guardar o **site para emitir/renovar**. A lista ganha um atalho que abre a página
+  do órgão, e o mesmo atalho aparece no diálogo **Atualizar**.
+- Na coluna **Documento**, o antigo "PDF disponível" virou os botões **Visualizar** e **Baixar**.
+  Detalhes em [Certidões](gestao/certidoes.md).
+
 ## Engajamento dos treinamentos (dezembro/2026)
 
 - **Treinamentos → Engajamento**: quantos abriram e concluíram cada vídeo, a média vista e onde o pessoal para; e o que

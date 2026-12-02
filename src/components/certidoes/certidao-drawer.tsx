@@ -1,6 +1,6 @@
 "use client";
 
-import { FileText, FileWarning, Download, Upload, Gavel } from "lucide-react";
+import { FileText, FileWarning, Download, Upload, Gavel, ExternalLink } from "lucide-react";
 import { cn, formatarData, formatarDataHora } from "@/lib/utils";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Badge } from "@/components/ui/badge";
@@ -8,6 +8,7 @@ import { StatusBadge } from "@/components/ui/status-badge";
 import { Button } from "@/components/ui/button";
 import { PreviewPdfButton } from "@/components/pdf/preview-pdf-button";
 import { statusCertidao, textoValidade, type StatusCertidao } from "@/modules/certidoes/service";
+import { dominioDoLink } from "@/modules/certidoes/link-renovacao";
 import type { Certidao } from "@/components/certidoes/tipos";
 
 const SITUACAO_TONE: Record<StatusCertidao, "success" | "warning" | "danger"> = {
@@ -111,6 +112,24 @@ function Conteudo({
               }
             />
             {c.descricao && <Linha rotulo="Observação" valor={c.descricao} />}
+            {c.linkRenovacao && (
+              <Linha
+                rotulo="Emitir em"
+                valor={
+                  <a
+                    href={c.linkRenovacao}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    title={c.linkRenovacao}
+                    className="inline-flex items-center gap-1 text-primary hover:underline"
+                  >
+                    {dominioDoLink(c.linkRenovacao)}
+                    <ExternalLink className="size-3" aria-hidden />
+                    <span className="sr-only">(abre em nova aba)</span>
+                  </a>
+                }
+              />
+            )}
             <Linha
               rotulo="Versões"
               valor={c.versoes.length === 0 ? "Nenhuma" : `${c.versoes.length}`}

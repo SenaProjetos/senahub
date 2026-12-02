@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { criarCertidao } from "@/modules/certidoes/actions";
+import { MSG_LINK_RENOVACAO_INVALIDO } from "@/modules/certidoes/link-renovacao";
 import { extrairValidadeDoTexto } from "@/modules/certidoes/extrair-validade";
 import { lerTextoPdf } from "@/lib/ler-texto-pdf";
 import type { Responsavel, Tipo } from "@/components/certidoes/tipos";
@@ -51,6 +52,8 @@ export function NovaCertidaoDialog({
   const [responsavelId, setResponsavelId] = useState(NENHUM);
   const [validade, setValidade] = useState("");
   const [descricao, setDescricao] = useState("");
+  const [linkRenovacao, setLinkRenovacao] = useState("");
+  const [erroLink, setErroLink] = useState<string | null>(null);
   const [lendo, setLendo] = useState(false);
   const [sugerida, setSugerida] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -60,6 +63,8 @@ export function NovaCertidaoDialog({
     setResponsavelId(NENHUM);
     setValidade("");
     setDescricao("");
+    setLinkRenovacao("");
+    setErroLink(null);
     setSugerida(null);
     if (fileRef.current) fileRef.current.value = "";
   }
@@ -93,9 +98,11 @@ export function NovaCertidaoDialog({
         descricao,
         validade,
         responsavelId: responsavelId === NENHUM ? "" : responsavelId,
+        linkRenovacao,
       });
       if (!r.ok) {
-        toast.error(r.error);
+        if (r.fieldErrors?.linkRenovacao) setErroLink(r.fieldErrors.linkRenovacao[0] ?? MSG_LINK_RENOVACAO_INVALIDO);
+        else toast.error(r.error);
         return;
       }
 
@@ -134,9 +141,9 @@ export function NovaCertidaoDialog({
         <DialogBody>
           <div className="space-y-3">
             <div className="space-y-1.5">
-              <Label>Tipo *</Label>
+              <Label htmlFor="nova-certidao-tipo">Tipo *</Label>
               <Select value={tipoId} onValueChange={(v) => setTipoId(v ?? "")}>
-                <SelectTrigger className="w-full">
+                <SelectTrigger id="nova-certidao-tipo" className="w-full" aria-required>
                   <SelectValue placeholder="Selecione..." />
                 </SelectTrigger>
                 <SelectContent>
@@ -151,9 +158,9 @@ export function NovaCertidaoDialog({
             </div>
 
             <div className="space-y-1.5">
-              <Label>Responsável</Label>
+              <Label htmlFor="nova-certidao-responsavel">Responsável</Label>
               <Select value={responsavelId} onValueChange={(v) => setResponsavelId(v ?? NENHUM)}>
-                <SelectTrigger className="w-full">
+                <SelectTrigger id="nova-certidao-responsavel" className="w-full">
                   <SelectValue placeholder="Sem responsável" />
                 </SelectTrigger>
                 <SelectContent>
@@ -200,6 +207,16 @@ export function NovaCertidaoDialog({
               )}
             </div>
 
+            <CampoLinkRenovacao
+              id="nova-certidao-link"
+              valor={linkRenovacao}
+              onChange={(v) => {
+                setLinkRenovacao(v);
+                setErroLink(null);
+              }}
+              erro={erroLink}
+            />
+
             <div className="space-y-1.5">
               <Label htmlFor="nova-certidao-descricao">Descrição / observação</Label>
               <Input
@@ -222,5 +239,46 @@ export function NovaCertidaoDialog({
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/**
+ * Site do órgão onde a certidão é emitida/renovada online — o mesmo campo no cadastro e na edição.
+ * Quem valida é o schema (`link-renovacao.ts`); aqui só se mostra o erro que ele devolve.
+ */
+export function CampoLinkRenovacao({
+  id,
+  valor,
+  onChange,
+  erro,
+}: {
+  id: string;
+  valor: string;
+  onChange: (v: string) => void;
+  erro: string | null;
+}) {
+  return (
+    <div className="space-y-1.5">
+      <Label htmlFor={id}>Site para emitir/renovar</Label>
+      <Input
+        id={id}
+        type="url"
+        inputMode="url"
+        value={valor}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder="Opcional — ex.: https://www.gov.br/..."
+        aria-invalid={!!erro}
+        aria-describedby={`${id}-ajuda`}
+      />
+      {erro ? (
+        <p id={`${id}-ajuda`} role="alert" className="text-xs text-destructive">
+          {erro}
+        </p>
+      ) : (
+        <p id={`${id}-ajuda`} className="text-xs text-muted-foreground">
+          Para certidões emitidas online: a lista ganha um atalho direto para a página do órgão.
+        </p>
+      )}
+    </div>
   );
 }

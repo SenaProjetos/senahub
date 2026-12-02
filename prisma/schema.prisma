@@ -4164,6 +4164,8 @@ model Certidao {
   validade         DateTime                   @db.Date
   arquivoPath      String?
   arquivoNome      String?
+  /// Página do órgão onde a certidão é emitida/renovada online (http/https, `link-renovacao.ts`).
+  linkRenovacao    String?
   responsavelId    String?
   responsavel      User?                      @relation("CertidaoResponsavel", fields: [responsavelId], references: [id], onDelete: SetNull)
   createdAt        DateTime                   @default(now())

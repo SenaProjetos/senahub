@@ -38,6 +38,7 @@ export async function GET() {
     { header: "Responsável", key: "responsavel", width: 22 },
     { header: "Arquivo anexado", key: "arquivo", width: 16 },
     { header: "Versões", key: "versoes", width: 10 },
+    { header: "Site para emitir/renovar", key: "link", width: 40 },
   ];
   ws.getRow(1).font = { bold: true };
   for (const c of certidoes) {
@@ -50,6 +51,7 @@ export async function GET() {
       responsavel: c.responsavel?.name ?? "",
       arquivo: c.arquivoPath ? "Sim" : "Não",
       versoes: c._count.versoes,
+      link: c.linkRenovacao ?? "",
     });
   }
 

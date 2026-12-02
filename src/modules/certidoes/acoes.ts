@@ -1,4 +1,4 @@
-import { Download, Eye, FileArchive, History, PenLine, Trash2, Upload } from "lucide-react";
+import { Download, ExternalLink, Eye, FileArchive, History, PenLine, Trash2, Upload } from "lucide-react";
 
 import type { AcaoItem } from "@/components/ui/acoes";
 
@@ -11,6 +11,7 @@ import type { AcaoItem } from "@/components/ui/acoes";
 export const ACAO_DETALHES = "detalhes";
 export const ACAO_VISUALIZAR = "visualizar";
 export const ACAO_BAIXAR = "baixar";
+export const ACAO_ABRIR_SITE = "abrir-site";
 export const ACAO_NOVA_VERSAO = "nova-versao";
 export const ACAO_EDITAR = "editar";
 export const ACAO_EXCLUIR = "excluir";
@@ -21,7 +22,11 @@ export const ACAO_LOTE_EXCLUIR = "lote-excluir";
 export const MOTIVO_UMA_POR_VEZ = "Só funciona com uma certidão por vez.";
 export const MOTIVO_SEM_DOCUMENTO = "Nenhuma das certidões selecionadas tem documento.";
 
-export type CertidaoParaAcoes = { arquivoNome: string | null };
+export type CertidaoParaAcoes = {
+  arquivoNome: string | null;
+  /** Site do órgão para emitir/renovar — só aparece no menu quando existe. */
+  linkRenovacao?: string | null;
+};
 
 /** Endereço do download em lote; a rota valida o acesso a cada certidão. */
 export function urlDoZip(ids: readonly string[]): string {
@@ -36,6 +41,9 @@ export function itensDeCertidao(c: CertidaoParaAcoes, ctx: { podeGerir: boolean 
     { tipo: "acao", id: ACAO_DETALHES, rotulo: "Abrir detalhes e histórico", icone: History },
     ehPdf(c) ? { tipo: "acao", id: ACAO_VISUALIZAR, rotulo: "Visualizar documento", icone: Eye } : null,
     temArquivo ? { tipo: "acao", id: ACAO_BAIXAR, rotulo: "Baixar documento", icone: Download } : null,
+    c.linkRenovacao
+      ? { tipo: "acao", id: ACAO_ABRIR_SITE, rotulo: "Emitir no site do órgão", icone: ExternalLink }
+      : null,
     ctx.podeGerir
       ? {
           tipo: "acao",

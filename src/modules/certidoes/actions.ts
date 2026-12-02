@@ -28,6 +28,7 @@ export const criarCertidao = defineAction(
         descricao: i.descricao || null,
         validade: new Date(i.validade),
         responsavelId: i.responsavelId || null,
+        linkRenovacao: i.linkRenovacao,
       },
     });
     rev();
@@ -46,7 +47,11 @@ export const editarCertidao = defineAction(
   async (i) => {
     await prisma.certidao.update({
       where: { id: i.id },
-      data: { descricao: i.descricao || null, responsavelId: i.responsavelId || null },
+      data: {
+        descricao: i.descricao || null,
+        responsavelId: i.responsavelId || null,
+        linkRenovacao: i.linkRenovacao,
+      },
     });
     rev();
     return { id: i.id };

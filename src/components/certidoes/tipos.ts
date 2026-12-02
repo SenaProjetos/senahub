@@ -43,6 +43,8 @@ export type Certidao = {
   descricao: string | null;
   validade: string;
   arquivoNome: string | null;
+  /** Site do órgão para emitir/renovar online (já validado: só http/https). */
+  linkRenovacao: string | null;
   responsavelId: string | null;
   responsavelNome: string | null;
   versoes: Versao[];

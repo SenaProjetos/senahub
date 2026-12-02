@@ -18,6 +18,7 @@ import {
   SearchX,
   Loader2,
   CalendarClock,
+  ExternalLink,
 } from "lucide-react";
 import { formatarData, formatarDataHora } from "@/lib/utils";
 import {
@@ -28,6 +29,7 @@ import {
   type TipoObrigatorio,
 } from "@/modules/certidoes/service";
 import type { PrazosCertidoes } from "@/modules/certidoes/prazos";
+import { MSG_LINK_RENOVACAO_INVALIDO, dominioDoLink } from "@/modules/certidoes/link-renovacao";
 import { extrairValidadeDoTexto } from "@/modules/certidoes/extrair-validade";
 import { lerTextoPdf } from "@/lib/ler-texto-pdf";
 import {
@@ -50,6 +52,7 @@ import { DicaMenuContexto } from "@/components/ui/dica-menu-contexto";
 import { useLote } from "@/components/ui/use-lote";
 import { useSelecao } from "@/components/ui/use-selecao";
 import {
+  ACAO_ABRIR_SITE,
   ACAO_BAIXAR,
   ACAO_DETALHES,
   ACAO_EDITAR,
@@ -77,7 +80,7 @@ import { CertidoesConformidade } from "@/components/certidoes/certidoes-conformi
 import { CertidoesFiltros } from "@/components/certidoes/certidoes-filtros";
 import { CertidoesTabela } from "@/components/certidoes/certidoes-tabela";
 import { CertidaoDrawer } from "@/components/certidoes/certidao-drawer";
-import { NovaCertidaoDialog } from "@/components/certidoes/nova-certidao-dialog";
+import { CampoLinkRenovacao, NovaCertidaoDialog } from "@/components/certidoes/nova-certidao-dialog";
 import { VisualizarDocumentoDialog } from "@/components/certidoes/visualizar-documento-dialog";
 import {
   FILTROS_VAZIOS,
@@ -267,6 +270,7 @@ export function CertidoesView({
     if (item.id === ACAO_DETALHES) setDetalhe(c);
     else if (item.id === ACAO_VISUALIZAR) setVisualizar(c);
     else if (item.id === ACAO_BAIXAR) window.open(`/api/certidoes/${c.id}/download`, "_blank", "noopener");
+    else if (item.id === ACAO_ABRIR_SITE && c.linkRenovacao) window.open(c.linkRenovacao, "_blank", "noopener,noreferrer");
     else if (item.id === ACAO_NOVA_VERSAO) setAtualizarPara(c);
     else if (item.id === ACAO_EDITAR) setEditar(c);
     else if (item.id === ACAO_EXCLUIR) void excluir(c);
@@ -440,6 +444,7 @@ export function CertidoesView({
           onAbrirDetalhe={setDetalhe}
           onAtualizar={setAtualizarPara}
           onEditar={setEditar}
+          onVisualizar={setVisualizar}
         />
       )}
 
@@ -573,6 +578,18 @@ function UploadVersaoDialog({
           </DialogTitle>
         </DialogHeader>
         <div className="space-y-3">
+          {certidao?.linkRenovacao && (
+            <Button
+              variant="outline"
+              size="sm"
+              className="w-full justify-start"
+              render={<a href={certidao.linkRenovacao} target="_blank" rel="noopener noreferrer" />}
+            >
+              <ExternalLink className="size-3.5" aria-hidden />
+              <span className="truncate">Emitir no site do órgão ({dominioDoLink(certidao.linkRenovacao)})</span>
+              <span className="sr-only">(abre em nova aba)</span>
+            </Button>
+          )}
           {!primeiroAnexo && (
             <p className="rounded-sm border bg-muted/40 p-2 text-xs text-muted-foreground">
               Validade atual: <span className="font-mono">{certidao && formatarData(certidao.validade)}</span>
@@ -627,76 +644,101 @@ function EditarDialog({
   responsaveis: Responsavel[];
   onClose: () => void;
 }) {
+  return (
+    <Dialog open={!!certidao} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="sm:max-w-sm">
+        {/* `key` por certidão: o formulário nasce com os dados dela a cada abertura. O
+            `onOpenChange` do base-ui não dispara quando quem abre é o `open` controlado, então
+            carregar os dados ali deixava os campos vazios (e salvar apagava a descrição). */}
+        {certidao && (
+          <EditarForm key={certidao.id} certidao={certidao} responsaveis={responsaveis} onClose={onClose} />
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function EditarForm({
+  certidao,
+  responsaveis,
+  onClose,
+}: {
+  certidao: Certidao;
+  responsaveis: Responsavel[];
+  onClose: () => void;
+}) {
   const router = useRouter();
   const [pending, start] = useTransition();
-  const [descricao, setDescricao] = useState("");
-  const [responsavelId, setResponsavelId] = useState(NONE);
-
-  function abrirComDados(c: Certidao) {
-    setDescricao(c.descricao ?? "");
-    setResponsavelId(c.responsavelId ?? NONE);
-  }
+  const [descricao, setDescricao] = useState(certidao.descricao ?? "");
+  const [responsavelId, setResponsavelId] = useState(certidao.responsavelId ?? NONE);
+  const [linkRenovacao, setLinkRenovacao] = useState(certidao.linkRenovacao ?? "");
+  const [erroLink, setErroLink] = useState<string | null>(null);
 
   function salvar() {
-    if (!certidao) return;
+    setErroLink(null);
     start(async () => {
       const r = await editarCertidao({
         id: certidao.id,
         descricao,
         responsavelId: responsavelId === NONE ? "" : responsavelId,
+        linkRenovacao,
       });
       if (r.ok) {
         toast.success("Certidão atualizada.");
         onClose();
         router.refresh();
+      } else if (r.fieldErrors?.linkRenovacao) {
+        setErroLink(r.fieldErrors.linkRenovacao[0] ?? MSG_LINK_RENOVACAO_INVALIDO);
       } else toast.error(r.error);
     });
   }
 
   return (
-    <Dialog
-      open={!!certidao}
-      onOpenChange={(o) => {
-        if (o && certidao) abrirComDados(certidao);
-        if (!o) onClose();
-      }}
-    >
-      <DialogContent className="sm:max-w-sm">
-        <DialogHeader>
-          <DialogTitle>Editar — {certidao?.tipo}</DialogTitle>
-        </DialogHeader>
-        <div className="space-y-3">
-          <div className="space-y-1.5">
-            <Label>Descrição</Label>
-            <Input value={descricao} onChange={(e) => setDescricao(e.target.value)} />
-          </div>
-          <div className="space-y-1.5">
-            <Label>Responsável</Label>
-            <Select value={responsavelId} onValueChange={(v) => setResponsavelId(v ?? NONE)}>
-              <SelectTrigger>
-                <SelectValue placeholder="Sem responsável" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={NONE}>Sem responsável</SelectItem>
-                {responsaveis.map((r) => (
-                  <SelectItem key={r.id} value={r.id}>
-                    {r.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
+    <>
+      <DialogHeader>
+        <DialogTitle>Editar — {certidao.tipo}</DialogTitle>
+      </DialogHeader>
+      <div className="space-y-3">
+        <div className="space-y-1.5">
+          <Label htmlFor="editar-certidao-descricao">Descrição</Label>
+          <Input id="editar-certidao-descricao" value={descricao} onChange={(e) => setDescricao(e.target.value)} />
         </div>
-        <DialogFooter>
-          <Button variant="outline" onClick={onClose}>
-            Cancelar
-          </Button>
-          <Button onClick={salvar} disabled={pending}>
-            Salvar
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        <div className="space-y-1.5">
+          <Label htmlFor="editar-certidao-responsavel">Responsável</Label>
+          <Select value={responsavelId} onValueChange={(v) => setResponsavelId(v ?? NONE)}>
+            <SelectTrigger id="editar-certidao-responsavel">
+              <SelectValue placeholder="Sem responsável" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={NONE}>Sem responsável</SelectItem>
+              {responsaveis.map((r) => (
+                <SelectItem key={r.id} value={r.id}>
+                  {r.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <CampoLinkRenovacao
+          id="editar-certidao-link"
+          valor={linkRenovacao}
+          onChange={(v) => {
+            setLinkRenovacao(v);
+            setErroLink(null);
+          }}
+          erro={erroLink}
+        />
+      </div>
+      <DialogFooter>
+        <Button variant="outline" onClick={onClose} disabled={pending}>
+          Cancelar
+        </Button>
+        <Button onClick={salvar} disabled={pending}>
+          {pending && <Loader2 className="size-3.5 animate-spin" aria-hidden />}
+          Salvar
+        </Button>
+      </DialogFooter>
+    </>
   );
 }
 

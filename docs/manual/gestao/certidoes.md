@@ -41,7 +41,7 @@ terceiros (contador, advogado) sem precisar de login.
 - **Tipos obrigatórios faltando:** aviso quando um tipo marcado como obrigatório não
   tem nenhuma certidão vigente.
 - **Nova certidão:** botão no canto superior direito. Abre um formulário com tipo,
-  responsável, validade, documento (PDF opcional) e observação. Se o PDF tiver a validade
+  responsável, validade, documento (PDF opcional), site para emitir/renovar e observação. Se o PDF tiver a validade
   no texto, o sistema sugere a data — confira antes de salvar.
 - **Conformidade:** um aviso no topo diz quantas certidões **obrigatórias** precisam de
   atenção e por quê (vencidas, sem documento, sem responsável, nunca cadastradas), com
@@ -54,8 +54,16 @@ terceiros (contador, advogado) sem precisar de login.
 - **Uma ação por linha:** certidão vencida ou vencendo mostra o botão **Atualizar** (que é o
   fluxo de nova versão de sempre — o arquivo anterior continua no histórico). As demais ações
   ficam no menu **⋮**: visualizar, baixar, editar, excluir.
-- **Visualizar PDF na tela:** abre o PDF num visualizador embutido, com zoom e busca de
-  texto, sem baixar. Pelo menu **⋮** da linha ou dentro do painel de detalhes.
+- **Site para emitir/renovar:** muitas certidões são emitidas online, direto na página do
+  órgão. Cadastre o endereço dessa página na certidão (em **Nova certidão** ou **Editar**; pode
+  colar sem o `https://`). A linha ganha um botão com o ícone de link externo, ao lado de
+  **Atualizar**, que abre o site numa nova aba; o mesmo atalho aparece no menu **⋮** (**Emitir no
+  site do órgão**), no painel de detalhes e no diálogo de **Atualizar**. Só endereços `http`/`https`
+  são aceitos. Para tirar o link, apague o campo e salve.
+- **Visualizar e baixar direto na lista:** na coluna **Documento**, certidão com PDF mostra os
+  botões **Visualizar** (abre o PDF num visualizador embutido, com zoom e busca de texto, sem
+  baixar) e **Baixar**. Os dois também estão no menu **⋮** da linha e no painel de detalhes. Em
+  tela estreita a coluna some e as ações ficam no menu **⋮**.
 - **Download individual ou em zip:** baixe o arquivo atual de uma certidão, ou
   selecione várias e baixe tudo num `.zip`.
 - **Excluir e restaurar:** excluir uma certidão a tira da lista e dos alertas de
@@ -70,7 +78,7 @@ terceiros (contador, advogado) sem precisar de login.
   certidões do diálogo, uma bolinha mostra a situação de cada uma: vermelha
   (vencida), amarela (vence em breve) ou verde (válida).
 - **Exportar:** baixa uma planilha `.xlsx` com o panorama completo (tipo, validade,
-  status, responsável, versões). Quem pode gerir encontra no botão **⋯** do topo, junto de
+  status, responsável, versões e site para emitir/renovar). Quem pode gerir encontra no botão **⋯** do topo, junto de
   **Gerenciar tipos** e **Prazos de vencimento**.
 - **Prazos de vencimento** (botão **⋯** do topo, exige `certidoes:gerir`): define dois prazos
   que valem para todas as certidões.

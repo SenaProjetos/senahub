@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  ACAO_ABRIR_SITE,
   ACAO_BAIXAR,
   ACAO_EDITAR,
   ACAO_EXCLUIR,
@@ -34,6 +35,11 @@ describe("itensDeCertidao", () => {
     const vazio = itensDeCertidao(semArquivo, gere);
     expect(achar(vazio, ACAO_VISUALIZAR)).toBeUndefined();
     expect(achar(vazio, ACAO_BAIXAR)).toBeUndefined();
+  });
+
+  it("o site do órgão só aparece com link, também para quem só lê", () => {
+    expect(achar(itensDeCertidao(comPdf, leitura), ACAO_ABRIR_SITE)).toBeUndefined();
+    expect(achar(itensDeCertidao({ ...semArquivo, linkRenovacao: "https://www.gov.br" }, leitura), ACAO_ABRIR_SITE)).toBeDefined();
   });
 
   it("o rótulo da nova versão depende de já haver documento", () => {

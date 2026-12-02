@@ -1,6 +1,6 @@
 "use client";
 
-import { Upload, FileText, FileX, UserPlus } from "lucide-react";
+import { Download, ExternalLink, Eye, Upload, FileX, UserPlus } from "lucide-react";
 import { cn, formatarData } from "@/lib/utils";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
@@ -12,6 +12,7 @@ import { BotaoAcoes } from "@/components/ui/acoes-menu";
 import { LinhaComMenu } from "@/components/ui/linha-com-menu";
 import type { Selecao } from "@/components/ui/use-selecao";
 import { statusCertidao, textoValidade, type StatusCertidao } from "@/modules/certidoes/service";
+import { dominioDoLink } from "@/modules/certidoes/link-renovacao";
 import type { Certidao } from "@/components/certidoes/tipos";
 
 /** Tom e rótulo por situação — vermelho só para o que já estourou (linguagem de /acessos). */
@@ -58,6 +59,7 @@ export function CertidoesTabela({
   onAbrirDetalhe,
   onAtualizar,
   onEditar,
+  onVisualizar,
 }: {
   certidoes: Certidao[];
   /** Janela de "Vence em breve" configurada (`prazos.ts`). */
@@ -72,6 +74,8 @@ export function CertidoesTabela({
   /** Abre o fluxo de nova versão (§15) — o mesmo de sempre, só promovido a ação primária. */
   onAtualizar: (c: Certidao) => void;
   onEditar: (c: Certidao) => void;
+  /** Abre o PDF atual no visualizador da tela (o mesmo do item "Visualizar documento"). */
+  onVisualizar: (c: Certidao) => void;
 }) {
   const idsVisiveis = certidoes.map((c) => c.id);
   const todasMarcadas = certidoes.length > 0 && selecao.estadoDaPagina(idsVisiveis) === "todos";
@@ -104,6 +108,7 @@ export function CertidoesTabela({
             const situacao = statusCertidao(c.validade, diasEmBreve);
             const validade = textoValidade(c.validade, diasEmBreve);
             const temArquivo = !!c.arquivoNome;
+            const ehPdf = temArquivo && c.arquivoNome!.toLowerCase().endsWith(".pdf");
             const precisaAcao = situacao !== "ok";
             // §14 — falta de responsável só é PENDÊNCIA quando a certidão é obrigatória e já
             // precisa de ação; numa certidão opcional e regular é só um campo em branco.
@@ -194,12 +199,34 @@ export function CertidoesTabela({
                   )}
                 </TableCell>
 
-                {/* §5 — documento é dimensão própria, com rótulo textual (§20, não só cor). */}
+                {/* §5 — documento é dimensão própria, com rótulo textual (§20, não só cor). Com
+                    arquivo, a própria célula já visualiza e baixa (antes só dizia "PDF disponível"
+                    e as duas ações ficavam escondidas no "⋮"). */}
                 <TableCell className={SO_LARGO}>
                   {temArquivo ? (
-                    <span className="flex items-center gap-1.5 whitespace-nowrap text-xs text-muted-foreground">
-                      <FileText className="size-3.5" aria-hidden />
-                      PDF disponível
+                    <span className="flex items-center gap-0.5 whitespace-nowrap">
+                      {ehPdf && (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="h-7 gap-1 px-1.5 text-xs"
+                          onClick={() => onVisualizar(c)}
+                          aria-label={`Visualizar documento de ${c.tipo}`}
+                        >
+                          <Eye className="size-3.5" aria-hidden />
+                          Visualizar
+                        </Button>
+                      )}
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="h-7 gap-1 px-1.5 text-xs"
+                        aria-label={`Baixar documento de ${c.tipo}`}
+                        render={<a href={`/api/certidoes/${c.id}/download`} rel="noopener" />}
+                      >
+                        <Download className="size-3.5" aria-hidden />
+                        Baixar
+                      </Button>
                     </span>
                   ) : (
                     <span className="flex items-center gap-1.5 whitespace-nowrap text-xs text-warning">
@@ -212,6 +239,17 @@ export function CertidoesTabela({
                 {/* §7 — uma ação primária + "⋮" com o resto. */}
                 <TableCell>
                   <div className="flex items-center justify-end gap-1">
+                    {c.linkRenovacao && (
+                      <Button
+                        size="icon-sm"
+                        variant="ghost"
+                        title={`Emitir no site do órgão (${dominioDoLink(c.linkRenovacao)})`}
+                        aria-label={`Emitir ${c.tipo} no site do órgão (abre em nova aba)`}
+                        render={<a href={c.linkRenovacao} target="_blank" rel="noopener noreferrer" />}
+                      >
+                        <ExternalLink className="size-3.5" aria-hidden />
+                      </Button>
+                    )}
                     {podeGerir && precisaAcao && (
                       <Button
                         size="sm"

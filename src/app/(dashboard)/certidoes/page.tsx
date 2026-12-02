@@ -4,6 +4,7 @@ import { can } from "@/lib/permissions";
 import { dadosDaTela } from "@/modules/certidoes/queries";
 import { panoramaCompliance, tiposObrigatoriosFaltantes } from "@/modules/certidoes/service";
 import { ACAO_LABEL } from "@/modules/auditoria/labels";
+import { linkRenovacaoValido } from "@/modules/certidoes/link-renovacao";
 import { CertidoesView } from "@/components/certidoes/certidoes-view";
 
 export const metadata: Metadata = { title: "Certidões" };
@@ -54,6 +55,8 @@ export default async function CertidoesPage() {
     descricao: c.descricao,
     validade: c.validade.toISOString().slice(0, 10),
     arquivoNome: c.arquivoNome,
+    // A action só grava link validado; a checagem aqui protege a tela de um valor posto por fora dela.
+    linkRenovacao: c.linkRenovacao && linkRenovacaoValido(c.linkRenovacao) ? c.linkRenovacao : null,
     responsavelId: c.responsavelId,
     responsavelNome: c.responsavel?.name ?? null,
     versoes: c.versoes.map((v) => ({

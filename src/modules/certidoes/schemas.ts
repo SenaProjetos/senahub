@@ -1,7 +1,22 @@
 import { z } from "zod";
 import { DIAS_MAXIMO, MAX_AVISOS, normalizarDiasAvisos } from "./prazos";
+import {
+  LINK_RENOVACAO_MAX,
+  MSG_LINK_RENOVACAO_INVALIDO,
+  MSG_LINK_RENOVACAO_LONGO,
+  linkRenovacaoValido,
+  normalizarLinkRenovacao,
+} from "./link-renovacao";
 
 const opt = (s: z.ZodString) => s.optional().or(z.literal(""));
+
+/** Site do órgão para emitir/renovar. Vazio = `null`; sai normalizado (`link-renovacao.ts`). */
+const linkRenovacao = z
+  .string()
+  .optional()
+  .transform((v) => normalizarLinkRenovacao(v))
+  .refine((v) => v === null || v.length <= LINK_RENOVACAO_MAX, MSG_LINK_RENOVACAO_LONGO)
+  .refine((v) => v === null || v.length > LINK_RENOVACAO_MAX || linkRenovacaoValido(v), MSG_LINK_RENOVACAO_INVALIDO);
 
 export const certidaoSchema = z.object({
   tipoId: z.string().min(1, "Selecione o tipo."),
@@ -10,12 +25,15 @@ export const certidaoSchema = z.object({
   // Opcional e sem mudança de banco: `Certidao.responsavelId` já existia (e o `editarCertidao` já
   // o gravava) — só o cadastro não o oferecia, obrigando a criar e editar em seguida.
   responsavelId: opt(z.string()),
+  linkRenovacao,
 });
 
+/** A tela de edição sempre manda o link: omitido = apagar (vira `null`). */
 export const editarCertidaoSchema = z.object({
   id: z.string().min(1),
   descricao: opt(z.string()),
   responsavelId: opt(z.string()),
+  linkRenovacao,
 });
 
 export const idSchema = z.object({ id: z.string().min(1) });
