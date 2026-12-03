@@ -230,6 +230,10 @@ A aba **Diário** tem dois tipos de registro, cada um com data e texto:
 Em qualquer card, o autor edita ou exclui o próprio registro, e quem coordena as disciplinas edita
 ou exclui qualquer um. O cliente nunca vê o diário.
 
+Uma entrada da coordenação pode vir da **anotação de uma atividade da EAP** (botão **Registrar no diário** no painel da
+linha, ver [Planejamento](planejamento.md#anotações-da-atividade)). Ela mostra **Atividade:** com o nome da linha e o link
+para o Planejamento. Se a linha for excluída da EAP, a entrada continua com o nome e a marca "(excluída da EAP)".
+
 ### Organizar a Visão Geral
 
 Em uma tela ampla, use **Personalizar painel** para ajustar a Visão Geral à sua rotina.

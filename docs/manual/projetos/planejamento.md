@@ -3,7 +3,7 @@ titulo: Planejamento (EAP e cronograma)
 descricao: Monte o cronograma do projeto como no MS Project — duração, dependências e calendário geram as datas; aprove a linha de base, acompanhe e replaneje.
 resumo: Cada projeto tem uma EAP (lista de tarefas em árvore) com duração, dependências e responsáveis. O sistema calcula as datas em dias úteis, mostra o caminho crítico, congela a linha de base ao aprovar, e permite acompanhar (datas reais, Data de Status, saúde) e replanejar com motivo.
 tags: [planejamento, eap, cronograma, gantt, linha de base, baseline, nova linha de base, versões da linha de base, edt, código da eap, caminho crítico, dependência, marco, data de status, saúde do cronograma, replanejar, reagendar, ms project, gantt de controle, tabela do cronograma, escala, editar na célula, menu da linha, recuar, avançar, mover, arrastar, predecessoras]
-palavras-chave: [planejamento, eap, wbs, edt, código da tarefa, cronograma, gantt, linha de base, baseline, nova linha de base, comparar com, BL-00, BL-01, aprovar cronograma, replanejar, reagendar, caminho crítico, folga, dependência, predecessora, latência, marco, restrição de data, alfinete, bloqueio, data de status, apurar, saúde do cronograma, atualizar tarefa, cronograma geral, TI, II, TT, IT, id da tarefa, número da linha, inserir tarefa, excluir tarefa, recolher, expandir, nível, subtarefa, agrupamento, gantt de controle, atalho, zoom, escala de tempo, duração zero, editar na tabela]
+palavras-chave: [planejamento, eap, wbs, edt, código da tarefa, cronograma, gantt, linha de base, baseline, nova linha de base, comparar com, BL-00, BL-01, aprovar cronograma, replanejar, reagendar, caminho crítico, folga, dependência, predecessora, latência, marco, restrição de data, alfinete, bloqueio, data de status, apurar, saúde do cronograma, atualizar tarefa, cronograma geral, TI, II, TT, IT, id da tarefa, número da linha, inserir tarefa, excluir tarefa, recolher, expandir, nível, subtarefa, agrupamento, gantt de controle, atalho, zoom, escala de tempo, duração zero, editar na tabela, anotação, anotações da tarefa, registrar no diário]
 sinonimos: [cronograma de projeto, gantt, wbs, ms project, project, plano do projeto, linha de base do cronograma]
 ---
 
@@ -243,6 +243,8 @@ direita — a tabela continua à vista. Quem tem só `planejamento:ver` não abr
 - **Pausas** — para a atividade que para no meio e só continua depois (a "divisão de tarefa" do MS Project): **Depois de
   [N] dias · continua em [data]**. Adicione ou remova no painel e clique em **Salvar** (um passo do Ctrl+Z). Veja
   [Dividir uma atividade com pausa](#dividir-uma-atividade-com-pausa). Agrupamento e marco não têm essa seção.
+- **Anotações** — texto livre da linha (a aba "Anotações" do MS Project), com botão próprio **Salvar anotação**. Veja
+  [Anotações da atividade](#anotações-da-atividade).
 
 ### Desfazer (Ctrl+Z)
 
@@ -373,6 +375,28 @@ continua em **tal data**".
   aberta; no aprovado fechado elas ficam e a tela avisa quais.
 - **Duplicar o projeto** e **salvar como modelo** **não copiam** as pausas (são datas de um projeto só).
 - Máximo de **10 pausas** por atividade.
+
+### Anotações da atividade
+
+Cada linha da EAP (atividade, agrupamento ou marco) tem uma **anotação**: um texto livre, como a aba "Anotações" das
+Informações da tarefa no MS Project. Serve para a lista de pendências daquela atividade naquela fase e para explicar uma
+data. Exemplo: "a previsão real que está aqui é estimativa, informada pelo cliente".
+
+- **Onde:** seção **Anotações** do painel da linha (dois cliques na linha). Escreva e clique em **Salvar anotação**
+  (ou Ctrl+Enter dentro do texto). Até 5.000 caracteres; apagar o texto todo tira a anotação.
+- **Não mexe no plano:** vale também com o cronograma **aprovado**, sem abrir revisão. Não reagenda, não entra na linha
+  de base nem no Ctrl+Z.
+- **Na tabela:** a linha com anotação mostra um ícone de nota ao lado do nome. Passe o mouse para ler o começo do texto;
+  clique para abrir o painel direto na seção. Quem só consulta a EAP vê o ícone e o texto, sem editar.
+- **Duas pessoas ao mesmo tempo:** se outra pessoa salvou a anotação depois que você abriu a linha, o sistema recusa
+  ("Outra pessoa mudou esta anotação. Recarregue para ver a versão atual.") e nada se perde.
+- **Registrar no diário:** leva o texto para o **diário da coordenação** do projeto, com a data (hoje, ou um dia
+  anterior) e o nome da atividade. O texto vem preenchido com a anotação e pode ser ajustado antes. A anotação continua
+  na linha, e a entrada do diário fica independente dela. Só escreve quem escreve no diário da coordenação (o
+  coordenador do projeto ou quem coordena as disciplinas); para os demais o botão aparece desabilitado com o motivo.
+  Embaixo, **No diário** lista o que já foi registrado a partir daquela linha.
+- **Excel:** a exportação da EAP traz a coluna **Anotações**.
+- **Duplicar o projeto** e **salvar como modelo** **não copiam** as anotações.
 
 ### Bloqueio
 

@@ -834,7 +834,11 @@
         "fase › disciplina",
         "datas do card",
         "cards das disciplinas",
-        "aprovar atualiza os cards"
+        "aprovar atualiza os cards",
+        "anotação",
+        "anotações da tarefa",
+        "observação da atividade",
+        "registrar no diário"
       ],
       "sinonimos": [
         "cronograma de projeto",

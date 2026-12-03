@@ -20,6 +20,14 @@ funcionalidade, veja a seção correspondente no [manual](README.md).
 > automaticamente a partir dos commits a cada publicação e lista *todas* as mudanças —
 > inclusive as internas. Esta aqui é a leitura em linguagem do dia a dia.
 
+## Anotações nas atividades da EAP (dezembro/2026)
+
+- Cada linha da EAP ganhou uma **anotação** (como a aba "Anotações" do MS Project): pendências da atividade, o porquê de
+  uma data. Vale também com o cronograma aprovado, sem abrir revisão.
+- Um ícone de nota na tabela mostra quais linhas têm anotação.
+- **Registrar no diário** leva a anotação para o diário da coordenação, ligada à atividade.
+  Detalhes em [Planejamento](projetos/planejamento.md#anotações-da-atividade).
+
 ## Certidões: site do órgão e documento na lista (dezembro/2026)
 
 - Cada certidão pode guardar o **site para emitir/renovar**. A lista ganha um atalho que abre a página
