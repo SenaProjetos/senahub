@@ -103,6 +103,7 @@ import {
 import { FaixaCronograma } from "@/components/planejamento/faixa-cronograma";
 import type { ComparativoBase } from "@/components/planejamento/saude-cronograma-painel";
 import { rotuloBaseline, rotuloDaOpcao, tarefasComBaseline } from "@/modules/planejamento/baselines";
+import type { DiarioNaLinha } from "@/components/planejamento/anotacao-secao";
 
 const diasDesvio = (t: EapTarefaDTO) => {
   if (!t.fimBaseline) return 0;
@@ -145,6 +146,7 @@ export function EapWorkspace({
   largurasColunas,
   noProjeto,
   indicadores,
+  diario = null,
 }: {
   projeto: { id: string; codigo: string; nome: string };
   tarefas: EapTarefaDTO[];
@@ -212,6 +214,8 @@ export function EapWorkspace({
   noProjeto?: { editar: boolean };
   /** A visão Indicadores (Valor Agregado + Plano vs Real), renderizada no servidor. Sem ela, a visão não aparece. */
   indicadores?: ReactNode;
+  /** "Registrar no diário" da anotação da linha (decidido no servidor); `null` = sem acesso ao diário. */
+  diario?: DiarioNaLinha;
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -1116,6 +1120,7 @@ export function EapWorkspace({
           onCascata={setAvisoCascata}
           calendario={calendario}
           dataStatus={cronograma?.dataStatus ?? null}
+          diario={diario}
         />
       )}
     </div>

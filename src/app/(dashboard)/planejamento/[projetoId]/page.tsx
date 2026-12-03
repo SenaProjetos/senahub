@@ -3,7 +3,10 @@ import { parceirosParaEscolha } from "@/modules/planejamento/parceiros/queries";
 import { notFound } from "next/navigation";
 import { requirePermission } from "@/lib/session";
 import { prisma } from "@/lib/prisma";
-import { can, podeVerFinanceiro } from "@/lib/permissions";
+import { can, podeAtuarEmDisciplinaAlheia, podeVerFinanceiro } from "@/lib/permissions";
+import { MOTIVO_SO_COORDENACAO, podeEscreverNaCoordenacao } from "@/modules/projetos/diario/acesso";
+import { ehCoordenadorDoProjeto } from "@/modules/projetos/diario/queries";
+import type { DiarioNaLinha } from "@/components/planejamento/anotacao-secao";
 import {
   projetoVisivel,
   eapDoProjeto,
@@ -90,6 +93,16 @@ export default async function PlanejamentoProjetoPage({
   // Pool de recursos, parte 6: os parceiros externos que nomeiam a etapa de terceiro (só quem monta a EAP escolhe).
   const parceiros = podeGerir ? await parceirosParaEscolha() : [];
   // "Salvar como modelo": o tipo de empreendimento é opcional, mas a lista vem do servidor (só quem monta a EAP precisa).
+  // Anotação → diário da coordenação: mesmo público da aba do diário (interno + `projetos:diario`) e a mesma regra de escrita.
+  const diario: DiarioNaLinha =
+    podeGerir && user.tipo === "interno" && (await can(user, "projetos", "diario"))
+      ? podeEscreverNaCoordenacao({
+          atuaEmDisciplinaAlheia: await podeAtuarEmDisciplinaAlheia(user),
+          ehCoordenadorDoProjeto: await ehCoordenadorDoProjeto(user, projetoId),
+        })
+        ? { podeRegistrar: true }
+        : { podeRegistrar: false, motivo: MOTIVO_SO_COORDENACAO }
+      : null;
   const tiposEmpreendimento = podeGerir && tarefas.length > 0
     ? await prisma.tipoEmpreendimento.findMany({ where: { ativo: true }, select: { id: true, nome: true }, orderBy: [{ ordem: "asc" }, { nome: "asc" }] })
     : [];
@@ -123,6 +136,7 @@ export default async function PlanejamentoProjetoPage({
         ultimoPasso={ultimoPasso}
         tiposEmpreendimento={tiposEmpreendimento}
         largurasColunas={lerLarguras(preferencias[CHAVE_PREF_LARGURAS_GANTT])}
+        diario={diario}
         indicadores={
           <>
             {valorAgregado && <ValorAgregadoPainel dados={valorAgregado} />}

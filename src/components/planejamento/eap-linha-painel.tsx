@@ -34,6 +34,7 @@ import { EapAtribuicoes, type ParceiroParaEscolha } from "@/components/planejame
 import { DedicacaoDaDisciplina, type ResponsavelComDedicacao } from "@/components/planejamento/dedicacao-disciplina";
 import { textoConcluidaPeloPlanejado } from "@/components/planejamento/execucao-dialog";
 import { PredecessorasDialog } from "@/components/planejamento/predecessoras-dialog";
+import { AnotacaoSecao, anotacaoSuja, type DiarioNaLinha, type RascunhoAnotacao } from "@/components/planejamento/anotacao-secao";
 import { dataCurta, diaDaSemana, somarDias } from "@/lib/dias-iso";
 import { cn, formatarData } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
@@ -174,6 +175,7 @@ export function EapLinhaPainel({
   onCascata,
   calendario,
   dataStatus,
+  diario = null,
 }: {
   aberto: boolean;
   /** A linha editada (`null` com `nova`). */
@@ -206,6 +208,8 @@ export function EapLinhaPainel({
   /** O calendário do motor e a Data de Status: o término digitado numa linha com pausa vira duração pela conta do servidor. */
   calendario: CalendarioGantt;
   dataStatus: string | null;
+  /** "Registrar no diário" da anotação (decidido no servidor); `null` = sem acesso ao diário. */
+  diario?: DiarioNaLinha;
 }) {
   const router = useRouter();
   const confirm = useConfirm();
@@ -215,14 +219,18 @@ export function EapLinhaPainel({
   // Só o que a pessoa mudou: o resto vem sempre do servidor (depois de salvar, o painel mostra as datas do motor).
   const [alteracoes, setAlteracoes] = useState<Partial<Form>>({});
   const [chave, setChave] = useState(nova ? "nova" : linhaId);
+  // A anotação grava à parte (acompanhamento), mas o rascunho dela conta como alteração não salva.
+  const [rascunhoAnotacao, setRascunhoAnotacao] = useState<RascunhoAnotacao | null>(null);
   if ((nova ? "nova" : linhaId) !== chave) {
     setChave(nova ? "nova" : linhaId);
     setAlteracoes({});
+    setRascunhoAnotacao(null);
   }
   const form: Form = { ...base, ...alteracoes };
   const mudou = (Object.keys(alteracoes) as (keyof Form)[]).filter((k) => !igual(alteracoes[k], base[k]));
   const set = (campos: Partial<Form>) => setAlteracoes((a) => ({ ...a, ...campos }));
-  const totalMudou = mudou.length;
+  const anotacaoNaoSalva = anotacaoSuja(rascunhoAnotacao);
+  const totalMudou = mudou.length + (anotacaoNaoSalva ? 1 : 0);
   useEffect(() => {
     onAlteracoes?.(totalMudou);
   }, [totalMudou, onAlteracoes]);
@@ -321,10 +329,10 @@ export function EapLinhaPainel({
   const mudarPausa = (idx: number, campos: Partial<Pausa>) => set({ pausas: form.pausas.map((p, j) => (j === idx ? { ...p, ...campos } : p)) });
 
   async function podeSair(): Promise<boolean> {
-    if (mudou.length === 0) return true;
+    if (totalMudou === 0) return true;
     return confirm({
       title: "Descartar as alterações desta linha?",
-      description: `${mudou.length === 1 ? "1 alteração não foi salva" : `${mudou.length} alterações não foram salvas`}.`,
+      description: `${totalMudou === 1 ? "1 alteração não foi salva" : `${totalMudou} alterações não foram salvas`}.`,
       confirmLabel: "Descartar",
       variant: "destructive",
     });
@@ -333,6 +341,7 @@ export function EapLinhaPainel({
     if (!id || pending) return;
     if (await podeSair()) {
       setAlteracoes({});
+      setRascunhoAnotacao(null);
       onNavegar(id);
     }
   }
@@ -340,6 +349,7 @@ export function EapLinhaPainel({
     if (pending) return;
     if (await podeSair()) {
       setAlteracoes({});
+      setRascunhoAnotacao(null);
       onFechar();
     }
   }
@@ -1082,6 +1092,9 @@ export function EapLinhaPainel({
               <p className="text-[11px] text-muted-foreground">Pessoas e horas gravam na hora.</p>
             </Secao>
           )}
+
+          {/* Anotações — gravam à parte, livres também com o plano travado */}
+          {linha && <AnotacaoSecao projetoId={projetoId} linha={linha} rascunho={rascunhoAnotacao} onRascunho={setRascunhoAnotacao} diario={diario} />}
 
           {/* Bloqueio — ação própria (avisa e registra a origem do atraso) */}
           {linha && (
