@@ -6,14 +6,23 @@
  *   2. Trava pelo CONTEÚDO: com o texto lido velho, recusa com a frase e não mexe no banco; um reagendamento entre a leitura
  *      e a gravação (que regrava a linha) não recusa. Linha inexistente recusa com "Linha não encontrada.".
  *   3. Corrida: duas gravações simultâneas com o mesmo texto lido → exatamente uma passa.
+ *   4. Aprovado (fechado e com a revisão aberta): grava, sem mexer em `emRevisao`/`revisaoAlterada`, sem linha de base nova
+ *      e sem passo de desfazer.
+ *   5. Rascunho: desfazer a exclusão de uma linha anotada a recria com a mesma anotação.
+ *   6. Diário: a entrada ligada guarda o rótulo `ATV-… · nome`; linha de outro projeto é recusada; apagar a linha zera o
+ *      vínculo e deixa o rótulo.
+ *   7. Duplicar o projeto não copia anotações.
  *
  * Uso: npm run smoke:anotacoes-eap
  */
 import "dotenv/config";
 import { prisma } from "../src/lib/prisma";
 import { reagendarProjeto } from "../src/modules/planejamento/agenda";
-import { MOTIVO_ANOTACAO_MUDOU } from "../src/modules/planejamento/anotacao";
+import { MOTIVO_ANOTACAO_MUDOU, MOTIVO_ATIVIDADE_DE_OUTRO_PROJETO } from "../src/modules/planejamento/anotacao";
 import { salvarAnotacaoNoBanco } from "../src/modules/planejamento/anotacao-service";
+import { comPasso, desfazerUltimoPasso } from "../src/modules/planejamento/desfazer/service";
+import { gravarEntradaCoordenacao } from "../src/modules/projetos/diario/service";
+import { duplicarProjetoNoBanco } from "../src/modules/projetos/duplicar-service";
 
 let falhas = 0;
 function check(nome: string, ok: boolean, detalhe?: unknown) {
@@ -51,7 +60,8 @@ async function main() {
     });
   };
   const R = await novoProjeto("R");
-  const projetos = [R.id];
+  const A = await novoProjeto("A");
+  const projetos = [R.id, A.id];
   const clones: string[] = [];
 
   const linha = (projetoId: string, nome: string, duracaoDias: number, extra: Record<string, unknown> = {}) =>
@@ -107,6 +117,80 @@ async function main() {
       "duas gravações ao mesmo tempo com o mesmo texto lido: uma passa, a outra recebe a frase",
       passaram === 1 && resultados.includes(MOTIVO_ANOTACAO_MUDOU) && (banco === "da aba 1" || banco === "da aba 2"),
       { resultados, banco },
+    );
+
+    // ── 4. Aprovado ─────────────────────────────────────────────────────────────────────────────────────────────────
+    await prisma.cronogramaProjeto.create({ data: { projetoId: A.id, inicioProjeto: d("2027-01-11"), aprovado: true } });
+    const L = await linha(A.id, "Detalhamento", 3, { idCorporativo: `${tag}-ATV` });
+    await reagendarProjeto(A.id, coord.id);
+    const foto = async () => {
+      const c = await prisma.cronogramaProjeto.findUniqueOrThrow({ where: { projetoId: A.id }, select: { emRevisao: true, revisaoAlterada: true } });
+      return {
+        ...c,
+        baselines: await prisma.eapBaseline.count({ where: { projetoId: A.id } }),
+        passos: await prisma.eapPassoDesfazer.count({ where: { projetoId: A.id } }),
+      };
+    };
+    const antesAprovado = await foto();
+    const r4 = await erroDe(() => salvarAnotacaoNoBanco({ id: L.id, texto: "previsão estimada pelo cliente", anotacaoLida: null }));
+    const depoisAprovado = await foto();
+    check(
+      "aprovado fechado: grava sem mexer na revisão, na linha de base e no desfazer",
+      r4 === null && (await anotacaoDe(L.id)) === "previsão estimada pelo cliente" && JSON.stringify(antesAprovado) === JSON.stringify(depoisAprovado),
+      { r4, antesAprovado, depoisAprovado },
+    );
+    await prisma.cronogramaProjeto.update({ where: { projetoId: A.id }, data: { emRevisao: true, revisaoAlterada: false } });
+    const antesRevisao = await foto();
+    const r4b = await erroDe(() =>
+      salvarAnotacaoNoBanco({ id: L.id, texto: "previsão confirmada", anotacaoLida: "previsão estimada pelo cliente" }),
+    );
+    const depoisRevisao = await foto();
+    check(
+      "revisão aberta: grava e não marca a revisão como alterada",
+      r4b === null && JSON.stringify(antesRevisao) === JSON.stringify(depoisRevisao) && !depoisRevisao.revisaoAlterada,
+      { r4b, antesRevisao, depoisRevisao },
+    );
+    await prisma.cronogramaProjeto.update({ where: { projetoId: A.id }, data: { emRevisao: false, revisaoAlterada: false } });
+
+    // ── 5. Desfazer recria a linha com a anotação ───────────────────────────────────────────────────────────────────
+    const X = await linha(R.id, "Some e volta", 2);
+    await salvarAnotacaoNoBanco({ id: X.id, texto: "não pode sumir", anotacaoLida: null });
+    await comPasso({ projetoId: R.id, userId: coord.id, rotulo: 'Excluir "Some e volta"' }, async () => {
+      await prisma.eapTarefa.delete({ where: { id: X.id } });
+    });
+    check("a linha saiu", (await prisma.eapTarefa.count({ where: { id: X.id } })) === 0);
+    await desfazerUltimoPasso(R.id, coord.id);
+    check("desfazer recria a linha com a mesma anotação", (await anotacaoDe(X.id)) === "não pode sumir");
+
+    // ── 6. Diário ligado à atividade ────────────────────────────────────────────────────────────────────────────────
+    const entrada = await gravarEntradaCoordenacao({ projetoId: A.id, autorId: coord.id, data: "2027-01-12", texto: "previsão confirmada", eapTarefaId: L.id });
+    const gravada = await prisma.diarioEntrada.findUniqueOrThrow({ where: { id: entrada.id }, select: { disciplinaId: true, eapTarefaId: true, eapTarefaRotulo: true } });
+    check(
+      "a entrada vai ao diário da coordenação com o rótulo da atividade",
+      gravada.disciplinaId === null && gravada.eapTarefaId === L.id && gravada.eapTarefaRotulo === `${tag}-ATV · Detalhamento`,
+      gravada,
+    );
+    const deOutro = await erroDe(() => gravarEntradaCoordenacao({ projetoId: R.id, autorId: coord.id, data: "2027-01-12", texto: "x", eapTarefaId: L.id }));
+    check("linha de outro projeto: recusa com a frase", deOutro === MOTIVO_ATIVIDADE_DE_OUTRO_PROJETO, deOutro);
+    await prisma.eapTarefa.delete({ where: { id: L.id } });
+    const orfa = await prisma.diarioEntrada.findUniqueOrThrow({ where: { id: entrada.id }, select: { eapTarefaId: true, eapTarefaRotulo: true } });
+    check(
+      "apagar a linha zera o vínculo e deixa o rótulo",
+      orfa.eapTarefaId === null && orfa.eapTarefaRotulo === `${tag}-ATV · Detalhamento`,
+      orfa,
+    );
+
+    // ── 7. Duplicar não copia ───────────────────────────────────────────────────────────────────────────────────────
+    const dup = await duplicarProjetoNoBanco(
+      { id: R.id, copiarResponsaveis: false, copiarMembros: false, copiarComposicao: false, copiarEap: true, inicioCronograma: "2027-01-11" },
+      coord.id,
+    );
+    clones.push(dup.id);
+    const linhasDup = await prisma.eapTarefa.findMany({ where: { projetoId: dup.id }, select: { nome: true, anotacao: true } });
+    check(
+      "duplicar o projeto copia a EAP sem as anotações",
+      linhasDup.some((l) => l.nome === "Some e volta") && linhasDup.every((l) => l.anotacao === null),
+      linhasDup,
     );
   } finally {
     const todos = [...projetos, ...clones];
