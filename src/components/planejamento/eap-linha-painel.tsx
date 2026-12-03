@@ -1094,7 +1094,7 @@ export function EapLinhaPainel({
           )}
 
           {/* Anotações — gravam à parte, livres também com o plano travado */}
-          {linha && <AnotacaoSecao projetoId={projetoId} linha={linha} rascunho={rascunhoAnotacao} onRascunho={setRascunhoAnotacao} diario={diario} />}
+          {linha && <AnotacaoSecao key={linha.id} projetoId={projetoId} linha={linha} rascunho={rascunhoAnotacao} onRascunho={setRascunhoAnotacao} diario={diario} />}
 
           {/* Bloqueio — ação própria (avisa e registra a origem do atraso) */}
           {linha && (

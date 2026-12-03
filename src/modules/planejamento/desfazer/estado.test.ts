@@ -191,6 +191,14 @@ describe("planoDeRestauracao", () => {
     expect(p.religarBaselineLinhas).toEqual([{ id: "b1", tarefaId: "A" }]);
   });
 
+  it("entrada do diário registrada da linha apagada volta a apontar para ela; ligada a outra linha não é mexida", () => {
+    const antes = estado({ diarioEntradas: [{ id: "d1", eapTarefaId: "A" }, { id: "d2", eapTarefaId: "A" }] });
+    const atual = estado({ diarioEntradas: [{ id: "d2", eapTarefaId: "OUTRA" }] });
+    expect(planoDeRestauracao(atual, antes).religarDiario).toEqual([{ id: "d1", eapTarefaId: "A" }]);
+    // foto antiga (sem `diarioEntradas`) não quebra
+    expect(planoDeRestauracao(estado(), estado()).religarDiario).toEqual([]);
+  });
+
   it("linha de baseline solta hoje volta a apontar para a linha", () => {
     const antes = estado({ baselineLinhas: [{ id: "b1", tarefaId: "A" }] });
     const atual = estado({ baselineLinhas: [{ id: "b1", tarefaId: null }] });

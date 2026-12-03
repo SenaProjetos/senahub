@@ -8,7 +8,7 @@
  *   3. Corrida: duas gravações simultâneas com o mesmo texto lido → exatamente uma passa.
  *   4. Aprovado (fechado e com a revisão aberta): grava, sem mexer em `emRevisao`/`revisaoAlterada`, sem linha de base nova
  *      e sem passo de desfazer.
- *   5. Rascunho: desfazer a exclusão de uma linha anotada a recria com a mesma anotação.
+ *   5. Rascunho: desfazer a exclusão de uma linha anotada a recria com a mesma anotação e religa a entrada do diário.
  *   6. Diário: a entrada ligada guarda o rótulo `ATV-… · nome`; linha de outro projeto é recusada; apagar a linha zera o
  *      vínculo e deixa o rótulo.
  *   7. Duplicar o projeto não copia anotações.
@@ -155,12 +155,15 @@ async function main() {
     // ── 5. Desfazer recria a linha com a anotação ───────────────────────────────────────────────────────────────────
     const X = await linha(R.id, "Some e volta", 2);
     await salvarAnotacaoNoBanco({ id: X.id, texto: "não pode sumir", anotacaoLida: null });
+    const doX = await gravarEntradaCoordenacao({ projetoId: R.id, autorId: coord.id, data: "2027-01-12", texto: "não pode sumir", eapTarefaId: X.id });
     await comPasso({ projetoId: R.id, userId: coord.id, rotulo: 'Excluir "Some e volta"' }, async () => {
       await prisma.eapTarefa.delete({ where: { id: X.id } });
     });
     check("a linha saiu", (await prisma.eapTarefa.count({ where: { id: X.id } })) === 0);
     await desfazerUltimoPasso(R.id, coord.id);
     check("desfazer recria a linha com a mesma anotação", (await anotacaoDe(X.id)) === "não pode sumir");
+    const religada = await prisma.diarioEntrada.findUniqueOrThrow({ where: { id: doX.id }, select: { eapTarefaId: true } });
+    check("desfazer religa a entrada do diário à linha recriada", religada.eapTarefaId === X.id, religada);
 
     // ── 6. Diário ligado à atividade ────────────────────────────────────────────────────────────────────────────────
     const entrada = await gravarEntradaCoordenacao({ projetoId: A.id, autorId: coord.id, data: "2027-01-12", texto: "previsão confirmada", eapTarefaId: L.id });

@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { NotebookPen, StickyNote } from "lucide-react";
 import { salvarAnotacaoEap } from "@/modules/planejamento/anotacao-actions";
-import { ANOTACAO_MAX, normalizarAnotacao } from "@/modules/planejamento/anotacao";
+import { ANOTACAO_MAX, MOTIVO_ANOTACAO_MUDOU, normalizarAnotacao, resumoDaAnotacao } from "@/modules/planejamento/anotacao";
 import { entradasDoDiarioDaLinha } from "@/modules/projetos/diario/actions";
 import type { EntradaDaLinha } from "@/modules/projetos/diario/queries";
 import type { EapTarefaDTO } from "@/modules/planejamento/queries";
@@ -48,16 +48,26 @@ export function AnotacaoSecao({
   const [registrarAberto, setRegistrarAberto] = useState(false);
   const texto = rascunho?.texto ?? linha.anotacao ?? "";
   const suja = anotacaoSuja(rascunho);
+  // O texto salvo mudou depois que a pessoa começou a editar (outra pessoa gravou): ela escolhe com qual fica.
+  const conflito = rascunho !== null && normalizarAnotacao(rascunho.base) !== normalizarAnotacao(linha.anotacao);
 
+  // A lista "No diário" (o componente é recriado a cada linha: `key` no painel). Falha não vira "vazio".
   const [entradas, setEntradas] = useState<EntradaDaLinha[] | null>(null);
+  const [erroDiario, setErroDiario] = useState<string | null>(null);
   const [recarregar, setRecarregar] = useState(0);
   const verDiario = diario !== null;
   useEffect(() => {
     if (!verDiario) return;
     let vivo = true;
-    void entradasDoDiarioDaLinha({ eapTarefaId: linha.id }).then((r) => {
-      if (vivo) setEntradas(r.ok ? r.data : []);
-    });
+    entradasDoDiarioDaLinha({ eapTarefaId: linha.id })
+      .then((r) => {
+        if (!vivo) return;
+        if (r.ok) {
+          setEntradas(r.data);
+          setErroDiario(null);
+        } else setErroDiario(r.error);
+      })
+      .catch(() => vivo && setErroDiario("Não foi possível carregar o diário desta atividade."));
     return () => {
       vivo = false;
     };
@@ -68,12 +78,20 @@ export function AnotacaoSecao({
     start(async () => {
       const r = await salvarAnotacaoEap({ id: linha.id, texto: rascunho.texto, anotacaoLida: rascunho.base });
       if (r.ok) {
-        onRascunho({ texto: r.data.anotacao ?? "", base: r.data.anotacao });
+        // A action revalida a página: a linha chega com o texto salvo, e o rascunho sai.
+        onRascunho(null);
         toast.success("Anotação salva.");
-        router.refresh();
-      } else toast.error(r.error);
+      } else {
+        toast.error(r.error);
+        // Conflito: traz o texto que a outra pessoa salvou, para a escolha abaixo do campo.
+        if (r.error === MOTIVO_ANOTACAO_MUDOU) router.refresh();
+      }
     });
   }
+
+  // Por que "Registrar no diário" está desabilitado, em texto na tela (o `title` não chega a teclado nem a leitor de tela).
+  const motivoRegistrar =
+    diario === null ? null : !diario.podeRegistrar ? diario.motivo : !normalizarAnotacao(texto) ? "Escreva a anotação para registrá-la no diário." : null;
 
   function aoTeclar(e: KeyboardEvent<HTMLTextAreaElement>) {
     // Ctrl+Enter aqui salva a anotação, não a linha (o painel salva a linha com o mesmo atalho).
@@ -103,33 +121,60 @@ export function AnotacaoSecao({
         disabled={pending}
         className="w-full resize-y rounded-sm border bg-background px-2 py-1.5 text-sm outline-none focus:border-primary focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
       />
+      {conflito && rascunho && (
+        <div role="alert" className="space-y-1.5 rounded-sm border border-warning/50 bg-warning/10 px-2.5 py-2 text-xs">
+          <p>
+            <strong>Outra pessoa mudou esta anotação.</strong> Texto salvo agora:{" "}
+            {linha.anotacao ? <span className="whitespace-pre-wrap break-words">&ldquo;{resumoDaAnotacao(linha.anotacao, 300)}&rdquo;</span> : "(sem anotação)"}
+          </p>
+          <div className="flex flex-wrap gap-1.5">
+            <Button size="sm" variant="outline" className="h-7" onClick={() => onRascunho(null)} disabled={pending}>
+              Usar o texto salvo
+            </Button>
+            <Button size="sm" variant="outline" className="h-7" onClick={() => onRascunho({ texto: rascunho.texto, base: linha.anotacao })} disabled={pending}>
+              Manter o meu (salvar por cima)
+            </Button>
+          </div>
+        </div>
+      )}
       <div className="flex flex-wrap items-center gap-2">
         <span className="flex-1 text-[11px] text-muted-foreground">
           {texto.length}/{ANOTACAO_MAX}
           {suja && <span className="text-warning"> · não salva</span>}
         </span>
         {diario && (
-          <span title={diario.podeRegistrar ? undefined : diario.motivo}>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => setRegistrarAberto(true)}
-              disabled={!diario.podeRegistrar || pending || !normalizarAnotacao(texto)}
-            >
-              <NotebookPen className="size-3.5" /> Registrar no diário
-            </Button>
-          </span>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => setRegistrarAberto(true)}
+            disabled={!diario.podeRegistrar || pending || !normalizarAnotacao(texto)}
+            aria-describedby={motivoRegistrar ? "anotacao-motivo-diario" : undefined}
+          >
+            <NotebookPen className="size-3.5" /> Registrar no diário
+          </Button>
         )}
         <Button size="sm" onClick={salvar} disabled={pending || !suja} title="Salvar anotação (Ctrl+Enter)">
           {pending ? "Salvando…" : "Salvar anotação"}
         </Button>
       </div>
+      {motivoRegistrar && (
+        <p id="anotacao-motivo-diario" className="text-[11px] text-muted-foreground">
+          {motivoRegistrar}
+        </p>
+      )}
       <p className="text-[11px] text-muted-foreground">Anotação não mexe no plano: vale também no cronograma aprovado, sem revisão.</p>
 
       {diario && (
         <div className="space-y-1">
           <p className="text-xs font-medium text-muted-foreground">No diário</p>
-          {entradas === null ? (
+          {erroDiario ? (
+            <p className="text-xs text-destructive">
+              {erroDiario}{" "}
+              <button type="button" className="text-info underline underline-offset-2" onClick={() => setRecarregar((n) => n + 1)}>
+                Tentar de novo
+              </button>
+            </p>
+          ) : entradas === null ? (
             <p className="text-xs text-muted-foreground">Carregando…</p>
           ) : entradas.length === 0 ? (
             <p className="text-xs text-muted-foreground">Nada registrado no diário ainda.</p>

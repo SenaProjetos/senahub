@@ -80,6 +80,11 @@ export type EstadoPlano = {
   parcelas: { id: string; marcoId: string | null }[];
   /** `EapBaselineLinha` que aponta para uma das linhas: apagar a linha solta o `tarefaId` (SetNull). */
   baselineLinhas: { id: string; tarefaId: string | null }[];
+  /**
+   * `DiarioEntrada` registrada da anotação de uma das linhas ("Registrar no diário"): apagar a linha solta o `eapTarefaId`
+   * (SetNull). Ausente nas fotos gravadas antes da anotação.
+   */
+  diarioEntradas?: { id: string; eapTarefaId: string | null }[];
   /** Ausente nas fotos gravadas antes de o histórico entrar na foto. */
   progressos?: ProgressoFoto[];
 };
@@ -136,6 +141,7 @@ export type PlanoRestauracao = {
   atualizarAtribuicoes: { id: string; campos: Partial<AtribuicaoFoto> }[];
   religarParcelas: { id: string; marcoId: string }[];
   religarBaselineLinhas: { id: string; tarefaId: string }[];
+  religarDiario: { id: string; eapTarefaId: string }[];
   /** Histórico de % das linhas que serão RECRIADAS (o das que continuam não se mexe). */
   criarProgressos: ProgressoFoto[];
 };
@@ -155,6 +161,7 @@ export function semMudanca(p: PlanoRestauracao): boolean {
       p.atualizarAtribuicoes,
       p.religarParcelas,
       p.religarBaselineLinhas,
+      p.religarDiario,
       p.criarProgressos,
     ].every((l) => l.length === 0)
   );
@@ -250,6 +257,8 @@ export function planoDeRestauracao(atual: EstadoPlano, antes: EstadoPlano): Plan
   const religarParcelas = antes.parcelas.flatMap((p) => (p.marcoId && !ligadasHoje.has(p.id) ? [{ id: p.id, marcoId: p.marcoId }] : []));
   const baseLigadasHoje = new Set(atual.baselineLinhas.filter((b) => b.tarefaId !== null).map((b) => b.id));
   const religarBaselineLinhas = antes.baselineLinhas.flatMap((b) => (b.tarefaId && !baseLigadasHoje.has(b.id) ? [{ id: b.id, tarefaId: b.tarefaId }] : []));
+  const diarioLigadoHoje = new Set((atual.diarioEntradas ?? []).filter((d) => d.eapTarefaId !== null).map((d) => d.id));
+  const religarDiario = (antes.diarioEntradas ?? []).flatMap((d) => (d.eapTarefaId && !diarioLigadoHoje.has(d.id) ? [{ id: d.id, eapTarefaId: d.eapTarefaId }] : []));
 
   const recriadas = new Set(criarLinhas.map((l) => l.id));
   const jaExistem = new Set((atual.progressos ?? []).map((r) => r.id));
@@ -268,6 +277,7 @@ export function planoDeRestauracao(atual: EstadoPlano, antes: EstadoPlano): Plan
     atualizarAtribuicoes,
     religarParcelas,
     religarBaselineLinhas,
+    religarDiario,
     criarProgressos,
   };
 }

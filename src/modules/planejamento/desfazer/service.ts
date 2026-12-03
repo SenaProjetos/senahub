@@ -39,6 +39,7 @@ export async function lerEstadoDoPlano(db: Db, projetoId: string): Promise<Estad
   const atribuicoes = await db.eapAtribuicao.findMany({ where: { tarefaId: { in: ids } } });
   const parcelas = await db.contratoParcelaEntrega.findMany({ where: { marcoId: { in: ids } }, select: { id: true, marcoId: true } });
   const baselineLinhas = await db.eapBaselineLinha.findMany({ where: { tarefaId: { in: ids } }, select: { id: true, tarefaId: true } });
+  const diarioEntradas = await db.diarioEntrada.findMany({ where: { eapTarefaId: { in: ids } }, select: { id: true, eapTarefaId: true } });
   const progressos = await db.eapProgressoRegistro.findMany({ where: { tarefaId: { in: ids } } });
   return {
     inicioProjeto: cronograma?.inicioProjeto ? cronograma.inicioProjeto.toISOString().slice(0, 10) : null,
@@ -48,6 +49,7 @@ export async function lerEstadoDoPlano(db: Db, projetoId: string): Promise<Estad
     atribuicoes: atribuicoes.map((a): AtribuicaoFoto => ({ id: a.id, tarefaId: a.tarefaId, userId: a.userId, papel: a.papel, horasPrevistas: a.horasPrevistas.toString(), principal: a.principal, horasAutomaticas: a.horasAutomaticas, parceiroId: a.parceiroId })),
     parcelas,
     baselineLinhas,
+    diarioEntradas,
     // O histórico de % cai em cascade com a linha: vai na foto para voltar com ela (o Valor Agregado de uma Data de
     // Status passada o lê). O histórico de CÓDIGO da EAP não vai: cresce a cada mudança de posição e não alimenta nada.
     progressos: JSON.parse(JSON.stringify(progressos)) as ProgressoFoto[],
@@ -271,6 +273,7 @@ async function restaurar(tx: Prisma.TransactionClient, projetoId: string, plano:
   // `updateMany` com `null`: só religa o que continua solto, e não falha se o contrato foi apagado.
   for (const r of plano.religarParcelas) await tx.contratoParcelaEntrega.updateMany({ where: { id: r.id, marcoId: null }, data: { marcoId: r.marcoId } });
   for (const r of plano.religarBaselineLinhas) await tx.eapBaselineLinha.updateMany({ where: { id: r.id, tarefaId: null }, data: { tarefaId: r.tarefaId } });
+  for (const r of plano.religarDiario) await tx.diarioEntrada.updateMany({ where: { id: r.id, eapTarefaId: null }, data: { eapTarefaId: r.eapTarefaId } });
 }
 
 /** A foto do plano tirada antes de uma gravação em várias etapas (salvar a linha inteira), para voltar se uma falhar. */

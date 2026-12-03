@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { NotebookPen } from "lucide-react";
 import { criarEntradaCoordenacao } from "@/modules/projetos/diario/actions";
@@ -30,7 +29,6 @@ export function RegistrarDiarioDialog({
   onOpenChange: (open: boolean) => void;
   onRegistrado?: () => void;
 }) {
-  const router = useRouter();
   const [pending, start] = useTransition();
   const hoje = diaDeSaoPaulo();
   const [texto, setTexto] = useState(textoInicial);
@@ -52,8 +50,8 @@ export function RegistrarDiarioDialog({
       if (r.ok) {
         toast.success("Registrado no diário da coordenação.");
         onOpenChange(false);
+        // A action revalida o Planejamento (com `eapTarefaId`); a lista "No diário" recarrega pela seção.
         onRegistrado?.();
-        router.refresh();
       } else toast.error(r.error);
     });
   }
