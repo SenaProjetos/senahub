@@ -57,6 +57,7 @@ export async function GET(
     { header: "Fim previsto", key: "fim", width: 16 },
     { header: "Progresso (%)", key: "progresso", width: 14 },
     { header: "Pausas", key: "pausas", width: 36 },
+    { header: "Anotações", key: "anotacao", width: 50, style: { alignment: { wrapText: true, vertical: "top" } } },
     ...(verCusto ? [{ header: "Custo previsto (R$)", key: "custo", width: 18 }] : []),
     ...(temLinhaBase
       ? [
@@ -91,6 +92,7 @@ export async function GET(
       fim: t.fimPrevisto,
       progresso: t.progresso,
       pausas: t.pausas.map(textoDaPausa).join("; "),
+      anotacao: t.anotacao ?? "",
       // Desconhecido fica em branco, nunca 0 — o total de uma coluna com zeros mentiria.
       ...(verCusto ? { custo: t.custo ?? "" } : {}),
       ...(temLinhaBase ? { inicioBase: t.inicioBaseline ?? "", fimBase: t.fimBaseline ?? "", desvio: desvio ?? "" } : {}),

@@ -266,6 +266,11 @@ export function EapWorkspace({
     }
     setPainel({ aberto: true, linhaId: tarefa?.id ?? null, nova: !tarefa });
   };
+  // O ícone de anotação: abre a linha (com o mesmo "descartar?") e rola o painel até a seção Anotações.
+  const abrirNaAnotacao = async (tarefa: EapTarefaDTO) => {
+    await abrir(tarefa);
+    window.setTimeout(() => document.getElementById("secao-anotacoes")?.scrollIntoView({ block: "start", behavior: "smooth" }), 60);
+  };
   const vazio = tarefas.length === 0;
   // Aprovado e fora de revisão: o plano está travado (`trava-plano.ts`). O servidor recusa do mesmo jeito.
   const travado = planoTravado(cronograma);
@@ -980,6 +985,7 @@ export function EapWorkspace({
             hoje={hoje}
             filtroIds={filtro === "todas" && lookahead === "todas" && !achadoFiltro ? null : new Set(visiveis.map((t) => t.id))}
             onAbrir={podeGerir ? (t) => void abrir(t) : undefined}
+            onAbrirAnotacao={podeGerir ? (t) => void abrirNaAnotacao(t) : undefined}
             celulaRecursos={
               podeGerir
                 ? (t, conteudo) => (

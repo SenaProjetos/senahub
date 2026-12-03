@@ -3,7 +3,8 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Pencil, Trash2, X, Check, NotebookPen, Compass } from "lucide-react";
+import Link from "next/link";
+import { Pencil, Trash2, X, Check, NotebookPen, Compass, StickyNote } from "lucide-react";
 import { criarEntradaCoordenacao, editarEntradaDiario, excluirEntradaDiario } from "@/modules/projetos/diario/actions";
 import type { DiarioCoordenacao, EntradaCoordenacao, diarioDoProjeto } from "@/modules/projetos/diario/queries";
 import { DiarioEntradaDialog } from "@/components/projetos/diario-entrada-dialog";
@@ -135,7 +136,7 @@ function CoordenacaoDiario({ coordenacao, projetoId }: { coordenacao: DiarioCoor
             </div>
           </div>
         )}
-        <ListaEntradas entradas={coordenacao.entradas} />
+        <ListaEntradas entradas={coordenacao.entradas} projetoId={projetoId} />
       </CardContent>
     </Card>
   );
@@ -163,7 +164,7 @@ function DisciplinaDiario({ disciplina, projetoId }: { disciplina: Disciplinas[n
             projetoId={projetoId}
           />
         )}
-        <ListaEntradas entradas={disciplina.entradas} />
+        <ListaEntradas entradas={disciplina.entradas} projetoId={projetoId} />
       </CardContent>
     </Card>
   );
@@ -173,7 +174,7 @@ function DisciplinaDiario({ disciplina, projetoId }: { disciplina: Disciplinas[n
 /** Entrada da lista: a da disciplina não tem `atividade` (só a da coordenação liga a uma linha da EAP). */
 type EntradaDaLista = Omit<EntradaCoordenacao, "atividade"> & Partial<Pick<EntradaCoordenacao, "atividade">>;
 
-function ListaEntradas({ entradas }: { entradas: EntradaDaLista[] }) {
+function ListaEntradas({ entradas, projetoId }: { entradas: EntradaDaLista[]; projetoId: string }) {
   const router = useRouter();
   const confirm = useConfirm();
   const [pending, start] = useTransition();
@@ -270,6 +271,18 @@ function ListaEntradas({ entradas }: { entradas: EntradaDaLista[] }) {
                 )}
               </div>
               <p className="mt-1 whitespace-pre-wrap break-words">{e.texto}</p>
+              {e.atividade && (
+                <p className="mt-1 flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
+                  <StickyNote className="size-3 shrink-0" aria-hidden /> Atividade:{" "}
+                  {e.atividade.id ? (
+                    <Link href={`/planejamento/${projetoId}`} className="text-info hover:underline">
+                      {e.atividade.rotulo}
+                    </Link>
+                  ) : (
+                    <span>{e.atividade.rotulo} (excluída da EAP)</span>
+                  )}
+                </p>
+              )}
               <p className="mt-1 flex items-center gap-1 text-[11px] text-muted-foreground">
                 <AvatarUsuario nome={e.autorNome} image={e.autorImage} size="sm" className="size-4" title={e.autorNome} />
                 {e.autorNome} · {formatarDataHora(e.criadoEm)}

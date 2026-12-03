@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from "react";
-import { CalendarDays, CheckCircle2, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, Flag, GripVertical, ListTree, Lock, Pin } from "lucide-react";
+import { CalendarDays, CheckCircle2, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, Flag, GripVertical, ListTree, Lock, Pin, StickyNote } from "lucide-react";
 import type { EapTarefaDTO } from "@/modules/planejamento/queries";
 import { ROTULO_SINAL, sinalDaLinha } from "@/modules/planejamento/sinais-linha";
+import { resumoDaAnotacao } from "@/modules/planejamento/anotacao";
 import {
   contextoDaLinha,
   formatarPredecessoras,
@@ -105,6 +106,8 @@ export type PlanoGanttProps = {
   filtroIds: ReadonlySet<string> | null;
   /** Abre a janela completa da linha (duplo clique ou Enter na linha) — só para quem monta o cronograma. */
   onAbrir?: (t: EapTarefaDTO) => void;
+  /** O ícone de anotação da linha: abre o painel na seção Anotações. Sem ele, o ícone só mostra o texto (dica). */
+  onAbrirAnotacao?: (t: EapTarefaDTO) => void;
   /**
    * Edição direto na célula, como no Project (Nome, Duração, % concluído) — só para quem monta o cronograma.
    * Devolve a mensagem de erro do servidor, ou `null` se gravou. Quem chama serializa as gravações: cada uma
@@ -243,6 +246,7 @@ export function PlanoGantt({
   hoje,
   filtroIds,
   onAbrir,
+  onAbrirAnotacao,
   onEditarCampo,
   onEditarExecucao,
   planoTravado = false,
@@ -649,6 +653,26 @@ export function PlanoGantt({
               />
             )}
             {t.restricaoTipo && <Pin className="mr-1 size-3 shrink-0 text-muted-foreground" aria-label="Data fixada" />}
+            {t.anotacao &&
+              (onAbrirAnotacao ? (
+                <button
+                  type="button"
+                  aria-label={`Anotação de ${t.nome}`}
+                  title={resumoDaAnotacao(t.anotacao)}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onAbrirAnotacao(t);
+                  }}
+                  onDoubleClick={(e) => e.stopPropagation()}
+                  className="mr-1 inline-flex shrink-0 rounded-sm text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <StickyNote className="size-3" aria-hidden />
+                </button>
+              ) : (
+                <span role="img" aria-label="Tem anotação" title={resumoDaAnotacao(t.anotacao)} className="mr-1 inline-flex shrink-0 text-muted-foreground">
+                  <StickyNote className="size-3" aria-hidden />
+                </span>
+              ))}
             {sinal && (
               <span
                 role="img"
@@ -1051,7 +1075,7 @@ export function PlanoGantt({
     if (acoesCol) cs.push(acoesCol);
     return compacto ? cs.filter((c) => !c.secundaria) : cs;
   // eslint-disable-next-line react-hooks/exhaustive-deps -- `envolver`/`gravado` releem o estado da edição a cada render
-  }, [modo, conjuntoDeColunas, verDatas, hoje, celulaRecursos, conflitosPorLinha, mostrarCusto, compacto, acoes, codigoPorId, recolhidos, filtroIds, cal, edicao, salvando, invalida, valoresGravados, podeEditar, podeEditarPred, podeEditarExecucao, onEscolherPredecessoras, planoTravado, idPorCodigo, menuDe, onAcao, contextos, podeArrastar, grade]);
+  }, [modo, conjuntoDeColunas, verDatas, hoje, celulaRecursos, conflitosPorLinha, mostrarCusto, compacto, acoes, codigoPorId, recolhidos, filtroIds, cal, edicao, salvando, invalida, valoresGravados, podeEditar, podeEditarPred, podeEditarExecucao, onEscolherPredecessoras, planoTravado, idPorCodigo, menuDe, onAcao, contextos, podeArrastar, grade, onAbrirAnotacao]);
 
   // A largura padrão de cada coluna vem do `useMemo` acima; a escolhida pelo usuário a substitui aqui, para o arrasto
   // da alça não refazer as células de todas as linhas (só a largura muda).
