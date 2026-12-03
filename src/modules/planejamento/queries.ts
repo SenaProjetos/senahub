@@ -333,6 +333,8 @@ function mapearTarefaDTO(
     restricaoTipo: t.restricaoTipo,
     restricaoData: t.restricaoData ? iso(t.restricaoData) : null,
     motivoBloqueio: t.motivoBloqueio,
+    /** Anotação livre da linha (acompanhamento; `planejamento/anotacao.ts`). */
+    anotacao: t.anotacao,
     previsaoDesbloqueio: t.previsaoDesbloqueio ? iso(t.previsaoDesbloqueio) : null,
     // Criticidade e folga vêm do MOTOR, não do cliente: calcular no navegador voltaria
     // a contar dias corridos, porque o feriado só existe no banco.

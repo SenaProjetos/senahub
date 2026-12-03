@@ -74,6 +74,7 @@ export function linhasDoGantt(
       restricaoTipo: null,
       restricaoData: null,
       motivoBloqueio: null,
+      anotacao: null,
       previsaoDesbloqueio: null,
       critica: resultado.criticas.has(l.id),
       folgaTotal: a?.folgaTotal ?? 0,
