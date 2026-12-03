@@ -4,6 +4,7 @@ import { podeAtuarEmDisciplinaAlheia } from "@/lib/permissions";
 import { podeEscreverNaCoordenacao, podeEscreverNoDiario, podeGerirEntrada } from "./acesso";
 import { coordenoOProjeto } from "@/modules/projetos/coordenacao-queries";
 import type { SessionUser } from "@/lib/session";
+import { resumoDaAnotacao } from "@/modules/planejamento/anotacao";
 
 export type EntradaDiario = {
   id: string;
@@ -78,7 +79,10 @@ export async function diarioDoProjeto(user: SessionUser, projetoId: string): Pro
   });
 }
 
-export type EntradaCoordenacao = Omit<EntradaDiario, "disciplinaId">;
+export type EntradaCoordenacao = Omit<EntradaDiario, "disciplinaId"> & {
+  /** Registrada da anotação de uma linha da EAP: o rótulo (foto) e o id (nulo = a linha foi apagada). Nulo = entrada comum. */
+  atividade: { id: string | null; rotulo: string } | null;
+};
 
 export type DiarioCoordenacao = {
   podeEscrever: boolean;
@@ -106,6 +110,8 @@ export async function diarioCoordenacao(user: SessionUser, projetoId: string): P
         autorId: true,
         createdAt: true,
         updatedAt: true,
+        eapTarefaId: true,
+        eapTarefaRotulo: true,
         autor: { select: { name: true, image: true } },
       },
     }),
@@ -124,8 +130,27 @@ export async function diarioCoordenacao(user: SessionUser, projetoId: string): P
       editado: e.updatedAt.getTime() - e.createdAt.getTime() > 1000,
       criadoEm: e.createdAt.toISOString(),
       podeGerir: podeGerirEntrada({ userId: user.id, atuaEmDisciplinaAlheia, autorId: e.autorId }),
+      atividade: e.eapTarefaRotulo ? { id: e.eapTarefaId, rotulo: e.eapTarefaRotulo } : null,
     })),
   };
+}
+
+export type EntradaDaLinha = { id: string; data: string; autorNome: string; resumo: string };
+
+/** Entradas do diário registradas de uma linha da EAP (painel da linha), mais recentes primeiro. */
+export async function entradasDaLinha(eapTarefaId: string, n = 5): Promise<EntradaDaLinha[]> {
+  const entradas = await prisma.diarioEntrada.findMany({
+    where: { eapTarefaId },
+    orderBy: [{ data: "desc" }, { createdAt: "desc" }],
+    take: n,
+    select: { id: true, data: true, texto: true, autor: { select: { name: true } } },
+  });
+  return entradas.map((e) => ({
+    id: e.id,
+    data: e.data.toISOString().slice(0, 10),
+    autorNome: e.autor.name,
+    resumo: resumoDaAnotacao(e.texto, 160),
+  }));
 }
 
 export type UltimaEntradaDiario = {

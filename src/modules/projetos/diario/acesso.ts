@@ -27,6 +27,10 @@ export function podeEscreverNaCoordenacao(params: {
   return params.atuaEmDisciplinaAlheia || params.ehCoordenadorDoProjeto;
 }
 
+/** Frase de quem não pode escrever no diário da coordenação: a action recusa com ela e o botão desabilitado a mostra. */
+export const MOTIVO_SO_COORDENACAO =
+  "Só o coordenador do projeto (ou quem coordena as disciplinas) pode escrever no diário da coordenação.";
+
 /** Pode editar/excluir uma entrada: autor dela OU atua em disciplina alheia. */
 export function podeGerirEntrada(params: {
   userId: string;

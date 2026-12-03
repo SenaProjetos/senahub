@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { podeEscreverNaCoordenacao, podeEscreverNoDiario, podeGerirEntrada } from "./acesso";
+import { MOTIVO_SO_COORDENACAO, podeEscreverNaCoordenacao, podeEscreverNoDiario, podeGerirEntrada } from "./acesso";
 
 describe("diario/acesso", () => {
   describe("podeEscreverNoDiario", () => {
@@ -36,5 +36,11 @@ describe("diario/acesso", () => {
     it("quem atua em disciplina alheia gerencia qualquer entrada", () => {
       expect(podeGerirEntrada({ userId: "u2", atuaEmDisciplinaAlheia: true, autorId: "u1" })).toBe(true);
     });
+  });
+});
+
+describe("MOTIVO_SO_COORDENACAO", () => {
+  it("é a frase que a action e o botão \"Registrar no diário\" mostram", () => {
+    expect(MOTIVO_SO_COORDENACAO).toBe("Só o coordenador do projeto (ou quem coordena as disciplinas) pode escrever no diário da coordenação.");
   });
 });

@@ -4,8 +4,9 @@ import { revalidatePath } from "next/cache";
 import { defineAction, ActionError } from "@/lib/with-action";
 import { prisma } from "@/lib/prisma";
 import { criarEntradaCoordenacaoSchema, criarEntradaDiarioSchema, editarEntradaDiarioSchema } from "./schemas";
-import { podeEscreverNaCoordenacao, podeEscreverNoDiario, podeGerirEntrada } from "./acesso";
-import { ehCoordenadorDoProjeto, ultimasEntradasDisciplina } from "./queries";
+import { MOTIVO_SO_COORDENACAO, podeEscreverNaCoordenacao, podeEscreverNoDiario, podeGerirEntrada } from "./acesso";
+import { ehCoordenadorDoProjeto, entradasDaLinha, ultimasEntradasDisciplina } from "./queries";
+import { gravarEntradaCoordenacao } from "./service";
 import { escopoProjeto } from "@/modules/projetos/queries";
 
 import { podeAtuarEmDisciplinaAlheia } from "@/lib/permissions";
@@ -65,19 +66,11 @@ export const criarEntradaCoordenacao = defineAction(
     const atuaEmDisciplinaAlheia = await podeAtuarEmDisciplinaAlheia(user);
     const coordenador = await ehCoordenadorDoProjeto(user, i.projetoId);
     if (!podeEscreverNaCoordenacao({ atuaEmDisciplinaAlheia, ehCoordenadorDoProjeto: coordenador })) {
-      throw new ActionError("Só o coordenador do projeto (ou quem coordena as disciplinas) pode escrever no diário da coordenação.");
+      throw new ActionError(MOTIVO_SO_COORDENACAO);
     }
-    const entrada = await prisma.diarioEntrada.create({
-      data: {
-        projetoId: i.projetoId,
-        disciplinaId: null,
-        autorId: user.id,
-        data: new Date(`${i.data}T00:00:00.000Z`),
-        texto: i.texto,
-      },
-      select: { id: true },
-    });
+    const entrada = await gravarEntradaCoordenacao({ projetoId: i.projetoId, autorId: user.id, data: i.data, texto: i.texto, eapTarefaId: i.eapTarefaId });
     revalidatePath(`/projetos/${i.projetoId}/diario`);
+    if (i.eapTarefaId) revalidatePath(`/planejamento/${i.projetoId}`);
     return { id: entrada.id, projetoId: i.projetoId };
   },
 );
@@ -135,5 +128,21 @@ export const buscarUltimasEntradasDiario = defineAction(
     });
     if (!disciplina) throw new ActionError("Disciplina não encontrada.");
     return ultimasEntradasDisciplina(disciplinaId);
+  },
+);
+
+/**
+ * Entradas do diário ligadas a uma linha da EAP, para a lista "No diário" do painel da linha. Mesmo público da aba do diário
+ * (`projetos:diario`, interno) e a linha num projeto do escopo da pessoa.
+ */
+export const entradasDoDiarioDaLinha = defineAction(
+  { ...base, permissao: "diario", interno: true, audit: false, acao: "entradas-diario-linha", schema: z.object({ eapTarefaId: z.string().min(1) }) },
+  async ({ eapTarefaId }, { user }) => {
+    const linha = await prisma.eapTarefa.findFirst({
+      where: { id: eapTarefaId, projeto: { AND: [escopoProjeto(user)] } },
+      select: { id: true },
+    });
+    if (!linha) throw new ActionError("Linha não encontrada.");
+    return entradasDaLinha(eapTarefaId);
   },
 );

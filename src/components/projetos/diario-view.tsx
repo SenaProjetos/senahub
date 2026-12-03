@@ -170,7 +170,10 @@ function DisciplinaDiario({ disciplina, projetoId }: { disciplina: Disciplinas[n
 }
 
 /** Lista de entradas com edição inline e exclusão — igual nos cards das disciplinas e da coordenação. */
-function ListaEntradas({ entradas }: { entradas: EntradaCoordenacao[] }) {
+/** Entrada da lista: a da disciplina não tem `atividade` (só a da coordenação liga a uma linha da EAP). */
+type EntradaDaLista = Omit<EntradaCoordenacao, "atividade"> & Partial<Pick<EntradaCoordenacao, "atividade">>;
+
+function ListaEntradas({ entradas }: { entradas: EntradaDaLista[] }) {
   const router = useRouter();
   const confirm = useConfirm();
   const [pending, start] = useTransition();
