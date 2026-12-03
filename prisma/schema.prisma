@@ -3272,11 +3272,18 @@ model DiarioEntrada {
   /// Dia a que a entrada se refere (o autor pode registrar um dia anterior).
   data         DateTime    @db.Date
   texto        String
+  /// Atividade da EAP de onde a entrada foi registrada ("Registrar no diário" da anotação). Apagar a linha zera o vínculo
+  /// (`SetNull`); o `eapTarefaRotulo` continua dizendo de qual atividade era.
+  eapTarefaId     String?
+  eapTarefa       EapTarefa? @relation(fields: [eapTarefaId], references: [id], onDelete: SetNull)
+  /// Foto de `ATV-01842 · Nome` no momento do registro (`rotuloDaAtividade`).
+  eapTarefaRotulo String?
   createdAt    DateTime    @default(now())
   updatedAt    DateTime    @updatedAt
 
   @@index([disciplinaId, data])
   @@index([projetoId, data])
+  @@index([eapTarefaId])
   @@map("diario_entrada")
 }
 
@@ -5325,6 +5332,13 @@ model EapTarefa {
   /// bloqueio NÃO para o relógio — o atraso continua sendo contado, só a origem muda.
   motivoBloqueio       String?
   previsaoDesbloqueio  DateTime? @db.Date
+
+  /// Anotação livre da linha (a aba "Anotações" do MS Project): pendências, o porquê de uma data. É ACOMPANHAMENTO, não
+  /// plano — fora de `CAMPOS_DO_PLANO`, da linha de base e da revisão. Escritor único: `planejamento/anotacao-service.ts`
+  /// (trava pelo conteúdo lido). Até 5.000 caracteres; em branco = nulo.
+  anotacao             String?   @db.Text
+  /// Entradas do diário da coordenação registradas a partir desta linha ("Registrar no diário").
+  diarioEntradas       DiarioEntrada[]
 
   /// Avanço FÍSICO informado pelo coordenador (Doc 03 §22), com sugestões do que o sistema
   /// já sabe. Em linha-resumo é CALCULADO, ponderado por horas previstas (D26/Doc 03 §23) —
