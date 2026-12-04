@@ -33,6 +33,8 @@ export type LinhaEapOrigem = {
   sistemaId: string | null;
   localizacaoId: string | null;
   origemId: string | null;
+  /** Tarefa do dicionário (global): vai como está — nulo (sem classificação) continua nulo. */
+  tarefaDicionarioId: string | null;
   inicioPrevisto: Date;
   fimPrevisto: Date;
   predecessoras: { predecessoraId: string; tipo: TipoVinculoEap; lagDias: Prisma.Decimal | number | string }[];
@@ -87,6 +89,7 @@ export function clonarEap(
       sistemaId: global(t.sistemaId),
       localizacaoId: global(t.localizacaoId),
       origemId: global(t.origemId),
+      tarefaDicionarioId: t.tarefaDicionarioId,
       progresso: 0,
       inicioPrevisto: t.inicioPrevisto,
       fimPrevisto: t.fimPrevisto,

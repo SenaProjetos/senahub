@@ -205,6 +205,7 @@ async function restaurar(tx: Prisma.TransactionClient, projetoId: string, plano:
   // Linhas: criar (pais primeiro) → atualizar (reparenta quem estava sob uma linha que vai sair) → apagar.
   for (const l of plano.criarLinhas) {
     const dados = Object.fromEntries(Object.entries(l).map(([k, v]) => [k, valorDaLinha(k, v)]));
+    // dicionario-ok: a foto do desfazer é a linha inteira — o `tarefaDicionarioId` volta com ela.
     await tx.eapTarefa.create({ data: dados as Prisma.EapTarefaUncheckedCreateInput });
   }
   for (const r of plano.criarProgressos) {

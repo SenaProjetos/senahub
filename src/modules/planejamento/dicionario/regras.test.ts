@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   CODIGO_GEN,
   ID_GEN,
+  catalogoEfetivoDasLinhas,
   MOTIVO_GEN_FIXO,
   MOTIVO_ITEM_COM_VARIANTES,
   MOTIVO_MAE_ELA_MESMA,
@@ -151,5 +152,18 @@ describe("linha da EAP", () => {
     expect(divergeDoDicionario("a", "a")).toBe(false);
     expect(divergeDoDicionario(null, "b")).toBe(false);
     expect(divergeDoDicionario("a", null)).toBe(false);
+  });
+});
+
+describe("disciplina efetiva de catálogo", () => {
+  it("herda do agrupamento e traduz a disciplina do projeto para a do catálogo; legada fica nula", () => {
+    const linhas = [
+      { id: "g", parentId: null, disciplinaId: "d-est", etapaId: null },
+      { id: "a", parentId: "g", disciplinaId: null, etapaId: null },
+      { id: "b", parentId: null, disciplinaId: "d-legada", etapaId: null },
+      { id: "c", parentId: null, disciplinaId: null, etapaId: null },
+    ];
+    const m = catalogoEfetivoDasLinhas(linhas, new Map([["d-est", "cat-est"], ["d-legada", null]]));
+    expect([m.get("g"), m.get("a"), m.get("b"), m.get("c")]).toEqual(["cat-est", "cat-est", null, null]);
   });
 });

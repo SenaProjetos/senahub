@@ -28,6 +28,7 @@ export const REGRA_LABEL: Record<string, string> = {
   atribuicao_sem_horas: "sem horas previstas",
   atribuicao_em_resumo: "agrupamento com gente atribuída",
   disciplina_diferente_do_agrupamento: "disciplina diferente do agrupamento",
+  disciplina_diferente_dicionario: "tarefa do dicionário de outra disciplina",
 };
 
 export const FAIXA_COR: Record<string, string> = {

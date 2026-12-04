@@ -319,3 +319,16 @@ describe("Saúde do Cronograma", () => {
     expect(principalCausa(calcularSaude(rodar([boa()]), 1))).toBeNull();
   });
 });
+
+describe("tarefa do dicionário de outra disciplina", () => {
+  it("atividade com a flag gera alerta disciplina_diferente_dicionario", () => {
+    const achados = rodar([boa({ dicionarioDiverge: true })]).filter((a) => a.regra === "disciplina_diferente_dicionario");
+    expect(achados).toHaveLength(1);
+    expect(achados[0].severidade).toBe("alerta");
+    expect(achados[0].tarefaId).toBe("t1");
+  });
+  it("sem a flag, ou em agrupamento, não gera", () => {
+    expect(regras([boa()])).not.toContain("disciplina_diferente_dicionario");
+    expect(regras([boa({ dicionarioDiverge: true, ehResumo: true, tipoEap: "res" })])).not.toContain("disciplina_diferente_dicionario");
+  });
+});

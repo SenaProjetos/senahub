@@ -470,6 +470,7 @@ export async function aplicarModeloNoProjeto(p: {
       });
       percentuaisPreenchidos += w.count;
     }
+    // dicionario-ok: `aplicarModelo` grava o item do código do modelo (sem código ou desconhecido → GEN).
     await tx.eapTarefa.createMany({ data: r.linhas });
     if (r.dependencias.length > 0) await tx.eapDependencia.createMany({ data: r.dependencias, skipDuplicates: true });
     // A marca de terceiro vem ANTES da herança: linha com o "Externo" já conta como "tem atribuição",

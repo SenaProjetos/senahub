@@ -18,6 +18,7 @@ import { sincronizarCards } from "./recursos-service";
 import { custosDoProjeto } from "./custo-service";
 import { sincronizarPrevisoesDepois } from "@/modules/juridico/contrato/previsao-service";
 import { gravarApuracaoValorAgregado } from "./valor-agregado-service";
+import { catalogoEfetivoDasLinhas, divergeDoDicionario, linhaCarregaCodigo } from "./dicionario/regras";
 import { gravarDatasDosCardsNoTx, linhasComDatas, type ResultadoDatasDosCards } from "./card-eap/sincronizar-service";
 
 /**
@@ -64,6 +65,8 @@ export async function avaliarQualidade(projetoId: string): Promise<{
         restricaoTipo: true,
         parentId: true,
         disciplinaId: true,
+        etapaId: true,
+        tarefaDicionario: { select: { disciplinaCatalogoId: true } },
         atribuicoes: { select: { userId: true, papel: true, horasPrevistas: true } },
         _count: { select: { predecessoras: true, sucessoras: true } },
       },
@@ -77,6 +80,11 @@ export async function avaliarQualidade(projetoId: string): Promise<{
   // L1: "atrasada" é contra o combinado — a linha de base; sem ela, o plano SEM a reprogramação da Data
   // de Status (com ela, a previsão de uma linha inacabada nunca termina antes da data).
   const semReprogramar = plano.dataStatus ? agendar(plano.entrada, plano.inicioProjeto, plano.calendario) : plano.resultado;
+  // Dicionário de tarefas: a disciplina efetiva de catálogo de cada linha, para o aviso de tarefa de outra disciplina.
+  const catalogoDaDisciplina = new Map(
+    (await prisma.disciplina.findMany({ where: { projetoId }, select: { id: true, disciplinaId: true } })).map((d) => [d.id, d.disciplinaId]),
+  );
+  const catalogoEfetivo = catalogoEfetivoDasLinhas(tarefas, catalogoDaDisciplina);
 
   const linhas: LinhaQualidade[] = tarefas.map((t) => {
     const agendada = plano.resultado.linhas.get(t.id);
@@ -118,6 +126,9 @@ export async function avaliarQualidade(projetoId: string): Promise<{
       temSucessora: t._count.sucessoras > 0,
       ehResumo: agendada?.ehResumo ?? false,
       critica: agendada?.critica ?? false,
+      dicionarioDiverge:
+        linhaCarregaCodigo({ tipoEap: t.tipoEap, ehResumo: agendada?.ehResumo ?? false }) &&
+        divergeDoDicionario(catalogoEfetivo.get(t.id) ?? null, t.tarefaDicionario?.disciplinaCatalogoId ?? null),
     };
   });
 

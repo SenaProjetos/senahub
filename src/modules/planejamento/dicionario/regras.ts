@@ -7,6 +7,7 @@
  * (R8) e `GEN` é um item fixo, criado pela migração com id conhecido.
  */
 import { chaveDeNome } from "../modelos/mapeamento";
+import { efetivasDaArvore, type LinhaArvore } from "../card-eap/arvore";
 
 /** Id fixo do `GEN` — gravado pela migração `20261204120000_dicionario_tarefas`. */
 export const ID_GEN = "dicionario-gen";
@@ -159,4 +160,21 @@ export function divergeDoDicionario(efetivaCatalogoId: string | null, itemCatalo
 export function motivoParaRenomearLinha(l: { codigoItem: string | null; tipoEap: string; ehResumo: boolean }): string | null {
   if (!l.codigoItem || l.codigoItem === CODIGO_GEN) return null;
   return linhaCarregaCodigo(l) ? MOTIVO_NOME_DO_DICIONARIO : null;
+}
+
+/**
+ * Disciplina efetiva de CATÁLOGO de cada linha: a disciplina própria ou herdada do agrupamento (`efetivasDaArvore`), traduzida
+ * para a do catálogo. Disciplina legada sem catálogo (ou nenhuma) = nulo — a lista abre com todas e o verificador não acusa.
+ */
+export function catalogoEfetivoDasLinhas(
+  linhas: readonly LinhaArvore[],
+  catalogoDaDisciplina: ReadonlyMap<string, string | null>,
+): Map<string, string | null> {
+  const efetivas = efetivasDaArvore(linhas);
+  const r = new Map<string, string | null>();
+  for (const l of linhas) {
+    const d = efetivas.get(l.id)?.disciplinaId ?? null;
+    r.set(l.id, d ? (catalogoDaDisciplina.get(d) ?? null) : null);
+  }
+  return r;
 }

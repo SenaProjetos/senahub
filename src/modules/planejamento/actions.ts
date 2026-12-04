@@ -22,6 +22,7 @@ import { previaDatasDosCards } from "@/modules/planejamento/card-eap/sincronizar
 import { herdarResponsaveisNoProjeto, sincronizarCards } from "@/modules/planejamento/recursos-service";
 import { gravarApuracaoValorAgregado } from "@/modules/planejamento/valor-agregado-service";
 import { reservarIdsParaLinhas } from "@/modules/planejamento/id-corporativo";
+import { valorInicialDaLinha } from "@/modules/planejamento/dicionario/regras";
 import { trocarPredecessoras } from "@/modules/planejamento/dependencias-service";
 import { MAX_LINHAS, alinharDisciplinasNoBanco } from "@/modules/planejamento/disciplina-linha-service";
 import { avancarLinha, inserirLinhaAcima, moverLinha, moverLinhaNoNivel, recuarLinha } from "@/modules/planejamento/arvore-service";
@@ -203,6 +204,7 @@ export const criarEapTarefa = defineAction(
     const provisoria = i.naoIniciarAntesDe
       ? paraDataUtc(i.naoIniciarAntesDe)
       : (cronograma?.inicioProjeto ?? inicioDoDiaUtc());
+    // dicionario-ok: linha nova nasce GEN (R6).
     const t = await prisma.eapTarefa.create({
       data: {
         idCorporativo,
@@ -216,6 +218,7 @@ export const criarEapTarefa = defineAction(
         progresso: i.marco ? 0 : i.progresso,
         // Marco tem duração 0 por definição (Doc 03 §11).
         tipoEap,
+        tarefaDicionarioId: valorInicialDaLinha(tipoEap),
         duracaoDias: i.marco ? 0 : i.duracaoDias!,
         ...(i.naoIniciarAntesDe
           ? { restricaoTipo: "iniciar_nao_antes_de" as const, restricaoData: paraDataUtc(i.naoIniciarAntesDe) }

@@ -21,6 +21,7 @@
 import type { Prisma } from "@/generated/prisma/client";
 import { normalizar } from "@/lib/disciplinas-core";
 import type { EstruturaModelo, LinhaModelo } from "./estrutura";
+import { valorInicialDaLinha } from "../dicionario/regras";
 
 export type ContextoAplicacao = {
   projetoId: string;
@@ -226,6 +227,7 @@ export function aplicarModelo(estrutura: EstruturaModelo, ctx: ContextoAplicacao
       nome: l.nome,
       ordem,
       tipoEap: l.tipoEap,
+      tarefaDicionarioId: valorInicialDaLinha(l.tipoEap),
       duracaoDias: l.tipoEap === "mrc" ? 0 : l.duracaoDias,
       progresso: 0,
       // Provisórias: o motor recalcula tudo no reagendamento que vem logo depois.

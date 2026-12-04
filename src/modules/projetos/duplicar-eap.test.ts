@@ -18,6 +18,7 @@ const linha = (id: string, o: Partial<LinhaEapOrigem> = {}): LinhaEapOrigem => (
   sistemaId: null,
   localizacaoId: null,
   origemId: null,
+  tarefaDicionarioId: null,
   inicioPrevisto: dia("2026-03-02"),
   fimPrevisto: dia("2026-03-06"),
   predecessoras: [],
@@ -36,6 +37,12 @@ function contexto(ids: string[], extra: Partial<Parameters<typeof clonarEap>[1]>
 }
 
 describe("clonarEap", () => {
+  it("leva a tarefa do dicionário da origem como está (nulo continua nulo)", () => {
+    const origem = [linha("A", { tarefaDicionarioId: "item-est-mod" }), linha("B", { ordem: 1 })];
+    const { linhas } = clonarEap(origem, contexto(["A", "B"]));
+    expect(linhas.map((l) => l.tarefaDicionarioId)).toEqual(["item-est-mod", null]);
+  });
+
   it("copia a estrutura: árvore, tipo, duração, prioridade e nome, com id e ID corporativo novos", () => {
     const origem = [
       linha("R", { tipoEap: "disc", nome: "Elétrica", duracaoDias: 0 }),

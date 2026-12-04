@@ -8,6 +8,7 @@ import { diasUteisEntre } from "@/lib/calendario-trabalho";
 import { montarCalendario, paraDataUtc, paraDia } from "../agenda";
 import { reservarIdsParaLinhas } from "../id-corporativo";
 import { herdarResponsaveisNoProjeto } from "../recursos-service";
+import { valorInicialDaLinha } from "../dicionario/regras";
 import { agrupamentosSemDisciplina, aplicarModelo } from "./aplicar";
 import { validarIntegridade } from "./edicao";
 import { fimDaLinhaUnica } from "./pelas-fases";
@@ -213,11 +214,13 @@ export async function gerarEapDasDisciplinasNoProjeto(p: {
       if (!estrutura || !d.disciplinaId) {
         const fim = fimDe(d.prazo);
         const [idCorporativo] = await reservarIdsParaLinhas(tx, ["atv"]);
+        // dicionario-ok: linha única da disciplina sem modelo — atividade nova, nasce GEN.
         const c = await tx.eapTarefa.create({
           data: {
             idCorporativo,
             projetoId: p.projetoId,
             disciplinaId: d.id,
+            tarefaDicionarioId: valorInicialDaLinha("atv"),
             nome: d.disciplinaTextoLegado,
             inicioPrevisto: ancora,
             fimPrevisto: paraDataUtc(fim),
@@ -256,6 +259,7 @@ export async function gerarEapDasDisciplinasNoProjeto(p: {
           await recalcularStatusDisciplina(tx, disciplinaId, { autorId: null, motivo: "fases criadas pelo modelo da disciplina" });
         }
       }
+      // dicionario-ok: `aplicarModelo` grava o item do código do modelo (sem código ou desconhecido → GEN).
       await tx.eapTarefa.createMany({ data: r.linhas });
       if (r.dependencias.length > 0) await tx.eapDependencia.createMany({ data: r.dependencias, skipDuplicates: true });
       if (r.atribuicoesExternas.length > 0) await tx.eapAtribuicao.createMany({ data: r.atribuicoesExternas });

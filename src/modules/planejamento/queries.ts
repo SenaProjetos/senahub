@@ -30,6 +30,7 @@ import { minutosSessao } from "@/modules/ponto/format";
 import { custosDoProjeto } from "@/modules/planejamento/custo-service";
 import type { CustoLinha } from "@/modules/planejamento/custo";
 import type { DatasDaBaseline, VersaoBaseline } from "./baselines";
+import { catalogoEfetivoDasLinhas } from "./dicionario/regras";
 
 type Viewer = { id: string; ehSocio?: boolean } & EscopoDeDados;
 
@@ -41,6 +42,8 @@ const iso = (d: Date) => d.toISOString().slice(0, 10);
  */
 const INCLUDE_LINHA = {
   disciplina: { select: { id: true, disciplinaTextoLegado: true, status: true } },
+  // Dicionário de tarefas: o item da linha (o painel mostra e trava o nome; o verificador compara a disciplina).
+  tarefaDicionario: { select: { id: true, codigo: true, nome: true, disciplinaCatalogoId: true } },
   predecessoras: { select: { predecessoraId: true, tipo: true, lagDias: true } },
   origem: { select: { sigla: true } },
   // F7.0: fase da linha — liga o marco à etapa da disciplina (D31).
@@ -490,6 +493,7 @@ export async function eapDoProjeto(
     select: {
       id: true,
       disciplinaTextoLegado: true,
+      disciplinaId: true,
       // F7.0: as fases que a disciplina tem (F4) — as que a linha da EAP pode apontar.
       etapas: {
         orderBy: [{ ordem: "asc" }, { id: "asc" }],
@@ -520,9 +524,16 @@ export async function eapDoProjeto(
     })),
     apoio.ponto,
   );
+  const catalogoEfetivo = catalogoEfetivoDasLinhas(tarefas, new Map(disciplinas.map((d) => [d.id, d.disciplinaId])));
   return {
     tarefas: tarefas.map((t) => {
-      const dto = mapearTarefaDTO(t, plano, apoio, custos?.porLinha.get(t.id), realizado.get(t.id), terminos.get(t.id));
+      const dto = {
+        ...mapearTarefaDTO(t, plano, apoio, custos?.porLinha.get(t.id), realizado.get(t.id), terminos.get(t.id)),
+        /** Tarefa do dicionário: nulo = sem classificação (EAP antiga). */
+        dicionario: t.tarefaDicionario,
+        /** Disciplina efetiva de catálogo (própria ou herdada); nulo = sem disciplina ou disciplina legada. */
+        disciplinaCatalogoIdEfetiva: catalogoEfetivo.get(t.id) ?? null,
+      };
       return opcoes.verDatas ? dto : semDatasDaLinha(dto);
     }),
     /** `null` = o viewer não vê custo (a coluna nem aparece). */

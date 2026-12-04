@@ -76,6 +76,7 @@ export async function colarBloco(p: {
       prioridade: true,
       etapaId: true,
       tipoAtividadeId: true,
+      tarefaDicionarioId: true,
       sistemaId: true,
       localizacaoId: true,
       origemId: true,
@@ -144,6 +145,7 @@ export async function colarBloco(p: {
         // Abre lugar: toda `ordem` maior passa para frente pelo número de raízes coladas.
         await tx.eapTarefa.updateMany({ where: { projetoId: p.projetoId, ordem: { gte: primeiraOrdem } }, data: { ordem: { increment: raizes.length } } });
       }
+      // dicionario-ok: `clonarEap` leva o `tarefaDicionarioId` da linha de origem como está.
       await tx.eapTarefa.createMany({ data: dados });
       if (dependencias.length > 0) await tx.eapDependencia.createMany({ data: dependencias, skipDuplicates: true });
       // A marca de terceiro vem ANTES da herança: a linha com "Externo" já conta como "tem atribuição".

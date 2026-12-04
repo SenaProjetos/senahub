@@ -5,6 +5,8 @@
  *   1. Carga: idempotente (duas rodadas, a segunda não cria nada); GEN existe com o id fixo.
  *   2. Gestão: nome repetido recusado, versão velha recusada, GEN intocável, renomear item renomeia as linhas de dois
  *      projetos e o título do card gerado; só conta principal (superusuário ou sócio) passa no gate das actions.
+ *   3. Linha da EAP: escolher troca o nome, GEN mantém; disciplina vazia preenchida e preenchida intacta; plano aprovado
+ *      aceita sem abrir revisão; corrida pelo item lido; nome travado; linha inserida nasce GEN; aviso do verificador.
  *
  * Uso: npm run smoke:dicionario-tarefas
  */
@@ -20,6 +22,11 @@ import {
 } from "../src/modules/planejamento/dicionario/service";
 import { ehContaPrincipal } from "../src/lib/conta-principal";
 import { sincronizarCards } from "../src/modules/planejamento/recursos-service";
+import { MOTIVO_LINHA_MUDOU, definirTarefaDaLinha } from "../src/modules/planejamento/dicionario/escolha-service";
+import { MOTIVO_NOME_DO_DICIONARIO } from "../src/modules/planejamento/dicionario/regras";
+import { editarLinhaNoBanco } from "../src/modules/planejamento/linha-service";
+import { inserirLinhaAcima } from "../src/modules/planejamento/arvore-service";
+import { avaliarQualidade } from "../src/modules/planejamento/service";
 
 let falhas = 0;
 function check(nome: string, ok: boolean, detalhe?: unknown) {
@@ -155,6 +162,58 @@ async function gestao(f: Fixture) {
   ].every(Boolean));
 }
 
+async function linhaDaEap(f: Fixture) {
+  console.log("3. Linha da EAP");
+  const item = await novoItem(f, "ZZB·MOD·GER", `${tag} Modelagem padrão`);
+  const P = await novoProjeto(f, "P3", true);
+  const hidCatalogo = (await prisma.disciplinaCatalogo.findFirstOrThrow({ where: { codigo: "HID" } })).id;
+  const dEst = await prisma.disciplina.create({ data: { projetoId: P, disciplinaTextoLegado: "Estrutural", disciplinaId: f.estId } });
+  const dHid = await prisma.disciplina.create({ data: { projetoId: P, disciplinaTextoLegado: "Hidro", disciplinaId: hidCatalogo } });
+
+  const solta = await novaLinha(P, "linha solta", { tarefaDicionarioId: ID_GEN });
+  await definirTarefaDaLinha({ linhaId: solta.id, itemId: item, lidoId: ID_GEN }, f.pessoa.id);
+  const depois = await prisma.eapTarefa.findUniqueOrThrow({ where: { id: solta.id } });
+  check("escolher troca o nome pelo do item", depois.nome === `${tag} Modelagem padrão` && depois.tarefaDicionarioId === item, depois.nome);
+  check("disciplina vazia é preenchida pela do item", depois.disciplinaId === dEst.id, depois.disciplinaId);
+  const cron = await prisma.cronogramaProjeto.findUniqueOrThrow({ where: { projetoId: P } });
+  check("plano aprovado aceita sem abrir revisão", cron.aprovado && !cron.emRevisao && !cron.revisaoAlterada);
+
+  const daHid = await novaLinha(P, "linha da hidro", { tarefaDicionarioId: ID_GEN, disciplinaId: dHid.id });
+  await definirTarefaDaLinha({ linhaId: daHid.id, itemId: item, lidoId: ID_GEN }, f.pessoa.id);
+  check("disciplina preenchida não muda", (await prisma.eapTarefa.findUniqueOrThrow({ where: { id: daHid.id } })).disciplinaId === dHid.id);
+  const achados = (await avaliarQualidade(P))?.achados ?? [];
+  check(
+    "verificador avisa tarefa de outra disciplina",
+    achados.some((a) => a.regra === "disciplina_diferente_dicionario" && a.tarefaId === daHid.id) &&
+      !achados.some((a) => a.regra === "disciplina_diferente_dicionario" && a.tarefaId === solta.id),
+  );
+
+  const livre = await novaLinha(P, "nome livre", { tarefaDicionarioId: ID_GEN });
+  await definirTarefaDaLinha({ linhaId: livre.id, itemId: ID_GEN, lidoId: ID_GEN }, f.pessoa.id);
+  check("GEN mantém o nome", (await prisma.eapTarefa.findUniqueOrThrow({ where: { id: livre.id } })).nome === "nome livre");
+  check(
+    "escolha com item lido velho é recusada",
+    (await erroDe(() => definirTarefaDaLinha({ linhaId: solta.id, itemId: ID_GEN, lidoId: ID_GEN }, f.pessoa.id))) === MOTIVO_LINHA_MUDOU,
+  );
+  const duas = await Promise.allSettled([
+    definirTarefaDaLinha({ linhaId: livre.id, itemId: item, lidoId: ID_GEN }, f.pessoa.id),
+    definirTarefaDaLinha({ linhaId: livre.id, itemId: item, lidoId: ID_GEN }, f.pessoa.id),
+  ]);
+  check("duas escolhas ao mesmo tempo: uma passa", duas.filter((r) => r.status === "fulfilled").length === 1);
+
+  check(
+    "renomear linha com item é recusado",
+    (await erroDe(() => editarLinhaNoBanco({ id: solta.id, nome: "outro nome", disciplinaId: dEst.id, progresso: 0, marco: false }, f.pessoa.id))) ===
+      MOTIVO_NOME_DO_DICIONARIO,
+  );
+  const comGen = await novaLinha(P, "gen livre", { tarefaDicionarioId: ID_GEN });
+  await editarLinhaNoBanco({ id: comGen.id, nome: "gen renomeada", progresso: 0, marco: false }, f.pessoa.id);
+  check("renomear linha GEN passa", (await prisma.eapTarefa.findUniqueOrThrow({ where: { id: comGen.id } })).nome === "gen renomeada");
+
+  const { novaId } = await inserirLinhaAcima(comGen.id);
+  check("linha inserida nasce GEN", (await prisma.eapTarefa.findUniqueOrThrow({ where: { id: novaId } })).tarefaDicionarioId === ID_GEN);
+}
+
 async function limpar(f: Fixture) {
   const todos = f.projetos;
   await prisma.notificacao.deleteMany({ where: { userId: f.pessoa.id } });
@@ -181,6 +240,7 @@ async function main() {
   const f = await montar();
   try {
     await gestao(f);
+    await linhaDaEap(f);
   } finally {
     await limpar(f);
   }
