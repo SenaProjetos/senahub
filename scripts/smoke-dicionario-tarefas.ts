@@ -10,6 +10,8 @@
  *   4. Pedidos: avisa as contas principais (categoria dicionario_tarefa); atender aplica na linha só se ainda GEN;
  *      atender de novo recusa; recusar exige resposta; dois atendimentos ao mesmo tempo, um vence.
  *   5. Modelos: salvar a EAP como modelo leva o código; aplicar em outro projeto dá o item; item desativado → GEN + aviso.
+ *   6. Classificação assistida: concluído fora e recusado; grava só o confirmado, com o nome padrão; linha classificada no
+ *      meio vai para puladas; a memória faz a próxima sugestão sair "lembrado".
  *
  * Uso: npm run smoke:dicionario-tarefas
  */
@@ -40,6 +42,8 @@ import {
 import { idsDasContasPrincipais } from "../src/lib/conta-principal-queries";
 import { salvarEapDoProjetoComoModelo } from "../src/modules/planejamento/modelos/salvar-do-projeto-service";
 import { aplicarModeloNoProjeto, previaDaAplicacao } from "../src/modules/planejamento/modelos/service";
+import { linhasParaClassificar, projetosParaClassificar } from "../src/modules/planejamento/dicionario/classificacao-queries";
+import { MOTIVO_PROJETO_FORA, confirmarClassificacao } from "../src/modules/planejamento/dicionario/classificacao-service";
 
 let falhas = 0;
 function check(nome: string, ok: boolean, detalhe?: unknown) {
@@ -320,8 +324,53 @@ async function modelos(f: Fixture) {
   check("item desativado vira GEN ao aplicar", daC?.tarefaDicionarioId === ID_GEN, daC);
 }
 
+async function classificacao(f: Fixture) {
+  console.log("6. Classificação assistida");
+  const item = await novoItem(f, "ZZE·MOD·GER", `${tag} Lançamento classificado`);
+  const P = await novoProjeto(f, "C-1", true);
+  const d = await prisma.disciplina.create({ data: { projetoId: P, disciplinaTextoLegado: "Estrutural", disciplinaId: f.estId } });
+  const a = await novaLinha(P, `${tag} Lançamento classificado`, { disciplinaId: d.id });
+  const b = await novaLinha(P, "outra coisa", { disciplinaId: d.id });
+  const c = await novaLinha(P, "terceira", { disciplinaId: d.id });
+  const Q = await novoProjeto(f, "C-2");
+  await prisma.projeto.update({ where: { id: Q }, data: { situacao: "concluido" } });
+  await novaLinha(Q, "linha de concluído");
+
+  const lista = await projetosParaClassificar();
+  check("projeto em andamento aparece com as pendentes; concluído não", lista.find((p) => p.projetoId === P)?.pendentes === 3 && !lista.some((p) => p.projetoId === Q));
+  check("concluído é recusado", (await erroDe(() => confirmarClassificacao({ projetoId: Q, itens: [{ linhaId: a.id, codigo: "GEN" }] }))) === MOTIVO_PROJETO_FORA);
+
+  const { linhas } = await linhasParaClassificar(P);
+  check("sugere pelo nome exato", linhas.find((l) => l.linhaId === a.id)?.sugestao.codigo === "ZZE·MOD·GER", linhas.find((l) => l.linhaId === a.id));
+
+  await prisma.eapTarefa.update({ where: { id: c.id }, data: { tarefaDicionarioId: ID_GEN } }); // alguém classificou no meio
+  const r = await confirmarClassificacao({ projetoId: P, itens: [{ linhaId: a.id, codigo: "ZZE·MOD·GER" }, { linhaId: c.id, codigo: "ZZE·MOD·GER" }] });
+  check("grava o confirmado e pula a linha já classificada", r.gravadas === 1 && r.puladas.length === 1 && r.puladas[0] === c.id, r);
+  const depois = await prisma.eapTarefa.findMany({ where: { id: { in: [a.id, b.id, c.id] } }, select: { id: true, tarefaDicionarioId: true } });
+  check(
+    "só a linha confirmada mudou",
+    depois.find((x) => x.id === a.id)?.tarefaDicionarioId === item &&
+      depois.find((x) => x.id === b.id)?.tarefaDicionarioId === null &&
+      depois.find((x) => x.id === c.id)?.tarefaDicionarioId === ID_GEN,
+  );
+
+  await confirmarClassificacao({ projetoId: P, itens: [{ linhaId: b.id, codigo: "ZZE·MOD·GER" }] });
+  check("aplica o nome padrão", (await prisma.eapTarefa.findUniqueOrThrow({ where: { id: b.id } })).nome === `${tag} Lançamento classificado`);
+  const R = await novoProjeto(f, "C-3");
+  const dR = await prisma.disciplina.create({ data: { projetoId: R, disciplinaTextoLegado: "Estrutural", disciplinaId: f.estId } });
+  const igual = await novaLinha(R, "outra coisa", { disciplinaId: dR.id });
+  const sug = (await linhasParaClassificar(R)).linhas.find((l) => l.linhaId === igual.id)?.sugestao;
+  check("a memória faz a sugestão sair lembrado", sug?.codigo === "ZZE·MOD·GER" && sug.como === "lembrado", sug);
+}
+
 async function limpar(f: Fixture) {
   const todos = f.projetos;
+  // A memória das escolhas guarda os códigos de teste (ZZ…): tira só eles.
+  const mem = await prisma.configSistema.findUnique({ where: { chave: "planejamento.dicionario.memoria" } });
+  if (mem && mem.valor && typeof mem.valor === "object") {
+    const valor = Object.fromEntries(Object.entries(mem.valor as Record<string, string>).filter(([, c]) => !String(c).startsWith("ZZ")));
+    await prisma.configSistema.update({ where: { chave: mem.chave }, data: { valor } });
+  }
   await prisma.modeloEap.deleteMany({ where: { id: { in: f.modelos } } });
   await prisma.notificacao.deleteMany({ where: { userId: f.pessoa.id } });
   await prisma.solicitacaoTarefaDicionario.deleteMany({ where: { OR: [{ solicitanteId: f.pessoa.id }, { projetoId: { in: todos } }] } });
@@ -350,6 +399,7 @@ async function main() {
     await linhaDaEap(f);
     await pedidos(f);
     await modelos(f);
+    await classificacao(f);
   } finally {
     await limpar(f);
   }
