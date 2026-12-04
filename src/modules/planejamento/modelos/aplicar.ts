@@ -21,7 +21,7 @@
 import type { Prisma } from "@/generated/prisma/client";
 import { normalizar } from "@/lib/disciplinas-core";
 import type { EstruturaModelo, LinhaModelo } from "./estrutura";
-import { valorInicialDaLinha } from "../dicionario/regras";
+import { ID_GEN, valorInicialDaLinha } from "../dicionario/regras";
 
 export type ContextoAplicacao = {
   projetoId: string;
@@ -39,6 +39,8 @@ export type ContextoAplicacao = {
   novaLinha: ReadonlyMap<string, { id: string; idCorporativo: string }>;
   /** Data provisória de toda linha — a âncora do cronograma do projeto. */
   ancora: Date;
+  /** Dicionário de tarefas: código → id do item (só ativos e GEN). Ausente = toda atividade nasce GEN. */
+  itemPorCodigo?: ReadonlyMap<string, string>;
 };
 
 export type LinhaPodada = {
@@ -64,6 +66,8 @@ export type ResultadoAplicacao = {
   podadas: LinhaPodada[];
   /** Vínculos descartados porque uma das pontas foi podada. */
   vinculosDescartados: number;
+  /** Códigos do dicionário que o modelo traz e o banco não tem (ou estão desativados): as linhas nasceram GEN. */
+  codigosIgnorados: string[];
 };
 
 /** Ids do modelo, em ordem de árvore (pai antes do filho) — é a ordem em que `ordem` faz sentido. */
@@ -204,6 +208,16 @@ export function aplicarModelo(estrutura: EstruturaModelo, ctx: ContextoAplicacao
   // é o que o `calcularCodigos` usa para escrever 1.1, 1.2…
   const ordemPorPai = new Map<string | null, number>();
   const linhas: Prisma.EapTarefaCreateManyInput[] = [];
+  // Dicionário de tarefas: atividade e marco que não são agrupamento levam o item do código (desconhecido → GEN).
+  const comFilho = new Set(manter.map((l) => l.parentId).filter((x): x is string => x != null));
+  const ignorados = new Set<string>();
+  const itemDaLinha = (l: LinhaModelo): string | null => {
+    if (comFilho.has(l.id) || valorInicialDaLinha(l.tipoEap) === null) return null;
+    if (!l.codigoTarefa) return ID_GEN;
+    const id = ctx.itemPorCodigo?.get(l.codigoTarefa);
+    if (!id) ignorados.add(l.codigoTarefa);
+    return id ?? ID_GEN;
+  };
   const atribuicoesExternas: Prisma.EapAtribuicaoCreateManyInput[] = [];
 
   for (const l of manter) {
@@ -227,7 +241,7 @@ export function aplicarModelo(estrutura: EstruturaModelo, ctx: ContextoAplicacao
       nome: l.nome,
       ordem,
       tipoEap: l.tipoEap,
-      tarefaDicionarioId: valorInicialDaLinha(l.tipoEap),
+      tarefaDicionarioId: itemDaLinha(l),
       duracaoDias: l.tipoEap === "mrc" ? 0 : l.duracaoDias,
       progresso: 0,
       // Provisórias: o motor recalcula tudo no reagendamento que vem logo depois.
@@ -265,5 +279,5 @@ export function aplicarModelo(estrutura: EstruturaModelo, ctx: ContextoAplicacao
     ),
   ];
 
-  return { linhas, dependencias, atribuicoesExternas, etapasParaCriar, disciplinasSemFase, podadas, vinculosDescartados };
+  return { linhas, dependencias, atribuicoesExternas, etapasParaCriar, disciplinasSemFase, podadas, vinculosDescartados, codigosIgnorados: [...ignorados] };
 }

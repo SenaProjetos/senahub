@@ -32,6 +32,8 @@ export type PreviaDeModelo = {
   disciplinasSemFase: string[];
   /** Disciplinas do projeto que o modelo não traz: ficam sem linha na EAP. */
   disciplinasSemLinha: string[];
+  /** Dicionário de tarefas: códigos do modelo que o banco não tem (ou estão desativados) — essas linhas nascem GEN. */
+  codigosIgnorados: string[];
   /** Agrupamentos do modelo sem disciplina: entram em qualquer projeto. */
   semDisciplina: string[];
   /** D13: mesmo Tipo de Empreendimento do projeto — vem primeiro e já selecionado. */
@@ -152,6 +154,15 @@ export function AplicarModeloDialog({ projetoId, previas }: { projetoId: string;
                   </li>
                 ))}
               </ul>
+            </div>
+          )}
+
+          {previa.codigosIgnorados.length > 0 && (
+            <div role="status" className="rounded-sm border px-3 py-2 text-xs">
+              <p className="font-medium">
+                {previa.codigosIgnorados.length} tarefa(s) do dicionário com código desconhecido ou desativado entram como GEN:
+              </p>
+              <p className="mt-1 font-mono text-muted-foreground">{previa.codigosIgnorados.join(", ")}</p>
             </div>
           )}
 

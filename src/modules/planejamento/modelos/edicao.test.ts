@@ -18,6 +18,8 @@ import {
   validarIntegridade,
 } from "./edicao";
 import { emOrdemDeArvore } from "./aplicar";
+import { definirTarefa } from "./edicao";
+import { MOTIVO_LINHA_SEM_CODIGO } from "../dicionario/regras";
 
 const l = (id: string, parentId: string | null, ordem: number, extra: Partial<LinhaModelo> = {}): LinhaModelo => ({
   id,
@@ -244,5 +246,16 @@ describe("mover", () => {
     expect(ordemDeTela(ok(moverNoNivel(base(), "4", -1)).linhas)).toEqual(["·>1", "1>2", "1>4", "1>3", "·>5"]);
     expect(ordemDeTela(ok(moverNoNivel(base(), "1", 1)).linhas)).toEqual(["·>5", "·>1", "1>2", "1>3", "1>4"]);
     expect(moverNoNivel(base(), "2", -1).ok).toBe(false);
+  });
+});
+
+describe("tarefa do dicionário no editor de modelo", () => {
+  it("define e tira o código de uma atividade; recusa em agrupamento", () => {
+    const linhas = [l("G", null, 0, { tipoEap: "res" }), l("A", "G", 1)];
+    const r = definirTarefa(linhas, "A", "EST·MOD·SUP");
+    expect(r.ok && r.linhas.find((x) => x.id === "A")?.codigoTarefa).toBe("EST·MOD·SUP");
+    const r2 = definirTarefa(r.ok ? r.linhas : linhas, "A", null);
+    expect(r2.ok && r2.linhas.find((x) => x.id === "A")?.codigoTarefa).toBeNull();
+    expect(definirTarefa(linhas, "G", "EST·MOD·SUP")).toEqual({ ok: false, motivo: MOTIVO_LINHA_SEM_CODIGO });
   });
 });

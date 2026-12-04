@@ -22,6 +22,7 @@ import {
 } from "./mapeamento";
 import { lerMspdi } from "./mspdi";
 import { recalcularStatusDisciplina } from "@/modules/projetos/status-pelas-fases-service";
+import { itemPorCodigo } from "@/modules/planejamento/dicionario/queries";
 
 /**
  * Modelos de EAP — o I/O (decisão #5). As regras estão nos arquivos puros ao lado:
@@ -215,6 +216,8 @@ export type PreviaDaAplicacao = {
    * disciplinas" da reunião de 29/09: dizer ANTES de criar, para a pessoa corrigir o modelo ou gerar depois.
    */
   disciplinasSemLinha: string[];
+  /** Dicionário de tarefas: códigos do modelo que o banco não tem (ou estão desativados) — essas linhas nascem GEN. */
+  codigosIgnorados: string[];
   /** Agrupamentos do modelo que não dizem de que disciplina são: entram em qualquer projeto (`agrupamentosSemDisciplina`). */
   semDisciplina: string[];
   /** D13: o modelo é do mesmo Tipo de Empreendimento do projeto — a tela o destaca e o pré-seleciona. */
@@ -241,6 +244,7 @@ function contarAplicacao(
     novaLinha,
     ancora: new Date(),
     cadastrarFases: validarPercentuaisPorFase(estrutura).ok && Object.keys(estrutura.percentuaisPorFase).length > 0,
+    itemPorCodigo: ctx.itensPorCodigo,
   });
   const comLinha = new Set(r.linhas.map((l) => l.disciplinaId).filter(Boolean));
   return {
@@ -298,7 +302,9 @@ async function contextoDoProjeto(projetoId: string) {
       .map((e) => ({ etapaId: e.etapaId, percentual: Number(e.percentual), liberada: e.liberadaEm != null })),
   }));
 
-  return { projeto, disciplinaDoProjeto, fasesDaDisciplina, etapasDetalhe, quantasLinhas, baseline, cronograma, disciplinas: nomesDasDisciplinas };
+  // Dicionário de tarefas: o código de cada linha do modelo vira o item (desconhecido ou desativado → GEN).
+  const itensPorCodigo = await itemPorCodigo();
+  return { projeto, disciplinaDoProjeto, fasesDaDisciplina, etapasDetalhe, quantasLinhas, baseline, cronograma, disciplinas: nomesDasDisciplinas, itensPorCodigo };
 }
 
 /** Por que aplicar seria recusado — a mesma frase que a action lança, para a tela desabilitar o botão. */
@@ -393,6 +399,7 @@ export async function previaDaAplicacao(p: { projetoId: string; modeloId: string
     })),
     disciplinasSemFase: r.disciplinasSemFase.map((id) => nomesDisciplinaProjeto.get(id) ?? "disciplina"),
     disciplinasSemLinha: r.disciplinasSemLinha,
+    codigosIgnorados: r.codigosIgnorados,
     semDisciplina: r.semDisciplina,
     sugerido:
       ctx.projeto.tipoEmpreendimentoId != null && modelo.tipoEmpreendimentoId === ctx.projeto.tipoEmpreendimentoId,
@@ -451,6 +458,7 @@ export async function aplicarModeloNoProjeto(p: {
       novaLinha,
       ancora,
       cadastrarFases: validarPercentuaisPorFase(estrutura).ok && Object.keys(estrutura.percentuaisPorFase).length > 0,
+      itemPorCodigo: ctx.itensPorCodigo,
     });
 
     // D38 — as fases ANTES das linhas: a linha guarda `etapaId` de fase que está sendo criada aqui.
@@ -570,6 +578,7 @@ export async function previasDosModelos(projetoId: string): Promise<(PreviaDaApl
         percentuaisAPreencher: [],
         disciplinasSemFase: [],
         disciplinasSemLinha: [],
+        codigosIgnorados: [],
         semDisciplina: [],
         sugerido: ehSugerido(modelo.tipoEmpreendimentoId),
         impedimento: "Este modelo está em formato inválido. Importe o arquivo de novo.",
@@ -603,6 +612,7 @@ export async function previasDosModelos(projetoId: string): Promise<(PreviaDaApl
       })),
       disciplinasSemFase: conta.disciplinasSemFase.map((id) => nomesDisciplinaProjeto.get(id) ?? "disciplina"),
       disciplinasSemLinha: conta.disciplinasSemLinha,
+      codigosIgnorados: conta.codigosIgnorados,
       semDisciplina: conta.semDisciplina,
       sugerido: ehSugerido(modelo.tipoEmpreendimentoId),
       impedimento: impedimentoParaAplicar(ctx, conta.linhas.length),

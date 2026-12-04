@@ -16,6 +16,7 @@ import { estruturaModeloSchema, lerEstrutura } from "./estrutura";
 import { validarPercentuaisPorFase } from "./mapeamento";
 import { ID_RAIZ_DISCIPLINA, disciplinasDoModelo, estruturaDaDisciplina, extrairDisciplina, modeloPadraoDaDisciplina } from "./por-disciplina";
 import { recalcularStatusDisciplina } from "@/modules/projetos/status-pelas-fases-service";
+import { itemPorCodigo } from "@/modules/planejamento/dicionario/queries";
 
 /**
  * Modelos de EAP por DISCIPLINA (pedido do dono, 2026-09-27): criar a partir de um modelo de projeto, e aplicar
@@ -182,6 +183,8 @@ export async function gerarEapDasDisciplinasNoProjeto(p: {
   ]);
   const disciplinaPorId = new Map(disciplinas.map((d) => [d.id, d]));
   const estruturaPorModelo = new Map(modelos.map((m) => [m.id, lerEstrutura(m.estrutura)]));
+  // Dicionário de tarefas: código do modelo → item (desconhecido ou desativado → GEN).
+  const itensPorCodigo = await itemPorCodigo();
 
   // Linha única (sem modelo): nasce na âncora e dura os dias úteis até o prazo da disciplina (P-36).
   const ancoraDia = paraDia(cronograma?.inicioProjeto ?? inicioDoDiaUtc());
@@ -243,6 +246,7 @@ export async function gerarEapDasDisciplinasNoProjeto(p: {
         novaLinha,
         ancora,
         cadastrarFases: validarPercentuaisPorFase(estrutura).ok && Object.keys(estrutura.percentuaisPorFase).length > 0,
+        itemPorCodigo: itensPorCodigo,
       });
       // A linha da disciplina leva o nome da disciplina DO PROJETO e entra depois do que a EAP já tem.
       const raizId = novaLinha.get(ID_RAIZ_DISCIPLINA)?.id;

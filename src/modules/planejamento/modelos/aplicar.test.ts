@@ -231,3 +231,25 @@ describe("agrupamentosSemDisciplina", () => {
     expect(agrupamentosSemDisciplina(comGas)).toEqual(["GESTÃO", "Detalhes"]);
   });
 });
+
+describe("tarefa do dicionário no modelo", () => {
+  const comCodigo = estrutura([
+    linha("g", { tipoEap: "res", duracaoDias: 0 }),
+    linha("a", { parentId: "g", codigoTarefa: "EST·MOD·SUP" }),
+    linha("b", { parentId: "g", ordem: 1, codigoTarefa: "ZZZ·MOD·GER" }),
+    linha("c", { parentId: "g", ordem: 2 }),
+    linha("m", { parentId: "g", ordem: 3, tipoEap: "mrc", duracaoDias: 0, codigoTarefa: "GEN" }),
+  ]);
+  const r = aplicarModelo(
+    comCodigo,
+    ctx(["g", "a", "b", "c", "m"], { itemPorCodigo: new Map([["EST·MOD·SUP", "item-est"], ["GEN", "dicionario-gen"]]) }),
+  );
+  const de = (id: string) => r.linhas.find((l) => l.id === `n-${id}`)?.tarefaDicionarioId;
+
+  it("código conhecido vira o item; desconhecido e ausente viram GEN; agrupamento sem item", () => {
+    expect([de("g"), de("a"), de("b"), de("c"), de("m")]).toEqual([null, "item-est", "dicionario-gen", "dicionario-gen", "dicionario-gen"]);
+  });
+  it("lista os códigos ignorados (uma vez cada)", () => {
+    expect(r.codigosIgnorados).toEqual(["ZZZ·MOD·GER"]);
+  });
+});

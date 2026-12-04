@@ -18,6 +18,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { CollapsibleSection } from "@/components/ui/collapsible";
 import { ModeloEapEditor } from "@/components/planejamento/modelos/modelo-eap-editor";
+import { opcoesDoDicionario } from "@/modules/planejamento/dicionario/queries";
 import { CriarModelosDisciplinaBotao } from "@/components/planejamento/modelos/criar-modelos-disciplina-botao";
 
 export const metadata: Metadata = { title: "Modelo de EAP" };
@@ -105,6 +106,7 @@ export default async function ModeloEapPage({ params }: { params: Promise<{ id: 
             podeEditar={podeEditar}
             verDatas={verDatas}
             largurasColunas={lerLarguras(preferencias[CHAVE_PREF_LARGURAS_GANTT])}
+            dicionario={podeEditar ? await opcoesDoDicionario() : []}
           />
 
           {modelo.nomes.length > 0 && !modelo.disciplinaCatalogo && (

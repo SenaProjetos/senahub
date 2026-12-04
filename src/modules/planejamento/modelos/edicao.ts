@@ -21,6 +21,7 @@ import {
 } from "../arvore-eap";
 import { criaCiclo } from "../ciclo-dependencias";
 import { regrasDeEdicao } from "../edicao-linha";
+import { MOTIVO_LINHA_SEM_CODIGO, linhaCarregaCodigo } from "../dicionario/regras";
 import type { LinhaModelo, VinculoModelo } from "./estrutura";
 
 export type Edicao = { ok: true; linhas: LinhaModelo[] } | { ok: false; motivo: string };
@@ -57,6 +58,14 @@ export function renomear(linhas: readonly LinhaModelo[], id: string, nome: strin
   if (limpo.length > 300) return { ok: false, motivo: "Nome longo demais (máximo de 300 caracteres)." };
   if (!linhas.some((l) => l.id === id)) return { ok: false, motivo: NAO_ENCONTRADA };
   return { ok: true, linhas: trocar(linhas, id, (l) => ({ ...l, nome: limpo })) };
+}
+
+/** Dicionário de tarefas: o código da tarefa padrão da linha (nulo = nasce GEN). Só atividade e marco que não são agrupamento. */
+export function definirTarefa(linhas: readonly LinhaModelo[], id: string, codigo: string | null): Edicao {
+  const l = linhas.find((x) => x.id === id);
+  if (!l) return { ok: false, motivo: NAO_ENCONTRADA };
+  if (!linhaCarregaCodigo({ tipoEap: l.tipoEap, ehResumo: linhas.some((x) => x.parentId === id) })) return { ok: false, motivo: MOTIVO_LINHA_SEM_CODIGO };
+  return { ok: true, linhas: trocar(linhas, id, (x) => ({ ...x, codigoTarefa: codigo })) };
 }
 
 /** Duração em dias úteis; `marco` liga/desliga o marco (duração 0). Agrupamento não tem duração própria. */

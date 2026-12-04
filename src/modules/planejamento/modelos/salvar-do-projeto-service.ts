@@ -34,6 +34,7 @@ export async function salvarEapDoProjetoComoModelo(p: {
       etapaId: true,
       predecessoras: { select: { predecessoraId: true, tipo: true, lagDias: true } },
       atribuicoes: { select: { papel: true } },
+      tarefaDicionario: { select: { codigo: true } },
     },
   });
   if (linhas.length === 0) throw new ActionError("Este projeto ainda não tem EAP para salvar.");
@@ -60,6 +61,7 @@ export async function salvarEapDoProjetoComoModelo(p: {
         disciplinaId: l.disciplinaId,
         etapaId: l.etapaId,
         deTerceiro: ehEtapaDeTerceiro(l.atribuicoes),
+        codigoTarefa: l.tarefaDicionario?.codigo ?? null,
         predecessoras: l.predecessoras.map((v) => ({ predecessoraId: v.predecessoraId, tipo: v.tipo, lagDias: Number(v.lagDias) })),
       })),
       catalogoDaDisciplina: new Map(disciplinas.flatMap((d) => (d.disciplinaId ? [[d.id, d.disciplinaId] as const] : []))),

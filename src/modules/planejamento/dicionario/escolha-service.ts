@@ -2,7 +2,7 @@ import "server-only";
 
 import { prisma } from "@/lib/prisma";
 import { ActionError } from "@/lib/action-error";
-import { ID_GEN, linhaCarregaCodigo } from "./regras";
+import { ID_GEN, MOTIVO_LINHA_SEM_CODIGO, linhaCarregaCodigo } from "./regras";
 
 /**
  * Escolher a tarefa do dicionário de uma linha da EAP (spec §5.4). É CLASSIFICAÇÃO, não plano: vale no cronograma aprovado
@@ -11,7 +11,7 @@ import { ID_GEN, linhaCarregaCodigo } from "./regras";
  */
 export const MOTIVO_LINHA_MUDOU = "A tarefa do dicionário desta linha mudou enquanto você escolhia. Recarregue e tente de novo.";
 export const MOTIVO_ITEM_INATIVO = "Esta tarefa do dicionário está desativada.";
-export const MOTIVO_LINHA_SEM_CODIGO = "Só atividades e marcos recebem tarefa do dicionário.";
+export { MOTIVO_LINHA_SEM_CODIGO };
 
 export async function definirTarefaDaLinha(
   p: { linhaId: string; itemId: string; lidoId: string | null },

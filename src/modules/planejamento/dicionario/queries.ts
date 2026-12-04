@@ -170,3 +170,9 @@ export async function listarSolicitacoesAbertas(): Promise<SolicitacaoDaLista[]>
     linha: x.eapTarefa?.nome ?? null,
   }));
 }
+
+/** Código → id dos itens que um modelo pode usar (ativos + GEN). Código fora disso faz a linha nascer GEN. */
+export async function itemPorCodigo(): Promise<Map<string, string>> {
+  const itens = await prisma.tarefaDicionario.findMany({ where: { OR: [{ ativo: true }, { id: ID_GEN }] }, select: { id: true, codigo: true } });
+  return new Map(itens.map((i) => [i.codigo, i.id]));
+}

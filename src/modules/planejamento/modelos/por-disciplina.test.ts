@@ -98,3 +98,11 @@ describe("modeloPadraoDaDisciplina", () => {
     expect(modeloPadraoDaDisciplina([], "t-casa")).toBeNull();
   });
 });
+
+describe("extrairDisciplina e o dicionário de tarefas", () => {
+  it("leva o código da tarefa junto", () => {
+    const comCodigo: EstruturaModelo = { ...origem, linhas: origem.linhas.map((x) => (x.id === "e1a" ? { ...x, codigoTarefa: "EST·MOD·SUP" } : x)) };
+    const e = extrairDisciplina(comCodigo, "d-est", nomes("Estrutural"));
+    expect(e.linhas.find((x) => x.id === "e1a")?.codigoTarefa).toBe("EST·MOD·SUP");
+  });
+});

@@ -9,6 +9,7 @@
  *      aceita sem abrir revisão; corrida pelo item lido; nome travado; linha inserida nasce GEN; aviso do verificador.
  *   4. Pedidos: avisa as contas principais (categoria dicionario_tarefa); atender aplica na linha só se ainda GEN;
  *      atender de novo recusa; recusar exige resposta; dois atendimentos ao mesmo tempo, um vence.
+ *   5. Modelos: salvar a EAP como modelo leva o código; aplicar em outro projeto dá o item; item desativado → GEN + aviso.
  *
  * Uso: npm run smoke:dicionario-tarefas
  */
@@ -37,6 +38,8 @@ import {
   solicitarItem,
 } from "../src/modules/planejamento/dicionario/solicitacao-service";
 import { idsDasContasPrincipais } from "../src/lib/conta-principal-queries";
+import { salvarEapDoProjetoComoModelo } from "../src/modules/planejamento/modelos/salvar-do-projeto-service";
+import { aplicarModeloNoProjeto, previaDaAplicacao } from "../src/modules/planejamento/modelos/service";
 
 let falhas = 0;
 function check(nome: string, ok: boolean, detalhe?: unknown) {
@@ -77,6 +80,7 @@ type Fixture = {
   clienteId: string;
   projetos: string[];
   itens: string[];
+  modelos: string[];
   tipoMod: string;
   estId: string;
 };
@@ -88,7 +92,7 @@ async function montar(): Promise<Fixture> {
   const cliente = await prisma.cliente.create({ data: { nome: `${tag}-cliente` } });
   const tipoMod = (await prisma.eapCatalogo.findFirstOrThrow({ where: { categoria: "tipo_atividade", sigla: "MOD", projetoId: null } })).id;
   const estId = (await prisma.disciplinaCatalogo.findFirstOrThrow({ where: { codigo: "EST" } })).id;
-  return { pessoa, clienteId: cliente.id, projetos: [], itens: [], tipoMod, estId };
+  return { pessoa, clienteId: cliente.id, projetos: [], itens: [], modelos: [], tipoMod, estId };
 }
 
 async function novoProjeto(f: Fixture, sufixo: string, aprovado = false) {
@@ -278,8 +282,47 @@ async function pedidos(f: Fixture) {
   for (const x of criados) if (!f.itens.includes(x.id)) f.itens.push(x.id);
 }
 
+async function modelos(f: Fixture) {
+  console.log("5. Modelos de EAP");
+  const item = await novoItem(f, "ZZD·MOD·GER", `${tag} Modelagem do modelo`);
+  const comEst = async (sufixo: string) => {
+    const P = await novoProjeto(f, sufixo);
+    const d = await prisma.disciplina.create({ data: { projetoId: P, disciplinaTextoLegado: "Estrutural", disciplinaId: f.estId } });
+    return { P, d: d.id };
+  };
+  const A = await comEst("M-A");
+  const grupo = await novaLinha(A.P, "Estrutura", { tipoEap: "disc", disciplinaId: A.d, duracaoDias: 0 });
+  await novaLinha(A.P, `${tag} Modelagem do modelo`, { parentId: grupo.id, disciplinaId: A.d, tarefaDicionarioId: item });
+  await novaLinha(A.P, "Visita técnica", { parentId: grupo.id, disciplinaId: A.d, tarefaDicionarioId: ID_GEN });
+  const m = await salvarEapDoProjetoComoModelo({ projetoId: A.P, nome: `${tag} modelo`, descricao: null, tipoEmpreendimentoId: null, autorId: f.pessoa.id });
+  f.modelos.push(m.id);
+  const gravado = await prisma.modeloEap.findUniqueOrThrow({ where: { id: m.id }, select: { estrutura: true } });
+  const codigos = (gravado.estrutura as { linhas: { nome: string; codigoTarefa?: string | null }[] }).linhas.map((l) => [l.nome, l.codigoTarefa ?? null]);
+  check("o modelo guarda o código das atividades", JSON.stringify(codigos) === JSON.stringify([["Estrutura", null], [`${tag} Modelagem do modelo`, "ZZD·MOD·GER"], ["Visita técnica", "GEN"]]), codigos);
+
+  const B = await comEst("M-B");
+  await aplicarModeloNoProjeto({ projetoId: B.P, modeloId: m.id });
+  const deB = await prisma.eapTarefa.findMany({ where: { projetoId: B.P }, select: { nome: true, tarefaDicionarioId: true }, orderBy: { ordem: "asc" } });
+  check(
+    "aplicar dá o item de cada código",
+    deB.find((l) => l.nome === `${tag} Modelagem do modelo`)?.tarefaDicionarioId === item &&
+      deB.find((l) => l.nome === "Visita técnica")?.tarefaDicionarioId === ID_GEN &&
+      deB.find((l) => l.nome === "Estrutura")?.tarefaDicionarioId === null,
+    deB,
+  );
+
+  await definirAtivoNoBanco({ id: item, versao: await versaoDe(item), ativo: false });
+  const C = await comEst("M-C");
+  const previa = await previaDaAplicacao({ projetoId: C.P, modeloId: m.id });
+  check("a prévia lista o código desativado", JSON.stringify(previa.codigosIgnorados) === JSON.stringify(["ZZD·MOD·GER"]), previa.codigosIgnorados);
+  await aplicarModeloNoProjeto({ projetoId: C.P, modeloId: m.id });
+  const daC = await prisma.eapTarefa.findFirst({ where: { projetoId: C.P, nome: `${tag} Modelagem do modelo` }, select: { tarefaDicionarioId: true } });
+  check("item desativado vira GEN ao aplicar", daC?.tarefaDicionarioId === ID_GEN, daC);
+}
+
 async function limpar(f: Fixture) {
   const todos = f.projetos;
+  await prisma.modeloEap.deleteMany({ where: { id: { in: f.modelos } } });
   await prisma.notificacao.deleteMany({ where: { userId: f.pessoa.id } });
   await prisma.solicitacaoTarefaDicionario.deleteMany({ where: { OR: [{ solicitanteId: f.pessoa.id }, { projetoId: { in: todos } }] } });
   await prisma.tarefa.deleteMany({ where: { projetoId: { in: todos } } });
@@ -306,6 +349,7 @@ async function main() {
     await gestao(f);
     await linhaDaEap(f);
     await pedidos(f);
+    await modelos(f);
   } finally {
     await limpar(f);
   }
