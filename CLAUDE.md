@@ -116,6 +116,8 @@ npm run smoke:folha-financeiro     # folha R4: 7 contas no fechamento, guias no 
 npm run smoke:ifc-federado         # IFC federado: child de verdade, modelo fora da compatibilização (série), R00/R01/R02 nunca repetida, trava de geração viva, arquivo sumido, unidade recusada, geração travada liberada, regra de leitura
 npm run verify:ifc-federado -- <projetoId>   # junta os IFCs vigentes de um projeto real (sem gravar) e confere IfcProduct do federado = soma dos modelos
 npm run smoke:treinamentos          # treinamentos (vídeos do YouTube): youtubeId único, rascunho/publicado/arquivado, trava por versão, ordem no setor, disciplina SetNull, quem gerencia
+npm run smoke:dicionario-tarefas    # dicionário de tarefas: carga idempotente, gestão (nome repetido, versão, GEN fixo, renomear leva linhas e card), linha da EAP (nome do item, disciplina vazia, aprovado sem revisão, corrida, nome travado, linha nova GEN, aviso do verificador), pedidos (aviso, aplica só em GEN, um vence), modelos (código salvo/aplicado, desativado → GEN + aviso), classificação assistida (concluído fora, pulada, memória)
+npm run dicionario:carregar [-- --gravar]  # carga inicial do dicionário (99 tarefas + 11 sistemas), disciplina pela sigla oficial da versão vigente; só cria o que falta
 npm run smoke:sobreposicao          # sobreposição 2D: base nasce com alinhamento identidade, recusas sem gravar, trava do alinhamento, revisão nova pede conferência, lixeira, DWG sem conversão, uma base só, excluir deixa as pendências
 ```
 
@@ -931,6 +933,23 @@ versão em linguagem de usuário continua em `docs/manual/novidades.md` → `/aj
 
 **Ajuda / Manual (in-app):** the `/ajuda` route (+ `[...slug]` catch-all) renders the user manual straight from `docs/manual/**` markdown via `lib/manual.ts` (`lerManifesto`/`listarSecoes`/`pathParaSlug`) + `react-markdown`. No DB — edit the markdown to change the docs. Visible to **all** roles (no `roles[]` on the nav item, cliente included). Keep `docs/manual/` current when features change.
 
+**Dicionário de tarefas** (`modules/planejamento/dicionario/`, spec `docs/superpowers/specs/2026-12-03-dicionario-tarefas-design.md`,
+decisões da equipe R1–R35 em `2026-12-03-relatorios-por-tarefa-decisoes-equipe.md`; base dos relatórios por tarefa, projeto 2):
+`TarefaDicionario` tem código IMUTÁVEL (`DIS·TIP·SIS`, nunca reaproveitado — item não se apaga, desativa), nome padrão, disciplina do
+catálogo, tipo e sistema (`EapCatalogo`) e mãe (dois níveis). A linha da EAP só aponta (`EapTarefa.tarefaDicionarioId`): tipo, sistema e
+mãe são lidos do ITEM, nunca copiados (os antigos `EapTarefa.tipoAtividadeId/sistemaId` não são lidos por código novo). Nulo = sem
+classificação; `GEN` (id fixo `dicionario-gen`, criado na migração) = livre de propósito. Só `atv`/`mrc` que não são agrupamento carregam
+código (`linhaCarregaCodigo`). Toda linha NOVA nasce `GEN` (`valorInicialDaLinha`); cópias (colar bloco, duplicar, desfazer) levam o da
+origem — todo `eapTarefa.create/createMany` em `src/` leva o comentário `dicionario-ok:` (guarda `dicionario/criacao-guarda.test.ts`).
+Escolher o item (`definirTarefaDaLinha`, condicionado ao item lido) troca o nome pelo do item e trava o nome (`motivoParaRenomearLinha`
+em `editarLinhaNoBanco`/`salvarLinhaNoBanco`); é classificação, livre no plano aprovado e fora do Ctrl+Z (limitação aceita: o passo
+anterior da linha fica recusado); só no rascunho preenche a disciplina vazia, com `herdarResponsaveisNoProjeto`. Aplicar modelo dá à linha
+o NOME do item. GEN nunca vira lembrança da sugestão. Nome repetido serializado por `pg_advisory_xact_lock` por disciplina. Renomear o item renomeia as linhas
+e sincroniza os cards. Gestão, sistemas, pedidos e classificação assistida só para **conta principal** (`lib/conta-principal.ts`:
+superusuário ou sócio). Modelos guardam o CÓDIGO (`codigoTarefa`, opcional); aplicar mapeia por `itemPorCodigo` (desconhecido/desativado →
+GEN + `codigosIgnorados`). Sugestão por nome (`sugestao.ts`, dentro da disciplina efetiva) + memória em `ConfigSistema`
+`planejamento.dicionario.memoria`. Achado do verificador `disciplina_diferente_dicionario` (peso zero). Smoke: `npm run smoke:dicionario-tarefas`.
+
 **Treinamentos** (`modules/treinamentos/`, `/guias/treinamentos`, spec `docs/superpowers/specs/2026-11-29-videos-treinamento-design.md`):
 catálogo de vídeos não listados do YouTube dentro dos Guias de uso. Só o catálogo é nosso (`VideoTreinamento`, `youtubeId` único);
 setor = chave de `SETORES_GUIA` (nunca enum), disciplina opcional do `DisciplinaCatalogo`. Assistir = `requireInterno()`;
@@ -1020,7 +1039,7 @@ a calculadora. A memória exportada (`/api/estudos/[id]/memoria?formato=pdf|docx
 
 **Cross-module pages (not their own module folder):** `/recursos` = resource-allocation matrix built from `modules/planejamento/queries.ts` (`matrizRecursos`, `cargaSemanalPorRecurso`) + `modules/rh/habilidades/queries.ts`, gated `recursos:ver`/`recursos:gerir`.
 
-**Notificação categories:** `lib/notificar.ts` `notificar()`/`notificarMuitos()` accept an optional `categoria` param. Users may opt out per category; `filtrarPorCategoria()` in `modules/usuarios/preferencias/queries.ts` filters recipients before fan-out. Categories include `prazo_disciplina`, `inadimplencia`, `certidao`, `licitacao`, `digest_semanal`, `risco_projeto`, `lembrete_ponto`, `coordenacao`, `aprovacao_arquivo`, `aprovacao_disciplina`, `input_cliente`, `conta_a_pagar`, `impacto_ausencia`, `lifecycle_rh`, `desenvolvimento`, `documento_validade`, `ciclo_documental`, `etapa_proxima`, `atividade_concluida`, `portal_resumo` (só o e-mail do resumo diário do portal; o cliente desliga em Meus projetos), `pedido_revisao_cliente` (pedido de revisão novo do portal, para a coordenação do projeto), `mensagem_cliente` (mensagem nova do cliente no portal, para a coordenação), `portal_mensagem` (só o e-mail de mensagem nova da equipe; o cliente desliga no card), `aprovacao_entrega` (resposta do cliente a um pedido de aprovação de entrega, para a coordenação; aceite/anulação de pacote ligado a parcela, para o financeiro), `ata_reuniao` (resposta do cliente à ata e pendência marcada como feita, para a coordenação), `conflito_recurso` (data real ou Data de Status de outro projeto pôs alguém do cronograma aprovado acima da jornada, para a coordenação dele), `alteracao_cronograma` (quem não coordena o projeto arrastou uma barra ou trocou a pessoa na tela por pessoa de Recursos, para a coordenação).
+**Notificação categories:** `lib/notificar.ts` `notificar()`/`notificarMuitos()` accept an optional `categoria` param. Users may opt out per category; `filtrarPorCategoria()` in `modules/usuarios/preferencias/queries.ts` filters recipients before fan-out. Categories include `prazo_disciplina`, `inadimplencia`, `certidao`, `licitacao`, `digest_semanal`, `risco_projeto`, `lembrete_ponto`, `coordenacao`, `aprovacao_arquivo`, `aprovacao_disciplina`, `input_cliente`, `conta_a_pagar`, `impacto_ausencia`, `lifecycle_rh`, `desenvolvimento`, `documento_validade`, `ciclo_documental`, `etapa_proxima`, `atividade_concluida`, `portal_resumo` (só o e-mail do resumo diário do portal; o cliente desliga em Meus projetos), `pedido_revisao_cliente` (pedido de revisão novo do portal, para a coordenação do projeto), `mensagem_cliente` (mensagem nova do cliente no portal, para a coordenação), `portal_mensagem` (só o e-mail de mensagem nova da equipe; o cliente desliga no card), `aprovacao_entrega` (resposta do cliente a um pedido de aprovação de entrega, para a coordenação; aceite/anulação de pacote ligado a parcela, para o financeiro), `ata_reuniao` (resposta do cliente à ata e pendência marcada como feita, para a coordenação), `conflito_recurso` (data real ou Data de Status de outro projeto pôs alguém do cronograma aprovado acima da jornada, para a coordenação dele), `alteracao_cronograma` (quem não coordena o projeto arrastou uma barra ou trocou a pessoa na tela por pessoa de Recursos, para a coordenação), `dicionario_tarefa` (pedido de tarefa nova no dicionário, para as contas principais; a resposta, para quem pediu).
 
 ## Gotchas
 

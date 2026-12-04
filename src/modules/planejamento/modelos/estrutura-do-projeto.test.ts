@@ -97,3 +97,22 @@ describe("estruturaDoProjeto", () => {
     expect(estrutura.linhas[0].nome).toHaveLength(300);
   });
 });
+
+describe("estruturaDoProjeto e o dicionário de tarefas", () => {
+  it("grava o código das atividades e marcos; agrupamento fica sem", () => {
+    const { estrutura } = estruturaDoProjeto({
+      ...base,
+      linhas: [
+        linha("G", null, 0, { tipoEap: "res", codigoTarefa: "EST·MOD·SUP" }),
+        linha("A", "G", 1, { codigoTarefa: "EST·MOD·SUP" }),
+        linha("M", "G", 2, { tipoEap: "mrc", duracaoDias: 0, codigoTarefa: "GEN" }),
+        linha("S", "G", 3, { codigoTarefa: null }),
+      ],
+    });
+    expect(estrutura.linhas.map((l) => [l.id, l.codigoTarefa ?? null])).toEqual([["G", null], ["A", "EST·MOD·SUP"], ["M", "GEN"], ["S", null]]);
+  });
+  it("modelo antigo, sem os campos novos, continua legível", () => {
+    const antigo = { versao: 1, jornadaMinutos: 480, linhas: [{ id: "a", parentId: null, ordem: 0, nome: "a", tipoEap: "atv", duracaoDias: 1, disciplinaCatalogoId: null, etapaId: null, deTerceiro: false, predecessoras: [] }], mapaDisciplina: {}, mapaFase: {}, avisos: [] };
+    expect(estruturaModeloSchema.safeParse(antigo).success).toBe(true);
+  });
+});

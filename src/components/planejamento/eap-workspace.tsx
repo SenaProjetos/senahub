@@ -67,6 +67,7 @@ import {
   ACAO_ABRIR,
   ACAO_ATUALIZAR,
   ACAO_AVANCAR,
+  ACAO_DEFINIR_TAREFA,
   ACAO_EXCLUIR,
   ACAO_GERAR_CARD,
   ACAO_INSERIR_ACIMA,
@@ -104,6 +105,8 @@ import { FaixaCronograma } from "@/components/planejamento/faixa-cronograma";
 import type { ComparativoBase } from "@/components/planejamento/saude-cronograma-painel";
 import { rotuloBaseline, rotuloDaOpcao, tarefasComBaseline } from "@/modules/planejamento/baselines";
 import type { DiarioNaLinha } from "@/components/planejamento/anotacao-secao";
+import type { OpcaoDicionario } from "@/modules/planejamento/dicionario/queries";
+import { DefinirTarefaDialog } from "@/components/planejamento/dicionario/definir-tarefa-dialog";
 
 const diasDesvio = (t: EapTarefaDTO) => {
   if (!t.fimBaseline) return 0;
@@ -147,8 +150,11 @@ export function EapWorkspace({
   noProjeto,
   indicadores,
   diario = null,
+  dicionario = [],
 }: {
   projeto: { id: string; codigo: string; nome: string };
+  /** Dicionário de tarefas: itens ativos + GEN, para escolher na linha. */
+  dicionario?: OpcaoDicionario[];
   tarefas: EapTarefaDTO[];
   disciplinas: {
     id: string;
@@ -237,6 +243,8 @@ export function EapWorkspace({
   const [sinalLimparSelecao, setSinalLimparSelecao] = useState(0);
   /** Janela "Novas tarefas" (colar várias de uma vez). */
   const [colarAberto, setColarAberto] = useState(false);
+  /** Linhas do "Definir tarefa do dicionário" (uma ou a seleção). */
+  const [definirTarefa, setDefinirTarefa] = useState<string[] | null>(null);
   const [salvarModeloAberto, setSalvarModeloAberto] = useState(false);
   const [gerarAberto, setGerarAberto] = useState(false);
   /** Uma ação de estrutura (setas, copiar/colar, excluir) está gravando: trava a barra contra duplo clique. */
@@ -447,6 +455,7 @@ export function EapWorkspace({
    * desfazer). O `confirm` vem ANTES de gravar e nenhuma passa por `startTransition`.
    */
   async function executarEstrutura(item: AcaoItemAcao, ids: string[]) {
+    if (item.id === ACAO_DEFINIR_TAREFA) return setDefinirTarefa(ids);
     if (item.id === ACAO_COPIAR) {
       setCopiadas(ids);
       toast.success(ids.length === 1 ? "1 linha copiada." : `${ids.length} linhas copiadas.`, {
@@ -517,6 +526,9 @@ export function EapWorkspace({
         return;
       case ACAO_GERAR_CARD:
         gerarTarefa(t.id);
+        return;
+      case ACAO_DEFINIR_TAREFA:
+        setDefinirTarefa([t.id]);
         return;
       case ACAO_INSERIR_ACIMA:
         await naFila(async () => {
@@ -1127,7 +1139,11 @@ export function EapWorkspace({
           calendario={calendario}
           dataStatus={cronograma?.dataStatus ?? null}
           diario={diario}
+          dicionario={dicionario}
         />
+      )}
+      {definirTarefa && (
+        <DefinirTarefaDialog ids={definirTarefa} tarefas={tarefas} opcoes={dicionario} onFechar={() => setDefinirTarefa(null)} />
       )}
     </div>
   );

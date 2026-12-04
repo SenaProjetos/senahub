@@ -23,6 +23,7 @@ import {
   adicionarNoFim,
   avancar,
   definirPredecessoras,
+  definirTarefa,
   excluir,
   inserirAcima,
   mudarDuracao,
@@ -35,6 +36,9 @@ import {
 } from "@/modules/planejamento/modelos/edicao";
 import { agendarModelo, linhasDoGantt } from "@/modules/planejamento/modelos/gantt-modelo";
 import { editarEstruturaModeloEap } from "@/modules/planejamento/modelos/actions";
+import type { OpcaoDicionario } from "@/modules/planejamento/dicionario/queries";
+import { ID_GEN, linhaCarregaCodigo } from "@/modules/planejamento/dicionario/regras";
+import { CampoTarefaDicionario } from "@/components/planejamento/dicionario/campo-tarefa-dicionario";
 import { criarCalendario, diasUteisEntre, proximoDiaUtil, type Dia } from "@/lib/calendario-trabalho";
 import { dataCurta } from "@/lib/dias-iso";
 import type { AcaoItemAcao } from "@/components/ui/acoes";
@@ -77,6 +81,7 @@ export function ModeloEapEditor({
   podeEditar,
   verDatas,
   largurasColunas,
+  dicionario = [],
 }: {
   modeloId: string;
   /** `updatedAt` do modelo quando a página abriu. */
@@ -91,6 +96,8 @@ export function ModeloEapEditor({
   verDatas: boolean;
   /** Larguras de coluna do Gantt que o usuário ajustou (a mesma preferência do cronograma do projeto). */
   largurasColunas?: Larguras;
+  /** Dicionário de tarefas (itens ativos + GEN): o modelo guarda o CÓDIGO de cada atividade. */
+  dicionario?: OpcaoDicionario[];
 }) {
   const router = useRouter();
   const confirm = useConfirm();
@@ -279,6 +286,7 @@ export function ModeloEapEditor({
           ehResumo={linhas.some((l) => l.parentId === aberta.id)}
           disciplinas={disciplinas}
           fases={fases}
+          dicionario={dicionario}
           onFechar={() => setAbertaId(null)}
           onSalvar={(campos) => {
             const erro = mudar((l) => {
@@ -292,6 +300,9 @@ export function ModeloEapEditor({
                   etapaId: campos.etapaId,
                   deTerceiro: campos.deTerceiro,
                 });
+              }
+              if (r.ok && (campos.codigoTarefa ?? null) !== (aberta.codigoTarefa ?? null)) {
+                r = definirTarefa(r.linhas, aberta.id, campos.codigoTarefa);
               }
               return r;
             });
@@ -311,6 +322,7 @@ type CamposDaLinha = {
   disciplinaCatalogoId: string | null;
   etapaId: string | null;
   deTerceiro: boolean;
+  codigoTarefa: string | null;
 };
 
 /** A janela da linha: o que a célula não edita (disciplina, fase, terceiro). Componente de topo (ADR-0002). */
@@ -319,6 +331,7 @@ function InformacoesDaLinha({
   ehResumo,
   disciplinas,
   fases,
+  dicionario,
   onFechar,
   onSalvar,
 }: {
@@ -326,6 +339,7 @@ function InformacoesDaLinha({
   ehResumo: boolean;
   disciplinas: Disciplina[];
   fases: Fase[];
+  dicionario: OpcaoDicionario[];
   onFechar: () => void;
   /** Devolve o motivo quando não pôde aplicar; `null` = aplicou. */
   onSalvar: (campos: CamposDaLinha) => string | null;
@@ -337,9 +351,13 @@ function InformacoesDaLinha({
     disciplinaCatalogoId: linha.disciplinaCatalogoId,
     etapaId: linha.etapaId,
     deTerceiro: linha.deTerceiro,
+    codigoTarefa: linha.codigoTarefa ?? null,
   });
   const [erro, setErro] = useState<string | null>(null);
   const alternaMarco = !ehResumo && (linha.tipoEap === "atv" || linha.tipoEap === "mrc");
+  // Dicionário de tarefas: o campo trabalha com id; o modelo guarda o código. Código sem opção = desconhecido (vira GEN ao aplicar).
+  const opcaoAtual = dicionario.find((o) => o.codigo === campos.codigoTarefa) ?? null;
+  const codigoDesconhecido = !!campos.codigoTarefa && !opcaoAtual;
 
   return (
     <Dialog open onOpenChange={(v) => !v && onFechar()}>
@@ -348,6 +366,27 @@ function InformacoesDaLinha({
           <DialogTitle>Informações da tarefa</DialogTitle>
         </DialogHeader>
         <DialogBody className="space-y-3">
+          {linhaCarregaCodigo({ tipoEap: linha.tipoEap, ehResumo }) && (
+            <div className="space-y-1.5">
+              <Label htmlFor="linha-dicionario">Tarefa do dicionário</Label>
+              <CampoTarefaDicionario
+                id="linha-dicionario"
+                valor={opcaoAtual?.id ?? null}
+                disciplinaCatalogoId={campos.disciplinaCatalogoId}
+                opcoes={dicionario}
+                onEscolher={(id) => {
+                  const o = dicionario.find((x) => x.id === id);
+                  if (!o) return;
+                  setCampos({ ...campos, codigoTarefa: o.codigo, ...(o.id !== ID_GEN ? { nome: o.nome } : {}) });
+                }}
+              />
+              {codigoDesconhecido && (
+                <p className="text-xs text-muted-foreground">
+                  Código {campos.codigoTarefa} desconhecido ou desativado — vira GEN ao aplicar o modelo.
+                </p>
+              )}
+            </div>
+          )}
           <div className="space-y-1.5">
             <Label htmlFor="linha-nome">Nome</Label>
             <Input id="linha-nome" value={campos.nome} onChange={(e) => setCampos({ ...campos, nome: e.target.value })} autoFocus />

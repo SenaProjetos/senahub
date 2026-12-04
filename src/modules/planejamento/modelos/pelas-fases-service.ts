@@ -9,6 +9,7 @@ import type { Dia } from "@/lib/calendario-trabalho";
 import { montarCalendario, paraDataUtc, paraDia } from "../agenda";
 import { reservarIdsParaLinhas } from "../id-corporativo";
 import { herdarResponsaveisNoProjeto } from "../recursos-service";
+import { valorInicialDaLinha } from "../dicionario/regras";
 import {
   MOTIVO_ESCOLHA_VAZIA,
   agrupamentosDeFase,
@@ -180,6 +181,7 @@ export async function gerarEapPelasFasesNoProjeto(p: {
         projetoId: p.projetoId,
         parentId,
         tipoEap: l.tipoEap,
+        tarefaDicionarioId: valorInicialDaLinha(l.tipoEap),
         nome: l.nome,
         disciplinaId: l.disciplinaId,
         etapaId: l.etapaId,
@@ -195,7 +197,9 @@ export async function gerarEapPelasFasesNoProjeto(p: {
     // Pais antes dos filhos: os agrupamentos novos primeiro, numa leva própria.
     const novosGrupos = dados.filter((d) => d.tipoEap === "fas");
     const atividades = dados.filter((d) => d.tipoEap !== "fas");
+    // dicionario-ok: `dados` grava `valorInicialDaLinha` — atividade nasce GEN, agrupamento sem item.
     if (novosGrupos.length > 0) await tx.eapTarefa.createMany({ data: novosGrupos });
+    // dicionario-ok: idem.
     await tx.eapTarefa.createMany({ data: atividades });
 
     // D22: o responsável da disciplina desce para as linhas novas (horas automáticas recalculadas em `aposMudarEap`).

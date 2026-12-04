@@ -26,6 +26,7 @@ import { opcoesParaGerarDisciplinas } from "@/modules/planejamento/modelos/disci
 import { opcoesPelasFases } from "@/modules/planejamento/modelos/pelas-fases-service";
 import { impedimentoParaApagarEapDoProjeto } from "@/modules/planejamento/apagar-eap-service";
 import { rotuloDoUltimoPasso } from "@/modules/planejamento/desfazer/service";
+import { opcoesDoDicionario } from "@/modules/planejamento/dicionario/queries";
 import { paraDia } from "@/modules/planejamento/agenda";
 import { inicioDoDiaUtc } from "@/lib/data";
 import { CHAVE_PREF_LARGURAS_GANTT, lerLarguras } from "@/modules/planejamento/gantt-larguras";
@@ -90,6 +91,8 @@ export default async function PlanejamentoProjetoPage({
   const opcoesFases = podeGerir ? await opcoesPelasFases(projetoId) : [];
   const impedimentoApagar = podeGerir && tarefas.length > 0 ? await impedimentoParaApagarEapDoProjeto(projetoId) : null;
   const ultimoPasso = podeGerir ? await rotuloDoUltimoPasso(projetoId, user.id) : null;
+  // Dicionário de tarefas: a lista de escolha da linha (só quem monta a EAP escolhe).
+  const dicionario = podeGerir ? await opcoesDoDicionario() : [];
   // Pool de recursos, parte 6: os parceiros externos que nomeiam a etapa de terceiro (só quem monta a EAP escolhe).
   const parceiros = podeGerir ? await parceirosParaEscolha() : [];
   // "Salvar como modelo": o tipo de empreendimento é opcional, mas a lista vem do servidor (só quem monta a EAP precisa).
@@ -111,6 +114,7 @@ export default async function PlanejamentoProjetoPage({
     <div>
       <EapWorkspace
         projeto={projeto}
+        dicionario={dicionario}
         tarefas={tarefas}
         disciplinas={disciplinas}
         pessoas={pessoas}

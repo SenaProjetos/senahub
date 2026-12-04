@@ -11,6 +11,7 @@ import { seedPropostaComposta } from "./seed-proposta-composta";
 import { seedModeloBriefing } from "./seed-modelo-briefing";
 import { semearCatalogoDisciplinas, semearEapCatalogo, semearListaMestre } from "./seed-catalogos";
 import { semearSiglasFaltantes } from "../src/modules/uploads/nomenclatura/siglas-service";
+import { carregarDicionario, textoDoRelatorio } from "../src/modules/planejamento/dicionario/carga-service";
 import { MODELOS_CICLO_PADRAO } from "../src/modules/rh/ciclo/modelos-padrao";
 import type { Prisma } from "../src/generated/prisma/client";
 import type { EstagioNegociacao } from "../src/generated/prisma/enums";
@@ -331,6 +332,9 @@ async function main() {
   // banco no ar já foi preenchido pela migration e é mantido pelo espelho das telas.
   const siglas = await semearSiglasFaltantes(prisma);
   console.log(`✔ Siglas de nomenclatura: ${siglas.criadas} criada(s) para itens sem sigla.`);
+  // Dicionário de tarefas: DEPOIS das siglas — a disciplina de cada item é achada pela sigla oficial da versão vigente
+  // (em instalação nova, antes delas toda tarefa seria pulada). Cria só o que falta; nunca altera — depois é a tela.
+  console.log(textoDoRelatorio(await carregarDicionario(prisma, { gravar: true }), true));
 
 
   // 4) Plano de contas (cria pais antes das filhas — array já ordenado).

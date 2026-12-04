@@ -54,6 +54,8 @@ const PESO: Record<RegraQualidade, number> = {
   // Fase A (2026-10-22): peso ZERO — é correção de cadastro, e contar no dia do deploy derrubaria a nota de projetos que
   // já tinham linha inserida pelo caminho antigo.
   disciplina_diferente_do_agrupamento: 0,
+  // Dicionário de tarefas (2026-12-03): peso ZERO — é classificação, não plano; avisa sem derrubar a nota.
+  disciplina_diferente_dicionario: 0,
 };
 
 /**

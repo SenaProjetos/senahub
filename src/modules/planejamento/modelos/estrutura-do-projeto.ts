@@ -21,6 +21,8 @@ export type LinhaDoProjeto = {
   etapaId: string | null;
   deTerceiro: boolean;
   predecessoras: { predecessoraId: string; tipo: "fs" | "ss" | "ff" | "sf"; lagDias: number }[];
+  /** Código da tarefa do dicionário da linha (nulo = sem classificação). Só atividade e marco o levam ao modelo. */
+  codigoTarefa?: string | null;
 };
 
 const NOME_MAX = 300;
@@ -75,6 +77,7 @@ export function estruturaDoProjeto(p: {
       disciplinaCatalogoId,
       etapaId,
       deTerceiro: l.deTerceiro,
+      codigoTarefa: !ehResumo && (tipoEap === "atv" || tipoEap === "mrc") ? (l.codigoTarefa ?? null) : null,
       predecessoras: l.predecessoras
         .filter((v) => porId.has(v.predecessoraId) && v.predecessoraId !== id)
         .slice(0, 50)

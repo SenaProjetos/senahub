@@ -99,6 +99,8 @@ async function limpar() {
   await prisma.transacaoBancaria.deleteMany({});
   await prisma.extratoBancario.deleteMany({});
   await prisma.contaBancaria.deleteMany({});
+  // Pedidos do dicionário de tarefas: o solicitante é `Restrict` — sem isto o apagar dos usuários falharia.
+  await prisma.solicitacaoTarefaDicionario.deleteMany({});
   // Usuários demo (tudo que não é o admin). Sessions/accounts caem por cascade.
   await prisma.user.deleteMany({ where: { superUsuario: false } });
   // PessoaJuridica só após remover os users que a referenciam (User.pjId).

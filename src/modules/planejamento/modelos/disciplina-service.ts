@@ -8,6 +8,7 @@ import { diasUteisEntre } from "@/lib/calendario-trabalho";
 import { montarCalendario, paraDataUtc, paraDia } from "../agenda";
 import { reservarIdsParaLinhas } from "../id-corporativo";
 import { herdarResponsaveisNoProjeto } from "../recursos-service";
+import { valorInicialDaLinha } from "../dicionario/regras";
 import { agrupamentosSemDisciplina, aplicarModelo } from "./aplicar";
 import { validarIntegridade } from "./edicao";
 import { fimDaLinhaUnica } from "./pelas-fases";
@@ -15,6 +16,7 @@ import { estruturaModeloSchema, lerEstrutura } from "./estrutura";
 import { validarPercentuaisPorFase } from "./mapeamento";
 import { ID_RAIZ_DISCIPLINA, disciplinasDoModelo, estruturaDaDisciplina, extrairDisciplina, modeloPadraoDaDisciplina } from "./por-disciplina";
 import { recalcularStatusDisciplina } from "@/modules/projetos/status-pelas-fases-service";
+import { itemPorCodigo } from "@/modules/planejamento/dicionario/queries";
 
 /**
  * Modelos de EAP por DISCIPLINA (pedido do dono, 2026-09-27): criar a partir de um modelo de projeto, e aplicar
@@ -181,6 +183,8 @@ export async function gerarEapDasDisciplinasNoProjeto(p: {
   ]);
   const disciplinaPorId = new Map(disciplinas.map((d) => [d.id, d]));
   const estruturaPorModelo = new Map(modelos.map((m) => [m.id, lerEstrutura(m.estrutura)]));
+  // Dicionário de tarefas: código do modelo → item (desconhecido ou desativado → GEN).
+  const itensPorCodigo = await itemPorCodigo();
 
   // Linha única (sem modelo): nasce na âncora e dura os dias úteis até o prazo da disciplina (P-36).
   const ancoraDia = paraDia(cronograma?.inicioProjeto ?? inicioDoDiaUtc());
@@ -213,11 +217,13 @@ export async function gerarEapDasDisciplinasNoProjeto(p: {
       if (!estrutura || !d.disciplinaId) {
         const fim = fimDe(d.prazo);
         const [idCorporativo] = await reservarIdsParaLinhas(tx, ["atv"]);
+        // dicionario-ok: linha única da disciplina sem modelo — atividade nova, nasce GEN.
         const c = await tx.eapTarefa.create({
           data: {
             idCorporativo,
             projetoId: p.projetoId,
             disciplinaId: d.id,
+            tarefaDicionarioId: valorInicialDaLinha("atv"),
             nome: d.disciplinaTextoLegado,
             inicioPrevisto: ancora,
             fimPrevisto: paraDataUtc(fim),
@@ -240,6 +246,7 @@ export async function gerarEapDasDisciplinasNoProjeto(p: {
         novaLinha,
         ancora,
         cadastrarFases: validarPercentuaisPorFase(estrutura).ok && Object.keys(estrutura.percentuaisPorFase).length > 0,
+        itemPorCodigo: itensPorCodigo,
       });
       // A linha da disciplina leva o nome da disciplina DO PROJETO e entra depois do que a EAP já tem.
       const raizId = novaLinha.get(ID_RAIZ_DISCIPLINA)?.id;
@@ -256,6 +263,7 @@ export async function gerarEapDasDisciplinasNoProjeto(p: {
           await recalcularStatusDisciplina(tx, disciplinaId, { autorId: null, motivo: "fases criadas pelo modelo da disciplina" });
         }
       }
+      // dicionario-ok: `aplicarModelo` grava o item do código do modelo (sem código ou desconhecido → GEN).
       await tx.eapTarefa.createMany({ data: r.linhas });
       if (r.dependencias.length > 0) await tx.eapDependencia.createMany({ data: r.dependencias, skipDuplicates: true });
       if (r.atribuicoesExternas.length > 0) await tx.eapAtribuicao.createMany({ data: r.atribuicoesExternas });

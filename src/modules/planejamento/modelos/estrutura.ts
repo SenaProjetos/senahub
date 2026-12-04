@@ -41,6 +41,11 @@ export const linhaModeloSchema = z.object({
   /** Nasce com o recurso "Externo" (etapa de terceiro, decisão #1). */
   deTerceiro: z.boolean(),
   predecessoras: z.array(vinculoModeloSchema).max(50),
+  /**
+   * Dicionário de tarefas: o CÓDIGO da tarefa padrão (nunca o id — o código nunca muda, então o modelo vale entre bancos).
+   * Ausente/nulo = nascer GEN. Opcional: modelo gravado antes do dicionário continua legível.
+   */
+  codigoTarefa: z.string().min(1).max(20).nullish(),
 });
 
 export const estruturaModeloSchema = z.object({
@@ -78,6 +83,8 @@ export const estruturaModeloSchema = z.object({
    * de fechar 100 — é dinheiro, e é a regra que o pagamento por fase já exige para aprovar.
    */
   percentuaisPorFase: z.record(z.string(), z.number().finite().min(0).max(100)).default({}),
+  /** Idem para a tarefa do dicionário: `chaveDaMemoria(nome, disciplina)` → código (`null` = "é GEN"). */
+  mapaTarefa: z.record(z.string(), z.string().nullable()).optional(),
   /** O que o leitor do arquivo ignorou ou converteu com ressalva. */
   avisos: z.array(z.string()).max(200),
 });

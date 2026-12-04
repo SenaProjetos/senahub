@@ -98,6 +98,9 @@ export function linhasDoGantt(
       custoRealParcial: false,
       custoRealTerceiro: null,
       terminoPendente: null,
+      // Modelo não é EAP de projeto: o Gantt do modelo não mostra tarefa do dicionário.
+      dicionario: null,
+      disciplinaCatalogoIdEfetiva: null,
     };
   });
 }

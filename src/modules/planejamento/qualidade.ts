@@ -41,7 +41,9 @@ export type RegraQualidade =
   | "atribuicao_sem_horas"
   | "atribuicao_em_resumo"
   // Fase A da reunião do primeiro uso (2026-10-22): linha de uma disciplina dentro do agrupamento de outra.
-  | "disciplina_diferente_do_agrupamento";
+  | "disciplina_diferente_do_agrupamento"
+  // Dicionário de tarefas (2026-12-03): a tarefa escolhida é de outra disciplina que a efetiva da linha.
+  | "disciplina_diferente_dicionario";
 
 export type Achado = {
   regra: RegraQualidade;
@@ -75,6 +77,8 @@ export type LinhaQualidade = {
   disciplinaId?: string | null;
   /** Tem PESSOA atribuída (perfil não conta: é vaga, não responsável — Doc 02 §30). */
   temResponsavel: boolean;
+  /** A disciplina efetiva da linha e a da tarefa do dicionário são conhecidas e diferentes (`divergeDoDicionario`). */
+  dicionarioDiverge?: boolean;
   /**
    * Etapa de terceiro (recurso "Externo", decisão #1): quem executa está fora da casa. O
    * verificador não cobra responsável dela — cobrar obrigaria a escalar alguém da equipe para
@@ -221,6 +225,15 @@ export function verificarCronograma(entrada: EntradaQualidade): Achado[] {
 
     // ── Regras só para o que é executável ─────────────────────────────────
     if (!executavel(l)) continue;
+
+    if (l.dicionarioDiverge) {
+      add(
+        "disciplina_diferente_dicionario",
+        "alerta",
+        l.id,
+        `"${l.nome}" usa uma tarefa do dicionário de outra disciplina. Confira a tarefa ou a disciplina da linha.`,
+      );
+    }
 
     if (!l.temResponsavel && !l.deTerceiro) {
       add("sem_responsavel", "alerta", l.id, `"${l.nome}" não tem responsável.`);

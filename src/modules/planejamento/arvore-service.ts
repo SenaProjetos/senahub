@@ -14,6 +14,7 @@ import {
 import { herancaDaLinhaNova, herdarDoLugarNoTx } from "./disciplina-linha-service";
 import { reservarIdsParaLinhas } from "./id-corporativo";
 import { herdarResponsaveisNoProjeto } from "./recursos-service";
+import { valorInicialDaLinha } from "./dicionario/regras";
 
 /**
  * Recuar, avançar, inserir e mover na árvore da EAP (I/O) — as decisões estão em `arvore-eap.ts`. Cada função devolve o
@@ -96,6 +97,7 @@ export async function inserirLinhaAcima(id: string): Promise<{ projetoId: string
   const nova = await prisma.$transaction(async (tx) => {
     await tx.eapTarefa.updateMany({ where: { projetoId, ordem: { gte: plano.aPartirDeOrdem } }, data: { ordem: { increment: 1 } } });
     const [idCorporativo] = await reservarIdsParaLinhas(tx, ["atv"]);
+    // dicionario-ok: linha nova de atividade nasce GEN (R6).
     return tx.eapTarefa.create({
       data: {
         idCorporativo,
@@ -106,6 +108,7 @@ export async function inserirLinhaAcima(id: string): Promise<{ projetoId: string
         etapaId,
         nome: "Nova tarefa",
         tipoEap: "atv",
+        tarefaDicionarioId: valorInicialDaLinha("atv"),
         duracaoDias: 1,
         progresso: 0,
         ordem: plano.aPartirDeOrdem,

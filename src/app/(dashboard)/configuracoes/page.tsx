@@ -11,6 +11,7 @@ import {
   ClipboardList,
   Gavel,
   Building,
+  BookOpen,
   SlidersHorizontal,
   ListChecks,
   Plug,
@@ -129,6 +130,12 @@ const GRUPOS: Grupo[] = [
         icon: Building,
         titulo: "Tipos de empreendimento",
         descricao: "Tipos de projeto e as etapas em que a disciplina nasce (Estudo Preliminar, Básico, Executivo…).",
+      },
+      {
+        href: "/configuracoes/dicionario-tarefas",
+        icon: BookOpen,
+        titulo: "Dicionário de tarefas",
+        descricao: "Tarefas padrão com código, escolhidas nas linhas da EAP (base dos relatórios por tarefa).",
       },
       {
         href: "/configuracoes/modalidades",

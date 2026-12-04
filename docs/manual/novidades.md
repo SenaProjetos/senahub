@@ -20,6 +20,18 @@ funcionalidade, veja a seção correspondente no [manual](README.md).
 > automaticamente a partir dos commits a cada publicação e lista *todas* as mudanças —
 > inclusive as internas. Esta aqui é a leitura em linguagem do dia a dia.
 
+## Dicionário de tarefas (dezembro/2026)
+
+- Cada atividade da EAP passa a ter uma **tarefa do dicionário**, com código permanente (ex.: `EST·MOD·SUP` — Modelagem
+  superestrutura). É a base dos próximos relatórios de horas por tarefa, fase e disciplina.
+- Linha nova nasce **GEN** (fora do dicionário); escolha a tarefa no painel da linha ou em várias linhas de uma vez. A
+  tarefa traz o nome padrão.
+- Não achou a tarefa? **Solicitar item novo** direto da EAP.
+- Os modelos de EAP guardam a tarefa; a importação do MS Project sugere a tarefa pelo nome.
+- **Configurações → Dicionário de tarefas**: o cadastro, os sistemas, os pedidos e a classificação das EAPs em andamento
+  (para superusuário e sócios).
+  Detalhes em [Planejamento](projetos/planejamento.md#tarefa-do-dicionário).
+
 ## Anotações nas atividades da EAP (dezembro/2026)
 
 - Cada linha da EAP ganhou uma **anotação** (como a aba "Anotações" do MS Project): pendências da atividade, o porquê de

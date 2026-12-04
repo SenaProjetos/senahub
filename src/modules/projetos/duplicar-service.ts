@@ -72,6 +72,7 @@ export async function duplicarProjetoNoBanco(
           prioridade: true,
           etapaId: true,
           tipoAtividadeId: true,
+          tarefaDicionarioId: true,
           sistemaId: true,
           localizacaoId: true,
           origemId: true,
@@ -208,6 +209,7 @@ export async function duplicarProjetoNoBanco(
         novaLinha,
         catalogosGlobais: new Set(classificadores.map((c) => c.id)),
       });
+      // dicionario-ok: `clonarEap` leva o `tarefaDicionarioId` da linha de origem como está.
       await tx.eapTarefa.createMany({ data: linhas });
       if (dependencias.length > 0) await tx.eapDependencia.createMany({ data: dependencias, skipDuplicates: true });
       // A marca de etapa de terceiro vem ANTES da herança: a linha que tem o "Externo" já conta como

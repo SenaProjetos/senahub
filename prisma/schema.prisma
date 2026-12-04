@@ -204,6 +204,9 @@ model User {
   recibosGerados                ReciboProjetista[]          @relation("ReciboProjetistaAutor")
   recibosAssinados              ReciboProjetista[]          @relation("ReciboProjetistaAssinante")
   socio                         Socio?
+  tarefasDicionarioCriadas      TarefaDicionario[]            @relation("DicionarioAutor")
+  solicitacoesDicionario        SolicitacaoTarefaDicionario[] @relation("DicionarioSolicitante")
+  solicitacoesDicionarioDecid   SolicitacaoTarefaDicionario[] @relation("DicionarioDecisor")
   lancamentosAutor              Lancamento[]                @relation("LancamentoAutor")
   cenariosFinanceiros           CenarioFinanceiro[]         @relation("CenarioFinanceiroAutor")
   movimentosCaixinha            MovimentoCaixinha[]         @relation("MovimentoCaixinhaAutor")
@@ -1124,6 +1127,9 @@ model DisciplinaCatalogo {
   versaoAte    Int?
 
   subdisciplinas SubdisciplinaCatalogo[]
+  /// Dicionário de tarefas: itens desta disciplina e pedidos de item novo.
+  tarefasDicionario      TarefaDicionario[]
+  solicitacoesDicionario SolicitacaoTarefaDicionario[]
   siglas         SiglaNomenclatura[]
 
   padroes           PadraoTecnico[]
@@ -1345,6 +1351,7 @@ model Projeto {
   /// Cor do projeto nas telas de recursos (pool de recursos, decisão 6): nome de um token da paleta
   /// `--color-projeto-N` (`planejamento/cor-projeto.ts`), nunca hex. Nulo = a automática, calculada do id.
   cor            String?
+  solicitacoesDicionario SolicitacaoTarefaDicionario[]
 
   disciplinas             Disciplina[]
   membros                 ProjetoMembro[]
@@ -5005,6 +5012,8 @@ model EapCatalogo {
   tarefasSistema       EapTarefa[] @relation("EapSistema")
   tarefasLocalizacao   EapTarefa[] @relation("EapLocalizacao")
   tarefasOrigem        EapTarefa[] @relation("EapOrigem")
+  dicionarioTipos      TarefaDicionario[] @relation("DicionarioTipo")
+  dicionarioSistemas   TarefaDicionario[] @relation("DicionarioSistema")
 
   /// ATENÇÃO: no Postgres `UNIQUE` trata NULL como distinto, então esta constraint NÃO
   /// impede duas linhas globais com a mesma sigla (mesma pegadinha documentada em
@@ -5015,6 +5024,80 @@ model EapCatalogo {
   @@unique([categoria, sigla, projetoId])
   @@index([categoria, projetoId])
   @@map("eap_catalogo")
+}
+
+/// Dicionário de tarefas (spec `docs/superpowers/specs/2026-12-03-dicionario-tarefas-design.md`): a tarefa padrão
+/// que a linha da EAP aponta. O código é IMUTÁVEL e nunca reaproveitado — nenhum item se apaga (`Restrict` em quem
+/// aponta; desativar = `ativo: false`). `GEN` ("Fora do dicionário", id `dicionario-gen`) nasce na migração.
+model TarefaDicionario {
+  id                   String              @id @default(cuid())
+  /// `DIS·TIP·SIS` (R34), gravado como sugerido/digitado na criação e nunca recalculado.
+  codigo               String              @unique
+  /// Nome padrão: a linha que escolhe o item passa a ter este nome (R7).
+  nome                 String
+  /// Nulo só em `GEN` e nos itens `GER·…` (processo, sem disciplina técnica).
+  disciplinaCatalogoId String?
+  disciplinaCatalogo   DisciplinaCatalogo? @relation(fields: [disciplinaCatalogoId], references: [id], onDelete: Restrict)
+  /// `EapCatalogo` categoria `tipo_atividade`. Nulo só em `GEN`.
+  tipoAtividadeId      String?
+  tipoAtividade        EapCatalogo?        @relation("DicionarioTipo", fields: [tipoAtividadeId], references: [id], onDelete: Restrict)
+  /// `EapCatalogo` categoria `sistema`. Nulo = sem sistema.
+  sistemaId            String?
+  sistema              EapCatalogo?        @relation("DicionarioSistema", fields: [sistemaId], references: [id], onDelete: Restrict)
+  /// Tarefa-mãe (R14, dois níveis: a mãe não tem mãe; mesma disciplina). Nulo = primeiro nível.
+  maeId                String?
+  mae                  TarefaDicionario?   @relation("DicionarioVariantes", fields: [maeId], references: [id], onDelete: Restrict)
+  variantes            TarefaDicionario[]  @relation("DicionarioVariantes")
+  ativo                Boolean             @default(true)
+  ordem                Int                 @default(0)
+  /// Trava otimista das edições.
+  versao               Int                 @default(1)
+  autorId              String?
+  autor                User?               @relation("DicionarioAutor", fields: [autorId], references: [id], onDelete: SetNull)
+  createdAt            DateTime            @default(now())
+  updatedAt            DateTime            @updatedAt
+
+  linhas       EapTarefa[]
+  solicitacoes SolicitacaoTarefaDicionario[]
+
+  @@index([disciplinaCatalogoId])
+  @@index([maeId])
+  @@map("tarefa_dicionario")
+}
+
+enum StatusSolicitacaoDicionario {
+  aberta
+  atendida
+  recusada
+}
+
+/// Pedido de item novo do dicionário, feito da EAP por quem monta o cronograma (R17); só as contas principais atendem
+/// ou recusam. O status muda por `updateMany` condicionado a `aberta`.
+model SolicitacaoTarefaDicionario {
+  id                   String                      @id @default(cuid())
+  solicitanteId        String
+  solicitante          User                        @relation("DicionarioSolicitante", fields: [solicitanteId], references: [id], onDelete: Restrict)
+  projetoId            String?
+  projeto              Projeto?                    @relation(fields: [projetoId], references: [id], onDelete: SetNull)
+  /// Linha de origem: ao atender, recebe o item se ainda estiver em `GEN`.
+  eapTarefaId          String?
+  eapTarefa            EapTarefa?                  @relation(fields: [eapTarefaId], references: [id], onDelete: SetNull)
+  disciplinaCatalogoId String?
+  disciplinaCatalogo   DisciplinaCatalogo?         @relation(fields: [disciplinaCatalogoId], references: [id], onDelete: SetNull)
+  nomeSugerido         String
+  observacao           String?
+  status               StatusSolicitacaoDicionario @default(aberta)
+  itemId               String?
+  item                 TarefaDicionario?           @relation(fields: [itemId], references: [id], onDelete: SetNull)
+  /// Obrigatória na recusa.
+  resposta             String?
+  decididoPorId        String?
+  decididoPor          User?                       @relation("DicionarioDecisor", fields: [decididoPorId], references: [id], onDelete: SetNull)
+  decididoEm           DateTime?
+  createdAt            DateTime                    @default(now())
+
+  @@index([status])
+  @@map("solicitacao_tarefa_dicionario")
 }
 
 /// Contador do ID Corporativo, por prefixo (`ATV-01842`). O ID é a IDENTIDADE PERMANENTE
@@ -5358,6 +5441,13 @@ model EapTarefa {
   historicoCodigo EapCodigoHistorico[]
   atribuicoes     EapAtribuicao[]
 
+  /// Tarefa do dicionário (spec 2026-12-03-dicionario-tarefas). Nulo = SEM CLASSIFICAÇÃO (EAP antiga);
+  /// `GEN` (`dicionario-gen`) = livre de propósito. Só `atv`/`mrc` carregam: agrupamento guarda o valor mas
+  /// todo leitor o ignora. Tipo, sistema e mãe são lidos do ITEM, nunca copiados para a linha.
+  tarefaDicionarioId     String?
+  tarefaDicionario       TarefaDicionario?             @relation(fields: [tarefaDicionarioId], references: [id], onDelete: Restrict)
+  solicitacoesDicionario SolicitacaoTarefaDicionario[]
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -5366,6 +5456,7 @@ model EapTarefa {
   @@index([projetoId, tipoEap])
   @@index([disciplinaId, etapaId])
   @@index([etapaId])
+  @@index([tarefaDicionarioId])
   @@index([tipoAtividadeId])
   @@index([sistemaId])
   @@index([localizacaoId])

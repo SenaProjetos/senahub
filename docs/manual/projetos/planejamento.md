@@ -376,6 +376,29 @@ continua em **tal data**".
 - **Duplicar o projeto** e **salvar como modelo** **não copiam** as pausas (são datas de um projeto só).
 - Máximo de **10 pausas** por atividade.
 
+### Tarefa do dicionário
+
+Cada atividade e cada marco tem uma **tarefa do dicionário**: um código permanente (ex.: `EST·MOD·SUP` — Modelagem
+superestrutura) que diz que esta linha é *a mesma tarefa* em qualquer projeto. É ele que vai permitir os relatórios de
+horas por tarefa, fase e disciplina.
+
+- **Linha nova nasce `GEN`** ("Fora do dicionário"). No painel da linha, o campo **Tarefa do dicionário** abre a lista
+  da disciplina da linha (mais as tarefas gerais), com busca; **Todas as disciplinas** tira o filtro. Grava na hora.
+- **Escolher uma tarefa troca o nome da linha** pelo nome padrão dela, e o nome fica travado. Para mudar o nome, troque a
+  tarefa ou volte para `GEN` (que mantém o nome livre).
+- No **rascunho**, se a linha não tem disciplina, ela recebe a disciplina da tarefa (quando o projeto tem essa disciplina) e o
+  responsável dela. Disciplina já preenchida nunca muda; se for diferente da tarefa, o **verificador** avisa.
+- Vale também com o **cronograma aprovado**, sem abrir revisão: é classificação, não plano (ali a disciplina não é
+  preenchida — defina pelo painel). **Não entra no Ctrl+Z**: depois de escolher a tarefa, o Ctrl+Z de passos anteriores da
+  mesma linha pode ser recusado ("o plano mudou"), porque o nome da linha mudou.
+- Para várias linhas: selecione e use **Definir tarefa do dicionário** (menu da linha ou barra da seleção).
+- **Não achei**: no fim da lista, **Não achei: solicitar item novo** manda o pedido às contas principais. Quando
+  atendido, a tarefa nova entra na linha se ela ainda estiver em `GEN`.
+- Os **modelos de EAP** guardam o código: a EAP criada de um modelo já nasce classificada. Código desconhecido ou
+  desativado entra como `GEN`, e a prévia do modelo avisa quais.
+
+O cadastro fica em **Configurações → Dicionário de tarefas** (só superusuário e sócios alteram; a equipe consulta).
+
 ### Anotações da atividade
 
 Cada linha da EAP (atividade, agrupamento ou marco) tem uma **anotação**: um texto livre, como a aba "Anotações" das

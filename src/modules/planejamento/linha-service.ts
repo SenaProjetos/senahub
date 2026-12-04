@@ -7,6 +7,7 @@ import { paraDataUtc, paraDia } from "./agenda";
 import { regrasDeEdicao } from "./edicao-linha";
 import { mudaCampoDoPlano } from "./trava-plano";
 import { exigirPlanoEditavel, recusarSePlanoTravado } from "./trava-plano-service";
+import { motivoParaRenomearLinha } from "./dicionario/regras";
 import { registrarProgresso } from "./progresso-historico-service";
 import { motivoParaBaixarPercentual } from "./execucao";
 import {
@@ -114,10 +115,18 @@ export async function editarLinhaNoBanco(
       projetoId: true,
       duracaoDias: true,
       pausas: true,
+      nome: true,
+      tarefaDicionario: { select: { codigo: true } },
       _count: { select: { filhas: true } },
     },
   });
   if (!antes) throw new ActionError("Tarefa não encontrada.");
+  // Dicionário de tarefas (R7): linha de atividade com item tem o nome padrão do item.
+  const motivoNome =
+    i.nome !== antes.nome
+      ? motivoParaRenomearLinha({ codigoItem: antes.tarefaDicionario?.codigo ?? null, tipoEap: antes.tipoEap, ehResumo: antes._count.filhas > 0 })
+      : null;
+  if (motivoNome) throw new ActionError(motivoNome);
   const ehResumo = antes._count.filhas > 0;
   const progresso = percentualPedido(i, antes.progresso, ehResumo);
   const motivoPct = motivoParaBaixarPercentual({ ehResumo, status: antes.status, progresso: antes.progresso }, progresso);
@@ -257,11 +266,23 @@ export async function salvarLinhaNoBanco(
 ): Promise<{ projetoId: string; inicio: Dia; fim: Dia; conclusao: ConclusaoPeloPlanejado | null }> {
   const linha = await prisma.eapTarefa.findUnique({
     where: { id: i.id },
-    select: { ...SELECT_CONCLUSAO, projetoId: true, duracaoDias: true, pausas: true, _count: { select: { filhas: true } } },
+    select: {
+      ...SELECT_CONCLUSAO,
+      projetoId: true,
+      duracaoDias: true,
+      pausas: true,
+      nome: true,
+      tarefaDicionario: { select: { codigo: true } },
+      _count: { select: { filhas: true } },
+    },
   });
   if (!linha) throw new ActionError("Tarefa não encontrada.");
   const { projetoId } = linha;
   const ehResumo = linha._count.filhas > 0;
+  // Dicionário de tarefas (R7): linha de atividade com item tem o nome padrão do item.
+  const motivoNome =
+    i.nome !== linha.nome ? motivoParaRenomearLinha({ codigoItem: linha.tarefaDicionario?.codigo ?? null, tipoEap: linha.tipoEap, ehResumo }) : null;
+  if (motivoNome) throw new ActionError(motivoNome);
   // A pausa vale sobre a lista que a tela leu e pela regra da pausa: recusa cedo, antes de gravar qualquer coisa. A
   // conferência que vale é a do escritor (`definirPausasDaLinha`, com a linha travada, na transação do fim); esta poupa
   // gravar o resto para depois recusar. Com término digitado a duração final só sai lá embaixo (e aí há a foto).

@@ -9,6 +9,7 @@ import { MAX_LINHAS_LOTE } from "./arvore-lote";
 import type { TarefaColada } from "./colar-tarefas";
 import { reservarIdsParaLinhas } from "./id-corporativo";
 import { herdarResponsaveisNoProjeto } from "./recursos-service";
+import { valorInicialDaLinha } from "./dicionario/regras";
 
 /**
  * "Novas tarefas" (I/O): cria várias tarefas de uma vez, abaixo de uma linha e no MESMO nível dela (`null` = fim da
@@ -63,6 +64,7 @@ export async function criarTarefasEmLote(p: {
       );
       const criados: string[] = [];
       for (const [i, t] of p.tarefas.entries()) {
+        // dicionario-ok: tarefa colada é linha nova — nasce GEN (R6).
         const linha = await tx.eapTarefa.create({
           data: {
             idCorporativo: idsCorporativos[i],
@@ -72,6 +74,7 @@ export async function criarTarefasEmLote(p: {
             etapaId,
             nome: t.nome,
             tipoEap: t.marco ? "mrc" : "atv",
+            tarefaDicionarioId: valorInicialDaLinha(t.marco ? "mrc" : "atv"),
             // Marco tem duração 0 por definição (Doc 03 §11); sem duração informada, 1 dia útil.
             duracaoDias: t.marco ? 0 : (t.duracaoDias ?? 1),
             progresso: 0,

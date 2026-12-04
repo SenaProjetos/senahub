@@ -20,12 +20,17 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
+import { CampoTarefaDicionario } from "@/components/planejamento/dicionario/campo-tarefa-dicionario";
+import type { OpcaoDicionario } from "@/modules/planejamento/dicionario/queries";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 type Opcoes = {
   disciplinas: { id: string; nome: string }[];
   fases: { id: string; nome: string; sigla: string | null }[];
+  dicionario: OpcaoDicionario[];
 };
+
+const COMO_SUGERIU: Record<string, string> = { lembrado: "lembrado", exato: "igual", parecido: "parecido", marco: "marco", nenhum: "sem par" };
 
 type Previa = {
   titulo: string | null;
@@ -63,6 +68,8 @@ export function ImportarModeloDialog({ tiposEmpreendimento }: { tiposEmpreendime
   const [previa, setPrevia] = useState<Previa | null>(null);
   const [escolha, setEscolha] = useState<Record<string, string>>({});
   const [terceiros, setTerceiros] = useState<Set<string>>(new Set());
+  /** Dicionário de tarefas: id da linha → código escolhido (começa na sugestão). */
+  const [tarefas, setTarefas] = useState<Record<string, string>>({});
   const [nome, setNome] = useState("");
   const [descricao, setDescricao] = useState("");
   const [tipoId, setTipoId] = useState<string>("");
@@ -73,6 +80,7 @@ export function ImportarModeloDialog({ tiposEmpreendimento }: { tiposEmpreendime
     setPrevia(null);
     setEscolha({});
     setTerceiros(new Set());
+    setTarefas({});
     setNome("");
     setDescricao("");
     setTipoId("");
@@ -102,6 +110,7 @@ export function ImportarModeloDialog({ tiposEmpreendimento }: { tiposEmpreendime
       }
       setEscolha(inicial);
       setTerceiros(new Set(p.conferencia.terceiros.map((t) => t.id)));
+      setTarefas(Object.fromEntries((p.conferencia.tarefas ?? []).map((t) => [t.id, t.codigo])));
       setPercentuais({});
     } catch {
       toast.error("Falha ao enviar o arquivo.");
@@ -138,7 +147,7 @@ export function ImportarModeloDialog({ tiposEmpreendimento }: { tiposEmpreendime
         tipoEmpreendimentoId: tipoId || null,
         arquivoNome: previa.arquivoNome,
         estrutura: previa.estrutura,
-        respostas: { mapaDisciplina, mapaFase, terceiros: [...terceiros], percentuaisPorFase },
+        respostas: { mapaDisciplina, mapaFase, terceiros: [...terceiros], percentuaisPorFase, tarefas },
       });
       if (!r.ok) return void toast.error(r.error);
       toast.success(`Modelo "${nome}" gravado com ${r.data.totalLinhas} linhas.`);
@@ -267,6 +276,39 @@ export function ImportarModeloDialog({ tiposEmpreendimento }: { tiposEmpreendime
                       Soma: {somaPercentual}% {somaFecha ? "" : "— precisa fechar 100%"}
                     </p>
                   )}
+                </div>
+              )}
+
+              {(conf.tarefas?.length ?? 0) > 0 && (
+                <div className="space-y-1.5">
+                  <Label>Tarefas do dicionário</Label>
+                  <p className="text-[11px] text-muted-foreground">
+                    Sugestão pelo nome da tarefa, dentro da disciplina. Sem par fica GEN (fora do dicionário). Confira as que não vieram
+                    &quot;igual&quot; ou &quot;lembrado&quot;.
+                  </p>
+                  <ul className="max-h-60 space-y-1 overflow-y-auto rounded-sm border p-2">
+                    {conf.tarefas!.map((t) => {
+                      const codigo = tarefas[t.id] ?? t.codigo;
+                      const valor = previa.opcoes.dicionario.find((o) => o.codigo === codigo)?.id ?? null;
+                      return (
+                        <li key={t.id} className="grid gap-1 text-xs sm:grid-cols-[minmax(0,1fr)_minmax(0,16rem)] sm:items-center">
+                          <span className="min-w-0 truncate" title={t.nome}>
+                            {t.nome} <span className="text-muted-foreground">· {COMO_SUGERIU[codigo === t.codigo ? t.como : ""] ?? "escolhido"}</span>
+                          </span>
+                          <CampoTarefaDicionario
+                            rotulo={`Tarefa do dicionário de ${t.nome}`}
+                            valor={valor}
+                            disciplinaCatalogoId={t.disciplinaCatalogoId}
+                            opcoes={previa.opcoes.dicionario}
+                            onEscolher={(id) => {
+                              const o = previa.opcoes.dicionario.find((x) => x.id === id);
+                              if (o) setTarefas((s) => ({ ...s, [t.id]: o.codigo }));
+                            }}
+                          />
+                        </li>
+                      );
+                    })}
+                  </ul>
                 </div>
               )}
 

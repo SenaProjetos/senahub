@@ -22,6 +22,9 @@ import {
 } from "./mapeamento";
 import { lerMspdi } from "./mspdi";
 import { recalcularStatusDisciplina } from "@/modules/projetos/status-pelas-fases-service";
+import { itemPorCodigo, opcoesDoDicionario, type OpcaoDicionario } from "@/modules/planejamento/dicionario/queries";
+import { lerMemoria, lembrar } from "@/modules/planejamento/dicionario/memoria-service";
+import { chaveDaMemoria, sugerirItem } from "@/modules/planejamento/dicionario/sugestao";
 
 /**
  * Modelos de EAP — o I/O (decisão #5). As regras estão nos arquivos puros ao lado:
@@ -70,11 +73,16 @@ export async function catalogosParaMapear(): Promise<CatalogosParaMapear> {
     }
   }
 
+  // Dicionário de tarefas: sugestão por nome dentro da disciplina, com a memória das escolhas anteriores.
+  const [opcoes, memoria] = [await opcoesDoDicionario(), await lerMemoria()];
+  const itens = opcoes.map((o) => ({ codigo: o.codigo, nome: o.nome, disciplinaCatalogoId: o.disciplinaCatalogoId, ativo: o.ativo }));
+
   return {
     disciplinas: disciplinas.map((d) => ({ id: d.id, nome: d.nome, sigla: d.codigo, sinonimos: d.sinonimos })),
     fases: fases.map((f) => ({ id: f.id, nome: f.nome, sigla: f.sigla, sinonimos: f.sinonimos })),
     mapaDisciplinaConhecido,
     mapaFaseConhecido,
+    dicionario: { sugerir: (l) => sugerirItem(l, itens, memoria) },
   };
 }
 
@@ -87,6 +95,8 @@ export type PreviaDoArquivo = {
   opcoes: {
     disciplinas: { id: string; nome: string }[];
     fases: { id: string; nome: string; sigla: string | null }[];
+    /** Dicionário de tarefas: as opções da coluna "Tarefa do dicionário" da conferência. */
+    dicionario: OpcaoDicionario[];
   };
   /**
    * D38 — as fases que o modelo usa, que são as que pedem percentual na conferência. Vem com o nome
@@ -108,6 +118,7 @@ export async function previaDoArquivo(xml: string): Promise<PreviaDoArquivo> {
     opcoes: {
       disciplinas: cat.disciplinas.map((d) => ({ id: d.id, nome: d.nome })),
       fases: cat.fases.map((f) => ({ id: f.id, nome: f.nome, sigla: f.sigla ?? null })),
+      dicionario: await opcoesDoDicionario(),
     },
     fasesDoModelo: fasesDoModelo(estrutura).map((f) => ({ ...f, nome: nomeFase.get(f.etapaId) ?? "fase" })),
   };
@@ -119,6 +130,8 @@ export type RespostasDaConferencia = {
   terceiros?: string[];
   /** D38: percentual do valor da disciplina por fase. `{}` = não cadastrar fase nenhuma. */
   percentuaisPorFase?: Record<string, number>;
+  /** Dicionário de tarefas: id da linha → código escolhido na conferência. */
+  tarefas?: Record<string, string | null>;
 };
 
 /**
@@ -153,7 +166,17 @@ export async function salvarModeloDeEap(p: {
     if (id != null && !idsFase.has(id)) throw new ActionError("Uma das fases escolhidas não existe mais no catálogo.");
   }
 
-  const estrutura = p.respostas ? aplicarRespostas(base, p.respostas) : base;
+  const respondida = p.respostas ? aplicarRespostas(base, p.respostas) : base;
+  // Dicionário de tarefas: o que ficou em cada linha vira resposta lembrada (no modelo e na memória da casa).
+  // Só tarefa de verdade e existente vira lembrança (GEN não: impediria sugerir o item criado depois; código inventado: lixo).
+  const conhecidos = await itemPorCodigo();
+  const paresDaMemoria = respondida.linhas
+    .filter((l) => l.codigoTarefa && l.codigoTarefa !== "GEN" && conhecidos.has(l.codigoTarefa))
+    .map((l) => ({ chave: chaveDaMemoria(l.nome, l.disciplinaCatalogoId), codigo: l.codigoTarefa! }));
+  const estrutura =
+    paresDaMemoria.length > 0
+      ? { ...respondida, mapaTarefa: { ...(respondida.mapaTarefa ?? {}), ...Object.fromEntries(paresDaMemoria.map((x) => [x.chave, x.codigo])) } }
+      : respondida;
   // D38: soma que não fecha 100 deixaria parte do valor da disciplina sem fase — e o pagamento por fase
   // recusaria a aprovação depois, quando já fosse tarde.
   const percentuais = validarPercentuaisPorFase(estrutura);
@@ -180,12 +203,14 @@ export async function salvarModeloDeEap(p: {
     const atual = await prisma.modeloEap.findUnique({ where: { id: p.id }, select: { id: true } });
     if (!atual) throw new ActionError("Modelo não encontrado.");
     await prisma.modeloEap.update({ where: { id: p.id }, data: dados });
+    await lembrar(paresDaMemoria).catch((e) => console.error("[dicionario] memória:", e));
     return { id: p.id, totalLinhas, totalMarcos };
   }
   const criado = await prisma.modeloEap.create({
     data: { ...dados, origem: p.origem ?? "mspdi", autorId: p.autorId },
     select: { id: true },
   });
+  await lembrar(paresDaMemoria).catch((e) => console.error("[dicionario] memória:", e));
   return { id: criado.id, totalLinhas, totalMarcos };
 }
 
@@ -215,6 +240,8 @@ export type PreviaDaAplicacao = {
    * disciplinas" da reunião de 29/09: dizer ANTES de criar, para a pessoa corrigir o modelo ou gerar depois.
    */
   disciplinasSemLinha: string[];
+  /** Dicionário de tarefas: códigos do modelo que o banco não tem (ou estão desativados) — essas linhas nascem GEN. */
+  codigosIgnorados: string[];
   /** Agrupamentos do modelo que não dizem de que disciplina são: entram em qualquer projeto (`agrupamentosSemDisciplina`). */
   semDisciplina: string[];
   /** D13: o modelo é do mesmo Tipo de Empreendimento do projeto — a tela o destaca e o pré-seleciona. */
@@ -241,6 +268,7 @@ function contarAplicacao(
     novaLinha,
     ancora: new Date(),
     cadastrarFases: validarPercentuaisPorFase(estrutura).ok && Object.keys(estrutura.percentuaisPorFase).length > 0,
+    itemPorCodigo: ctx.itensPorCodigo,
   });
   const comLinha = new Set(r.linhas.map((l) => l.disciplinaId).filter(Boolean));
   return {
@@ -298,7 +326,9 @@ async function contextoDoProjeto(projetoId: string) {
       .map((e) => ({ etapaId: e.etapaId, percentual: Number(e.percentual), liberada: e.liberadaEm != null })),
   }));
 
-  return { projeto, disciplinaDoProjeto, fasesDaDisciplina, etapasDetalhe, quantasLinhas, baseline, cronograma, disciplinas: nomesDasDisciplinas };
+  // Dicionário de tarefas: o código de cada linha do modelo vira o item (desconhecido ou desativado → GEN).
+  const itensPorCodigo = await itemPorCodigo();
+  return { projeto, disciplinaDoProjeto, fasesDaDisciplina, etapasDetalhe, quantasLinhas, baseline, cronograma, disciplinas: nomesDasDisciplinas, itensPorCodigo };
 }
 
 /** Por que aplicar seria recusado — a mesma frase que a action lança, para a tela desabilitar o botão. */
@@ -393,6 +423,7 @@ export async function previaDaAplicacao(p: { projetoId: string; modeloId: string
     })),
     disciplinasSemFase: r.disciplinasSemFase.map((id) => nomesDisciplinaProjeto.get(id) ?? "disciplina"),
     disciplinasSemLinha: r.disciplinasSemLinha,
+    codigosIgnorados: r.codigosIgnorados,
     semDisciplina: r.semDisciplina,
     sugerido:
       ctx.projeto.tipoEmpreendimentoId != null && modelo.tipoEmpreendimentoId === ctx.projeto.tipoEmpreendimentoId,
@@ -451,6 +482,7 @@ export async function aplicarModeloNoProjeto(p: {
       novaLinha,
       ancora,
       cadastrarFases: validarPercentuaisPorFase(estrutura).ok && Object.keys(estrutura.percentuaisPorFase).length > 0,
+      itemPorCodigo: ctx.itensPorCodigo,
     });
 
     // D38 — as fases ANTES das linhas: a linha guarda `etapaId` de fase que está sendo criada aqui.
@@ -470,6 +502,7 @@ export async function aplicarModeloNoProjeto(p: {
       });
       percentuaisPreenchidos += w.count;
     }
+    // dicionario-ok: `aplicarModelo` grava o item do código do modelo (sem código ou desconhecido → GEN).
     await tx.eapTarefa.createMany({ data: r.linhas });
     if (r.dependencias.length > 0) await tx.eapDependencia.createMany({ data: r.dependencias, skipDuplicates: true });
     // A marca de terceiro vem ANTES da herança: linha com o "Externo" já conta como "tem atribuição",
@@ -569,6 +602,7 @@ export async function previasDosModelos(projetoId: string): Promise<(PreviaDaApl
         percentuaisAPreencher: [],
         disciplinasSemFase: [],
         disciplinasSemLinha: [],
+        codigosIgnorados: [],
         semDisciplina: [],
         sugerido: ehSugerido(modelo.tipoEmpreendimentoId),
         impedimento: "Este modelo está em formato inválido. Importe o arquivo de novo.",
@@ -602,6 +636,7 @@ export async function previasDosModelos(projetoId: string): Promise<(PreviaDaApl
       })),
       disciplinasSemFase: conta.disciplinasSemFase.map((id) => nomesDisciplinaProjeto.get(id) ?? "disciplina"),
       disciplinasSemLinha: conta.disciplinasSemLinha,
+      codigosIgnorados: conta.codigosIgnorados,
       semDisciplina: conta.semDisciplina,
       sugerido: ehSugerido(modelo.tipoEmpreendimentoId),
       impedimento: impedimentoParaAplicar(ctx, conta.linhas.length),
