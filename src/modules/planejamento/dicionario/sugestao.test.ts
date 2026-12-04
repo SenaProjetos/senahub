@@ -41,3 +41,14 @@ describe("sugestão de tarefa do dicionário pelo nome", () => {
     expect(sugerirItem({ nome: "Tarefa antiga", disciplinaCatalogoId: "hid", tipoEap: "atv" }, itens, sem)).toEqual({ codigo: "GEN", como: "nenhum" });
   });
 });
+
+describe("sugestão: memória e parecido ambíguo", () => {
+  it("memória apontando para GEN não vale: o reconhecimento decide (o item criado depois aparece)", () => {
+    const memoria = { [chaveDaMemoria("Modelagem superestrutura", "est")]: "GEN" };
+    expect(sugerirItem({ nome: "Modelagem superestrutura", disciplinaCatalogoId: "est", tipoEap: "atv" }, itens, memoria)).toEqual({ codigo: "EST·MOD·SUP", como: "exato" });
+  });
+  it("parecido com mais de um candidato não chuta", () => {
+    const varios = [...itens, it_("EST·MOD·INF", "Modelagem infraestrutura", "est")];
+    expect(sugerirItem({ nome: "Modelagem", disciplinaCatalogoId: "est", tipoEap: "atv" }, varios, sem)).toEqual({ codigo: "GEN", como: "nenhum" });
+  });
+});

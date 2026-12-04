@@ -1,6 +1,7 @@
 import "server-only";
 
 import { prisma } from "@/lib/prisma";
+import { Prisma } from "@/generated/prisma/client";
 import { ActionError } from "@/lib/action-error";
 import { notificarMuitos } from "@/lib/notificar";
 import { idsDasContasPrincipais } from "@/lib/conta-principal-queries";
@@ -16,6 +17,15 @@ import type { NovoItem } from "./schemas";
 export const MOTIVO_SOLICITACAO_DECIDIDA = "Este pedido já foi respondido por outra pessoa.";
 
 type Enviar = typeof notificarMuitos;
+
+/** O aviso vai DEPOIS da gravação: falhar ao avisar não pode virar erro de uma decisão que já foi gravada. */
+async function avisar(enviar: Enviar, ...args: Parameters<Enviar>): Promise<void> {
+  try {
+    await enviar(...args);
+  } catch (e) {
+    console.error("[dicionario] aviso:", e);
+  }
+}
 const TELA = "/configuracoes/dicionario-tarefas?aba=solicitacoes";
 
 export async function solicitarItem(
@@ -36,7 +46,8 @@ export async function solicitarItem(
   });
   const destino = (await idsDasContasPrincipais()).filter((id) => id !== autorId);
   if (destino.length > 0) {
-    await enviar(
+    await avisar(
+      enviar,
       destino,
       { titulo: "Pedido de tarefa no dicionário", corpo: `Pediram a tarefa “${i.nomeSugerido}”.`, href: TELA, tag: `dicionario-pedido-${s.id}` },
       { categoria: "dicionario_tarefa" },
@@ -61,7 +72,10 @@ export async function atenderSolicitacao(
       data: { status: "atendida", decididoPorId: autorId, decididoEm: new Date() },
     });
     if (count !== 1) throw new ActionError(MOTIVO_SOLICITACAO_DECIDIDA);
-    const item = await criarItemNoTx(tx, i.item, autorId);
+    const item = await criarItemNoTx(tx, i.item, autorId).catch((e: unknown) => {
+      if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") throw new ActionError(`Já existe uma tarefa com o código ${i.item.codigo}.`);
+      throw e;
+    });
     await tx.solicitacaoTarefaDicionario.update({ where: { id: i.solicitacaoId }, data: { itemId: item.id } });
     let aplicadaNaLinha = false;
     if (pedido.eapTarefaId) {
@@ -74,7 +88,8 @@ export async function atenderSolicitacao(
     return { itemId: item.id, aplicadaNaLinha, projetoId: pedido.projetoId, solicitanteId: pedido.solicitanteId, codigo: item.codigo };
   });
   if (r.solicitanteId !== autorId) {
-    await enviar(
+    await avisar(
+      enviar,
       [r.solicitanteId],
       {
         titulo: "Seu pedido no dicionário foi atendido",
@@ -105,7 +120,8 @@ export async function recusarSolicitacao(
   });
   if (count !== 1) throw new ActionError(MOTIVO_SOLICITACAO_DECIDIDA);
   if (pedido.solicitanteId !== autorId) {
-    await enviar(
+    await avisar(
+      enviar,
       [pedido.solicitanteId],
       { titulo: "Seu pedido no dicionário foi recusado", corpo: `“${pedido.nomeSugerido}”: ${resposta}`, href: "/configuracoes/dicionario-tarefas" },
       { categoria: "dicionario_tarefa" },

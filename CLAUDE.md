@@ -942,7 +942,9 @@ classificação; `GEN` (id fixo `dicionario-gen`, criado na migração) = livre 
 código (`linhaCarregaCodigo`). Toda linha NOVA nasce `GEN` (`valorInicialDaLinha`); cópias (colar bloco, duplicar, desfazer) levam o da
 origem — todo `eapTarefa.create/createMany` em `src/` leva o comentário `dicionario-ok:` (guarda `dicionario/criacao-guarda.test.ts`).
 Escolher o item (`definirTarefaDaLinha`, condicionado ao item lido) troca o nome pelo do item e trava o nome (`motivoParaRenomearLinha`
-em `editarLinhaNoBanco`/`salvarLinhaNoBanco`); é classificação, livre no plano aprovado e fora do Ctrl+Z. Renomear o item renomeia as linhas
+em `editarLinhaNoBanco`/`salvarLinhaNoBanco`); é classificação, livre no plano aprovado e fora do Ctrl+Z (limitação aceita: o passo
+anterior da linha fica recusado); só no rascunho preenche a disciplina vazia, com `herdarResponsaveisNoProjeto`. Aplicar modelo dá à linha
+o NOME do item. GEN nunca vira lembrança da sugestão. Nome repetido serializado por `pg_advisory_xact_lock` por disciplina. Renomear o item renomeia as linhas
 e sincroniza os cards. Gestão, sistemas, pedidos e classificação assistida só para **conta principal** (`lib/conta-principal.ts`:
 superusuário ou sócio). Modelos guardam o CÓDIGO (`codigoTarefa`, opcional); aplicar mapeia por `itemPorCodigo` (desconhecido/desativado →
 GEN + `codigosIgnorados`). Sugestão por nome (`sugestao.ts`, dentro da disciplina efetiva) + memória em `ConfigSistema`

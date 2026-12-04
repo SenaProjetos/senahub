@@ -15,6 +15,7 @@ import { cn } from "@/lib/utils";
 import type { LinhaParaClassificar, ProjetoParaClassificar } from "@/modules/planejamento/dicionario/classificacao-queries";
 import { confirmarClassificacaoDicionario } from "@/modules/planejamento/dicionario/classificacao-actions";
 import type { OpcaoDicionario } from "@/modules/planejamento/dicionario/queries";
+import { MOTIVO_PROJETO_FORA } from "@/modules/planejamento/dicionario/regras";
 import { CampoTarefaDicionario } from "./campo-tarefa-dicionario";
 
 const COMO: Record<string, string> = { lembrado: "lembrado", exato: "igual", parecido: "parecido", marco: "marco", nenhum: "sem par" };
@@ -66,7 +67,11 @@ export function ClassificacaoView({
         </section>
         <section className="min-w-0">
           {aberto?.projeto ? (
-            <LinhasDoProjeto key={aberto.projeto.id} projeto={aberto.projeto} linhas={aberto.linhas} opcoes={opcoes} />
+            aberto.projeto.situacao !== "em_andamento" ? (
+              <EmptyState icon={ListChecks} title={`${aberto.projeto.codigo} — ${aberto.projeto.nome}`} description={MOTIVO_PROJETO_FORA} />
+            ) : (
+              <LinhasDoProjeto key={aberto.projeto.id} projeto={aberto.projeto} linhas={aberto.linhas} opcoes={opcoes} />
+            )
           ) : (
             <p className="rounded-md border border-dashed p-6 text-center text-sm text-muted-foreground">Escolha um projeto à esquerda.</p>
           )}

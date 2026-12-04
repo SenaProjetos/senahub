@@ -266,7 +266,15 @@ export function EapLinhaPainel({
     if (!linha) return;
     start(async () => {
       const r = await definirTarefaDicionarioLinha({ linhaId: linha.id, itemId, lidoId: linha.dicionario?.id ?? null });
-      if (r.ok) router.refresh();
+      if (r.ok) {
+        // O nome passa a ser o do item (e trava): um nome digitado antes não pode ficar preso no campo desabilitado.
+        setAlteracoes((a) => {
+          const c = { ...a };
+          delete c.nome;
+          return c;
+        });
+        router.refresh();
+      }
       else toast.error(r.error);
     });
   }

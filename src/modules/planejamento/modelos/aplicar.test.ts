@@ -242,12 +242,21 @@ describe("tarefa do dicionário no modelo", () => {
   ]);
   const r = aplicarModelo(
     comCodigo,
-    ctx(["g", "a", "b", "c", "m"], { itemPorCodigo: new Map([["EST·MOD·SUP", "item-est"], ["GEN", "dicionario-gen"]]) }),
+    ctx(["g", "a", "b", "c", "m"], {
+      itemPorCodigo: new Map([
+        ["EST·MOD·SUP", { id: "item-est", nome: "Modelagem superestrutura" }],
+        ["GEN", { id: "dicionario-gen", nome: "Fora do dicionário" }],
+      ]),
+    }),
   );
+  const nomeDe = (id: string) => r.linhas.find((l) => l.id === `n-${id}`)?.nome;
   const de = (id: string) => r.linhas.find((l) => l.id === `n-${id}`)?.tarefaDicionarioId;
 
   it("código conhecido vira o item; desconhecido e ausente viram GEN; agrupamento sem item", () => {
     expect([de("g"), de("a"), de("b"), de("c"), de("m")]).toEqual([null, "item-est", "dicionario-gen", "dicionario-gen", "dicionario-gen"]);
+  });
+  it("linha com item do dicionário nasce com o nome padrão do item (R7); GEN e sem item mantêm o nome do modelo", () => {
+    expect([nomeDe("a"), nomeDe("b"), nomeDe("m")]).toEqual(["Modelagem superestrutura", "linha b", "linha m"]);
   });
   it("lista os códigos ignorados (uma vez cada)", () => {
     expect(r.codigosIgnorados).toEqual(["ZZZ·MOD·GER"]);

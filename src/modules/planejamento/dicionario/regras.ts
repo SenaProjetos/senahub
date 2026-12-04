@@ -46,6 +46,8 @@ export const MOTIVO_MAE_OUTRA_DISCIPLINA = "A tarefa-mãe é de outra disciplina
 export const MOTIVO_MAE_ELA_MESMA = "Uma tarefa não pode ser mãe de si mesma.";
 export const MOTIVO_NOME_REPETIDO = "Já existe uma tarefa ativa com este nome nesta disciplina.";
 export const MOTIVO_NOME_DO_DICIONARIO = "Nome padrão do dicionário. Para mudar, troque a tarefa ou use GEN.";
+/** Classificação assistida (R18): concluídos, arquivados e cancelados ficam de fora. */
+export const MOTIVO_PROJETO_FORA = "Só projetos em andamento são classificados.";
 export const MOTIVO_LINHA_SEM_CODIGO = "Só atividades e marcos recebem tarefa do dicionário.";
 export const MOTIVO_CODIGO_INVALIDO =
   "Código fora do formato: três letras da disciplina, do tipo e até quatro do sistema, separadas por · (ex.: EST·MOD·SUP).";

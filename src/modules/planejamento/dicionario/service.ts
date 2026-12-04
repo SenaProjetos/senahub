@@ -33,6 +33,8 @@ async function conferirMaeENome(
   tx: Tx,
   p: { id: string | null; nome: string; disciplinaCatalogoId: string | null; maeId: string | null },
 ) {
+  // Serializa criar/editar/reativar/atender na mesma disciplina: "nome repetido" é ler-e-gravar, sem índice no banco.
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`dicionario:${p.disciplinaCatalogoId ?? "-"}`}))`;
   if (p.maeId) {
     const mae = await tx.tarefaDicionario.findUnique({
       where: { id: p.maeId },
@@ -121,11 +123,19 @@ export async function editarItemNoBanco(
 
 export async function definirAtivoNoBanco(i: { id: string; versao: number; ativo: boolean }): Promise<void> {
   if (i.id === ID_GEN) throw new ActionError(motivoParaAlterarGen(CODIGO_GEN)!);
-  const { count } = await prisma.tarefaDicionario.updateMany({
-    where: { id: i.id, versao: i.versao, codigo: { not: CODIGO_GEN } },
-    data: { ativo: i.ativo, versao: { increment: 1 } },
+  await prisma.$transaction(async (tx) => {
+    if (i.ativo) {
+      // Reativar não pode criar duas tarefas ativas de mesmo nome na disciplina (a mesma regra de criar e editar).
+      const item = await tx.tarefaDicionario.findUnique({ where: { id: i.id }, select: { nome: true, disciplinaCatalogoId: true } });
+      if (!item) throw new ActionError(MOTIVO_ITEM_NAO_ENCONTRADO);
+      await conferirMaeENome(tx, { id: i.id, nome: item.nome, disciplinaCatalogoId: item.disciplinaCatalogoId, maeId: null });
+    }
+    const { count } = await tx.tarefaDicionario.updateMany({
+      where: { id: i.id, versao: i.versao, codigo: { not: CODIGO_GEN } },
+      data: { ativo: i.ativo, versao: { increment: 1 } },
+    });
+    if (count !== 1) throw new ActionError(MOTIVO_ITEM_MUDOU);
   });
-  if (count !== 1) throw new ActionError(MOTIVO_ITEM_MUDOU);
 }
 
 export async function criarSistemaNoBanco(i: { sigla: string; nome: string }): Promise<{ id: string }> {

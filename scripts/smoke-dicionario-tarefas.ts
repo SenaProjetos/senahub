@@ -30,7 +30,7 @@ import { sincronizarCards } from "../src/modules/planejamento/recursos-service";
 import { usoParaExcluir } from "../src/modules/projetos/nomenclatura/catalogo/queries";
 import { MOTIVO_LINHA_MUDOU, definirTarefaDaLinha } from "../src/modules/planejamento/dicionario/escolha-service";
 import { MOTIVO_NOME_DO_DICIONARIO } from "../src/modules/planejamento/dicionario/regras";
-import { editarLinhaNoBanco } from "../src/modules/planejamento/linha-service";
+import { editarLinhaNoBanco, salvarLinhaNoBanco } from "../src/modules/planejamento/linha-service";
 import { inserirLinhaAcima } from "../src/modules/planejamento/arvore-service";
 import { avaliarQualidade } from "../src/modules/planejamento/service";
 import type { notificarMuitos } from "../src/lib/notificar";
@@ -179,6 +179,11 @@ async function gestao(f: Fixture) {
   );
   check("GEN não se desativa", (await erroDe(() => definirAtivoNoBanco({ id: ID_GEN, versao: 1, ativo: false }))) === MOTIVO_GEN_FIXO);
   await definirAtivoNoBanco({ id: item, versao: await versaoDe(item), ativo: false });
+  // Reativar não pode criar duas tarefas ativas de mesmo nome na disciplina (Review Focus 2).
+  const dup = await novoItem(f, "ZZA·MOD·GER-05", `${tag} Duplicada`);
+  await definirAtivoNoBanco({ id: dup, versao: await versaoDe(dup), ativo: false });
+  await novoItem(f, "ZZA·MOD·GER-06", `${tag} duplicada`);
+  check("reativar com nome repetido na disciplina é recusado", (await erroDe(async () => definirAtivoNoBanco({ id: dup, versao: await versaoDe(dup), ativo: true }))) === MOTIVO_NOME_REPETIDO);
   check("desativar não mexe nas linhas", (await prisma.eapTarefa.count({ where: { tarefaDicionarioId: item } })) === 4);
 
   check("superusuário e sócio passam no gate; os demais não", [
@@ -200,7 +205,14 @@ async function linhaDaEap(f: Fixture) {
   await definirTarefaDaLinha({ linhaId: solta.id, itemId: item, lidoId: ID_GEN });
   const depois = await prisma.eapTarefa.findUniqueOrThrow({ where: { id: solta.id } });
   check("escolher troca o nome pelo do item", depois.nome === `${tag} Modelagem padrão` && depois.tarefaDicionarioId === item, depois.nome);
-  check("disciplina vazia é preenchida pela do item", depois.disciplinaId === dEst.id, depois.disciplinaId);
+  check("plano aprovado: disciplina vazia NÃO é preenchida (disciplina é plano)", depois.disciplinaId === null, depois.disciplinaId);
+  const PR = await novoProjeto(f, "P3-rascunho");
+  const dEstR = await prisma.disciplina.create({ data: { projetoId: PR, disciplinaTextoLegado: "Estrutural", disciplinaId: f.estId } });
+  await prisma.disciplinaResponsavel.create({ data: { disciplinaId: dEstR.id, userId: f.pessoa.id } });
+  const soltaR = await novaLinha(PR, "linha solta rascunho", { tarefaDicionarioId: ID_GEN });
+  await definirTarefaDaLinha({ linhaId: soltaR.id, itemId: item, lidoId: ID_GEN });
+  const depoisR = await prisma.eapTarefa.findUniqueOrThrow({ where: { id: soltaR.id }, select: { disciplinaId: true, atribuicoes: { select: { userId: true } } } });
+  check("rascunho: disciplina vazia é preenchida e o responsável dela desce para a linha", depoisR.disciplinaId === dEstR.id && depoisR.atribuicoes.some((a) => a.userId === f.pessoa.id), depoisR);
   const cron = await prisma.cronogramaProjeto.findUniqueOrThrow({ where: { projetoId: P } });
   check("plano aprovado aceita sem abrir revisão", cron.aprovado && !cron.emRevisao && !cron.revisaoAlterada);
 
@@ -234,6 +246,10 @@ async function linhaDaEap(f: Fixture) {
   );
   const comGen = await novaLinha(P, "gen livre", { tarefaDicionarioId: ID_GEN });
   await editarLinhaNoBanco({ id: comGen.id, nome: "gen renomeada", progresso: 0, marco: false }, f.pessoa.id);
+  check(
+    "Salvar do painel com nome diferente em linha com item é recusado",
+    (await erroDe(() => salvarLinhaNoBanco({ id: solta.id, nome: "outro nome", progresso: 0, marco: false }, f.pessoa.id))) === MOTIVO_NOME_DO_DICIONARIO,
+  );
   check("renomear linha GEN passa", (await prisma.eapTarefa.findUniqueOrThrow({ where: { id: comGen.id } })).nome === "gen renomeada");
 
   const { novaId } = await inserirLinhaAcima(comGen.id);
@@ -265,6 +281,12 @@ async function pedidos(f: Fixture) {
   f.itens.push(r.itemId);
   const linha = await prisma.eapTarefa.findUniqueOrThrow({ where: { id: emGen.id } });
   check("atender aplica a tarefa na linha que estava em GEN", r.aplicadaNaLinha && linha.tarefaDicionarioId === r.itemId && linha.nome === `${tag} Modelagem de vigas`);
+  const jaExiste = await pedido("Código repetido", null);
+  check(
+    "atender com código que já existe é recusado e o pedido continua aberto",
+    ((await erroDe(() => atenderSolicitacao({ solicitacaoId: jaExiste.id, item: novo("ZZC·MOD·GER", `${tag} outro nome`) }, f.pessoa.id, enviar))) ?? "").includes("Já existe") &&
+      (await prisma.solicitacaoTarefaDicionario.findUniqueOrThrow({ where: { id: jaExiste.id } })).status === "aberta",
+  );
   check(
     "atender de novo é recusado",
     (await erroDe(() => atenderSolicitacao({ solicitacaoId: a.id, item: novo("ZZC·MOD·GER-02", `${tag} outro`) }, f.pessoa.id, enviar))) ===

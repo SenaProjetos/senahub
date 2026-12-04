@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { defineAction } from "@/lib/with-action";
+import { prisma } from "@/lib/prisma";
 import { aposMudarEap } from "@/modules/planejamento/pos-eap";
 import { noEscopoDoProjeto } from "@/modules/planejamento/escopo";
 import { projetoDaLinha } from "@/modules/planejamento/desfazer/passo";
@@ -20,6 +21,7 @@ export const definirTarefaDicionarioLinha = defineAction(
     entidade: "EapTarefa",
     schema: definirTarefaSchema,
     entidadeId: (_d, i) => i.linhaId,
+    capturarAntes: async (i) => prisma.eapTarefa.findUnique({ where: { id: i.linhaId }, select: { nome: true, tarefaDicionarioId: true, disciplinaId: true } }),
   },
   // Escopo de dados: só linha de projeto que a pessoa enxerga (como as outras ações da EAP).
   noEscopoDoProjeto(async (i) => projetoDaLinha(i.linhaId), async (input, ctx) => {

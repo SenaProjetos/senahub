@@ -386,9 +386,11 @@ horas por tarefa, fase e disciplina.
   da disciplina da linha (mais as tarefas gerais), com busca; **Todas as disciplinas** tira o filtro. Grava na hora.
 - **Escolher uma tarefa troca o nome da linha** pelo nome padrão dela, e o nome fica travado. Para mudar o nome, troque a
   tarefa ou volte para `GEN` (que mantém o nome livre).
-- Se a linha não tem disciplina, ela recebe a disciplina da tarefa (quando o projeto tem essa disciplina). Disciplina já
-  preenchida nunca muda; se for diferente da tarefa, o **verificador** avisa.
-- Vale também com o **cronograma aprovado**, sem abrir revisão: é classificação, não plano. Não entra no Ctrl+Z.
+- No **rascunho**, se a linha não tem disciplina, ela recebe a disciplina da tarefa (quando o projeto tem essa disciplina) e o
+  responsável dela. Disciplina já preenchida nunca muda; se for diferente da tarefa, o **verificador** avisa.
+- Vale também com o **cronograma aprovado**, sem abrir revisão: é classificação, não plano (ali a disciplina não é
+  preenchida — defina pelo painel). **Não entra no Ctrl+Z**: depois de escolher a tarefa, o Ctrl+Z de passos anteriores da
+  mesma linha pode ser recusado ("o plano mudou"), porque o nome da linha mudou.
 - Para várias linhas: selecione e use **Definir tarefa do dicionário** (menu da linha ou barra da seleção).
 - **Não achei**: no fim da lista, **Não achei: solicitar item novo** manda o pedido às contas principais. Quando
   atendido, a tarefa nova entra na linha se ela ainda estiver em `GEN`.

@@ -2,6 +2,7 @@ import "server-only";
 
 import { prisma } from "@/lib/prisma";
 import { ActionError } from "@/lib/action-error";
+import { herdarResponsaveisNoProjeto } from "@/modules/planejamento/recursos-service";
 import { ID_GEN, MOTIVO_LINHA_SEM_CODIGO, linhaCarregaCodigo } from "./regras";
 
 /**
@@ -30,8 +31,11 @@ export async function definirTarefaDaLinha(
   if (!item.ativo && item.id !== linha.tarefaDicionarioId) throw new ActionError(MOTIVO_ITEM_INATIVO);
 
   // Disciplina: só preenche quando a linha não tem nenhuma (própria nem herdada) e o projeto tem UMA disciplina desse catálogo.
+  // E só no RASCUNHO: disciplina é campo do plano — no aprovado (mesmo com revisão aberta) a escolha do item é só
+  // classificação e não mexe no plano; a disciplina se define pelo painel, com a trava de sempre.
   let disciplinaNova: string | null = null;
-  if (item.id !== ID_GEN && item.disciplinaCatalogoId) {
+  const cronograma = await prisma.cronogramaProjeto.findUnique({ where: { projetoId: linha.projetoId }, select: { aprovado: true } });
+  if (item.id !== ID_GEN && item.disciplinaCatalogoId && !cronograma?.aprovado) {
     const arvore = await prisma.eapTarefa.findMany({
       where: { projetoId: linha.projetoId },
       select: { id: true, parentId: true, disciplinaId: true, etapaId: true },
@@ -49,9 +53,12 @@ export async function definirTarefaDaLinha(
     });
     if (count !== 1) throw new ActionError(MOTIVO_LINHA_MUDOU);
     if (disciplinaNova) {
-      await tx.eapTarefa.updateMany({ where: { id: p.linhaId, disciplinaId: null }, data: { disciplinaId: disciplinaNova } });
+      const d = await tx.eapTarefa.updateMany({ where: { id: p.linhaId, disciplinaId: null }, data: { disciplinaId: disciplinaNova } });
+      if (d.count === 0) disciplinaNova = null;
     }
   });
+  // Como em toda troca de disciplina da linha: o responsável da disciplina desce para ela (D22).
+  if (disciplinaNova) await herdarResponsaveisNoProjeto(prisma, linha.projetoId, [p.linhaId]);
   return { projetoId: linha.projetoId };
 }
 

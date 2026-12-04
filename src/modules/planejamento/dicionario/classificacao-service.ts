@@ -3,7 +3,7 @@ import "server-only";
 import { prisma } from "@/lib/prisma";
 import { ActionError } from "@/lib/action-error";
 import { lembrar } from "./memoria-service";
-import { ID_GEN, catalogoEfetivoDasLinhas } from "./regras";
+import { ID_GEN, MOTIVO_PROJETO_FORA, catalogoEfetivoDasLinhas } from "./regras";
 import { chaveDaMemoria } from "./sugestao";
 
 /**
@@ -11,7 +11,7 @@ import { chaveDaMemoria } from "./sugestao";
  * Nada é gravado sem confirmação. Cada linha só recebe o item se ainda estiver sem classificação — a que alguém classificou
  * no meio do caminho vai para `puladas`, sem desfazer as outras.
  */
-export const MOTIVO_PROJETO_FORA = "Só projetos em andamento são classificados.";
+export { MOTIVO_PROJETO_FORA };
 
 export async function confirmarClassificacao(
   i: { projetoId: string; itens: readonly { linhaId: string; codigo: string }[] },
@@ -54,6 +54,8 @@ export async function confirmarClassificacao(
 
   await lembrar(
     gravadas.flatMap((x) => {
+      // GEN não vira lembrança (ver sugestao.ts).
+      if (x.codigo === "GEN") return [];
       const nome = nomeAntes.get(x.linhaId);
       return nome ? [{ chave: chaveDaMemoria(nome, catalogo.get(x.linhaId) ?? null), codigo: x.codigo }] : [];
     }),

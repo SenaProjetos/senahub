@@ -20,8 +20,9 @@ export function sugerirItem(
   memoria: Readonly<Record<string, string>>,
 ): { codigo: string; como: ComoSugeriu } {
   const ativos = itens.filter((i) => i.ativo);
+  // GEN nunca vale como lembrança: senão a tarefa criada depois (pelo pedido) nunca seria sugerida para aquele nome.
   const lembrado = memoria[chaveDaMemoria(l.nome, l.disciplinaCatalogoId)];
-  if (lembrado && ativos.some((i) => i.codigo === lembrado)) return { codigo: lembrado, como: "lembrado" };
+  if (lembrado && lembrado !== CODIGO_GEN && ativos.some((i) => i.codigo === lembrado)) return { codigo: lembrado, como: "lembrado" };
   if (l.tipoEap === "mrc") return { codigo: CODIGO_GEN, como: "marco" };
 
   const candidatos = ativos.filter((i) => i.codigo !== CODIGO_GEN);
@@ -32,10 +33,13 @@ export function sugerirItem(
     return exatos.length === 1 ? { codigo: exatos[0].codigo, como: "exato" } : { codigo: CODIGO_GEN, como: "nenhum" };
   }
   const daDisciplina = candidatos.filter((i) => !i.disciplinaCatalogoId || i.disciplinaCatalogoId === l.disciplinaCatalogoId);
-  const achado = acharNoCatalogo(
-    l.nome,
-    daDisciplina.map((i) => ({ id: i.codigo, nome: i.nome })),
-  );
+  const catalogo = daDisciplina.map((i) => ({ id: i.codigo, nome: i.nome }));
+  const achado = acharNoCatalogo(l.nome, catalogo);
   if (!achado || (achado.como !== "exato" && achado.como !== "parecido")) return { codigo: CODIGO_GEN, como: "nenhum" };
+  // "Nunca chuta": parecido com outro candidato também parecido não sugere (vários começam com "Modelagem…").
+  if (achado.como === "parecido") {
+    const outro = acharNoCatalogo(l.nome, catalogo.filter((c) => c.id !== achado.item.id));
+    if (outro && outro.como === "parecido") return { codigo: CODIGO_GEN, como: "nenhum" };
+  }
   return { codigo: achado.item.id, como: achado.como };
 }

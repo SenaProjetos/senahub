@@ -168,8 +168,10 @@ export async function salvarModeloDeEap(p: {
 
   const respondida = p.respostas ? aplicarRespostas(base, p.respostas) : base;
   // Dicionário de tarefas: o que ficou em cada linha vira resposta lembrada (no modelo e na memória da casa).
+  // Só tarefa de verdade e existente vira lembrança (GEN não: impediria sugerir o item criado depois; código inventado: lixo).
+  const conhecidos = await itemPorCodigo();
   const paresDaMemoria = respondida.linhas
-    .filter((l) => l.codigoTarefa)
+    .filter((l) => l.codigoTarefa && l.codigoTarefa !== "GEN" && conhecidos.has(l.codigoTarefa))
     .map((l) => ({ chave: chaveDaMemoria(l.nome, l.disciplinaCatalogoId), codigo: l.codigoTarefa! }));
   const estrutura =
     paresDaMemoria.length > 0
