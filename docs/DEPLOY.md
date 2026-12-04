@@ -389,6 +389,17 @@ aparecem no relatório: o script nunca os reescreve. Os registros reescritos gan
 > e deve ser **apagado depois de usado** (guarde o `campos-alterados-*-gravado.csv` só enquanto
 > puder precisar desfazer algo).
 
+### 9.1.1 Release do dicionário de tarefas (uma vez por ambiente)
+
+A migração `20261204120000_dicionario_tarefas` cria as tabelas e o item `GEN`. Depois do `migrate deploy`, carregue a lista
+inicial (99 tarefas + 11 sistemas novos). A carga resolve cada disciplina pela sigla **oficial da versão vigente** da
+nomenclatura (v2 em produção: `PCI`, `TEL`, `SEG`, `PDA`…); disciplina não achada é pulada e listada, sem falhar.
+
+    npm run dicionario:carregar             # simula: mostra o que criaria e o que pularia
+    npm run dicionario:carregar -- --gravar # grava (só cria o que falta; rodar de novo não muda nada)
+
+O `db:seed` também chama a carga. Depois dela, quem manda é a tela (Configurações → Dicionário de tarefas).
+
 ### 9.2 Release que soma o `/Rotate` do PDF ao giro do visualizador (uma vez por ambiente)
 
 De 14/08/2026 até esta versão, o visualizador ignorava o `/Rotate` da página: prancha deitada abria em pé, e o
