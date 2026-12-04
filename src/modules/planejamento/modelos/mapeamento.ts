@@ -32,6 +32,11 @@ export type CatalogosParaMapear = {
    */
   mapaDisciplinaConhecido?: Readonly<Record<string, string | null>>;
   mapaFaseConhecido?: Readonly<Record<string, string | null>>;
+  /**
+   * Dicionário de tarefas: sugere o código de cada atividade/marco pelo nome (`dicionario/sugestao.ts`, montado pelo
+   * serviço com os itens e a memória). Ausente = o modelo nasce sem código (as linhas viram GEN ao aplicar).
+   */
+  dicionario?: { sugerir: (l: { nome: string; disciplinaCatalogoId: string | null; tipoEap: string }) => { codigo: string; como: string } };
 };
 
 export type ParDeNome = {
@@ -53,6 +58,8 @@ export type Conferencia = {
   fases: ParDeNome[];
   /** Linhas que o sistema sugere marcar como etapa de terceiro (decisão #1). */
   terceiros: { id: string; nome: string }[];
+  /** Dicionário de tarefas: a sugestão de cada atividade e marco (a tela mostra e deixa trocar). */
+  tarefas?: { id: string; nome: string; disciplinaCatalogoId: string | null; codigo: string; como: string }[];
   totais: { linhas: number; agrupamentos: number; marcos: number; vinculos: number; comDisciplina: number };
   avisos: string[];
 };
@@ -100,7 +107,7 @@ const palavras = (chave: string) =>
 /** Todas as palavras de `parte` estão em `todo`? */
 const contem = (todo: ReadonlySet<string>, parte: ReadonlySet<string>) => [...parte].every((p) => todo.has(p));
 
-function acharNoCatalogo(nome: string, catalogo: readonly ItemCatalogo[]): { item: ItemCatalogo; como: ParDeNome["como"] } | null {
+export function acharNoCatalogo(nome: string, catalogo: readonly ItemCatalogo[]): { item: ItemCatalogo; como: ParDeNome["como"] } | null {
   const chave = chaveDeNome(nome);
   if (chave === "") return null;
 
@@ -404,6 +411,17 @@ export function mapearArquivo(arquivo: ArquivoMspdi, cat: CatalogosParaMapear): 
     };
   });
 
+  // Dicionário de tarefas: sugestão por nome, dentro da disciplina herdada (só atividade e marco que não são agrupamento).
+  const tarefas: NonNullable<Conferencia["tarefas"]> = [];
+  if (cat.dicionario) {
+    for (const l of linhasModelo) {
+      if (temFilho.has(l.id) || (l.tipoEap !== "atv" && l.tipoEap !== "mrc")) continue;
+      const s = cat.dicionario.sugerir({ nome: l.nome, disciplinaCatalogoId: l.disciplinaCatalogoId, tipoEap: l.tipoEap });
+      l.codigoTarefa = s.codigo;
+      tarefas.push({ id: l.id, nome: l.nome, disciplinaCatalogoId: l.disciplinaCatalogoId, codigo: s.codigo, como: s.como });
+    }
+  }
+
   const vinculos = linhasModelo.reduce((s, l) => s + l.predecessoras.length, 0);
   const marcos = linhasModelo.filter((l) => l.tipoEap === "mrc").length;
   const agrupamentos = linhasModelo.filter((l) => temFilho.has(l.id)).length;
@@ -429,6 +447,7 @@ export function mapearArquivo(arquivo: ArquivoMspdi, cat: CatalogosParaMapear): 
       disciplinas: [...paresDisc.values()].sort((a, b) => b.linhas - a.linhas),
       fases: [...paresFase.values()],
       terceiros: linhasModelo.filter((l) => l.deTerceiro).map((l) => ({ id: l.id, nome: l.nome })),
+      ...(cat.dicionario ? { tarefas } : {}),
       totais: {
         linhas: linhasModelo.length,
         agrupamentos,
@@ -455,6 +474,8 @@ export function aplicarRespostas(
     terceiros?: readonly string[];
     /** D38: percentual por fase do catálogo. `{}` = não cadastrar fase nenhuma. */
     percentuaisPorFase?: Readonly<Record<string, number>>;
+    /** Dicionário de tarefas: id da linha → código escolhido na conferência (`null` = sem código). */
+    tarefas?: Readonly<Record<string, string | null>>;
   },
 ): EstruturaModelo {
   const mapaDisciplina = { ...estrutura.mapaDisciplina, ...(respostas.mapaDisciplina ?? {}) };
@@ -514,6 +535,7 @@ export function aplicarRespostas(
         etapaId: herdado(l.id, faseDe),
         disciplinaCatalogoId: herdado(l.id, discDe),
         deTerceiro: ehAgrupamento ? false : marcados ? marcados.has(l.id) : l.deTerceiro,
+        ...(respostas.tarefas && l.id in respostas.tarefas && !ehAgrupamento ? { codigoTarefa: respostas.tarefas[l.id] } : {}),
         predecessoras: l.predecessoras.filter((v) => porId.has(v.id)),
       };
     }),

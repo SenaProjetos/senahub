@@ -22,7 +22,9 @@ import {
 } from "./mapeamento";
 import { lerMspdi } from "./mspdi";
 import { recalcularStatusDisciplina } from "@/modules/projetos/status-pelas-fases-service";
-import { itemPorCodigo } from "@/modules/planejamento/dicionario/queries";
+import { itemPorCodigo, opcoesDoDicionario, type OpcaoDicionario } from "@/modules/planejamento/dicionario/queries";
+import { lerMemoria, lembrar } from "@/modules/planejamento/dicionario/memoria-service";
+import { chaveDaMemoria, sugerirItem } from "@/modules/planejamento/dicionario/sugestao";
 
 /**
  * Modelos de EAP — o I/O (decisão #5). As regras estão nos arquivos puros ao lado:
@@ -71,11 +73,16 @@ export async function catalogosParaMapear(): Promise<CatalogosParaMapear> {
     }
   }
 
+  // Dicionário de tarefas: sugestão por nome dentro da disciplina, com a memória das escolhas anteriores.
+  const [opcoes, memoria] = [await opcoesDoDicionario(), await lerMemoria()];
+  const itens = opcoes.map((o) => ({ codigo: o.codigo, nome: o.nome, disciplinaCatalogoId: o.disciplinaCatalogoId, ativo: o.ativo }));
+
   return {
     disciplinas: disciplinas.map((d) => ({ id: d.id, nome: d.nome, sigla: d.codigo, sinonimos: d.sinonimos })),
     fases: fases.map((f) => ({ id: f.id, nome: f.nome, sigla: f.sigla, sinonimos: f.sinonimos })),
     mapaDisciplinaConhecido,
     mapaFaseConhecido,
+    dicionario: { sugerir: (l) => sugerirItem(l, itens, memoria) },
   };
 }
 
@@ -88,6 +95,8 @@ export type PreviaDoArquivo = {
   opcoes: {
     disciplinas: { id: string; nome: string }[];
     fases: { id: string; nome: string; sigla: string | null }[];
+    /** Dicionário de tarefas: as opções da coluna "Tarefa do dicionário" da conferência. */
+    dicionario: OpcaoDicionario[];
   };
   /**
    * D38 — as fases que o modelo usa, que são as que pedem percentual na conferência. Vem com o nome
@@ -109,6 +118,7 @@ export async function previaDoArquivo(xml: string): Promise<PreviaDoArquivo> {
     opcoes: {
       disciplinas: cat.disciplinas.map((d) => ({ id: d.id, nome: d.nome })),
       fases: cat.fases.map((f) => ({ id: f.id, nome: f.nome, sigla: f.sigla ?? null })),
+      dicionario: await opcoesDoDicionario(),
     },
     fasesDoModelo: fasesDoModelo(estrutura).map((f) => ({ ...f, nome: nomeFase.get(f.etapaId) ?? "fase" })),
   };
@@ -120,6 +130,8 @@ export type RespostasDaConferencia = {
   terceiros?: string[];
   /** D38: percentual do valor da disciplina por fase. `{}` = não cadastrar fase nenhuma. */
   percentuaisPorFase?: Record<string, number>;
+  /** Dicionário de tarefas: id da linha → código escolhido na conferência. */
+  tarefas?: Record<string, string | null>;
 };
 
 /**
@@ -154,7 +166,15 @@ export async function salvarModeloDeEap(p: {
     if (id != null && !idsFase.has(id)) throw new ActionError("Uma das fases escolhidas não existe mais no catálogo.");
   }
 
-  const estrutura = p.respostas ? aplicarRespostas(base, p.respostas) : base;
+  const respondida = p.respostas ? aplicarRespostas(base, p.respostas) : base;
+  // Dicionário de tarefas: o que ficou em cada linha vira resposta lembrada (no modelo e na memória da casa).
+  const paresDaMemoria = respondida.linhas
+    .filter((l) => l.codigoTarefa)
+    .map((l) => ({ chave: chaveDaMemoria(l.nome, l.disciplinaCatalogoId), codigo: l.codigoTarefa! }));
+  const estrutura =
+    paresDaMemoria.length > 0
+      ? { ...respondida, mapaTarefa: { ...(respondida.mapaTarefa ?? {}), ...Object.fromEntries(paresDaMemoria.map((x) => [x.chave, x.codigo])) } }
+      : respondida;
   // D38: soma que não fecha 100 deixaria parte do valor da disciplina sem fase — e o pagamento por fase
   // recusaria a aprovação depois, quando já fosse tarde.
   const percentuais = validarPercentuaisPorFase(estrutura);
@@ -181,12 +201,14 @@ export async function salvarModeloDeEap(p: {
     const atual = await prisma.modeloEap.findUnique({ where: { id: p.id }, select: { id: true } });
     if (!atual) throw new ActionError("Modelo não encontrado.");
     await prisma.modeloEap.update({ where: { id: p.id }, data: dados });
+    await lembrar(paresDaMemoria).catch((e) => console.error("[dicionario] memória:", e));
     return { id: p.id, totalLinhas, totalMarcos };
   }
   const criado = await prisma.modeloEap.create({
     data: { ...dados, origem: p.origem ?? "mspdi", autorId: p.autorId },
     select: { id: true },
   });
+  await lembrar(paresDaMemoria).catch((e) => console.error("[dicionario] memória:", e));
   return { id: criado.id, totalLinhas, totalMarcos };
 }
 

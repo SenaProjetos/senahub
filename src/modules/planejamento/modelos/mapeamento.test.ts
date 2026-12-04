@@ -287,3 +287,41 @@ describe("percentual por fase (D38)", () => {
     expect(Object.keys(semExecutivo.percentuaisPorFase)).toEqual(["f-bs"]);
   });
 });
+
+describe("tarefa do dicionário na importação", () => {
+  const arquivo = arq([
+    l("1", 1, "ESTRUTURAL", { resumo: true }),
+    l("2", 2, "Modelagem da superestrutura", { duracaoDias: 5 }),
+    l("3", 2, "Estrutura liberada", { marco: true, duracaoDias: 0 }),
+  ]);
+  const vistos: { nome: string; disciplinaCatalogoId: string | null; tipoEap: string }[] = [];
+  const comDicionario: CatalogosParaMapear = {
+    ...cat,
+    dicionario: {
+      sugerir: (x) => {
+        vistos.push(x);
+        return x.tipoEap === "mrc" ? { codigo: "GEN", como: "marco" } : { codigo: "EST·MOD·SUP", como: "parecido" };
+      },
+    },
+  };
+
+  it("sugere para atividade e marco, com a disciplina herdada, e grava o código na linha", () => {
+    vistos.length = 0;
+    const { estrutura, conferencia } = mapearArquivo(arquivo, comDicionario);
+    expect(vistos.map((v) => [v.nome, v.disciplinaCatalogoId])).toEqual([["Modelagem da superestrutura", "d-est"], ["Estrutura liberada", "d-est"]]);
+    expect(estrutura.linhas.map((x) => x.codigoTarefa ?? null)).toEqual([null, "EST·MOD·SUP", "GEN"]);
+    expect(conferencia.tarefas?.map((t) => [t.id, t.codigo, t.como])).toEqual([["2", "EST·MOD·SUP", "parecido"], ["3", "GEN", "marco"]]);
+  });
+
+  it("sem dicionário, nada muda", () => {
+    const { estrutura, conferencia } = mapearArquivo(arquivo, cat);
+    expect(estrutura.linhas.every((x) => x.codigoTarefa == null)).toBe(true);
+    expect(conferencia.tarefas).toBeUndefined();
+  });
+
+  it("a resposta da conferência troca o código; agrupamento fica sem", () => {
+    const { estrutura } = mapearArquivo(arquivo, comDicionario);
+    const r = aplicarRespostas(estrutura, { tarefas: { "2": "EST·MOD·FUN", "1": "EST·MOD·SUP" } });
+    expect(r.linhas.map((x) => x.codigoTarefa ?? null)).toEqual([null, "EST·MOD·FUN", "GEN"]);
+  });
+});

@@ -31,6 +31,8 @@ const respostasSchema = z
     terceiros: z.array(z.string().min(1)).max(2000).optional(),
     /** D38: percentual do valor da disciplina por fase do catálogo. */
     percentuaisPorFase: z.record(z.string(), z.number().finite().min(0).max(100)).optional(),
+    // Dicionário de tarefas: id da linha → código escolhido na conferência.
+    tarefas: z.record(z.string(), z.string().min(1).max(20).nullable()).optional(),
   })
   .optional();
 
