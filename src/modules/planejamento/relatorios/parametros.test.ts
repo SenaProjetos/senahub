@@ -1,0 +1,101 @@
+import { describe, expect, it } from "vitest";
+import { compararEfetivo, criterioEfetivo, lerParametros, paraBusca } from "./parametros";
+
+const HOJE = "2026-12-04";
+
+/** Lê uma query string como a página recebe `searchParams` (chave repetida = array). */
+function busca(qs: string): Record<string, string | string[]> {
+  const sp = new URLSearchParams(qs);
+  const r: Record<string, string | string[]> = {};
+  for (const k of new Set(sp.keys())) {
+    const v = sp.getAll(k);
+    r[k] = v.length > 1 ? v : v[0];
+  }
+  return r;
+}
+
+describe("lerParametros", () => {
+  it("sem nada no endereço: últimos 12 meses, por mês, agrupado por tarefa", () => {
+    const p = lerParametros({}, HOJE);
+    expect(p.de).toBe("2026-01-01");
+    expect(p.ate).toBe("2026-12-04");
+    expect(p.unidade).toBe("mes");
+    expect(p.agrupar).toBe("tarefa");
+    expect(p.visao).toBe("painel");
+    expect(p.top).toBe(10);
+    expect(p.ordem).toBe("horas");
+    expect(p.criterio).toBe("horas");
+    expect(p.comparar).toBeNull();
+    expect(p.incluirAndamento).toBe(false);
+    expect(p.filtros.projeto).toEqual([]);
+  });
+
+  it("valores inválidos caem no padrão", () => {
+    const p = lerParametros({ top: "999", unidade: "dia", agrupar: "x", de: "31/12/2026", visao: "graficos", ordem: "z" }, HOJE);
+    expect(p.top).toBe(10);
+    expect(p.unidade).toBe("mes");
+    expect(p.agrupar).toBe("tarefa");
+    expect(p.de).toBe("2026-01-01");
+    expect(p.visao).toBe("painel");
+    expect(p.ordem).toBe("horas");
+  });
+
+  it("data inexistente cai no padrão", () => {
+    expect(lerParametros({ ate: "2026-02-31" }, HOJE).ate).toBe(HOJE);
+  });
+
+  it("de depois de ate: troca os dois", () => {
+    const p = lerParametros({ de: "2026-11-30", ate: "2026-10-01" }, HOJE);
+    expect([p.de, p.ate]).toEqual(["2026-10-01", "2026-11-30"]);
+  });
+
+  it("filtro com um valor só vira lista", () => {
+    expect(lerParametros({ projeto: "p1" }, HOJE).filtros.projeto).toEqual(["p1"]);
+  });
+
+  it("incluirAndamento só com '1'", () => {
+    expect(lerParametros({ andamento: "1" }, HOJE).incluirAndamento).toBe(true);
+    expect(lerParametros({ andamento: "sim" }, HOJE).incluirAndamento).toBe(false);
+  });
+});
+
+describe("paraBusca", () => {
+  it("o padrão não ocupa o endereço", () => {
+    expect(paraBusca(lerParametros({}, HOJE), HOJE)).toBe("");
+  });
+
+  it("ida e volta com filtros múltiplos e gráficos", () => {
+    const p = lerParametros(
+      {
+        visao: "tabela",
+        de: "2026-10-01",
+        ate: "2026-11-30",
+        unidade: "trimestre",
+        agrupar: "fase",
+        criterio: "concluidas",
+        comparar: "atual",
+        andamento: "1",
+        top: "5",
+        ordem: "atraso",
+        projeto: ["p1", "p2"],
+        disciplina: "d1",
+        g_rosca: "barras",
+      },
+      HOJE,
+    );
+    expect(lerParametros(busca(paraBusca(p, HOJE)), HOJE)).toEqual(p);
+  });
+});
+
+describe("efetivos", () => {
+  it("comparar: ranking usa a atual, as outras visões a BL-00, explícito vence", () => {
+    expect(compararEfetivo(lerParametros({ visao: "ranking" }, HOJE))).toBe("atual");
+    expect(compararEfetivo(lerParametros({ visao: "tabela" }, HOJE))).toBe("original");
+    expect(compararEfetivo(lerParametros({ visao: "tabela", comparar: "atual" }, HOJE))).toBe("atual");
+  });
+
+  it("ranking é sempre por tarefas concluídas", () => {
+    expect(criterioEfetivo(lerParametros({ visao: "ranking", criterio: "horas" }, HOJE))).toBe("concluidas");
+    expect(criterioEfetivo(lerParametros({ visao: "tabela", criterio: "concluidas" }, HOJE))).toBe("concluidas");
+  });
+});

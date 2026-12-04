@@ -1,0 +1,158 @@
+/**
+ * Os parâmetros da página de relatórios — a "visão" (spec §5.9). Só este arquivo lê e escreve o endereço, e a visão
+ * salva guarda este mesmo objeto. Valor inválido cai no padrão daquele campo, nunca em erro (link antigo, visão salva
+ * de versão anterior). PURO.
+ */
+import { z } from "zod";
+import { primeiroDiaDoMes, somarMeses } from "@/lib/dias-iso";
+import type { Dimensao, Unidade } from "./tipos";
+
+export const VISOES = ["painel", "tabela", "ranking"] as const;
+export const UNIDADES = ["semana", "mes", "trimestre", "semestre", "ano"] as const satisfies readonly Unidade[];
+export const DIMENSOES = [
+  "tarefa",
+  "disciplina",
+  "fase",
+  "projeto",
+  "cliente",
+  "tipoEmpreendimento",
+  "sistema",
+  "tipoAtividade",
+  "pessoa",
+  "faixaArea",
+] as const satisfies readonly Dimensao[];
+export const CRITERIOS = ["horas", "concluidas"] as const;
+export const COMPARAR = ["atual", "original"] as const;
+export const TOPS = [5, 10, 20] as const;
+export const ORDENS = ["horas", "desvio", "atraso", "custo"] as const;
+export const TIPOS_GRAFICO = ["barras", "rosca", "linha"] as const;
+export const CHAVES_FILTRO = [
+  "fase",
+  "disciplina",
+  "projeto",
+  "tarefa",
+  "pessoa",
+  "cliente",
+  "tipoEmpreendimento",
+  "faixaArea",
+  "sistema",
+  "tipoAtividade",
+  "situacao",
+] as const;
+
+export type ChaveFiltro = (typeof CHAVES_FILTRO)[number];
+export type TipoGrafico = (typeof TIPOS_GRAFICO)[number];
+
+export type ParametrosRelatorio = {
+  visao: (typeof VISOES)[number];
+  de: string;
+  ate: string;
+  unidade: Unidade;
+  agrupar: Dimensao;
+  criterio: (typeof CRITERIOS)[number];
+  comparar: (typeof COMPARAR)[number] | null;
+  incluirAndamento: boolean;
+  top: (typeof TOPS)[number];
+  ordem: (typeof ORDENS)[number];
+  filtros: Record<ChaveFiltro, string[]>;
+  /** Tipo escolhido por cartão de gráfico (chave do cartão → tipo). */
+  graficos: Record<string, TipoGrafico>;
+};
+
+const DIA = /^\d{4}-\d{2}-\d{2}$/;
+const diaValido = (s: unknown): s is string =>
+  typeof s === "string" && DIA.test(s) && new Date(`${s}T00:00:00Z`).toISOString().slice(0, 10) === s;
+
+const ID = z.string().min(1).max(64);
+
+/** Valida o objeto inteiro (visão salva). Os dias do período são conferidos à parte, em `lerParametros`. */
+export const parametrosSchema = z.object({
+  visao: z.enum(VISOES),
+  de: z.string().regex(DIA),
+  ate: z.string().regex(DIA),
+  unidade: z.enum(UNIDADES),
+  agrupar: z.enum(DIMENSOES),
+  criterio: z.enum(CRITERIOS),
+  comparar: z.enum(COMPARAR).nullable(),
+  incluirAndamento: z.boolean(),
+  top: z.union([z.literal(5), z.literal(10), z.literal(20)]),
+  ordem: z.enum(ORDENS),
+  filtros: z.object(Object.fromEntries(CHAVES_FILTRO.map((k) => [k, z.array(ID).max(200)])) as Record<ChaveFiltro, z.ZodArray<typeof ID>>),
+  graficos: z.record(z.string().max(32), z.enum(TIPOS_GRAFICO)),
+});
+
+type Busca = Record<string, string | string[] | undefined>;
+
+const um = (v: string | string[] | undefined): string | undefined => (Array.isArray(v) ? v[0] : v);
+const lista = (v: string | string[] | undefined): string[] =>
+  (v === undefined ? [] : Array.isArray(v) ? v : [v]).filter((s) => ID.safeParse(s).success).slice(0, 200);
+
+function escolha<T extends string>(opcoes: readonly T[], v: string | undefined, padrao: T): T {
+  return v !== undefined && (opcoes as readonly string[]).includes(v) ? (v as T) : padrao;
+}
+
+function padroes(hoje: string) {
+  return { de: primeiroDiaDoMes(somarMeses(hoje, -11)), ate: hoje };
+}
+
+const PREFIXO_GRAFICO = "g_";
+
+export function lerParametros(busca: Busca, hoje: string): ParametrosRelatorio {
+  const pad = padroes(hoje);
+  let de = diaValido(um(busca.de)) ? (um(busca.de) as string) : pad.de;
+  let ate = diaValido(um(busca.ate)) ? (um(busca.ate) as string) : pad.ate;
+  if (de > ate) [de, ate] = [ate, de];
+
+  const topNum = Number(um(busca.top));
+  const graficos: Record<string, TipoGrafico> = {};
+  for (const [k, v] of Object.entries(busca)) {
+    if (!k.startsWith(PREFIXO_GRAFICO) || k.length > PREFIXO_GRAFICO.length + 32) continue;
+    const tipo = um(v);
+    if (tipo && (TIPOS_GRAFICO as readonly string[]).includes(tipo)) graficos[k.slice(PREFIXO_GRAFICO.length)] = tipo as TipoGrafico;
+  }
+  const comparar = um(busca.comparar);
+
+  return {
+    visao: escolha(VISOES, um(busca.visao), "painel"),
+    de,
+    ate,
+    unidade: escolha(UNIDADES, um(busca.unidade), "mes"),
+    agrupar: escolha(DIMENSOES, um(busca.agrupar), "tarefa"),
+    criterio: escolha(CRITERIOS, um(busca.criterio), "horas"),
+    comparar: comparar === "atual" || comparar === "original" ? comparar : null,
+    incluirAndamento: um(busca.andamento) === "1",
+    top: (TOPS as readonly number[]).includes(topNum) ? (topNum as ParametrosRelatorio["top"]) : 10,
+    ordem: escolha(ORDENS, um(busca.ordem), "horas"),
+    filtros: Object.fromEntries(CHAVES_FILTRO.map((k) => [k, lista(busca[k])])) as Record<ChaveFiltro, string[]>,
+    graficos,
+  };
+}
+
+/** Query string (sem `?`) que `lerParametros` lê de volta igual; o que é padrão fica de fora. */
+export function paraBusca(p: ParametrosRelatorio, hoje: string): string {
+  const pad = padroes(hoje);
+  const sp = new URLSearchParams();
+  if (p.visao !== "painel") sp.set("visao", p.visao);
+  if (p.de !== pad.de) sp.set("de", p.de);
+  if (p.ate !== pad.ate) sp.set("ate", p.ate);
+  if (p.unidade !== "mes") sp.set("unidade", p.unidade);
+  if (p.agrupar !== "tarefa") sp.set("agrupar", p.agrupar);
+  if (p.criterio !== "horas") sp.set("criterio", p.criterio);
+  if (p.comparar) sp.set("comparar", p.comparar);
+  if (p.incluirAndamento) sp.set("andamento", "1");
+  if (p.top !== 10) sp.set("top", String(p.top));
+  if (p.ordem !== "horas") sp.set("ordem", p.ordem);
+  for (const k of CHAVES_FILTRO) for (const v of p.filtros[k]) sp.append(k, v);
+  for (const [k, v] of Object.entries(p.graficos)) sp.set(`${PREFIXO_GRAFICO}${k}`, v);
+  return sp.toString();
+}
+
+/** Linha de base usada na comparação (R23): explícita vence; senão o Ranking usa a atual e o resto a BL-00. */
+export function compararEfetivo(p: ParametrosRelatorio): "atual" | "original" {
+  return p.comparar ?? (p.visao === "ranking" ? "atual" : "original");
+}
+
+/** O Ranking de estouros é sempre por tarefas concluídas; Painel e Tabela seguem o escolhido. */
+export function criterioEfetivo(p: ParametrosRelatorio): "horas" | "concluidas" {
+  return p.visao === "ranking" ? "concluidas" : p.criterio;
+}
