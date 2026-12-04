@@ -128,3 +128,45 @@ export async function catalogosDoFormulario() {
     tipos,
   };
 }
+
+export type SolicitacaoDaLista = {
+  id: string;
+  nomeSugerido: string;
+  observacao: string | null;
+  criadoEm: string;
+  solicitante: string;
+  disciplinaCatalogoId: string | null;
+  disciplinaNome: string | null;
+  projeto: string | null;
+  linha: string | null;
+};
+
+/** Pedidos abertos, do mais antigo ao mais novo (a fila das contas principais). */
+export async function listarSolicitacoesAbertas(): Promise<SolicitacaoDaLista[]> {
+  const s = await prisma.solicitacaoTarefaDicionario.findMany({
+    where: { status: "aberta" },
+    orderBy: { createdAt: "asc" },
+    select: {
+      id: true,
+      nomeSugerido: true,
+      observacao: true,
+      createdAt: true,
+      disciplinaCatalogoId: true,
+      solicitante: { select: { name: true } },
+      disciplinaCatalogo: { select: { nome: true } },
+      projeto: { select: { codigo: true, nome: true } },
+      eapTarefa: { select: { nome: true } },
+    },
+  });
+  return s.map((x) => ({
+    id: x.id,
+    nomeSugerido: x.nomeSugerido,
+    observacao: x.observacao,
+    criadoEm: x.createdAt.toISOString(),
+    solicitante: x.solicitante.name,
+    disciplinaCatalogoId: x.disciplinaCatalogoId,
+    disciplinaNome: x.disciplinaCatalogo?.nome ?? null,
+    projeto: x.projeto ? `${x.projeto.codigo} — ${x.projeto.nome}` : null,
+    linha: x.eapTarefa?.nome ?? null,
+  }));
+}

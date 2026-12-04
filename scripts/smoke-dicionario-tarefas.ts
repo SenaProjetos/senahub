@@ -7,6 +7,8 @@
  *      projetos e o título do card gerado; só conta principal (superusuário ou sócio) passa no gate das actions.
  *   3. Linha da EAP: escolher troca o nome, GEN mantém; disciplina vazia preenchida e preenchida intacta; plano aprovado
  *      aceita sem abrir revisão; corrida pelo item lido; nome travado; linha inserida nasce GEN; aviso do verificador.
+ *   4. Pedidos: avisa as contas principais (categoria dicionario_tarefa); atender aplica na linha só se ainda GEN;
+ *      atender de novo recusa; recusar exige resposta; dois atendimentos ao mesmo tempo, um vence.
  *
  * Uso: npm run smoke:dicionario-tarefas
  */
@@ -27,6 +29,14 @@ import { MOTIVO_NOME_DO_DICIONARIO } from "../src/modules/planejamento/dicionari
 import { editarLinhaNoBanco } from "../src/modules/planejamento/linha-service";
 import { inserirLinhaAcima } from "../src/modules/planejamento/arvore-service";
 import { avaliarQualidade } from "../src/modules/planejamento/service";
+import type { notificarMuitos } from "../src/lib/notificar";
+import {
+  MOTIVO_SOLICITACAO_DECIDIDA,
+  atenderSolicitacao,
+  recusarSolicitacao,
+  solicitarItem,
+} from "../src/modules/planejamento/dicionario/solicitacao-service";
+import { idsDasContasPrincipais } from "../src/lib/conta-principal-queries";
 
 let falhas = 0;
 function check(nome: string, ok: boolean, detalhe?: unknown) {
@@ -171,7 +181,7 @@ async function linhaDaEap(f: Fixture) {
   const dHid = await prisma.disciplina.create({ data: { projetoId: P, disciplinaTextoLegado: "Hidro", disciplinaId: hidCatalogo } });
 
   const solta = await novaLinha(P, "linha solta", { tarefaDicionarioId: ID_GEN });
-  await definirTarefaDaLinha({ linhaId: solta.id, itemId: item, lidoId: ID_GEN }, f.pessoa.id);
+  await definirTarefaDaLinha({ linhaId: solta.id, itemId: item, lidoId: ID_GEN });
   const depois = await prisma.eapTarefa.findUniqueOrThrow({ where: { id: solta.id } });
   check("escolher troca o nome pelo do item", depois.nome === `${tag} Modelagem padrão` && depois.tarefaDicionarioId === item, depois.nome);
   check("disciplina vazia é preenchida pela do item", depois.disciplinaId === dEst.id, depois.disciplinaId);
@@ -179,7 +189,7 @@ async function linhaDaEap(f: Fixture) {
   check("plano aprovado aceita sem abrir revisão", cron.aprovado && !cron.emRevisao && !cron.revisaoAlterada);
 
   const daHid = await novaLinha(P, "linha da hidro", { tarefaDicionarioId: ID_GEN, disciplinaId: dHid.id });
-  await definirTarefaDaLinha({ linhaId: daHid.id, itemId: item, lidoId: ID_GEN }, f.pessoa.id);
+  await definirTarefaDaLinha({ linhaId: daHid.id, itemId: item, lidoId: ID_GEN });
   check("disciplina preenchida não muda", (await prisma.eapTarefa.findUniqueOrThrow({ where: { id: daHid.id } })).disciplinaId === dHid.id);
   const achados = (await avaliarQualidade(P))?.achados ?? [];
   check(
@@ -189,15 +199,15 @@ async function linhaDaEap(f: Fixture) {
   );
 
   const livre = await novaLinha(P, "nome livre", { tarefaDicionarioId: ID_GEN });
-  await definirTarefaDaLinha({ linhaId: livre.id, itemId: ID_GEN, lidoId: ID_GEN }, f.pessoa.id);
+  await definirTarefaDaLinha({ linhaId: livre.id, itemId: ID_GEN, lidoId: ID_GEN });
   check("GEN mantém o nome", (await prisma.eapTarefa.findUniqueOrThrow({ where: { id: livre.id } })).nome === "nome livre");
   check(
     "escolha com item lido velho é recusada",
-    (await erroDe(() => definirTarefaDaLinha({ linhaId: solta.id, itemId: ID_GEN, lidoId: ID_GEN }, f.pessoa.id))) === MOTIVO_LINHA_MUDOU,
+    (await erroDe(() => definirTarefaDaLinha({ linhaId: solta.id, itemId: ID_GEN, lidoId: ID_GEN }))) === MOTIVO_LINHA_MUDOU,
   );
   const duas = await Promise.allSettled([
-    definirTarefaDaLinha({ linhaId: livre.id, itemId: item, lidoId: ID_GEN }, f.pessoa.id),
-    definirTarefaDaLinha({ linhaId: livre.id, itemId: item, lidoId: ID_GEN }, f.pessoa.id),
+    definirTarefaDaLinha({ linhaId: livre.id, itemId: item, lidoId: ID_GEN }),
+    definirTarefaDaLinha({ linhaId: livre.id, itemId: item, lidoId: ID_GEN }),
   ]);
   check("duas escolhas ao mesmo tempo: uma passa", duas.filter((r) => r.status === "fulfilled").length === 1);
 
@@ -212,6 +222,60 @@ async function linhaDaEap(f: Fixture) {
 
   const { novaId } = await inserirLinhaAcima(comGen.id);
   check("linha inserida nasce GEN", (await prisma.eapTarefa.findUniqueOrThrow({ where: { id: novaId } })).tarefaDicionarioId === ID_GEN);
+}
+
+type Envio = { userIds: string[]; titulo: string; categoria?: string };
+const envios: Envio[] = [];
+const enviar: typeof notificarMuitos = async (userIds, n, opts) => {
+  envios.push({ userIds: [...userIds], titulo: n.titulo, categoria: opts?.categoria });
+};
+
+async function pedidos(f: Fixture) {
+  console.log("4. Pedidos de item novo");
+  const P = await novoProjeto(f, "P4");
+  const emGen = await novaLinha(P, "tarefa que falta", { tarefaDicionarioId: ID_GEN });
+  const principais = (await idsDasContasPrincipais()).filter((id) => id !== f.pessoa.id);
+  const pedido = (base: string, eapTarefaId: string | null) =>
+    solicitarItem({ nomeSugerido: `${tag} ${base}`, disciplinaCatalogoId: f.estId, observacao: null, projetoId: P, eapTarefaId }, f.pessoa.id, enviar);
+  const a = await pedido("Modelagem de vigas", emGen.id);
+  const aviso = envios.at(-1);
+  check(
+    "o pedido avisa as contas principais na categoria dicionario_tarefa",
+    principais.length === 0 || (aviso?.categoria === "dicionario_tarefa" && principais.every((id) => aviso.userIds.includes(id))),
+    aviso,
+  );
+  const novo = (codigo: string, nome: string) => ({ codigo, nome, disciplinaCatalogoId: f.estId, tipoAtividadeId: f.tipoMod, sistemaId: null, maeId: null });
+  const r = await atenderSolicitacao({ solicitacaoId: a.id, item: novo("ZZC·MOD·GER", `${tag} Modelagem de vigas`) }, f.pessoa.id, enviar);
+  f.itens.push(r.itemId);
+  const linha = await prisma.eapTarefa.findUniqueOrThrow({ where: { id: emGen.id } });
+  check("atender aplica a tarefa na linha que estava em GEN", r.aplicadaNaLinha && linha.tarefaDicionarioId === r.itemId && linha.nome === `${tag} Modelagem de vigas`);
+  check(
+    "atender de novo é recusado",
+    (await erroDe(() => atenderSolicitacao({ solicitacaoId: a.id, item: novo("ZZC·MOD·GER-02", `${tag} outro`) }, f.pessoa.id, enviar))) ===
+      MOTIVO_SOLICITACAO_DECIDIDA,
+  );
+
+  const outraLinha = await novaLinha(P, "já classificada", { tarefaDicionarioId: r.itemId });
+  const b = await pedido("Modelagem de lajes", outraLinha.id);
+  const r2 = await atenderSolicitacao({ solicitacaoId: b.id, item: novo("ZZC·MOD·GER-03", `${tag} Modelagem de lajes`) }, f.pessoa.id, enviar);
+  f.itens.push(r2.itemId);
+  check("linha que já tem outra tarefa não é mexida", !r2.aplicadaNaLinha && (await prisma.eapTarefa.findUniqueOrThrow({ where: { id: outraLinha.id } })).tarefaDicionarioId === r.itemId);
+
+  const c = await pedido("Pedido a recusar", null);
+  check("recusar sem resposta é recusado", (await erroDe(() => recusarSolicitacao({ solicitacaoId: c.id, resposta: " " }, f.pessoa.id, enviar))) !== null);
+  await recusarSolicitacao({ solicitacaoId: c.id, resposta: "Use a Modelagem de vigas." }, f.pessoa.id, enviar);
+  const recusada = await prisma.solicitacaoTarefaDicionario.findUniqueOrThrow({ where: { id: c.id } });
+  check("recusa grava a resposta", recusada.status === "recusada" && recusada.resposta === "Use a Modelagem de vigas.");
+
+  const d = await pedido("Corrida", null);
+  const duas = await Promise.allSettled([
+    atenderSolicitacao({ solicitacaoId: d.id, item: novo("ZZC·MOD·GER-04", `${tag} Corrida A`) }, f.pessoa.id, enviar),
+    recusarSolicitacao({ solicitacaoId: d.id, resposta: "Não precisa." }, f.pessoa.id, enviar),
+  ]);
+  for (const x of duas) if (x.status === "fulfilled" && x.value) f.itens.push(x.value.itemId);
+  check("atender e recusar ao mesmo tempo: um vence", duas.filter((x) => x.status === "fulfilled").length === 1);
+  const criados = await prisma.tarefaDicionario.findMany({ where: { codigo: { startsWith: "ZZC" } }, select: { id: true } });
+  for (const x of criados) if (!f.itens.includes(x.id)) f.itens.push(x.id);
 }
 
 async function limpar(f: Fixture) {
@@ -241,6 +305,7 @@ async function main() {
   try {
     await gestao(f);
     await linhaDaEap(f);
+    await pedidos(f);
   } finally {
     await limpar(f);
   }

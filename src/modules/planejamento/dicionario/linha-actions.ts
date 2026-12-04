@@ -20,7 +20,7 @@ export const definirTarefaDicionarioLinha = defineAction(
     entidadeId: (_d, i) => i.linhaId,
   },
   async (input, ctx) => {
-    const { projetoId } = await definirTarefaDaLinha(input, ctx.user.id);
+    const { projetoId } = await definirTarefaDaLinha(input);
     await aposMudarEap(projetoId, ctx.user.id);
     revalidatePath(`/planejamento/${projetoId}`);
     return { projetoId };

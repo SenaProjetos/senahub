@@ -15,7 +15,6 @@ export const MOTIVO_LINHA_SEM_CODIGO = "Só atividades e marcos recebem tarefa d
 
 export async function definirTarefaDaLinha(
   p: { linhaId: string; itemId: string; lidoId: string | null },
-  _autorId: string,
 ): Promise<{ projetoId: string }> {
   const linha = await prisma.eapTarefa.findUnique({
     where: { id: p.linhaId },

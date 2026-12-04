@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ACAO_ATIVAR, ACAO_DESATIVAR, ACAO_EDITAR, itensDeItemDicionario, itensDeSistema } from "./acoes";
+import { ACAO_ATENDER, ACAO_ATIVAR, ACAO_DESATIVAR, ACAO_EDITAR, ACAO_RECUSAR, itensDeItemDicionario, itensDeSistema, itensDeSolicitacao } from "./acoes";
 import { MOTIVO_GEN_FIXO } from "./regras";
 
 const acoes = (xs: ReturnType<typeof itensDeItemDicionario>) =>
@@ -28,5 +28,13 @@ describe("ações de um sistema", () => {
     expect(itensDeSistema({ ativo: true }, { podeGerir: false })).toEqual([]);
     expect(acoes(itensDeSistema({ ativo: true }, { podeGerir: true })).map((a) => a.id)).toEqual([ACAO_EDITAR, ACAO_DESATIVAR]);
     expect(acoes(itensDeSistema({ ativo: false }, { podeGerir: true })).map((a) => a.id)).toEqual([ACAO_EDITAR, ACAO_ATIVAR]);
+  });
+});
+
+describe("ações de um pedido de item novo", () => {
+  it("só pedido aberto, e só para quem gere, tem atender e recusar", () => {
+    expect(itensDeSolicitacao({ status: "aberta" }, { podeGerir: false })).toEqual([]);
+    expect(itensDeSolicitacao({ status: "atendida" }, { podeGerir: true })).toEqual([]);
+    expect(acoes(itensDeSolicitacao({ status: "aberta" }, { podeGerir: true })).map((a) => a.id)).toEqual([ACAO_ATENDER, ACAO_RECUSAR]);
   });
 });

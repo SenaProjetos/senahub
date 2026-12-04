@@ -10,6 +10,7 @@ import type { OpcaoDicionario } from "@/modules/planejamento/dicionario/queries"
 import { definirTarefaDicionarioLinha } from "@/modules/planejamento/dicionario/linha-actions";
 import { linhaCarregaCodigo, motivoParaRenomearLinha } from "@/modules/planejamento/dicionario/regras";
 import { CampoTarefaDicionario } from "@/components/planejamento/dicionario/campo-tarefa-dicionario";
+import { SolicitarItemDialog } from "@/components/planejamento/dicionario/solicitar-item-dialog";
 import type { Vinculo } from "@/modules/planejamento/gantt-linhas";
 import { rotuloHoras } from "@/modules/planejamento/progresso-sugerido";
 import { herancaDoLugar, propagacaoDeDisciplina } from "@/modules/planejamento/disciplina-linha";
@@ -259,6 +260,7 @@ export function EapLinhaPainel({
   const ehResumo = linha?.ehResumo === true;
   // Dicionário de tarefas: só atividade e marco carregam item; com item (≠ GEN) o nome é o padrão dele (R7).
   const carregaCodigo = !!linha && linhaCarregaCodigo({ tipoEap: linha.tipoEap, ehResumo });
+  const [pedindo, setPedindo] = useState(false);
   const nomeTravado = linha ? motivoParaRenomearLinha({ codigoItem: linha.dicionario?.codigo ?? null, tipoEap: linha.tipoEap, ehResumo }) : null;
   function escolherTarefa(itemId: string) {
     if (!linha) return;
@@ -619,7 +621,16 @@ export function EapLinhaPainel({
                 opcoes={dicionario}
                 desabilitado={pending ? "Salvando…" : undefined}
                 onEscolher={(itemId) => escolherTarefa(itemId)}
+                onSolicitar={() => setPedindo(true)}
               />
+              {pedindo && (
+                <SolicitarItemDialog
+                  linha={{ id: linha.id, nome: linha.nome }}
+                  projetoId={projetoId}
+                  disciplinaCatalogoId={linha.disciplinaCatalogoIdEfetiva}
+                  onFechar={() => setPedindo(false)}
+                />
+              )}
             </div>
           )}
           {linha && (
