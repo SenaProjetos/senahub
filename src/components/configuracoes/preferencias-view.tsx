@@ -72,6 +72,7 @@ export function PreferenciasView({
   notifAtividadeConcluida: notifAtividadeConcluidaInicial,
   notifConflitoRecurso: notifConflitoRecursoInicial,
   notifAlteracaoCronograma: notifAlteracaoCronogramaInicial,
+  notifDicionarioTarefa: notifDicionarioTarefaInicial,
   notifPedidoRevisaoCliente: notifPedidoRevisaoClienteInicial,
   notifMensagemCliente: notifMensagemClienteInicial,
   notifAprovacaoEntrega: notifAprovacaoEntregaInicial,
@@ -111,6 +112,7 @@ export function PreferenciasView({
   notifAtividadeConcluida: boolean;
   notifConflitoRecurso: boolean;
   notifAlteracaoCronograma: boolean;
+  notifDicionarioTarefa: boolean;
   notifPedidoRevisaoCliente: boolean;
   notifMensagemCliente: boolean;
   notifAprovacaoEntrega: boolean;
@@ -151,6 +153,7 @@ export function PreferenciasView({
   const [notifAtividadeConcluida, setNotifAtividadeConcluida] = useState(notifAtividadeConcluidaInicial);
   const [notifConflitoRecurso, setNotifConflitoRecurso] = useState(notifConflitoRecursoInicial);
   const [notifAlteracaoCronograma, setNotifAlteracaoCronograma] = useState(notifAlteracaoCronogramaInicial);
+  const [notifDicionarioTarefa, setNotifDicionarioTarefa] = useState(notifDicionarioTarefaInicial);
   const [notifPedidoRevisaoCliente, setNotifPedidoRevisaoCliente] = useState(notifPedidoRevisaoClienteInicial);
   const [notifMensagemCliente, setNotifMensagemCliente] = useState(notifMensagemClienteInicial);
   const [notifAprovacaoEntrega, setNotifAprovacaoEntrega] = useState(notifAprovacaoEntregaInicial);
@@ -386,6 +389,13 @@ export function PreferenciasView({
       descricao: "Para a coordenação: alguém que não coordena o projeto mudou o início de uma tarefa ou trocou a pessoa na tela por pessoa de Recursos.",
       valor: notifAlteracaoCronograma,
       set: setNotifAlteracaoCronograma,
+    },
+    {
+      chave: "notif_dicionario_tarefa",
+      titulo: "Dicionário de tarefas",
+      descricao: "Pedidos de tarefa nova no dicionário (para as contas principais) e a resposta ao seu pedido.",
+      valor: notifDicionarioTarefa,
+      set: setNotifDicionarioTarefa,
     },
     {
       chave: "notif_pedido_revisao_cliente",

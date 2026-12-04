@@ -71,6 +71,7 @@ export async function carregarPreferenciasDaConta(userId: string) {
     notifAtividadeConcluida: prefs.notif_atividade_concluida !== false,
     notifConflitoRecurso: prefs.notif_conflito_recurso !== false,
     notifAlteracaoCronograma: prefs.notif_alteracao_cronograma !== false,
+    notifDicionarioTarefa: prefs.notif_dicionario_tarefa !== false,
     notifPedidoRevisaoCliente: prefs.notif_pedido_revisao_cliente !== false,
     notifMensagemCliente: prefs.notif_mensagem_cliente !== false,
     notifAprovacaoEntrega: prefs.notif_aprovacao_entrega !== false,
