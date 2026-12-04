@@ -11,6 +11,7 @@ import { seedPropostaComposta } from "./seed-proposta-composta";
 import { seedModeloBriefing } from "./seed-modelo-briefing";
 import { semearCatalogoDisciplinas, semearEapCatalogo, semearListaMestre } from "./seed-catalogos";
 import { semearSiglasFaltantes } from "../src/modules/uploads/nomenclatura/siglas-service";
+import { carregarDicionario, textoDoRelatorio } from "../src/modules/planejamento/dicionario/carga-service";
 import { MODELOS_CICLO_PADRAO } from "../src/modules/rh/ciclo/modelos-padrao";
 import type { Prisma } from "../src/generated/prisma/client";
 import type { EstagioNegociacao } from "../src/generated/prisma/enums";
@@ -326,6 +327,8 @@ async function main() {
         : `✔ Classificadores da EAP (${ec.categoria}): já existe (${ec.existentes}) — mantido como está.`,
     );
   }
+  // Dicionário de tarefas: sistemas novos e itens que faltam (cria só o que falta; nunca altera — depois é a tela).
+  console.log(textoDoRelatorio(await carregarDicionario(prisma, { gravar: true }), true));
   // Siglas por versão (F1 da nomenclatura versionada): item de catálogo sem nenhuma linha em
   // `SiglaNomenclatura` ganha as da v1 a partir das colunas. Só instalação nova tem o que criar;
   // banco no ar já foi preenchido pela migration e é mantido pelo espelho das telas.
