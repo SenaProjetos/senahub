@@ -16,6 +16,7 @@ import {
   motivoParaAlterarGen,
   motivoParaMae,
   motivoParaRenomearLinha,
+  nomeDoItem,
   opcoesParaLinha,
   sugerirCodigo,
   validarCodigo,
@@ -87,6 +88,13 @@ describe("GEN", () => {
   it("não muda", () => {
     expect(motivoParaAlterarGen(CODIGO_GEN)).toBe(MOTIVO_GEN_FIXO);
     expect(motivoParaAlterarGen("EST·MOD·SUP")).toBeNull();
+  });
+});
+
+describe("nome do item", () => {
+  it("grava em maiúsculas, com acento e cedilha, sem espaço nas pontas", () => {
+    expect(nomeDoItem("  Cálculo de carga térmica ")).toBe("CÁLCULO DE CARGA TÉRMICA");
+    expect(nomeDoItem("Lançamento de CFTV")).toBe("LANÇAMENTO DE CFTV");
   });
 });
 

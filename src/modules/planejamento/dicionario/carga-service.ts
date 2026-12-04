@@ -7,6 +7,7 @@ import type { PrismaClient } from "@/generated/prisma/client";
 import { versaoMaisRecente } from "@/modules/projetos/nomenclatura/versao";
 import { ITENS_INICIAIS, SISTEMAS_NOVOS } from "./carga-inicial";
 import { disciplinaPelaSigla } from "./carga";
+import { nomeDoItem } from "./regras";
 
 export type RelatorioCarga = {
   versao: number | null;
@@ -77,7 +78,7 @@ export async function carregarDicionario(db: PrismaClient, o: { gravar: boolean 
     rel.itensCriados.push(item.codigo);
     if (!o.gravar) continue;
     const criado = await db.tarefaDicionario.create({
-      data: { codigo: item.codigo, nome: item.nome, disciplinaCatalogoId, tipoAtividadeId, sistemaId: sistemaId ?? null },
+      data: { codigo: item.codigo, nome: nomeDoItem(item.nome), disciplinaCatalogoId, tipoAtividadeId, sistemaId: sistemaId ?? null },
       select: { id: true },
     });
     criadosAgora.set(item.codigo, criado.id);

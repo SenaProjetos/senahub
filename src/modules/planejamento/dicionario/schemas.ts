@@ -1,7 +1,7 @@
 import { z } from "zod";
-import { validarCodigo } from "./regras";
+import { nomeDoItem, validarCodigo } from "./regras";
 
-const nome = z.string().trim().min(3, "Nome com ao menos 3 letras.").max(150, "Nome com até 150 caracteres.");
+const nome = z.string().trim().min(3, "Nome com ao menos 3 letras.").max(150, "Nome com até 150 caracteres.").transform(nomeDoItem);
 const id = z.string().min(1);
 
 export const novoItemSchema = z.object({

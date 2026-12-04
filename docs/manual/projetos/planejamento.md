@@ -385,7 +385,8 @@ horas por tarefa, fase e disciplina.
 - **Linha nova nasce `GEN`** ("Fora do dicionário"). No painel da linha, o campo **Tarefa do dicionário** abre a lista
   da disciplina da linha (mais as tarefas gerais), com busca; **Todas as disciplinas** tira o filtro. Grava na hora.
 - **Escolher uma tarefa troca o nome da linha** pelo nome padrão dela, e o nome fica travado. Para mudar o nome, troque a
-  tarefa ou volte para `GEN` (que mantém o nome livre).
+  tarefa ou volte para `GEN` (que mantém o nome livre). O nome padrão é sempre em **MAIÚSCULAS** (a tela converte ao
+  salvar), então a linha classificada fica em maiúsculas; a linha `GEN` fica como foi digitada.
 - No **rascunho**, se a linha não tem disciplina, ela recebe a disciplina da tarefa (quando o projeto tem essa disciplina) e o
   responsável dela. Disciplina já preenchida nunca muda; se for diferente da tarefa, o **verificador** avisa.
 - Vale também com o **cronograma aprovado**, sem abrir revisão: é classificação, não plano (ali a disciplina não é

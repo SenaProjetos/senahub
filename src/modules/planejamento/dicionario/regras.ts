@@ -16,6 +16,15 @@ export const CODIGO_GEN = "GEN";
 export const SEP = "·";
 
 /**
+ * Nome padrão do item como é gravado: sem espaço nas pontas e em MAIÚSCULAS (decisão do dono, 2026-12-04). Vale para a
+ * carga, a tela e o pedido atendido — e, por ir para a linha da EAP, para o nome das linhas classificadas. O `GEN` não passa
+ * por aqui (nasce na migração e não se edita); os sistemas também não.
+ */
+export function nomeDoItem(nome: string): string {
+  return nome.trim().toLocaleUpperCase("pt-BR");
+}
+
+/**
  * Sigla do catálogo de tipos de atividade (`EapCatalogo` `tipo_atividade`) → abreviação usada no código (fonte §4).
  * São duas listas de propósito: o catálogo é anterior ao dicionário e o código é rótulo congelado.
  */

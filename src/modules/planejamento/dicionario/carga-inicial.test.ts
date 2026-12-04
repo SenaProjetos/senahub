@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { EAP_CATALOGO } from "../../../../prisma/seed-catalogos";
 import { ITENS_INICIAIS, SISTEMAS_NOVOS } from "./carga-inicial";
-import { ABREVIACAO_TIPO, CODIGO_GEN, SEP, validarCodigo } from "./regras";
+import { ABREVIACAO_TIPO, CODIGO_GEN, SEP, nomeDoItem, validarCodigo } from "./regras";
 
 const porCodigo = new Map(ITENS_INICIAIS.map((i) => [i.codigo, i]));
 
@@ -10,6 +10,10 @@ describe("lista inicial do dicionário (fonte §4 + ajustes do spec §3)", () =>
     expect(ITENS_INICIAIS).toHaveLength(99);
     expect(porCodigo.size).toBe(99);
     expect(porCodigo.has(CODIGO_GEN)).toBe(false);
+  });
+
+  it("todo nome já está em maiúsculas (como a tela grava)", () => {
+    for (const i of ITENS_INICIAIS) expect(i.nome, i.codigo).toBe(nomeDoItem(i.nome));
   });
 
   it("contagem por disciplina", () => {

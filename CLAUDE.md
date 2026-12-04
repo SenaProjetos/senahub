@@ -118,6 +118,7 @@ npm run verify:ifc-federado -- <projetoId>   # junta os IFCs vigentes de um proj
 npm run smoke:treinamentos          # treinamentos (vídeos do YouTube): youtubeId único, rascunho/publicado/arquivado, trava por versão, ordem no setor, disciplina SetNull, quem gerencia
 npm run smoke:dicionario-tarefas    # dicionário de tarefas: carga idempotente, gestão (nome repetido, versão, GEN fixo, renomear leva linhas e card), linha da EAP (nome do item, disciplina vazia, aprovado sem revisão, corrida, nome travado, linha nova GEN, aviso do verificador), pedidos (aviso, aplica só em GEN, um vence), modelos (código salvo/aplicado, desativado → GEN + aviso), classificação assistida (concluído fora, pulada, memória)
 npm run dicionario:carregar [-- --gravar]  # carga inicial do dicionário (99 tarefas + 11 sistemas), disciplina pela sigla oficial da versão vigente; só cria o que falta
+npm run dicionario:maiusculas [-- --gravar]  # (2026-12-04) nome das tarefas do dicionário já gravadas → MAIÚSCULAS pelo caminho da tela (renomeia linhas da EAP e cards); GEN e sistemas fora; só grava com --gravar. Dev já convertido
 npm run smoke:sobreposicao          # sobreposição 2D: base nasce com alinhamento identidade, recusas sem gravar, trava do alinhamento, revisão nova pede conferência, lixeira, DWG sem conversão, uma base só, excluir deixa as pendências
 ```
 
@@ -935,7 +936,7 @@ versão em linguagem de usuário continua em `docs/manual/novidades.md` → `/aj
 
 **Dicionário de tarefas** (`modules/planejamento/dicionario/`, spec `docs/superpowers/specs/2026-12-03-dicionario-tarefas-design.md`,
 decisões da equipe R1–R35 em `2026-12-03-relatorios-por-tarefa-decisoes-equipe.md`; base dos relatórios por tarefa, projeto 2):
-`TarefaDicionario` tem código IMUTÁVEL (`DIS·TIP·SIS`, nunca reaproveitado — item não se apaga, desativa), nome padrão, disciplina do
+`TarefaDicionario` tem código IMUTÁVEL (`DIS·TIP·SIS`, nunca reaproveitado — item não se apaga, desativa), nome padrão (sempre MAIÚSCULAS: `nomeDoItem` no schema e no serviço, dono 2026-12-04), disciplina do
 catálogo, tipo e sistema (`EapCatalogo`) e mãe (dois níveis). A linha da EAP só aponta (`EapTarefa.tarefaDicionarioId`): tipo, sistema e
 mãe são lidos do ITEM, nunca copiados (os antigos `EapTarefa.tipoAtividadeId/sistemaId` não são lidos por código novo). Nulo = sem
 classificação; `GEN` (id fixo `dicionario-gen`, criado na migração) = livre de propósito. Só `atv`/`mrc` que não são agrupamento carregam

@@ -4,7 +4,7 @@ import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { ActionError } from "@/lib/action-error";
 import { sincronizarCards } from "@/modules/planejamento/recursos-service";
-import { CODIGO_GEN, ID_GEN, motivoNomeRepetido, motivoParaAlterarGen, motivoParaMae, validarCodigo } from "./regras";
+import { CODIGO_GEN, ID_GEN, motivoNomeRepetido, motivoParaAlterarGen, motivoParaMae, nomeDoItem, validarCodigo } from "./regras";
 import type { NovoItem } from "./schemas";
 
 /**
@@ -58,14 +58,15 @@ export async function criarItemNoTx(tx: Tx, i: NovoItem, autorId: string): Promi
   const motivoCodigo = validarCodigo(i.codigo);
   if (motivoCodigo) throw new ActionError(motivoCodigo);
   if (i.codigo === CODIGO_GEN) throw new ActionError(`Já existe uma tarefa com o código ${i.codigo}.`);
+  const nome = nomeDoItem(i.nome);
   await conferirCatalogos(tx, i.tipoAtividadeId, i.sistemaId);
-  await conferirMaeENome(tx, { id: null, nome: i.nome, disciplinaCatalogoId: i.disciplinaCatalogoId, maeId: i.maeId });
+  await conferirMaeENome(tx, { id: null, nome, disciplinaCatalogoId: i.disciplinaCatalogoId, maeId: i.maeId });
   const existe = await tx.tarefaDicionario.findUnique({ where: { codigo: i.codigo }, select: { id: true } });
   if (existe) throw new ActionError(`Já existe uma tarefa com o código ${i.codigo}.`);
   return tx.tarefaDicionario.create({
     data: {
       codigo: i.codigo,
-      nome: i.nome,
+      nome,
       disciplinaCatalogoId: i.disciplinaCatalogoId,
       tipoAtividadeId: i.tipoAtividadeId,
       sistemaId: i.sistemaId,
@@ -93,6 +94,7 @@ export async function editarItemNoBanco(
   i: { id: string; versao: number; nome: string; tipoAtividadeId: string; sistemaId: string | null; maeId: string | null },
   autorId: string,
 ): Promise<{ linhasRenomeadas: number }> {
+  const nome = nomeDoItem(i.nome);
   const r = await prisma.$transaction(async (tx) => {
     const antes = await tx.tarefaDicionario.findUnique({
       where: { id: i.id },
@@ -102,17 +104,17 @@ export async function editarItemNoBanco(
     const gen = motivoParaAlterarGen(antes.codigo);
     if (gen) throw new ActionError(gen);
     await conferirCatalogos(tx, i.tipoAtividadeId, i.sistemaId);
-    await conferirMaeENome(tx, { id: i.id, nome: i.nome, disciplinaCatalogoId: antes.disciplinaCatalogoId, maeId: i.maeId });
+    await conferirMaeENome(tx, { id: i.id, nome, disciplinaCatalogoId: antes.disciplinaCatalogoId, maeId: i.maeId });
     const { count } = await tx.tarefaDicionario.updateMany({
       where: { id: i.id, versao: i.versao },
-      data: { nome: i.nome, tipoAtividadeId: i.tipoAtividadeId, sistemaId: i.sistemaId, maeId: i.maeId, versao: { increment: 1 } },
+      data: { nome, tipoAtividadeId: i.tipoAtividadeId, sistemaId: i.sistemaId, maeId: i.maeId, versao: { increment: 1 } },
     });
     if (count !== 1) throw new ActionError(MOTIVO_ITEM_MUDOU);
-    if (antes.nome === i.nome) return { linhasRenomeadas: 0, projetos: [] as string[] };
+    if (antes.nome === nome) return { linhasRenomeadas: 0, projetos: [] as string[] };
     // Só atividade/marco que NÃO viraram agrupamento: o agrupamento guarda o item, mas todo leitor o ignora.
     const onde = { tarefaDicionarioId: i.id, tipoEap: { in: ["atv" as const, "mrc" as const] }, filhas: { none: {} } };
     const projetos = (await tx.eapTarefa.findMany({ where: onde, select: { projetoId: true }, distinct: ["projetoId"] })).map((p) => p.projetoId);
-    const ren = await tx.eapTarefa.updateMany({ where: onde, data: { nome: i.nome } });
+    const ren = await tx.eapTarefa.updateMany({ where: onde, data: { nome } });
     return { linhasRenomeadas: ren.count, projetos };
   });
   for (const projetoId of r.projetos) {

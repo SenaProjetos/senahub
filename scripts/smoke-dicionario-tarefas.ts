@@ -18,7 +18,7 @@
 import "dotenv/config";
 import { prisma } from "../src/lib/prisma";
 import { carregarDicionario } from "../src/modules/planejamento/dicionario/carga-service";
-import { CODIGO_GEN, ID_GEN, MOTIVO_GEN_FIXO, MOTIVO_NOME_REPETIDO } from "../src/modules/planejamento/dicionario/regras";
+import { CODIGO_GEN, ID_GEN, MOTIVO_GEN_FIXO, MOTIVO_NOME_REPETIDO, nomeDoItem } from "../src/modules/planejamento/dicionario/regras";
 import {
   MOTIVO_ITEM_MUDOU,
   criarItemNoBanco,
@@ -157,9 +157,13 @@ async function gestao(f: Fixture) {
   await sincronizarCards(prisma, P1, f.pessoa.id);
 
   const v = await versaoDe(item);
-  const novoNome = `${tag} Modelagem renomeada`;
-  const r = await editarItemNoBanco({ id: item, versao: v, nome: novoNome, tipoAtividadeId: f.tipoMod, sistemaId: null, maeId: null }, f.pessoa.id);
+  // A tela manda como a pessoa digitou; o serviço grava em maiúsculas (decisão do dono, 2026-12-04).
+  const digitado = `  ${tag} Modelagem renomeada `;
+  const novoNome = nomeDoItem(digitado);
+  const r = await editarItemNoBanco({ id: item, versao: v, nome: digitado, tipoAtividadeId: f.tipoMod, sistemaId: null, maeId: null }, f.pessoa.id);
   check("renomear conta as duas linhas de atividade", r.linhasRenomeadas === 2, r);
+  const gravado = (await prisma.tarefaDicionario.findUniqueOrThrow({ where: { id: item } })).nome;
+  check("o item é gravado em maiúsculas, sem espaço nas pontas", gravado === novoNome && gravado === gravado.toUpperCase(), gravado);
   const nomes = await prisma.eapTarefa.findMany({ where: { id: { in: [l1.id, l2.id, agrupamento.id] } }, select: { id: true, nome: true } });
   check("as linhas passam a ter o nome novo", nomes.filter((x) => x.id !== agrupamento.id).every((x) => x.nome === novoNome), nomes);
   check("o agrupamento não é renomeado", nomes.find((x) => x.id === agrupamento.id)?.nome === "grupo");
@@ -204,7 +208,7 @@ async function linhaDaEap(f: Fixture) {
   const solta = await novaLinha(P, "linha solta", { tarefaDicionarioId: ID_GEN });
   await definirTarefaDaLinha({ linhaId: solta.id, itemId: item, lidoId: ID_GEN });
   const depois = await prisma.eapTarefa.findUniqueOrThrow({ where: { id: solta.id } });
-  check("escolher troca o nome pelo do item", depois.nome === `${tag} Modelagem padrão` && depois.tarefaDicionarioId === item, depois.nome);
+  check("escolher troca o nome pelo do item", depois.nome === nomeDoItem(`${tag} Modelagem padrão`) && depois.tarefaDicionarioId === item, depois.nome);
   check("plano aprovado: disciplina vazia NÃO é preenchida (disciplina é plano)", depois.disciplinaId === null, depois.disciplinaId);
   const PR = await novoProjeto(f, "P3-rascunho");
   const dEstR = await prisma.disciplina.create({ data: { projetoId: PR, disciplinaTextoLegado: "Estrutural", disciplinaId: f.estId } });
@@ -280,7 +284,7 @@ async function pedidos(f: Fixture) {
   const r = await atenderSolicitacao({ solicitacaoId: a.id, item: novo("ZZC·MOD·GER", `${tag} Modelagem de vigas`) }, f.pessoa.id, enviar);
   f.itens.push(r.itemId);
   const linha = await prisma.eapTarefa.findUniqueOrThrow({ where: { id: emGen.id } });
-  check("atender aplica a tarefa na linha que estava em GEN", r.aplicadaNaLinha && linha.tarefaDicionarioId === r.itemId && linha.nome === `${tag} Modelagem de vigas`);
+  check("atender aplica a tarefa na linha que estava em GEN", r.aplicadaNaLinha && linha.tarefaDicionarioId === r.itemId && linha.nome === nomeDoItem(`${tag} Modelagem de vigas`));
   const jaExiste = await pedido("Código repetido", null);
   check(
     "atender com código que já existe é recusado e o pedido continua aberto",
@@ -339,7 +343,7 @@ async function modelos(f: Fixture) {
   const deB = await prisma.eapTarefa.findMany({ where: { projetoId: B.P }, select: { nome: true, tarefaDicionarioId: true }, orderBy: { ordem: "asc" } });
   check(
     "aplicar dá o item de cada código",
-    deB.find((l) => l.nome === `${tag} Modelagem do modelo`)?.tarefaDicionarioId === item &&
+    deB.find((l) => l.nome === nomeDoItem(`${tag} Modelagem do modelo`))?.tarefaDicionarioId === item &&
       deB.find((l) => l.nome === "Visita técnica")?.tarefaDicionarioId === ID_GEN &&
       deB.find((l) => l.nome === "Estrutura")?.tarefaDicionarioId === null,
     deB,
@@ -385,7 +389,7 @@ async function classificacao(f: Fixture) {
   );
 
   await confirmarClassificacao({ projetoId: P, itens: [{ linhaId: b.id, codigo: "ZZE·MOD·GER" }] });
-  check("aplica o nome padrão", (await prisma.eapTarefa.findUniqueOrThrow({ where: { id: b.id } })).nome === `${tag} Lançamento classificado`);
+  check("aplica o nome padrão", (await prisma.eapTarefa.findUniqueOrThrow({ where: { id: b.id } })).nome === nomeDoItem(`${tag} Lançamento classificado`));
   const R = await novoProjeto(f, "C-3");
   const dR = await prisma.disciplina.create({ data: { projetoId: R, disciplinaTextoLegado: "Estrutural", disciplinaId: f.estId } });
   const igual = await novaLinha(R, "outra coisa", { disciplinaId: dR.id });

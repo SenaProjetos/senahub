@@ -68,7 +68,9 @@ export function ItemDicionarioDialog({
   const maes = itens.filter(
     (i) => i.ativo && !i.maeId && i.codigo !== "GEN" && i.id !== item?.id && (i.disciplinaCatalogoId ?? null) === (disciplina ?? null),
   );
-  const linhasRenomeadas = item && nome.trim() !== item.nome ? item.linhas : 0;
+  // O servidor grava o nome em maiúsculas (`nomeDoItem`); o campo já mostra assim (CSS, sem mexer no cursor).
+  const nomeGravado = nome.trim().toLocaleUpperCase("pt-BR");
+  const linhasRenomeadas = item && nomeGravado !== item.nome ? item.linhas : 0;
   const pronto = nome.trim().length >= 3 && !!tipo && !!codigo && !motivoCodigo;
 
   function salvar() {
@@ -106,10 +108,10 @@ export function ItemDicionarioDialog({
         <DialogBody className="space-y-4">
           <div className="space-y-1.5">
             <Label htmlFor="dic-nome">Nome padrão</Label>
-            <Input id="dic-nome" value={nome} autoFocus onChange={(e) => setNome(e.target.value)} maxLength={150} />
+            <Input id="dic-nome" className="uppercase" value={nome} autoFocus onChange={(e) => setNome(e.target.value)} maxLength={150} />
             {linhasRenomeadas > 0 && (
               <p role="status" className="text-xs text-muted-foreground">
-                {linhasRenomeadas} linha(s) da EAP passam a se chamar “{nome.trim()}”.
+                {linhasRenomeadas} linha(s) da EAP passam a se chamar “{nomeGravado}”.
               </p>
             )}
           </div>

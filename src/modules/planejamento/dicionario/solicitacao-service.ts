@@ -5,7 +5,7 @@ import { Prisma } from "@/generated/prisma/client";
 import { ActionError } from "@/lib/action-error";
 import { notificarMuitos } from "@/lib/notificar";
 import { idsDasContasPrincipais } from "@/lib/conta-principal-queries";
-import { ID_GEN } from "./regras";
+import { ID_GEN, nomeDoItem } from "./regras";
 import { criarItemNoTx } from "./service";
 import type { NovoItem } from "./schemas";
 
@@ -81,7 +81,7 @@ export async function atenderSolicitacao(
     if (pedido.eapTarefaId) {
       const w = await tx.eapTarefa.updateMany({
         where: { id: pedido.eapTarefaId, tarefaDicionarioId: ID_GEN, tipoEap: { in: ["atv", "mrc"] }, filhas: { none: {} } },
-        data: { tarefaDicionarioId: item.id, nome: i.item.nome },
+        data: { tarefaDicionarioId: item.id, nome: nomeDoItem(i.item.nome) },
       });
       aplicadaNaLinha = w.count === 1;
     }
@@ -93,7 +93,7 @@ export async function atenderSolicitacao(
       [r.solicitanteId],
       {
         titulo: "Seu pedido no dicionário foi atendido",
-        corpo: `A tarefa ${r.codigo} “${i.item.nome}” foi criada${r.aplicadaNaLinha ? " e aplicada na linha do pedido" : ""}.`,
+        corpo: `A tarefa ${r.codigo} “${nomeDoItem(i.item.nome)}” foi criada${r.aplicadaNaLinha ? " e aplicada na linha do pedido" : ""}.`,
         href: r.projetoId ? `/planejamento/${r.projetoId}` : "/configuracoes/dicionario-tarefas",
       },
       { categoria: "dicionario_tarefa" },
