@@ -47,6 +47,9 @@ const ROTULO_POR_ROTA: Record<string, string> = {
   "/projetos/mensagens-cliente": "Mensagens de clientes",
   // O antigo Cronograma geral virou o Planejamento geral (pool de recursos, parte 5); a rota ficou.
   "/planejamento/cronograma": "Planejamento geral",
+  // Segmento sem acento (URL): a trilha escreveria "Dicionario tarefas".
+  "/configuracoes/dicionario-tarefas": "Dicionário de tarefas",
+  "/configuracoes/dicionario-tarefas/classificar": "Classificar EAPs",
 };
 
 function capitalize(segment: string): string {

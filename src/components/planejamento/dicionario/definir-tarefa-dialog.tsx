@@ -53,8 +53,8 @@ export function DefinirTarefaDialog({
           <DialogHeader>
             <DialogTitle>Definir tarefa do dicionário</DialogTitle>
             <DialogDescription>
-              {linhas.length === 1 ? `"${linhas[0].nome}"` : `${linhas.length} linhas`} passam a usar a tarefa escolhida e o nome padrão
-              dela (GEN mantém o nome).
+              {linhas.length === 1 ? `"${linhas[0].nome}" passa` : `${linhas.length} linhas passam`} a usar a tarefa escolhida e o nome
+              padrão dela (GEN mantém o nome).
               {fora > 0 && ` ${fora} agrupamento(s) da seleção ficam de fora.`}
             </DialogDescription>
           </DialogHeader>
