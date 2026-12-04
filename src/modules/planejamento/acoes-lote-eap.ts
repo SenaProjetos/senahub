@@ -1,7 +1,7 @@
-import { ArrowDown, ArrowUp, ClipboardPaste, Copy, IndentDecrease, IndentIncrease, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, BookOpen, ClipboardPaste, Copy, IndentDecrease, IndentIncrease, Trash2 } from "lucide-react";
 
 import type { AcaoItem } from "@/components/ui/acoes";
-import { ACAO_AVANCAR, ACAO_EXCLUIR, ACAO_MOVER_BAIXO, ACAO_MOVER_CIMA, ACAO_RECUAR } from "./acoes-eap";
+import { ACAO_AVANCAR, ACAO_DEFINIR_TAREFA, ACAO_EXCLUIR, ACAO_MOVER_BAIXO, ACAO_MOVER_CIMA, ACAO_RECUAR } from "./acoes-eap";
 import type { NoArvore } from "./arvore-eap";
 import { motivoDaLinha, motivoParaAvancarEmLote, motivoParaMoverEmLote, planoDeRecuoEmLote, raizesDaSelecao } from "./arvore-lote";
 import { MOTIVO_PLANO_TRAVADO } from "./trava-plano";
@@ -66,6 +66,8 @@ export function itensDeEstruturaEap(ctx: {
     { tipo: "separador", id: "sep-copiar-lote" },
     { tipo: "acao", id: ACAO_COPIAR, rotulo: "Copiar", icone: Copy, atalho: "Ctrl+C", desabilitado: motivoCopiar },
     { tipo: "acao", id: ACAO_COLAR, rotulo: "Colar abaixo", icone: ClipboardPaste, atalho: "Ctrl+V", desabilitado: motivoColar },
+    // Dicionário de tarefas: classificação, não plano — só precisa de seleção (agrupamentos da seleção são pulados).
+    { tipo: "acao", id: ACAO_DEFINIR_TAREFA, rotulo: "Definir tarefa do dicionário", icone: BookOpen, desabilitado: motivoCopiar },
     { tipo: "separador", id: "sep-excluir-lote" },
     {
       tipo: "acao",

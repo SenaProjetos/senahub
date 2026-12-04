@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { AcaoItem, AcaoItemAcao } from "@/components/ui/acoes";
-import { ACAO_AVANCAR, ACAO_EXCLUIR, ACAO_MOVER_BAIXO, ACAO_MOVER_CIMA, ACAO_RECUAR } from "./acoes-eap";
+import { ACAO_AVANCAR, ACAO_DEFINIR_TAREFA, ACAO_EXCLUIR, ACAO_MOVER_BAIXO, ACAO_MOVER_CIMA, ACAO_RECUAR } from "./acoes-eap";
 import { ACAO_COLAR, ACAO_COPIAR, itensDeCopiarColar, itensDeEstruturaEap, MOTIVO_SEM_COPIA, MOTIVO_SEM_SELECAO } from "./acoes-lote-eap";
 import { MOTIVO_NIVEL_MAIS_ALTO, MOTIVO_PRIMEIRA_DO_NIVEL, MOTIVO_SEM_IRMA_ACIMA, type NoArvore } from "./arvore-eap";
 import { MOTIVO_PLANO_TRAVADO } from "./trava-plano";
@@ -16,7 +16,12 @@ const ctx = (selecionadas: string[], extra: { planoTravado?: boolean; podeColar?
 
 describe("itensDeEstruturaEap", () => {
   it("tem os itens da estrutura, copiar e colar, e a exclusão, na ordem", () => {
-    expect(acoes(itensDeEstruturaEap(ctx(["Y"]))).map((i) => i.id)).toEqual([ACAO_AVANCAR, ACAO_RECUAR, ACAO_MOVER_CIMA, ACAO_MOVER_BAIXO, ACAO_COPIAR, ACAO_COLAR, ACAO_EXCLUIR]);
+    expect(acoes(itensDeEstruturaEap(ctx(["Y"]))).map((i) => i.id)).toEqual([ACAO_AVANCAR, ACAO_RECUAR, ACAO_MOVER_CIMA, ACAO_MOVER_BAIXO, ACAO_COPIAR, ACAO_COLAR, ACAO_DEFINIR_TAREFA, ACAO_EXCLUIR]);
+  });
+
+  it("definir tarefa do dicionário: precisa de seleção e NÃO é bloqueado pelo plano travado (é classificação)", () => {
+    expect(porId(itensDeEstruturaEap(ctx([])), ACAO_DEFINIR_TAREFA).desabilitado).toBe(MOTIVO_SEM_SELECAO);
+    expect(porId(itensDeEstruturaEap(ctx(["Y"], { planoTravado: true })), ACAO_DEFINIR_TAREFA).desabilitado).toBeUndefined();
   });
 
   it("copiar precisa de seleção e NÃO é bloqueado pelo plano travado (só guarda na área de cópia)", () => {
@@ -36,8 +41,8 @@ describe("itensDeEstruturaEap", () => {
     expect(MOTIVO_SEM_SELECAO).toBe("Escolha ao menos uma linha.");
   });
 
-  it("plano travado: todos desabilitados com a frase da trava (ela vence a falta de seleção)", () => {
-    const semCopiar = (itens: AcaoItem[]) => acoes(itens).filter((x) => x.id !== ACAO_COPIAR);
+  it("plano travado: todos (menos copiar e a tarefa do dicionário) desabilitados com a frase da trava (ela vence a falta de seleção)", () => {
+    const semCopiar = (itens: AcaoItem[]) => acoes(itens).filter((x) => x.id !== ACAO_COPIAR && x.id !== ACAO_DEFINIR_TAREFA);
     for (const i of semCopiar(itensDeEstruturaEap(ctx(["Y"], { planoTravado: true })))) expect(i.desabilitado).toBe(MOTIVO_PLANO_TRAVADO);
     for (const i of semCopiar(itensDeEstruturaEap(ctx([], { planoTravado: true })))) expect(i.desabilitado).toBe(MOTIVO_PLANO_TRAVADO);
   });

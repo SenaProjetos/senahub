@@ -3,6 +3,7 @@ import {
   ACAO_ABRIR,
   ACAO_ATUALIZAR,
   ACAO_AVANCAR,
+  ACAO_DEFINIR_TAREFA,
   ACAO_EXCLUIR,
   ACAO_GERAR_CARD,
   ACAO_INSERIR_ACIMA,
@@ -30,8 +31,15 @@ const item = (l: LinhaParaAcoes, id: string, ctx = admin) => itensDeLinhaEap(l, 
 describe("itensDeLinhaEap", () => {
   it("quem monta e acompanha vê tudo", () => {
     expect(ids(linha)).toEqual([
-      ACAO_ABRIR, ACAO_INSERIR_ACIMA, ACAO_RECUAR, ACAO_AVANCAR, ACAO_MOVER_CIMA, ACAO_MOVER_BAIXO, ACAO_ATUALIZAR, ACAO_GERAR_CARD, ACAO_EXCLUIR,
+      ACAO_ABRIR, ACAO_INSERIR_ACIMA, ACAO_RECUAR, ACAO_AVANCAR, ACAO_MOVER_CIMA, ACAO_MOVER_BAIXO, ACAO_ATUALIZAR, ACAO_GERAR_CARD, ACAO_DEFINIR_TAREFA, ACAO_EXCLUIR,
     ]);
+  });
+
+  it("definir tarefa do dicionário: quem monta, em linha que não é agrupamento, também no plano travado", () => {
+    expect(item(linha, ACAO_DEFINIR_TAREFA)).toMatchObject({ rotulo: "Definir tarefa do dicionário" });
+    expect(item(linha, ACAO_DEFINIR_TAREFA, { ...admin, planoTravado: true } as typeof admin)).not.toHaveProperty("desabilitado", expect.anything());
+    expect(item({ ...linha, ehResumo: true }, ACAO_DEFINIR_TAREFA)).toBeUndefined();
+    expect(item(linha, ACAO_DEFINIR_TAREFA, { ...admin, podeGerir: false })).toBeUndefined();
   });
 
   it("mover para cima/baixo: desabilitado nas pontas do nível, com o motivo", () => {

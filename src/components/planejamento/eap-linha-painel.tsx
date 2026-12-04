@@ -6,6 +6,10 @@ import { toast } from "sonner";
 import { ChevronDown, ChevronUp, ListTree, Lock, Pause, Pin, Plus, Trash2, Unlock, X } from "lucide-react";
 import { criarEapTarefa, definirBloqueio, desbloquear, excluirEapTarefa, salvarLinhaEap } from "@/modules/planejamento/actions";
 import type { EapTarefaDTO } from "@/modules/planejamento/queries";
+import type { OpcaoDicionario } from "@/modules/planejamento/dicionario/queries";
+import { definirTarefaDicionarioLinha } from "@/modules/planejamento/dicionario/linha-actions";
+import { linhaCarregaCodigo, motivoParaRenomearLinha } from "@/modules/planejamento/dicionario/regras";
+import { CampoTarefaDicionario } from "@/components/planejamento/dicionario/campo-tarefa-dicionario";
 import type { Vinculo } from "@/modules/planejamento/gantt-linhas";
 import { rotuloHoras } from "@/modules/planejamento/progresso-sugerido";
 import { herancaDoLugar, propagacaoDeDisciplina } from "@/modules/planejamento/disciplina-linha";
@@ -176,6 +180,7 @@ export function EapLinhaPainel({
   calendario,
   dataStatus,
   diario = null,
+  dicionario = [],
 }: {
   aberto: boolean;
   /** A linha editada (`null` com `nova`). */
@@ -210,6 +215,8 @@ export function EapLinhaPainel({
   dataStatus: string | null;
   /** "Registrar no diário" da anotação (decidido no servidor); `null` = sem acesso ao diário. */
   diario?: DiarioNaLinha;
+  /** Dicionário de tarefas (itens ativos + GEN): a escolha grava na hora, como pessoas e bloqueio. */
+  dicionario?: OpcaoDicionario[];
 }) {
   const router = useRouter();
   const confirm = useConfirm();
@@ -250,6 +257,17 @@ export function EapLinhaPainel({
   const [arvoreAberta, setArvoreAberta] = useState(false);
 
   const ehResumo = linha?.ehResumo === true;
+  // Dicionário de tarefas: só atividade e marco carregam item; com item (≠ GEN) o nome é o padrão dele (R7).
+  const carregaCodigo = !!linha && linhaCarregaCodigo({ tipoEap: linha.tipoEap, ehResumo });
+  const nomeTravado = linha ? motivoParaRenomearLinha({ codigoItem: linha.dicionario?.codigo ?? null, tipoEap: linha.tipoEap, ehResumo }) : null;
+  function escolherTarefa(itemId: string) {
+    if (!linha) return;
+    start(async () => {
+      const r = await definirTarefaDicionarioLinha({ linhaId: linha.id, itemId, lidoId: linha.dicionario?.id ?? null });
+      if (r.ok) router.refresh();
+      else toast.error(r.error);
+    });
+  }
   const podeSerMarco = !linha || ((linha.tipoEap === "atv" || linha.tipoEap === "mrc") && !ehResumo);
   const trava = planoTravado && !!linha;
   // Sem disciplina, a fase sozinha (agrupamento de fase, linha nascida nele): as fases das disciplinas do projeto.
@@ -580,7 +598,30 @@ export function EapLinhaPainel({
             placeholder="Nome da tarefa"
             className="-mx-2 h-9 border-transparent bg-muted/50 px-2 text-lg font-bold shadow-none focus-visible:border-input"
             autoFocus={nova}
+            disabled={!!nomeTravado}
+            title={nomeTravado ?? undefined}
+            aria-describedby={nomeTravado ? "linha-nome-travado" : undefined}
           />
+          {nomeTravado && (
+            <p id="linha-nome-travado" className="text-xs text-muted-foreground">
+              {nomeTravado}
+            </p>
+          )}
+          {linha && carregaCodigo && (
+            <div className="space-y-1">
+              <Label htmlFor="linha-dicionario" className="text-xs text-muted-foreground">
+                Tarefa do dicionário
+              </Label>
+              <CampoTarefaDicionario
+                id="linha-dicionario"
+                valor={linha.dicionario?.id ?? null}
+                disciplinaCatalogoId={linha.disciplinaCatalogoIdEfetiva}
+                opcoes={dicionario}
+                desabilitado={pending ? "Salvando…" : undefined}
+                onEscolher={(itemId) => escolherTarefa(itemId)}
+              />
+            </div>
+          )}
           {linha && (
             <div className="flex flex-wrap gap-1.5">
               {bloqueada && (

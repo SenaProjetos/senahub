@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, CalendarCheck, IndentDecrease, IndentIncrease, ListPlus, Pencil, Plus, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, BookOpen, CalendarCheck, IndentDecrease, IndentIncrease, ListPlus, Pencil, Plus, Trash2 } from "lucide-react";
 
 import { limparSeparadores, type AcaoItem } from "@/components/ui/acoes";
 import {
@@ -26,6 +26,8 @@ export const ACAO_MOVER_BAIXO = "mover-baixo";
 export const ACAO_ATUALIZAR = "atualizar";
 export const ACAO_GERAR_CARD = "gerar-card";
 export const ACAO_EXCLUIR = "excluir";
+/** Dicionário de tarefas: é classificação, não plano — nunca desabilitado pelo plano travado. */
+export const ACAO_DEFINIR_TAREFA = "definir-tarefa-dicionario";
 
 export const MOTIVO_SEM_CARD_EM_RASCUNHO = "O card nasce quando o cronograma é aprovado — rascunho não gera card.";
 
@@ -87,6 +89,9 @@ export function itensDeLinhaEap(
           icone: ListPlus,
           desabilitado: ctx.cronogramaAprovado ? undefined : MOTIVO_SEM_CARD_EM_RASCUNHO,
         }
+      : null,
+    ctx.podeGerir && !l.ehResumo
+      ? { tipo: "acao", id: ACAO_DEFINIR_TAREFA, rotulo: "Definir tarefa do dicionário", icone: BookOpen }
       : null,
     ctx.podeGerir ? { tipo: "separador", id: "sep-excluir" } : null,
     ctx.podeGerir
