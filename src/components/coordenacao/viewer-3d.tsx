@@ -5,6 +5,7 @@ import { ViewerEngine, type SelecaoInfo } from "@/modules/coordenacao/viewer/eng
 import { atalhoDeVistaPermitido } from "@/modules/coordenacao/viewer/vistas";
 import { comandoDeHistorico } from "@/modules/coordenacao/historico-realinhamento";
 import { TECLAS_DO_ANDAR } from "@/modules/coordenacao/viewer/andar";
+import { lerQualidadeDoNavegador } from "@/components/coordenacao/qualidade-viewer";
 
 /**
  * Wrapper React do ViewerEngine (three + fragments). SEMPRE importado via
@@ -36,6 +37,7 @@ export default function Viewer3D({
     const engine = new ViewerEngine(container, {
       onSelecionar: (info) => callbacksRef.current.onSelecionar(info),
       onAndar: (andando) => callbacksRef.current.onAndar?.(andando),
+      qualidade: lerQualidadeDoNavegador(),
     });
     engineRef.current = engine;
     callbacksRef.current.onReady(engine);

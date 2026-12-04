@@ -128,7 +128,10 @@ Quando a equipe compartilha modelos IFC nas Entregas, o projeto ganha o botão *
   **mostrar ou esconder**. Modelo ainda em preparação aparece na lista com o aviso, sem abrir.
 - **Pavimentos:** escolha um pavimento para ver só ele, em todos os modelos ligados; **Todos** volta. A altura ao lado
   de cada um é a do piso, a partir do pavimento mais baixo.
-- **Corte:** o **Corte horizontal** esconde o que está acima da altura escolhida.
+- **Corte:** o **Corte horizontal** esconde o que está acima da altura escolhida. A parte cortada de paredes e lajes
+  aparece preenchida em cinza escuro, com o contorno.
+- **Qualidade:** **Leve** para celular e computador mais simples; **Normal** com mais detalhe. A escolha fica guardada
+  neste navegador.
 - **Propriedades:** clique (ou toque) num elemento para ver o nome, o tipo, o pavimento e as propriedades dele.
 - **Enquadrar** e **Vistas** (topo, frente, lados, isométrica) mudam o ponto de vista. No celular, **Modelos e corte**
   abre o painel.

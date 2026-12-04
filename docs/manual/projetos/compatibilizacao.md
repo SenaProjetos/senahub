@@ -2,12 +2,22 @@
 titulo: Compatibilização (modelo federado)
 descricao: Como juntar os modelos IFC das disciplinas num único arquivo federado, onde ele fica guardado e quem pode vê-lo.
 resumo: Na aba Compatibilização do projeto, o painel Disciplinas exporta o IFC federado — um só arquivo IFC com os modelos escolhidos, na mesma unidade e no mesmo schema. Cada geração vira uma revisão (R00, R01…) na pasta Modelo federado, dentro do Desenvolvimento, na aba Arquivos.
-tags: [compatibilização, modelo federado, ocultar modelo, ifc, bim, revit, exportar, revisão, coordenação]
+tags: [compatibilização, modelo federado, qualidade da imagem, plano de corte, ocultar modelo, ifc, bim, revit, exportar, revisão, coordenação]
 palavras-chave: [compatibilização, ifc federado, modelo federado, exportar ifc, juntar modelos, ifc único, revit, navisworks, maquete, unidade, schema, revisão R00]
 sinonimos: [maquete federada, federação de modelos, coordenação bim, juntar ifcs]
 ---
 
 # Compatibilização (modelo federado)
+
+## Qualidade da imagem e corte
+
+- **Qualidade da imagem** (ícone de velocímetro na barra do visualizador; no celular, no menu **⋯**): **Leve** para
+  celular e computador mais simples, com menos detalhe nos elementos distantes; **Normal** usa a resolução da tela e
+  mostra mais detalhe nos elementos pequenos. A escolha fica guardada neste navegador. Na primeira vez, aparelho com
+  pouca memória ou poucos núcleos começa no Leve.
+- **Plano de corte:** a parte cortada de paredes, lajes e outros elementos aparece preenchida em cinza escuro, com o
+  contorno, como num corte de desenho. O preenchimento aparece logo depois de soltar o controle (no Leve, demora um
+  pouco mais). Só os elementos à mostra ganham preenchimento: o que está oculto ou fora do isolamento fica de fora.
 
 ## Tirar um modelo da compatibilização
 

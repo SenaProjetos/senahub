@@ -4,7 +4,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState, useTransition
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Box, Crosshair, Footprints, Info, ListChecks, Maximize, MessageSquarePlus, RotateCw, SlidersHorizontal } from "lucide-react";
+import { Box, Crosshair, Footprints, Gauge, Info, ListChecks, Maximize, MessageSquarePlus, RotateCw, SlidersHorizontal } from "lucide-react";
 import type { ModeloDoPortal } from "@/modules/portal/modelo3d/queries";
 import { MSG_ABRIR_FALHOU, mensagemDaFalhaAoAbrir } from "@/modules/portal/modelo3d/mensagens";
 import {
@@ -22,6 +22,7 @@ import type { SelecaoInfo, ViewerEngine } from "@/modules/coordenacao/viewer/eng
 import { VISTAS_PADRAO } from "@/modules/coordenacao/viewer/vistas";
 import { elementosDoPiso, maisBaixoParaAndar, pisoDeEntrada } from "@/modules/coordenacao/viewer/andar";
 import { CamadaAndar } from "@/components/coordenacao/controle-andar";
+import { ItensQualidade, useQualidadeDoViewer } from "@/components/coordenacao/qualidade-viewer";
 import { cn } from "@/lib/utils";
 import { useAlturaRestante } from "@/lib/use-altura-restante";
 import { LIMITE_TEXTO_MARCACAO, MAX_MARCACOES } from "@/modules/portal/pedido-revisao/regras";
@@ -137,6 +138,7 @@ export function VisualizadorModelo({
   const router = useRouter();
   const quadro = useAlturaRestante<HTMLDivElement>({ minimo: 480 });
   const [engine, setEngine] = useState<ViewerEngine | null>(null);
+  const [qualidade, mudarQualidade] = useQualidadeDoViewer(engine);
   const [estados, setEstados] = useState<Map<string, EstadoNaCena>>(new Map());
   const [dados, setDados] = useState<Map<string, DadosDoModelo>>(new Map());
   const [desligados, setDesligados] = useState<Set<string>>(new Set());
@@ -625,6 +627,16 @@ export function VisualizadorModelo({
               ))}
             </DropdownMenuContent>
           </DropdownMenu>
+          {qualidade && (
+            <DropdownMenu>
+              <DropdownMenuTrigger render={<Button size="sm" variant="outline" aria-label="Qualidade da imagem" />}>
+                <Gauge className="size-4" /> <span className="hidden sm:inline">Qualidade</span>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start" className="w-72">
+                <ItensQualidade qualidade={qualidade} onQualidade={mudarQualidade} />
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
           <Button
             size="sm"
             variant={andando ? "default" : "outline"}

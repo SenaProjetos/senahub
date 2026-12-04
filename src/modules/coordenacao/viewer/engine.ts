@@ -87,6 +87,8 @@ import {
   type TrianguloClash,
 } from "@/modules/coordenacao/clash-malha";
 import { diffVersoes, type CentroPorGuid, type ResultadoDiff } from "@/modules/coordenacao/diff";
+import { perfilDaQualidade, type QualidadeViewer } from "@/modules/coordenacao/viewer/qualidade";
+import { geometriaDaFace } from "@/modules/coordenacao/viewer/face-corte";
 
 CameraControls.install({ THREE });
 
@@ -94,6 +96,14 @@ const COR_SELECAO = 0x2563eb; // primário (azul) — highlight de seleção
 const COR_CONFLITO = 0xdc2626; // destrutivo (vermelho) — realce dos 2 elementos em conflito
 const COR_DIFF_ADICIONADO = 0x22c55e; // verde — elemento novo na versão atual
 const COR_DIFF_MOVIDO = 0xeab308; // âmbar — mesmo guid, centro deslocou > tolerância
+/** Face cortada: preenchimento escuro e contorno quase preto, como o corte de um desenho. */
+const COR_FACE_CORTE = 0x4b4f56;
+const COR_CONTORNO_CORTE = 0x16181c;
+/**
+ * A face cortada fica este tanto (m) para o lado que continua à mostra: exatamente no plano, o próprio corte
+ * (renderer.clippingPlanes vale para todo material) a descartaria pela metade.
+ */
+const AFASTAMENTO_FACE_CORTE = 0.002;
 const LOTE_GEOMETRIAS_CLASH = 25;
 const LIMITE_TRIANGULOS_CLASH_POR_ITEM = 20_000;
 /** Lado (px CSS) do indicador de eixos no canto inferior direito. */
@@ -137,7 +147,12 @@ export type EngineOpts = {
   onSelecionar?: (info: SelecaoInfo | null) => void;
   /** Entrou ou saiu do modo andar — também quando o motor sai sozinho (Esc, vista padrão, realinhamento). */
   onAndar?: (andando: boolean) => void;
+  /** Nível de qualidade inicial (a tela lê a escolha guardada; muda depois com `definirQualidade`). */
+  qualidade?: QualidadeViewer;
 };
+
+/** Face cortada de um modelo: preenchimento + contorno, num grupo com a matriz do modelo do cálculo. */
+type FaceDoCorte = { grupo: THREE.Group; preenchimento: THREE.Mesh; contorno: THREE.LineSegments };
 
 /** Câmera do Apontamento — persistida em espaço IFC (Z-up, metros). */
 export type CameraApontamento = { position: Vec3; target: Vec3 };
@@ -247,22 +262,44 @@ export class ViewerEngine {
   private gizmoScene: THREE.Scene | null = null;
   private gizmoCamera: THREE.OrthographicCamera | null = null;
   private gizmoRoot: THREE.Group | null = null;
+  private _qualidade: QualidadeViewer;
+  /** Face cortada por modelo — só existe com corte ativo. */
+  private faces = new Map<string, FaceDoCorte>();
+  /** Descarta resultado de cálculo da face já superado por outro corte/visibilidade. */
+  private revisaoFace = 0;
+  private timerFace: ReturnType<typeof setTimeout> | null = null;
+  /** Modelo em destaque (`destacarModelo`) — a face dos outros fica translúcida como eles. */
+  private focoDestaque: string | null = null;
+  private materialFace = new THREE.MeshBasicMaterial({
+    color: COR_FACE_CORTE,
+    side: THREE.DoubleSide,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -1,
+  });
+  private materialFaceFantasma = new THREE.MeshBasicMaterial({
+    color: COR_FACE_CORTE,
+    side: THREE.DoubleSide,
+    transparent: true,
+    opacity: 0.12,
+    depthWrite: false,
+  });
+  private materialContorno = new THREE.LineBasicMaterial({ color: COR_CONTORNO_CORTE });
 
   constructor(container: HTMLElement, opts: EngineOpts = {}) {
     this.container = container;
     this.opts = opts;
 
+    this._qualidade = opts.qualidade ?? "normal";
+    const perfil = perfilDaQualidade(this._qualidade);
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, perfil.pixelRatioMaximo));
     this.renderer.setSize(container.clientWidth, container.clientHeight);
     this.renderer.localClippingEnabled = true;
     container.appendChild(this.renderer.domElement);
 
     this.scene = new THREE.Scene();
-    this.scene.add(new THREE.AmbientLight(0xffffff, 1.2));
-    const dir = new THREE.DirectionalLight(0xffffff, 1.6);
-    dir.position.set(10, 30, 20);
-    this.scene.add(dir);
+    this.criarLuzes();
 
     this.camera = new THREE.PerspectiveCamera(
       55,
@@ -275,6 +312,7 @@ export class ViewerEngine {
     this.controls.dollyToCursor = true;
 
     this.fragments = new FragmentsModels("/fragments-worker.mjs");
+    this.fragments.settings.graphicsQuality = perfil.qualidadeGrafica;
 
     this.resizeObs = new ResizeObserver(() => this.redimensionar());
     this.resizeObs.observe(container);
@@ -290,6 +328,7 @@ export class ViewerEngine {
       void this.fragments.update(); // a lib limita a taxa internamente (maxUpdateRate)
       this.renderer.render(this.scene, this.camera);
       this.renderGizmo();
+      this.conferirFacesDoCorte();
       for (const cb of this.frameCallbacks) cb();
     };
     loop();
@@ -322,6 +361,7 @@ export class ViewerEngine {
     this.scene.add(model.object);
     this.modelos.set(modeloId, model);
     await this.fragments.update(true);
+    this.agendarFacesDoCorte();
     // Andando, o modelo que entra não mexe na câmera.
     if (this.modelos.size === 1 && !this.andar) await this.enquadrar();
   }
@@ -334,6 +374,7 @@ export class ViewerEngine {
     this.indiceCache.delete(modeloId);
     this.indicePsetsCache.delete(modeloId);
     this.scene.remove(model.object);
+    this.removerFace(modeloId);
     await this.fragments.disposeModel(modeloId);
   }
 
@@ -491,6 +532,7 @@ export class ViewerEngine {
       .then(async () => {
         if (this.destruido || revisao !== this.revisaoVisibilidade) return;
         await operacao();
+        this.agendarFacesDoCorte();
       });
     this.filaVisibilidade = atual;
     return atual;
@@ -516,6 +558,7 @@ export class ViewerEngine {
       if (model && ids.size > 0) await model.setVisible([...ids], false);
     }
     await this.limparSelecao();
+    this.agendarFacesDoCorte();
   }
 
   async mostrarTudo(): Promise<void> {
@@ -533,6 +576,8 @@ export class ViewerEngine {
    * reaplicada por cima para não sumir no fantasma.
    */
   async destacarModelo(focoId: string | null): Promise<void> {
+    this.focoDestaque = focoId;
+    for (const [id, face] of this.faces) this.aplicarFantasmaNaFace(id, face);
     for (const [id, model] of this.modelos) {
       await model.resetHighlight();
       if (focoId && id !== focoId) {
@@ -600,6 +645,7 @@ export class ViewerEngine {
       }
     }
     this.renderer.clippingPlanes = this.planosCorte;
+    this.agendarFacesDoCorte();
   }
 
   /**
@@ -636,6 +682,157 @@ export class ViewerEngine {
       if (segmentos.length > 0) modelos.push({ modeloId, segmentos });
     }
     return { base: this.fragments.baseCoordinates, modelos };
+  }
+
+  // ── Face cortada (tampa do corte) ─────────────────────────────
+  //
+  // O clipping só descarta o que está do lado cortado: sem tampa, a parede cortada mostra o miolo oco. O fragments
+  // calcula no worker, com a geometria completa, os contornos onde o plano cruza cada elemento visível e os
+  // triângulos que os preenchem (`getSection`, o mesmo do "Exportar corte (DXF)"); aqui vira uma malha escura com
+  // contorno, presa à matriz do modelo. Recalcula quando o plano, a visibilidade ou a posição de um modelo mudam —
+  // com espera (o arraste do controle do corte dispara a cada passo) e descartando o resultado já superado.
+
+  /** Pede o recálculo das faces; enquanto isso as antigas somem (estariam no plano anterior). */
+  private agendarFacesDoCorte(): void {
+    if (this.destruido) return;
+    if (this.timerFace) clearTimeout(this.timerFace);
+    this.timerFace = null;
+    this.revisaoFace++;
+    if (this.planosCorte.length === 0) {
+      for (const id of [...this.faces.keys()]) this.removerFace(id);
+      this.matrizesDaFace.clear();
+      return;
+    }
+    for (const face of this.faces.values()) face.grupo.visible = false;
+    // A posição de agora vira a referência: só um movimento DEPOIS deste pedido pede outro cálculo.
+    this.matrizesDaFace.clear();
+    for (const [modeloId, model] of this.modelos) this.matrizesDaFace.set(modeloId, model.object.matrixWorld.clone());
+    this.timerFace = setTimeout(() => {
+      this.timerFace = null;
+      void this.atualizarFacesDoCorte().catch(() => {
+        // Sem face cortada o corte continua funcionando como antes; não vale um erro na tela.
+      });
+    }, perfilDaQualidade(this._qualidade).esperaDaFaceDoCorte);
+  }
+
+  /** Matriz de cada modelo no último cálculo — um modelo que andou (realinhamento) pede outro. */
+  private matrizesDaFace = new Map<string, THREE.Matrix4>();
+
+  private conferirFacesDoCorte(): void {
+    if (this.planosCorte.length === 0 || this.timerFace) return;
+    for (const [modeloId, matriz] of this.matrizesDaFace) {
+      const model = this.modelos.get(modeloId);
+      if (model && !model.object.matrixWorld.equals(matriz)) {
+        this.agendarFacesDoCorte();
+        return;
+      }
+    }
+  }
+
+  private async atualizarFacesDoCorte(): Promise<void> {
+    const revisao = this.revisaoFace;
+    const plano = this.planosCorte[0];
+    if (!plano) return;
+    const superado = () => this.destruido || revisao !== this.revisaoFace;
+
+    const resultados: { modeloId: string; matriz: THREE.Matrix4; geometria: ReturnType<typeof geometriaDaFace> }[] = [];
+    for (const [modeloId, model] of this.modelos) {
+      model.object.updateWorldMatrix(true, false);
+      const matriz = model.object.matrixWorld.clone();
+      const planoLocal = plano.clone().applyMatrix4(matriz.clone().invert());
+      // Só o que está à mostra ganha face (isolado/oculto/filtro). Nada oculto = o modelo inteiro, sem lista.
+      const ocultos = await model.getItemsByVisibility(false);
+      if (superado()) return;
+      let visiveis: number[] | undefined;
+      if (ocultos.length > 0) {
+        visiveis = await model.getItemsByVisibility(true);
+        if (superado()) return;
+      }
+      const secao =
+        visiveis && visiveis.length === 0 ? null : await model.getSection(planoLocal, visiveis).catch(() => null);
+      if (superado()) return;
+      resultados.push({ modeloId, matriz, geometria: secao ? geometriaDaFace(secao) : null });
+    }
+
+    for (const id of [...this.faces.keys()]) this.removerFace(id);
+    const afastamento = new THREE.Matrix4().makeTranslation(plano.normal.clone().multiplyScalar(AFASTAMENTO_FACE_CORTE));
+    for (const { modeloId, matriz, geometria } of resultados) {
+      if (!this.modelos.has(modeloId) || !geometria) continue;
+
+      const posicoes = new THREE.BufferAttribute(geometria.posicoes, 3);
+      const geoPreenchimento = new THREE.BufferGeometry();
+      geoPreenchimento.setAttribute("position", posicoes);
+      geoPreenchimento.setIndex(new THREE.BufferAttribute(geometria.triangulos, 1));
+      const preenchimento = new THREE.Mesh(geoPreenchimento, this.materialFace);
+      preenchimento.visible = geometria.triangulos.length > 0;
+      const geoContorno = new THREE.BufferGeometry();
+      geoContorno.setAttribute("position", posicoes);
+      geoContorno.setDrawRange(0, geometria.pontosDasLinhas);
+      const contorno = new THREE.LineSegments(geoContorno, this.materialContorno);
+      // Fora do raycast: clicar na face seleciona o elemento do modelo, não a tampa.
+      preenchimento.raycast = () => {};
+      contorno.raycast = () => {};
+
+      const grupo = new THREE.Group();
+      grupo.matrixAutoUpdate = false;
+      grupo.matrix.multiplyMatrices(afastamento, matriz);
+      grupo.add(preenchimento, contorno);
+      grupo.updateMatrixWorld(true);
+      const face: FaceDoCorte = { grupo, preenchimento, contorno };
+      this.aplicarFantasmaNaFace(modeloId, face);
+      this.scene.add(grupo);
+      this.faces.set(modeloId, face);
+    }
+  }
+
+  private aplicarFantasmaNaFace(modeloId: string, face: FaceDoCorte): void {
+    const fantasma = this.focoDestaque != null && this.focoDestaque !== modeloId;
+    face.preenchimento.material = fantasma ? this.materialFaceFantasma : this.materialFace;
+    face.contorno.visible = !fantasma;
+  }
+
+  private removerFace(modeloId: string): void {
+    const face = this.faces.get(modeloId);
+    if (!face) return;
+    this.faces.delete(modeloId);
+    this.scene.remove(face.grupo);
+    face.preenchimento.geometry.dispose();
+    face.contorno.geometry.dispose();
+  }
+
+  // ── Qualidade e luz ─────────────────────────────────────────
+
+  get qualidade(): QualidadeViewer {
+    return this._qualidade;
+  }
+
+  /** Troca o nível na hora: resolução do canvas e detalhe do fragments (a próxima atualização da vista já usa). */
+  definirQualidade(qualidade: QualidadeViewer): void {
+    if (this.destruido || qualidade === this._qualidade) return;
+    this._qualidade = qualidade;
+    const perfil = perfilDaQualidade(qualidade);
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, perfil.pixelRatioMaximo));
+    this.redimensionar();
+    this.fragments.settings.graphicsQuality = perfil.qualidadeGrafica;
+    for (const model of this.modelos.values()) model.graphicsQuality = perfil.qualidadeGrafica;
+    void this.fragments.update(true);
+  }
+
+  /**
+   * Céu claro em cima e chão acinzentado embaixo (piso, parede e forro saem em tons diferentes) + uma luz principal
+   * vinda de um canto, que separa as duas direções de parede, e uma de preenchimento do lado oposto, para a face
+   * de costas para a principal não ficar chapada.
+   */
+  private criarLuzes(): void {
+    // Somadas, chegam a ~1,3 na face de cima e entre 0,5 e 0,8 nas paredes (conforme a direção): material branco
+    // ainda sai branco no piso sem as quatro direções de parede virarem o mesmo branco estourado.
+    this.scene.add(new THREE.HemisphereLight(0xffffff, 0x4a4e55, 0.8));
+    const principal = new THREE.DirectionalLight(0xffffff, 0.7);
+    principal.position.set(30, 38, 14);
+    this.scene.add(principal);
+    const preenchimento = new THREE.DirectionalLight(0xffffff, 0.3);
+    preenchimento.position.set(-10, 10, -30);
+    this.scene.add(preenchimento);
   }
 
   /**
@@ -1298,6 +1495,7 @@ export class ViewerEngine {
       }
     }
     await this.fragments.update(true);
+    this.agendarFacesDoCorte();
   }
 
   /**
@@ -1355,6 +1553,7 @@ export class ViewerEngine {
       }
     }
     await this.fragments.update(true);
+    this.agendarFacesDoCorte();
   }
 
   // ── Medição (distância/ângulo/área) ─────────────────────────
@@ -2367,6 +2566,11 @@ export class ViewerEngine {
     }
     this.destruido = true;
     cancelAnimationFrame(this.raf);
+    if (this.timerFace) clearTimeout(this.timerFace);
+    for (const id of [...this.faces.keys()]) this.removerFace(id);
+    this.materialFace.dispose();
+    this.materialFaceFantasma.dispose();
+    this.materialContorno.dispose();
     this.resizeObs.disconnect();
     this.controls.dispose();
     this.descartarGizmo();

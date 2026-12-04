@@ -22,10 +22,13 @@ import {
   Box,
   FileDown,
   Footprints,
+  Gauge,
   type LucideIcon,
 } from "lucide-react";
 import type { CorteConfig, EixoCorte } from "@/modules/coordenacao/viewer/engine";
 import { VISTAS_PADRAO, type VistaPadrao } from "@/modules/coordenacao/viewer/vistas";
+import type { QualidadeViewer } from "@/modules/coordenacao/viewer/qualidade";
+import { ItensQualidade } from "@/components/coordenacao/qualidade-viewer";
 import type { AcaoItem, AcaoItemAcao } from "@/components/ui/acoes";
 import { AcoesMenuItens } from "@/components/ui/acoes-menu";
 import {
@@ -153,6 +156,8 @@ export function ViewerToolbar({
   andando = false,
   onAndar,
   andarDesabilitado = false,
+  qualidade = null,
+  onQualidade,
 }: {
   temSelecao: boolean;
   corte: CorteConfig;
@@ -180,6 +185,9 @@ export function ViewerToolbar({
   andando?: boolean;
   onAndar?: () => void;
   andarDesabilitado?: boolean;
+  /** Qualidade da imagem (Leve/Normal); null até o visualizador abrir. */
+  qualidade?: QualidadeViewer | null;
+  onQualidade?: (qualidade: QualidadeViewer) => void;
 }) {
   const [aberto, setAberto] = useState(false);
   const itensPaineis: AcaoItem[] = PAINEIS_NO_MENU.map((p) => ({
@@ -386,6 +394,16 @@ export function ViewerToolbar({
       <BotaoTool label="Medição" ativo={medicaoAberta} onClick={onToggleMedicao}>
         <Ruler className="size-4" />
       </BotaoTool>
+      {qualidade && onQualidade && (
+        <DropdownMenu>
+          <DropdownMenuTrigger render={<Button variant="secondary" size="icon" aria-label="Qualidade da imagem" />}>
+            <Gauge className="size-4" />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start" className="w-72">
+            <ItensQualidade qualidade={qualidade} onQualidade={onQualidade} />
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )}
       </span>
 
       <span className="contents sm:hidden">
@@ -446,6 +464,12 @@ export function ViewerToolbar({
             <DropdownMenuItem onClick={() => window.dispatchEvent(new Event(EVENTO_MODO_FOCO))}>
               <Maximize2 aria-hidden /> Modo foco
             </DropdownMenuItem>
+            {qualidade && onQualidade && (
+              <>
+                <DropdownMenuSeparator />
+                <ItensQualidade qualidade={qualidade} onQualidade={onQualidade} />
+              </>
+            )}
             {acoesModelo.length > 0 && onAcaoModelo && (
               <>
                 <DropdownMenuSeparator />
