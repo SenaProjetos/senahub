@@ -196,7 +196,10 @@ export function DicionarioView({
         </TabsContent>
 
         <TabsContent value="sistemas">
-          <ul className="divide-y rounded-md border px-3">
+          {sistemas.length === 0 && (
+            <EmptyState icon={BookOpen} title="Nenhum sistema cadastrado" description="Os sistemas (água fria, superestrutura…) classificam as tarefas do dicionário." />
+          )}
+          <ul className={cn("divide-y rounded-md border px-3", sistemas.length === 0 && "hidden")}>
             {sistemas.map((s) => {
               const acoes = itensDeSistema(s, { podeGerir });
               return (

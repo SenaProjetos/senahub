@@ -27,6 +27,7 @@ import {
 } from "../src/modules/planejamento/dicionario/service";
 import { ehContaPrincipal } from "../src/lib/conta-principal";
 import { sincronizarCards } from "../src/modules/planejamento/recursos-service";
+import { usoParaExcluir } from "../src/modules/projetos/nomenclatura/catalogo/queries";
 import { MOTIVO_LINHA_MUDOU, definirTarefaDaLinha } from "../src/modules/planejamento/dicionario/escolha-service";
 import { MOTIVO_NOME_DO_DICIONARIO } from "../src/modules/planejamento/dicionario/regras";
 import { editarLinhaNoBanco } from "../src/modules/planejamento/linha-service";
@@ -134,7 +135,10 @@ const versaoDe = async (id: string) => (await prisma.tarefaDicionario.findUnique
 
 async function gestao(f: Fixture) {
   console.log("2. Gestão do dicionário");
+  const vinculosAntes = (await usoParaExcluir(prisma, { tipo: "disciplina", id: f.estId }, "Estrutural")).vinculos ?? 0;
   const item = await novoItem(f, "ZZA·MOD·GER", `${tag} Modelagem de teste`);
+  const vinculosDepois = (await usoParaExcluir(prisma, { tipo: "disciplina", id: f.estId }, "Estrutural")).vinculos ?? 0;
+  check("tarefa do dicionário conta como vínculo da disciplina (excluir a disciplina é recusado com frase)", vinculosDepois === vinculosAntes + 1, { vinculosAntes, vinculosDepois });
   check(
     "nome repetido na mesma disciplina é recusado",
     (await erroDe(() => novoItem(f, "ZZA·MOD·GER-02", `${tag} MODELAGEM de teste`))) === MOTIVO_NOME_REPETIDO,
@@ -147,6 +151,9 @@ async function gestao(f: Fixture) {
   await prisma.eapAtribuicao.create({ data: { tarefaId: l1.id, userId: f.pessoa.id, papel: "pro", principal: true, horasPrevistas: 8 } });
   const l2 = await novaLinha(P2, "antigo 2", { tarefaDicionarioId: item });
   const agrupamento = await novaLinha(P2, "grupo", { tarefaDicionarioId: item, tipoEap: "fas" });
+  // Atividade que virou agrupamento depois de classificada: guarda o item, mas não é renomeada (Review Focus 5).
+  const virouGrupo = await novaLinha(P2, "virou grupo", { tarefaDicionarioId: item });
+  await novaLinha(P2, "filha", { parentId: virouGrupo.id });
   await sincronizarCards(prisma, P1, f.pessoa.id);
 
   const v = await versaoDe(item);
@@ -156,6 +163,7 @@ async function gestao(f: Fixture) {
   const nomes = await prisma.eapTarefa.findMany({ where: { id: { in: [l1.id, l2.id, agrupamento.id] } }, select: { id: true, nome: true } });
   check("as linhas passam a ter o nome novo", nomes.filter((x) => x.id !== agrupamento.id).every((x) => x.nome === novoNome), nomes);
   check("o agrupamento não é renomeado", nomes.find((x) => x.id === agrupamento.id)?.nome === "grupo");
+  check("atividade que virou agrupamento não é renomeada", (await prisma.eapTarefa.findUniqueOrThrow({ where: { id: virouGrupo.id } })).nome === "virou grupo");
   const card = await prisma.tarefa.findFirst({ where: { eapTarefaId: l1.id }, select: { titulo: true } });
   check("o card da linha segue o nome novo", card?.titulo === novoNome, card);
 
@@ -171,7 +179,7 @@ async function gestao(f: Fixture) {
   );
   check("GEN não se desativa", (await erroDe(() => definirAtivoNoBanco({ id: ID_GEN, versao: 1, ativo: false }))) === MOTIVO_GEN_FIXO);
   await definirAtivoNoBanco({ id: item, versao: await versaoDe(item), ativo: false });
-  check("desativar não mexe nas linhas", (await prisma.eapTarefa.count({ where: { tarefaDicionarioId: item } })) === 3);
+  check("desativar não mexe nas linhas", (await prisma.eapTarefa.count({ where: { tarefaDicionarioId: item } })) === 4);
 
   check("superusuário e sócio passam no gate; os demais não", [
     ehContaPrincipal({ superUsuario: true, ehSocio: false }),

@@ -327,13 +327,14 @@ async function main() {
         : `✔ Classificadores da EAP (${ec.categoria}): já existe (${ec.existentes}) — mantido como está.`,
     );
   }
-  // Dicionário de tarefas: sistemas novos e itens que faltam (cria só o que falta; nunca altera — depois é a tela).
-  console.log(textoDoRelatorio(await carregarDicionario(prisma, { gravar: true }), true));
   // Siglas por versão (F1 da nomenclatura versionada): item de catálogo sem nenhuma linha em
   // `SiglaNomenclatura` ganha as da v1 a partir das colunas. Só instalação nova tem o que criar;
   // banco no ar já foi preenchido pela migration e é mantido pelo espelho das telas.
   const siglas = await semearSiglasFaltantes(prisma);
   console.log(`✔ Siglas de nomenclatura: ${siglas.criadas} criada(s) para itens sem sigla.`);
+  // Dicionário de tarefas: DEPOIS das siglas — a disciplina de cada item é achada pela sigla oficial da versão vigente
+  // (em instalação nova, antes delas toda tarefa seria pulada). Cria só o que falta; nunca altera — depois é a tela.
+  console.log(textoDoRelatorio(await carregarDicionario(prisma, { gravar: true }), true));
 
 
   // 4) Plano de contas (cria pais antes das filhas — array já ordenado).

@@ -23,6 +23,7 @@ import {
   adicionarNoFim,
   avancar,
   definirPredecessoras,
+  definirTarefa,
   excluir,
   inserirAcima,
   mudarDuracao,
@@ -35,7 +36,6 @@ import {
 } from "@/modules/planejamento/modelos/edicao";
 import { agendarModelo, linhasDoGantt } from "@/modules/planejamento/modelos/gantt-modelo";
 import { editarEstruturaModeloEap } from "@/modules/planejamento/modelos/actions";
-import { definirTarefa } from "@/modules/planejamento/modelos/edicao";
 import type { OpcaoDicionario } from "@/modules/planejamento/dicionario/queries";
 import { ID_GEN, linhaCarregaCodigo } from "@/modules/planejamento/dicionario/regras";
 import { CampoTarefaDicionario } from "@/components/planejamento/dicionario/campo-tarefa-dicionario";

@@ -107,7 +107,8 @@ export async function editarItemNoBanco(
     });
     if (count !== 1) throw new ActionError(MOTIVO_ITEM_MUDOU);
     if (antes.nome === i.nome) return { linhasRenomeadas: 0, projetos: [] as string[] };
-    const onde = { tarefaDicionarioId: i.id, tipoEap: { in: ["atv" as const, "mrc" as const] } };
+    // Só atividade/marco que NÃO viraram agrupamento: o agrupamento guarda o item, mas todo leitor o ignora.
+    const onde = { tarefaDicionarioId: i.id, tipoEap: { in: ["atv" as const, "mrc" as const] }, filhas: { none: {} } };
     const projetos = (await tx.eapTarefa.findMany({ where: onde, select: { projetoId: true }, distinct: ["projetoId"] })).map((p) => p.projetoId);
     const ren = await tx.eapTarefa.updateMany({ where: onde, data: { nome: i.nome } });
     return { linhasRenomeadas: ren.count, projetos };

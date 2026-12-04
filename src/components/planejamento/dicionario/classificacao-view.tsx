@@ -160,6 +160,7 @@ function LinhasDoProjeto({
                 </p>
               </div>
               <CampoTarefaDicionario
+                rotulo={`Tarefa do dicionário de ${l.nome}`}
                 valor={item?.id ?? null}
                 disciplinaCatalogoId={l.disciplinaCatalogoId}
                 opcoes={opcoes}

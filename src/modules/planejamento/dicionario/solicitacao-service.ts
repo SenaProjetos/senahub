@@ -66,7 +66,7 @@ export async function atenderSolicitacao(
     let aplicadaNaLinha = false;
     if (pedido.eapTarefaId) {
       const w = await tx.eapTarefa.updateMany({
-        where: { id: pedido.eapTarefaId, tarefaDicionarioId: ID_GEN, tipoEap: { in: ["atv", "mrc"] } },
+        where: { id: pedido.eapTarefaId, tarefaDicionarioId: ID_GEN, tipoEap: { in: ["atv", "mrc"] }, filhas: { none: {} } },
         data: { tarefaDicionarioId: item.id, nome: i.item.nome },
       });
       aplicadaNaLinha = w.count === 1;

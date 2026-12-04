@@ -296,6 +296,7 @@ export function ImportarModeloDialog({ tiposEmpreendimento }: { tiposEmpreendime
                             {t.nome} <span className="text-muted-foreground">· {COMO_SUGERIU[codigo === t.codigo ? t.como : ""] ?? "escolhido"}</span>
                           </span>
                           <CampoTarefaDicionario
+                            rotulo={`Tarefa do dicionário de ${t.nome}`}
                             valor={valor}
                             disciplinaCatalogoId={t.disciplinaCatalogoId}
                             opcoes={previa.opcoes.dicionario}

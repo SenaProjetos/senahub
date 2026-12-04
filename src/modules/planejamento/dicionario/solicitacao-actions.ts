@@ -6,6 +6,8 @@ import { defineAction, ActionError } from "@/lib/with-action";
 import { prisma } from "@/lib/prisma";
 import { MOTIVO_SO_CONTA_PRINCIPAL, ehContaPrincipal } from "@/lib/conta-principal";
 import { aposMudarEap } from "@/modules/planejamento/pos-eap";
+import { noEscopoDoProjeto } from "@/modules/planejamento/escopo";
+import { projetoDaLinha } from "@/modules/planejamento/desfazer/passo";
 import { novoItemSchema } from "./schemas";
 import { atenderSolicitacao, recusarSolicitacao, solicitarItem } from "./solicitacao-service";
 
@@ -32,11 +34,15 @@ export const solicitarItemDicionario = defineAction(
     schema: solicitarSchema,
     entidadeId: (d) => (d as { id: string }).id,
   },
-  async (input, ctx) => {
-    const r = await solicitarItem({ ...input, observacao: input.observacao || null }, ctx.user.id);
-    revalidatePath(TELA);
-    return r;
-  },
+  // Escopo de dados: a linha (ou o projeto) do pedido tem de ser de um projeto que a pessoa enxerga; o projeto gravado é o da linha.
+  noEscopoDoProjeto(async (i) => (i.eapTarefaId ? projetoDaLinha(i.eapTarefaId) : i.projetoId ?? Promise.reject(new Error("sem projeto"))),
+    async (input, ctx) => {
+      const projetoId = input.eapTarefaId ? await projetoDaLinha(input.eapTarefaId) : input.projetoId;
+      const r = await solicitarItem({ ...input, projetoId, observacao: input.observacao || null }, ctx.user.id);
+      revalidatePath(TELA);
+      return r;
+    },
+  ),
 );
 
 /** Atender e recusar: só conta principal (R17). */
