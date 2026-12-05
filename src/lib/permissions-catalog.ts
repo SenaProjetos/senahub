@@ -259,6 +259,7 @@ export const PERMISSOES_CATALOGO: RecursoCatalogo[] = [
     acoes: [
       { acao: "ver", label: "Ver EAP e cronograma dos projetos", abre: "Planejamento", leitura: true },
       { acao: "gerir", label: "Editar EAP, linha de base e aplicar plano" },
+      { acao: "relatorios", label: "Ver relatórios de horas por tarefa", abre: "Relatórios", leitura: true },
     ],
   },
   {

@@ -45,3 +45,6 @@ export function validarLimites(limites: readonly number[]): string | null {
   }
   return null;
 }
+
+/** Mesma frase na ação e no campo desabilitado da tela. */
+export const MOTIVO_FAIXAS_SO_CONTA_PRINCIPAL = "Só as contas principais (superusuário e sócios) alteram as faixas de área.";
