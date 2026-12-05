@@ -357,8 +357,13 @@ export function CoordenacaoView({
     if (!engine) return;
     if (engine.andando) return void engine.sairAndar();
     setMedicaoAberta(false);
+    // Sem pavimento escolhido no filtro, o andar começa onde a pessoa está olhando (o centro da tela).
+    if (!pavimentosFiltroRef.current && (await engine.iniciarAndarNaVista())) return;
+    // Um segundo clique já pode ter entrado durante a espera: não troca o piso de quem já anda.
+    if (engine.andando) return;
     const entrada = await entradaDoAndarInterno(engine, pavimentosFiltroRef.current);
     if (!entrada) return void toast.error("Ligue um modelo em Disciplinas para andar por ele.");
+    if (engine.andando) return;
     engine.iniciarAndar(entrada);
   }, []);
 

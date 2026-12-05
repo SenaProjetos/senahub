@@ -163,6 +163,8 @@ class CameraDoFragments extends THREE.PerspectiveCamera {
 }
 
 const COR_SELECAO = 0x2563eb; // primário (azul) — highlight de seleção
+/** Abertura da câmera do fragments em relação à da tela (perspectiva): carrega uma margem além da borda. */
+const MARGEM_DE_CARGA = 1.35;
 /** Elemento sob o cursor (antes de clicar): azul bem claro, para não se confundir com a seleção. */
 const COR_SOB_CURSOR = 0x93c5fd;
 const COR_CONFLITO = 0xdc2626; // destrutivo (vermelho) — realce dos 2 elementos em conflito
@@ -466,7 +468,7 @@ export class ViewerEngine {
       if (this.giro) void this.controls.rotate(this.giro * Math.min(delta, 0.1), 0, false);
       const mexeu = this.controls.update(delta);
       if (mexeu && !this.giro) this.medirQuadro(delta);
-      if (this.camera === this.ortogonal) this.sincronizarCameraDoFragments();
+      this.sincronizarCameraDoFragments();
       void this.fragments.update(); // a lib limita a taxa internamente (maxUpdateRate)
       const agora = performance.now();
       // Ferramentas que mexem na tela sem mexer na câmera (andar, realinhar, medir) contam como movimento.
@@ -666,9 +668,36 @@ export class ViewerEngine {
     });
     await this.fragments.update(true);
 
+    this.atualizarCentroDaSelecao();
     const info = { ...(await this.montarInfo(melhor.modeloId, melhor.localId)), ponto: melhor.ponto };
     this.opts.onSelecionar?.(info);
     return info;
+  }
+
+  /** Centro da caixa da seleção: com algo selecionado, o giro é em volta dele (não do ponto sob o cursor). */
+  private centroDaSelecao: THREE.Vector3 | null = null;
+  private revisaoCentroDaSelecao = 0;
+
+  private atualizarCentroDaSelecao(): void {
+    const revisao = ++this.revisaoCentroDaSelecao;
+    if (!this.temSelecao) {
+      this.centroDaSelecao = null;
+      return;
+    }
+    void (async () => {
+      const box = new THREE.Box3();
+      try {
+        for (const [modeloId, ids] of this.selecao) {
+          const model = this.modelos.get(modeloId);
+          if (!model || ids.size === 0) continue;
+          box.union(await model.getMergedBox([...ids]));
+        }
+      } catch {
+        return;
+      }
+      if (revisao !== this.revisaoCentroDaSelecao) return;
+      this.centroDaSelecao = box.isEmpty() ? null : box.getCenter(new THREE.Vector3());
+    })();
   }
 
   /**
@@ -686,6 +715,7 @@ export class ViewerEngine {
       if (model && ids.size > 0) await model.resetHighlight([...ids]);
     }
     this.selecao.clear();
+    this.atualizarCentroDaSelecao();
     await this.fragments.update(true);
     if (notificar) this.opts.onSelecionar?.(null);
   }
@@ -766,6 +796,7 @@ export class ViewerEngine {
       });
       if (!primeiraInfo) primeiraInfo = await this.montarInfo(modeloId, localIds[0]);
     }
+    this.atualizarCentroDaSelecao();
     await this.fragments.update(true);
     if (notificar) this.opts.onSelecionar?.(primeiraInfo);
     return primeiraInfo;
@@ -913,6 +944,7 @@ export class ViewerEngine {
       primeiro ??= { modeloId, localId: dentro[0] };
     }
     await this.fragments.update(true);
+    this.atualizarCentroDaSelecao();
     this.opts.onSelecionar?.(primeiro ? await this.montarInfo(primeiro.modeloId, primeiro.localId) : null);
     return total;
   }
@@ -1026,8 +1058,15 @@ export class ViewerEngine {
    * passa a ser em volta desse ponto (como no Revit e no Navisworks), não do alvo antigo, que costuma ficar longe.
    */
   aoApertarParaGirar(clientX: number, clientY: number): void {
+    if (this.andar || this.realinhar) return;
+    // Com algo selecionado, o giro é em volta da seleção (examinar o elemento por todos os lados).
+    if (this.centroDaSelecao) {
+      const p = this.centroDaSelecao;
+      this.controls.setOrbitPoint(p.x, p.y, p.z);
+      return;
+    }
     const c = this.sobCursor;
-    if (!c.ponto || this.andar || this.realinhar) return;
+    if (!c.ponto) return;
     if (performance.now() - c.t > 600 || Math.hypot(clientX - c.x, clientY - c.y) > 12) return;
     this.controls.setOrbitPoint(c.ponto.x, c.ponto.y, c.ponto.z);
   }
@@ -1635,13 +1674,31 @@ export class ViewerEngine {
   }
 
   private cameraParaFragments(): THREE.PerspectiveCamera {
-    return this.camera === this.ortogonal ? this.cameraDoFragments : this.perspectiva;
+    return this.cameraDoFragments;
   }
 
-  /** Põe a câmera do fragments na pose da ortogonal, com a abertura que mostra a mesma altura no alvo. */
+  /**
+   * Põe a câmera do fragments na pose da câmera da tela. Na perspectiva, com a abertura MAIOR que a da tela
+   * (`MARGEM_DE_CARGA`): o fragments carrega e mantém os pedaços logo além da borda, e girar rápido não mostra o modelo
+   * "se montando". Na ortogonal, a abertura que mostra a mesma altura no alvo.
+   */
   private sincronizarCameraDoFragments(): void {
-    const o = this.ortogonal;
     const c = this.cameraDoFragments;
+    if (this.camera === this.perspectiva) {
+      const p = this.perspectiva;
+      c.ortogonal = null;
+      c.position.copy(p.position);
+      c.quaternion.copy(p.quaternion);
+      c.aspect = p.aspect;
+      c.near = p.near;
+      c.far = p.far;
+      c.zoom = p.zoom;
+      c.fov = Math.min(p.fov * MARGEM_DE_CARGA, 150);
+      c.updateMatrixWorld();
+      c.updateProjectionMatrix();
+      return;
+    }
+    const o = this.ortogonal;
     c.ortogonal = o;
     c.position.copy(o.position);
     c.quaternion.copy(o.quaternion);
@@ -1727,7 +1784,7 @@ export class ViewerEngine {
     void this.controls.zoomTo(1, false);
     void this.controls.setLookAt(...pos, alvo.x, alvo.y, alvo.z, false);
     // O fragments escolhe detalhe e o que some pela câmera; o GTAO decide o tipo de câmera ao nascer.
-    if (this.camera === o) this.sincronizarCameraDoFragments();
+    this.sincronizarCameraDoFragments();
     for (const model of this.modelos.values()) model.useCamera(this.cameraParaFragments());
     void this.fragments.update(true);
     if (this.pos) {
@@ -3212,6 +3269,29 @@ export class ViewerEngine {
     this.miniMapa ??= new MiniMapa();
     this.miniMapa.ajustarA(this.bboxGlobal());
     this.opts.onAndar?.(true);
+  }
+
+  /**
+   * Entra no modo andar a partir da vista atual: no ponto que está no centro da tela (um passo para trás, na direção da
+   * câmera, para não nascer dentro da parede que estava sendo olhada), olhando para o mesmo lado. A gravidade encaixa o
+   * olho no piso logo abaixo. Nada no centro da tela: devolve false (quem chama usa a entrada pelo pavimento).
+   */
+  async iniciarAndarNaVista(): Promise<boolean> {
+    if (this.destruido || this.andar) return false;
+    const dom = this.renderer.domElement;
+    const r = dom.getBoundingClientRect();
+    const mouse = new THREE.Vector2(r.left + r.width / 2, r.top + r.height / 2);
+    let melhor: { distancia: number; ponto: THREE.Vector3 } | null = null;
+    for (const model of this.modelos.values()) {
+      const hit = await model.raycast({ camera: this.camera, mouse, dom }).catch(() => null);
+      if (hit && (melhor === null || hit.distance < melhor.distancia)) melhor = { distancia: hit.distance, ponto: hit.point.clone() };
+    }
+    if (!melhor || this.destruido || this.andar) return false;
+    const recuo = this.camera.position.clone().sub(melhor.ponto).setY(0);
+    if (recuo.lengthSq() > 1e-6) melhor.ponto.add(recuo.normalize().multiplyScalar(0.6));
+    const p = melhor.ponto;
+    this.iniciarAndar({ pisoY: p.y, caixa: { min: [p.x, p.y, p.z], max: [p.x, p.y, p.z] } });
+    return true;
   }
 
   /** Leva o olho à altura de outro pavimento (1,60 m acima de `pisoY`), no mesmo ponto em planta. */

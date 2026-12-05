@@ -88,3 +88,26 @@ export function grausDoAnguloComposto(valor: unknown): number | null {
   const graus = (g as number) + (m as number) / 60 + (s as number) / 3600 + (ms as number) / 3_600_000_000;
   return Math.abs(graus) <= 180 ? graus : null;
 }
+
+// ── Mapa (projeção Web Mercator, a dos mapas de ladrilhos) ─────
+
+/** Lado do ladrilho do mapa (px). */
+export const LADO_LADRILHO = 256;
+
+/** Posição em ladrilhos (fracionária) de uma latitude/longitude no zoom `z`. */
+export function ladrilhoDe(latitude: number, longitude: number, z: number): { x: number; y: number } {
+  const n = 2 ** z;
+  const lat = Math.max(Math.min(latitude, 85.0511), -85.0511) * RAD;
+  return {
+    x: ((longitude + 180) / 360) * n,
+    y: ((1 - Math.log(Math.tan(lat) + 1 / Math.cos(lat)) / Math.PI) / 2) * n,
+  };
+}
+
+/** Latitude/longitude de uma posição em ladrilhos (fracionária) no zoom `z` — o inverso de `ladrilhoDe`. */
+export function latLonDoLadrilho(x: number, y: number, z: number): { latitude: number; longitude: number } {
+  const n = 2 ** z;
+  const longitude = (x / n) * 360 - 180;
+  const latitude = Math.atan(Math.sinh(Math.PI * (1 - (2 * y) / n))) / RAD;
+  return { latitude, longitude };
+}

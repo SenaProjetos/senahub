@@ -5,6 +5,8 @@ import {
   forcaDoSol,
   grausDoAnguloComposto,
   instanteDe,
+  ladrilhoDe,
+  latLonDoLadrilho,
   posicaoDoSol,
   rotuloDaHora,
 } from "@/modules/coordenacao/viewer/sol";
@@ -95,5 +97,18 @@ describe("grausDoAnguloComposto", () => {
     expect(grausDoAnguloComposto([1, 2])).toBeNull();
     expect(grausDoAnguloComposto(["a", 1, 2])).toBeNull();
     expect(grausDoAnguloComposto([500, 0, 0])).toBeNull();
+  });
+});
+
+describe("mapa (Web Mercator)", () => {
+  it("ida e volta pelo ladrilho", () => {
+    const t = ladrilhoDe(-22.9, -43.2333, 15);
+    const p = latLonDoLadrilho(t.x, t.y, 15);
+    expect(p.latitude).toBeCloseTo(-22.9, 6);
+    expect(p.longitude).toBeCloseTo(-43.2333, 6);
+  });
+  it("zoom 0: o mundo num ladrilho; Greenwich no meio", () => {
+    expect(ladrilhoDe(0, 0, 0)).toEqual({ x: 0.5, y: 0.5 });
+    expect(ladrilhoDe(0, 180, 1).x).toBe(2);
   });
 });

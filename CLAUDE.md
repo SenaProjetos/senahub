@@ -833,6 +833,8 @@ corte usam `calcularRateioLegado`; todo leitor passa por `calcularRateioDoMes`. 
   Interaction rules are pure in `viewer/interacao.ts` (right-click menu descriptor, shortcuts, box select, visibility
   undo); hover realce uses the fragments highlight and stands down whenever ghost/diff/clash paint elements; walk-mode
   gravity measures the floor with an auxiliary down-looking camera (fragments raycast is camera+screen only).
+  The fragments gets its own camera copy with a 35% wider fov (`MARGEM_DE_CARGA`, load margin) — never hand it the
+  screen camera. The walk minimap fills cut solids by stencil face counting (`mini-mapa.ts`), so it needs closed meshes.
 - **Portal 3D, andar e pedido no modelo** (spec `docs/superpowers/specs/2026-11-20-portal-visualizador-3d-design.md`):
   `/portal/[projetoId]/modelo` is its OWN viewer (`components/portal/modelo3d/`) on the same `ViewerEngine` — never
   `coordenacao-view.tsx` (internal data would leak). `modelosDoPortal` (`modules/portal/modelo3d/queries.ts`) is the one rule

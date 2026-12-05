@@ -279,10 +279,15 @@ export function VisualizadorModelo({
   const alternarAndar = async () => {
     if (!engine) return;
     if (engine.andando) return void engine.sairAndar();
+    // Sem pavimento escolhido, o andar começa onde a pessoa está olhando (o centro da tela).
+    if (!pavimentoAtivo && (await engine.iniciarAndarNaVista())) return;
+    // Um segundo toque já pode ter entrado durante a espera: não troca o piso de quem já anda.
+    if (engine.andando) return;
     const pav = pavimentoAtivo ?? maisBaixoParaAndar(pavimentos.filter((p) => !ehSemPavimento(p)));
     const piso = pav && Number.isFinite(pav.pisoY) ? pav.pisoY : pisoDeEntrada([], engine.caixasDosModelos());
     if (piso === null) return;
     const caixa = pav ? await engine.caixaDosElementos(pav.porModelo) : null;
+    if (engine.andando) return;
     engine.iniciarAndar({ pisoY: piso, caixa });
   };
   // Trocar o pavimento enquanto anda leva o olho à altura do novo (só quando a escolha muda).

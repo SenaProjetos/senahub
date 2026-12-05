@@ -103,3 +103,20 @@ vitrine, então ele abre no modo mais bonito que o aparelho aguenta.
 - Caixa de corte (seis planos, faces por modelo e plano), opacidade por modelo (nos próprios materiais do modelo, sem
   passar pela regra do vidro) e qualidade automática (mediana dos quadros em movimento acima de 45 ms → um nível abaixo;
   a escolha à mão desliga).
+
+## Fase F — mapa, giro na seleção, andar da vista e painéis (pedido de 05/12, segunda rodada)
+
+- Giro em volta da seleção: o centro da caixa unida dos selecionados (`getMergedBox`, com contador de revisão para a
+  resposta atrasada não vencer) vira o ponto de giro ao apertar; sem seleção, segue o ponto sob o cursor.
+- Margem de carga: o fragments decide o que carregar e o nível de detalhe pela câmera que recebe, então ele recebe uma
+  cópia da câmera com o campo de visão 35% maior (`MARGEM_DE_CARGA`); a tela continua com o da câmera de verdade.
+- Andar a partir da vista (`iniciarAndarNaVista`): acerto no centro da tela, recuado 60 cm em direção à câmera; sem
+  acerto ou com pavimento filtrado, entra pelo pavimento como antes.
+- Mini-mapa como planta: corte 40 cm acima do olho, stencil (+1 face de trás, −1 da frente, base 128 para uma face solta
+  não dar a volta) para a mancha cheia do que foi cortado, mesmo com a laje passando por baixo da parede; vidro e
+  ambiente (translúcidos no IFC, pela opacidade original) ficam fora; janela de 16 m (a 30 m a parede de 15 cm virava 1 px).
+- Mapa da localização (`mapa-localizacao.tsx`): ladrilhos do OpenStreetMap (Web Mercator, `ladrilhoDe`/`latLonDoLadrilho`
+  em `sol.ts`), arrastar, zoom e clique; sem busca por endereço (seria mandar dado do projeto para fora).
+- Painel de propriedades (`propriedades-elemento.ts`, puro): título, categoria e marca no topo, grupos que fecham,
+  busca sem acento, Sim/Não e número longo com 3 casas (original na dica e na cópia), "Identificação" com os técnicos.
+  Painel Elementos: resumo no topo, busca de categorias e seções com contagem.

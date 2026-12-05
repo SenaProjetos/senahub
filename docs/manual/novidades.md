@@ -20,6 +20,16 @@ funcionalidade, veja a seção correspondente no [manual](README.md).
 > automaticamente a partir dos commits a cada publicação e lista *todas* as mudanças —
 > inclusive as internas. Esta aqui é a leitura em linguagem do dia a dia.
 
+## Visualizador 3D: mapa da localização, andar a partir da vista e painéis novos (dezembro/2026)
+
+- **Insolação:** um **mapa** no quadro da localização — clique no lote e a latitude e a longitude são preenchidas.
+- Com um elemento selecionado, o modelo **gira em volta dele**.
+- O **modo andar** começa no ponto para onde você está olhando, não mais num ponto fixo do pavimento.
+- O **mini-mapa** do andar virou planta de arquitetura: paredes e pilares cortados em cinza escuro, mais perto (16 m).
+- Ao girar rápido, a borda da tela já chega carregada (o 3D carrega uma margem além do que aparece).
+- **Propriedades** com nome, categoria e marca no topo, grupos que abrem e fecham, busca, Sim/Não e números legíveis, e
+  copiar valor ou GUID. **Elementos** com resumo do filtro no topo, busca nas categorias e seções que fecham.
+
 ## Visualizador 3D: navegação, menu do botão direito e andar com gravidade (dezembro/2026)
 
 - **Botão direito** sobre o modelo abre o menu do que está selecionado (isolar, ocultar, enquadrar, propriedades, novo

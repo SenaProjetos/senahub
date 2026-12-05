@@ -34,8 +34,9 @@ sinonimos: [maquete federada, federação de modelos, coordenação bim, juntar 
   para o solstício de verão (21/12), de inverno (21/06) e agora; abaixo do horizonte, o sol se apaga. Na primeira vez,
   quem gerencia a coordenação informa a **latitude**, a **longitude** e o **ângulo do norte** (o "norte verdadeiro" do
   Revit: graus no sentido horário do eixo Y do modelo até o norte; 0 se o modelo já aponta para o norte) — **Usar a do
-  IFC** preenche latitude e longitude quando o arquivo traz a localização do terreno (IfcSite). A localização vale para
-  todos, inclusive o portal do cliente.
+  IFC** preenche latitude e longitude quando o arquivo traz a localização do terreno (IfcSite), e o **mapa** do mesmo
+  quadro marca o ponto com um clique no lote (arraste para mover, + e − para aproximar). A localização vale para todos,
+  inclusive o portal do cliente.
 - **Passeio do portal:** no painel **Vistas salvas**, quem gerencia a coordenação marca uma vista com o ícone de quadro
   de apresentação, e ela entra no **Passeio** do modelo 3D no portal do cliente (só o ponto de vista vai; modelos e
   corte, não). A lista mostra "no portal" ao lado de quem salvou. Clique de novo para tirar.
@@ -53,7 +54,7 @@ sinonimos: [maquete federada, federação de modelos, coordenação bim, juntar 
 ## Navegar e selecionar
 
 - **Girar em volta do que você está olhando:** o giro é em volta do ponto sob o cursor (como no Revit e no
-  Navisworks), não de um alvo distante.
+  Navisworks), não de um alvo distante. Com elementos selecionados, o giro é **em volta da seleção**.
 - **Passar o mouse** realça em azul-claro o elemento embaixo do cursor, antes de clicar.
 - **Duplo clique** seleciona e enquadra o elemento. **Shift + arrastar** desenha um retângulo e seleciona tudo dentro
   dele (Ctrl soma à seleção).
@@ -68,9 +69,17 @@ sinonimos: [maquete federada, federação de modelos, coordenação bim, juntar 
   O botão de teclado (ou a tecla ?) mostra a lista completa.
 - **Qualidade automática:** se o giro ficar travando por alguns segundos, o visualizador baixa um nível de qualidade
   sozinho e avisa. Escolher a qualidade à mão desliga isso até fechar a tela.
-- **Modo andar:** o mesmo do portal — veja abaixo em "Andar". A velocidade é de 2 m/s (Shift corre), o olho segue o
-  piso sozinho (sobe escadas e rampas, desce degraus, cai em vãos) e um **mini-mapa** no canto mostra a planta em volta,
-  com uma seta na sua posição e direção.
+- **Modo andar:** começa **no ponto para onde você está olhando** (o centro da tela), virado para o mesmo lado; sem
+  modelo no centro da tela, ou com um pavimento escolhido no filtro, entra no pavimento como antes. A velocidade é de
+  2 m/s (Shift corre), o olho segue o piso sozinho (sobe escadas e rampas, desce degraus, cai em vãos) e um
+  **mini-mapa** no canto mostra a planta em volta (16 m), como planta de arquitetura: paredes e pilares cortados em
+  cinza escuro, piso em cinza-claro, com uma seta na sua posição e direção.
+- **Painel de propriedades:** no topo, o nome do elemento, a categoria e a marca, e um botão para copiar o GUID. Os
+  atributos e cada grupo de propriedades (Pset) abrem e fecham; com muitas propriedades aparece a busca (nome ou valor).
+  Verdadeiro/falso aparece como Sim/Não e número comprido com até 3 casas (o valor original fica na dica e vai na
+  cópia). Passe o mouse numa linha para copiar o valor.
+- **Painel Elementos (filtros):** um resumo no topo ("N de M elementos à mostra" e Limpar), Pavimentos, Categorias
+  (com busca quando há muitas) e Propriedades IFC em seções que abrem e fecham, cada uma com quantos estão marcados.
 
 ## Tirar um modelo da compatibilização
 

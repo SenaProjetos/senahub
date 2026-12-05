@@ -22,6 +22,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Input } from "@/components/ui/input";
+import { CollapsibleSection } from "@/components/ui/collapsible";
 
 const LIMITE_PSETS_RENDERIZADOS = 200;
 
@@ -56,6 +57,7 @@ export function FiltrosPanel({
   const [categoriasSelecionadas, setCategoriasSelecionadas] = useState<Set<string>>(new Set());
   const [psetsSelecionados, setPsetsSelecionados] = useState<Set<string>>(new Set());
   const [buscaPset, setBuscaPset] = useState("");
+  const [buscaCategoria, setBuscaCategoria] = useState("");
   const filtroEraAtivo = useRef(false);
 
   const modeloIds = useMemo(() => modelos.map((m) => m.uploadId), [modelos]);
@@ -100,6 +102,11 @@ export function FiltrosPanel({
 
   const pavimentos = useMemo(() => pavimentosUnificados(elementos), [elementos]);
   const categorias = useMemo(() => categoriasDistintas(elementos), [elementos]);
+  const categoriasVisiveis = useMemo(() => {
+    const t = buscaCategoria.trim().toLowerCase();
+    if (!t) return categorias;
+    return categorias.filter((c) => c.toLowerCase().includes(t) || rotuloCategoria(c).toLowerCase().includes(t));
+  }, [categorias, buscaCategoria]);
   const contagemCategoria = useMemo(() => {
     const m = new Map<string, number>();
     for (const e of elementos) m.set(e.category, (m.get(e.category) ?? 0) + 1);
@@ -182,8 +189,8 @@ export function FiltrosPanel({
   return (
     <Card>
       <CardHeader className="pb-3">
-        <CardTitle className="flex items-center gap-1.5 text-sm">
-          <Filter className="size-4" /> Filtros
+        <CardTitle role="heading" aria-level={3} className="flex items-center gap-1.5 text-sm">
+          <Filter aria-hidden className="size-4" /> Filtros
         </CardTitle>
         <p className="text-[11px] text-muted-foreground">
           {modelos.length > 1
@@ -195,12 +202,33 @@ export function FiltrosPanel({
         {carregando ? (
           <p className="py-2 text-xs text-muted-foreground">Carregando elementos…</p>
         ) : (
-          <ScrollArea className="max-h-[40vh]">
-            <div className="relative space-y-3 pr-3">
+          <>
+          {/* Resultado e Limpar no topo: o efeito do filtro fica à vista enquanto se marca. */}
+          <div className="mb-2 flex items-center justify-between gap-2 rounded-md bg-muted/50 px-2 py-1.5" aria-live="polite">
+            <p className="text-xs">
+              {temFiltro ? (
+                <>
+                  <span className="font-semibold">{totalFiltrado}</span> de {elementos.length} elementos à mostra
+                </>
+              ) : (
+                <>{elementos.length} elementos, nenhum filtro</>
+              )}
+            </p>
+            {temFiltro && (
+              <Button size="sm" variant="outline" onClick={limpar} className="h-7 shrink-0 px-2 text-xs">
+                Limpar
+              </Button>
+            )}
+          </div>
+          <ScrollArea className="max-h-[45vh]">
+            <div className="relative space-y-2 pr-3">
               {/* Pavimentos */}
-              <div>
-                <p className="text-xs font-semibold uppercase text-muted-foreground">Pavimentos</p>
-                <div className="space-y-1 pt-1">
+              <CollapsibleSection
+                titulo="Pavimentos"
+                defaultOpen
+                resumo={<ResumoSecao marcados={pavimentosSelecionados.size} total={pavimentos.length} />}
+              >
+                <div className="space-y-1 px-3 pb-3">
                   {pavimentos.map((pav) => {
                     const id = `pav-${encodeURIComponent(pav.chave)}`;
                     const parcial = modelos.length > 1 && pav.modelos < modelos.length;
@@ -212,7 +240,9 @@ export function FiltrosPanel({
                           onCheckedChange={() => alternar(setPavimentosSelecionados, pav.chave)}
                         />
                         <Label htmlFor={id} className="flex flex-1 cursor-pointer items-center gap-2 text-xs">
-                          <span className="min-w-0 flex-1 truncate">{pav.nome ?? "Sem pavimento"}</span>
+                          <span className="min-w-0 flex-1 truncate" title={pav.nome ?? undefined}>
+                            {pav.nome ?? "Sem pavimento"}
+                          </span>
                           {parcial && (
                             <span className="shrink-0 text-[10px] text-muted-foreground">
                               {pav.modelos} de {modelos.length} modelos
@@ -226,14 +256,26 @@ export function FiltrosPanel({
                     );
                   })}
                 </div>
-              </div>
+              </CollapsibleSection>
 
               {/* Categorias */}
-              <div className="border-t pt-2">
-                <p className="text-xs font-semibold uppercase text-muted-foreground">Categorias</p>
-                <div className="space-y-1 pt-1">
-                  {categorias.map((cat) => {
-                    const id = `cat-${cat}`;
+              <CollapsibleSection
+                titulo="Categorias"
+                defaultOpen
+                resumo={<ResumoSecao marcados={categoriasSelecionadas.size} total={categorias.length} />}
+              >
+                <div className="space-y-1 px-3 pb-3">
+                  {categorias.length > 8 && (
+                    <Input
+                      value={buscaCategoria}
+                      onChange={(e) => setBuscaCategoria(e.target.value)}
+                      placeholder="Buscar categoria"
+                      className="mb-1 h-8 text-xs"
+                      aria-label="Buscar categoria"
+                    />
+                  )}
+                  {categoriasVisiveis.map((cat) => {
+                    const id = `cat-${encodeURIComponent(cat)}`;
                     return (
                       <div key={cat} className="flex items-center gap-2">
                         <Checkbox
@@ -252,12 +294,18 @@ export function FiltrosPanel({
                       </div>
                     );
                   })}
+                  {categoriasVisiveis.length === 0 && (
+                    <p className="text-xs text-muted-foreground">Nenhuma categoria com &quot;{buscaCategoria}&quot;.</p>
+                  )}
                 </div>
-              </div>
+              </CollapsibleSection>
 
               {/* Property Sets IFC */}
-              <div className="border-t pt-2">
-                <p className="text-xs font-semibold uppercase text-muted-foreground">Propriedades IFC (Pset)</p>
+              <CollapsibleSection
+                titulo="Propriedades IFC (Pset)"
+                resumo={<ResumoSecao marcados={psetsSelecionados.size} total={opcoesPset.length} />}
+              >
+                <div className="px-3 pb-3">
                 {carregandoPsets ? (
                   <p className="pt-1 text-xs text-muted-foreground">Carregando propriedades…</p>
                 ) : opcoesPset.length === 0 ? (
@@ -295,31 +343,40 @@ export function FiltrosPanel({
                             onCheckedChange={() => alternar(setPsetsSelecionados, chave)}
                           />
                           <Label htmlFor={id} className="min-w-0 cursor-pointer text-xs">
-                            <span className="block truncate font-medium">{opcao.pset} · {opcao.nome}</span>
-                            <span className="block truncate text-muted-foreground">{opcao.valor}</span>
+                            <span className="block truncate font-medium" title={`${opcao.pset} · ${opcao.nome}`}>
+                              {opcao.pset} · {opcao.nome}
+                            </span>
+                            <span className="block truncate text-muted-foreground" title={opcao.valor}>
+                              {opcao.valor}
+                            </span>
                           </Label>
                         </div>
                       );
                     })}
                   </div>
                 )}
-              </div>
-
-              {/* Resultado + Limpar */}
-              {temFiltro && (
-                <div className="space-y-2 border-t pt-2">
-                  <p className="text-xs text-muted-foreground">
-                    {totalFiltrado} de {elementos.length} elemento(s) visível(is)
-                  </p>
-                  <Button size="sm" variant="outline" onClick={limpar} className="w-full">
-                    Limpar filtros
-                  </Button>
                 </div>
-              )}
+              </CollapsibleSection>
             </div>
           </ScrollArea>
+          </>
         )}
       </CardContent>
     </Card>
+  );
+}
+
+/** "2 de 14" quando há marcados; só o total quando não. */
+function ResumoSecao({ marcados, total }: { marcados: number; total: number }) {
+  return (
+    <span className="text-xs text-muted-foreground">
+      {marcados > 0 ? (
+        <>
+          <span className="font-semibold text-foreground">{marcados}</span> de {total}
+        </>
+      ) : (
+        total
+      )}
+    </span>
   );
 }

@@ -145,12 +145,13 @@ Quando a equipe compartilha modelos IFC nas Entregas, o projeto ganha o botão *
   sombra da fachada no inverno e no verão.
 - **Girar:** o modelo gira devagar sozinho (para quando você mexe). Em **Aparência → Baixar imagem**, salve a vista
   atual em Full HD ou 4K.
-- **Andar:** entra no pavimento escolhido (ou no mais baixo), com o olho a 1,60 m do piso. No computador, W/A/S/D ou
+- **Andar:** começa no ponto para onde você está olhando (o centro da tela); com um pavimento escolhido, ou sem
+  modelo no centro da tela, entra no pavimento escolhido (ou no mais baixo). O olho fica a 1,60 m do piso. No computador, W/A/S/D ou
   as setas andam, Shift corre, arrastar o mouse olha em volta e Esc sai. No celular, o controle de direção no canto
   anda e arrastar o resto da tela olha. O olho **segue o piso sozinho**: sobe escadas e rampas, desce degraus e cai em
   vãos; Q/E (ou Page Up/Page Down) continuam para subir ou descer de pavimento. Atravessa paredes. Um **mini-mapa** no
-  canto mostra a planta em volta, com uma seta na sua posição. Andando, clicar num elemento continua selecionando.
-- **Mouse:** o giro é em volta do ponto sob o cursor; passar o mouse realça o elemento; duplo clique enquadra;
+  canto mostra a planta em volta, com as paredes em cinza escuro e uma seta na sua posição. Andando, clicar num elemento continua selecionando.
+- **Mouse:** o giro é em volta do ponto sob o cursor (com um elemento selecionado, em volta dele); passar o mouse realça o elemento; duplo clique enquadra;
   Shift + arrastar seleciona os elementos dentro de um retângulo.
 
 ### Pedir revisão no modelo

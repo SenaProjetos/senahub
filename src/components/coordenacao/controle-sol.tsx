@@ -14,6 +14,7 @@ import {
   rotuloDaHora,
 } from "@/modules/coordenacao/viewer/sol";
 import { salvarLocalizacaoProjeto } from "@/modules/coordenacao/actions";
+import { MapaLocalizacao } from "@/components/coordenacao/mapa-localizacao";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -202,8 +203,11 @@ function FormLocalizacao({
   const [norte, setNorte] = useState(inicial ? String(inicial.norteGraus) : "0");
   const [pending, start] = useTransition();
   const [buscandoIfc, setBuscandoIfc] = useState(false);
+  // Muda quando a posição vem de fora do mapa (IFC): o mapa volta a se centrar nela.
+  const [versaoMapa, setVersaoMapa] = useState(0);
 
   const numero = (texto: string) => Number(texto.replace(",", "."));
+  const noMapa = (texto: string) => (texto.trim() && Number.isFinite(numero(texto)) ? numero(texto) : null);
 
   async function usarDoIfc() {
     if (!engine) return;
@@ -216,6 +220,7 @@ function FormLocalizacao({
       }
       setLatitude(l.latitude.toFixed(6));
       setLongitude(l.longitude.toFixed(6));
+      setVersaoMapa((v) => v + 1);
     } finally {
       setBuscandoIfc(false);
     }
@@ -243,8 +248,17 @@ function FormLocalizacao({
       <p className="text-xs text-muted-foreground">
         Onde fica o projeto, em graus decimais (São Paulo: −23,55 e −46,63). O norte é o ângulo, no sentido horário, do
         eixo Y do modelo até o norte verdadeiro (o &quot;norte verdadeiro&quot; do Revit); 0 se o modelo já aponta para o
-        norte.
+        norte. Ou clique no lote no mapa.
       </p>
+      <MapaLocalizacao
+        key={versaoMapa}
+        latitude={noMapa(latitude)}
+        longitude={noMapa(longitude)}
+        onEscolher={(lat, lon) => {
+          setLatitude(String(lat));
+          setLongitude(String(lon));
+        }}
+      />
       <div className="grid grid-cols-2 gap-2">
         <div className="space-y-1">
           <Label htmlFor="loc-lat">Latitude</Label>
