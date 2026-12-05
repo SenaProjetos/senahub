@@ -24,6 +24,8 @@ const PUROS = [
   "faixas-area.ts",
   "motor-horas.ts",
   "motor-concluidas.ts",
+  "dto.ts",
+  "planilha.ts",
 ];
 
 describe("relatórios por tarefa: motores puros", () => {

@@ -2,11 +2,12 @@
 
 import { useCallback, useMemo, useState, useTransition } from "react";
 import { usePathname, useRouter } from "next/navigation";
+import { FileSpreadsheet } from "lucide-react";
 import { CabecalhoPagina } from "@/components/shell/cabecalho-pagina";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { compararEfetivo, criterioEfetivo, paraBusca, VISOES, type ParametrosRelatorio } from "@/modules/planejamento/relatorios/parametros";
-import type { OpcoesDosFiltros, RelatorioDaTela } from "@/modules/planejamento/relatorios/queries";
+import type { OpcoesDosFiltros, RelatorioDaTela } from "@/modules/planejamento/relatorios/dto";
 import { cn } from "@/lib/utils";
 import { DetalheDialog, type AlvoDetalhe } from "./detalhe-dialog";
 import { FiltrosRelatorio, type Mudanca } from "./filtros-relatorio";
@@ -50,7 +51,18 @@ export function RelatoriosView({
 
   return (
     <div className="space-y-3">
-      <CabecalhoPagina titulo="Relatórios" descricao="Horas, custo, estouro e atraso por tarefa do dicionário." acoes={acoes} />
+      <CabecalhoPagina
+        titulo="Relatórios"
+        descricao="Horas, custo, estouro e atraso por tarefa do dicionário."
+        acoes={
+          <>
+            <Button size="sm" variant="outline" render={<a href={`/api/planejamento/relatorios/excel?${paraBusca(p, hoje)}`} download />}>
+              <FileSpreadsheet className="size-3.5" aria-hidden /> Excel
+            </Button>
+            {acoes}
+          </>
+        }
+      />
 
       <nav aria-label="Visões do relatório" className="flex flex-wrap gap-1">
         {VISOES.map((v) => (

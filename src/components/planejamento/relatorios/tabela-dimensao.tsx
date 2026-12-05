@@ -8,7 +8,7 @@ import type { LinhaComparacao } from "@/modules/planejamento/relatorios/motor-co
 import type { LinhaHoras, ResultadoHoras } from "@/modules/planejamento/relatorios/motor-horas";
 import type { ParametrosRelatorio } from "@/modules/planejamento/relatorios/parametros";
 import { rotuloDoPeriodo } from "@/modules/planejamento/relatorios/periodo";
-import type { RelatorioDaTela } from "@/modules/planejamento/relatorios/queries";
+import type { RelatorioDaTela } from "@/modules/planejamento/relatorios/dto";
 import { DIMENSOES_DO_ITEM, MOTIVOS_SEM_TAREFA, type Resumo } from "@/modules/planejamento/relatorios/tipos";
 import type { AlvoDetalhe } from "./detalhe-dialog";
 import { comSinal, custo, dias, hm2, horas, pct } from "./formato";

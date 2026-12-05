@@ -11,14 +11,17 @@ import { montarCalendarioComNomes } from "@/modules/planejamento/agenda";
 import { ehPerfilCoordenador } from "@/modules/projetos/coordenacao";
 import { escopoProjeto } from "@/modules/projetos/queries";
 import { alcanceDoRelatorio } from "./alcance";
+import { nomesParaDTO, type OpcoesDosFiltros, type RelatorioDaTela } from "./dto";
 import { tabelaDeCustoHora } from "./custo-hora";
 import { faixasDosLimites, rotuloDaFaixa } from "./faixas-area";
 import { lerFaixasArea } from "./faixas-service";
 import { montarFatos, type ItemBruto, type LinhaBruta, type SessaoBruta } from "./fatos";
 import { relatorioConcluidas } from "./motor-concluidas";
-import { relatorioHoras, type ResultadoHoras } from "./motor-horas";
-import { compararEfetivo, criterioEfetivo, type ChaveFiltro, type ParametrosRelatorio } from "./parametros";
+import { relatorioHoras } from "./motor-horas";
+import { compararEfetivo, criterioEfetivo, type ParametrosRelatorio } from "./parametros";
 import type { Alcance, BaseRelatorio, Nomes } from "./tipos";
+
+export type { NomesDTO, Opcao, OpcoesDosFiltros, RelatorioDaTela } from "./dto";
 
 /**
  * Leitura dos relatórios de horas por tarefa (spec §5.2–§5.5). O alcance é decidido AQUI, no servidor: o que quem pede
@@ -258,49 +261,12 @@ async function carregarNomes(
   };
 }
 
-/** Os nomes em arrays, para atravessar a fronteira servidor → tela. */
-export type NomesDTO = {
-  tarefas: [string, { codigo: string; nome: string; ativo: boolean }][];
-  disciplinas: [string, string][];
-  fases: [string, string][];
-  sistemas: [string, string][];
-  tipos: [string, string][];
-  clientes: [string, string][];
-  tiposEmpreendimento: [string, string][];
-  pessoas: [string, string][];
-  faixas: number[];
-};
-
-export function nomesParaDTO(n: Nomes): NomesDTO {
-  return {
-    tarefas: [...n.tarefas],
-    disciplinas: [...n.disciplinas],
-    fases: [...n.fases],
-    sistemas: [...n.sistemas],
-    tipos: [...n.tipos],
-    clientes: [...n.clientes],
-    tiposEmpreendimento: [...n.tiposEmpreendimento],
-    pessoas: [...n.pessoas],
-    faixas: n.faixas,
-  };
-}
-
-export type RelatorioDaTela = {
-  alcance: Alcance;
-  horas: ResultadoHoras;
-  concluidas: ReturnType<typeof relatorioConcluidas>;
-  nomes: NomesDTO;
-};
-
 /** O que a página e a rota de Excel usam: os dois critérios já calculados para o filtro, mais os nomes. */
 export async function relatorioDaTela(viewer: SessionUser, p: ParametrosRelatorio): Promise<RelatorioDaTela> {
   const { base, nomes, cal, hoje } = await carregarRelatorio(viewer, p);
   const concluidas = criterioEfetivo(p) === "concluidas" ? relatorioConcluidas(base, p, nomes, hoje, cal) : { linhas: [], periodos: [] };
-  return { alcance: base.alcance, horas: relatorioHoras(base, p, nomes), concluidas, nomes: nomesParaDTO(nomes) };
+  return { alcance: base.alcance, horas: relatorioHoras(base, p, nomes), concluidas, nomes: nomesParaDTO(nomes, base) };
 }
-
-export type Opcao = { id: string; rotulo: string; detalhe?: string | null };
-export type OpcoesDosFiltros = Record<ChaveFiltro, Opcao[]>;
 
 const ROTULO_SITUACAO: Record<SituacaoProjeto, string> = {
   em_andamento: "Em andamento",

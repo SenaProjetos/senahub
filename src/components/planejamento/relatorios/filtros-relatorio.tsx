@@ -9,21 +9,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { SeletorMultiplo } from "@/components/ui/seletor-multiplo";
 import { Switch } from "@/components/ui/switch";
 import { CHAVES_FILTRO, DIMENSOES, ORDENS, UNIDADES, type ChaveFiltro, type ParametrosRelatorio } from "@/modules/planejamento/relatorios/parametros";
-import type { OpcoesDosFiltros } from "@/modules/planejamento/relatorios/queries";
+import type { OpcoesDosFiltros } from "@/modules/planejamento/relatorios/dto";
+import { ROTULO_DIMENSAO } from "@/modules/planejamento/relatorios/dimensoes";
 import type { Alcance, Dimensao, Unidade } from "@/modules/planejamento/relatorios/tipos";
-
-export const ROTULO_DIMENSAO: Record<Dimensao, string> = {
-  tarefa: "Tarefa",
-  disciplina: "Disciplina",
-  fase: "Fase",
-  projeto: "Projeto",
-  cliente: "Cliente",
-  tipoEmpreendimento: "Tipo de empreendimento",
-  sistema: "Sistema",
-  tipoAtividade: "Tipo de atividade",
-  pessoa: "Pessoa",
-  faixaArea: "Faixa de área",
-};
 
 const ROTULO_FILTRO: Record<ChaveFiltro, string> = { ...ROTULO_DIMENSAO, situacao: "Situação do projeto" };
 

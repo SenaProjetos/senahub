@@ -27,6 +27,20 @@ export const ROTULO_SEM: Record<Dimensao, string> = {
   faixaArea: "Sem área",
 };
 
+/** Nome de cada dimensão (filtro, agrupar, Excel). */
+export const ROTULO_DIMENSAO: Record<Dimensao, string> = {
+  tarefa: "Tarefa",
+  disciplina: "Disciplina",
+  fase: "Fase",
+  projeto: "Projeto",
+  cliente: "Cliente",
+  tipoEmpreendimento: "Tipo de empreendimento",
+  sistema: "Sistema",
+  tipoAtividade: "Tipo de atividade",
+  pessoa: "Pessoa",
+  faixaArea: "Faixa de área",
+};
+
 export const ROTULO_GEN = "Fora do dicionário (GEN)";
 export const ROTULO_SEM_TAREFA = "Horas sem tarefa";
 
