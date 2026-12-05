@@ -22,6 +22,8 @@ const PUROS = [
   "fatos.ts",
   "dimensoes.ts",
   "faixas-area.ts",
+  "visoes/regras.ts",
+  "visoes/acoes.ts",
   "motor-horas.ts",
   "motor-concluidas.ts",
   "dto.ts",

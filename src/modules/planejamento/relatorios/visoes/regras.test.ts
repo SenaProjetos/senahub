@@ -1,0 +1,72 @@
+import { describe, expect, it } from "vitest";
+import { lerParametros } from "../parametros";
+import { MOTIVO_NOME_VISAO, MOTIVO_VISAO_DE_OUTRA_PESSOA, motivoParaAlterarVisao, normalizarNomeVisao, OPERACOES_VISAO, visaoForaDoAlcance } from "./regras";
+
+const dono = { id: "u1", contaPrincipal: false };
+const outro = { id: "u2", contaPrincipal: false };
+const principal = { id: "u3", contaPrincipal: true };
+const pessoal = { donoId: "u1", compartilhada: false };
+const compartilhada = { donoId: "u1", compartilhada: true };
+
+describe("motivoParaAlterarVisao", () => {
+  it("dono pode tudo", () => {
+    for (const op of OPERACOES_VISAO) {
+      expect(motivoParaAlterarVisao(pessoal, dono, op)).toBeNull();
+      expect(motivoParaAlterarVisao(compartilhada, dono, op)).toBeNull();
+    }
+  });
+
+  it("outra pessoa recebe a frase em toda operação", () => {
+    for (const op of OPERACOES_VISAO) expect(motivoParaAlterarVisao(compartilhada, outro, op)).toBe(MOTIVO_VISAO_DE_OUTRA_PESSOA);
+  });
+
+  it("conta principal só exclui, e só a compartilhada", () => {
+    expect(motivoParaAlterarVisao(compartilhada, principal, "excluir")).toBeNull();
+    expect(motivoParaAlterarVisao(pessoal, principal, "excluir")).toBe(MOTIVO_VISAO_DE_OUTRA_PESSOA);
+    expect(motivoParaAlterarVisao(compartilhada, principal, "renomear")).toBe(MOTIVO_VISAO_DE_OUTRA_PESSOA);
+    expect(motivoParaAlterarVisao(compartilhada, principal, "atualizar")).toBe(MOTIVO_VISAO_DE_OUTRA_PESSOA);
+    expect(motivoParaAlterarVisao(compartilhada, principal, "compartilhar")).toBe(MOTIVO_VISAO_DE_OUTRA_PESSOA);
+  });
+});
+
+describe("normalizarNomeVisao", () => {
+  it("apara os espaços", () => {
+    expect(normalizarNomeVisao("  Estouros do mês  ")).toBe("Estouros do mês");
+  });
+
+  it("em branco é recusado", () => {
+    expect(() => normalizarNomeVisao("   ")).toThrow(MOTIVO_NOME_VISAO);
+  });
+
+  it("acima de 80 caracteres é recusado", () => {
+    expect(normalizarNomeVisao("a".repeat(80))).toHaveLength(80);
+    expect(() => normalizarNomeVisao("a".repeat(81))).toThrow(MOTIVO_NOME_VISAO);
+  });
+});
+
+describe("visaoForaDoAlcance", () => {
+  const p = lerParametros({ de: "2031-10-01", ate: "2031-11-30" }, "2031-11-30");
+  const todos = { projetos: "todos", pessoas: "todas", custo: true, datas: true } as const;
+  const restrito = { projetos: "escopo", pessoas: "so_eu", custo: false, datas: true } as const;
+  const visiveis = new Set(["p1"]);
+
+  it("visão sem filtro especial vale para qualquer um", () => {
+    expect(visaoForaDoAlcance(p, restrito, visiveis, "eu")).toBe(false);
+  });
+
+  it("pessoa que não é quem vê, sem ver as horas de todos", () => {
+    const q = { ...p, filtros: { ...p.filtros, pessoa: ["outra"] } };
+    expect(visaoForaDoAlcance(q, restrito, visiveis, "eu")).toBe(true);
+    expect(visaoForaDoAlcance(q, todos, visiveis, "eu")).toBe(false);
+    expect(visaoForaDoAlcance({ ...p, filtros: { ...p.filtros, pessoa: ["eu"] } }, restrito, visiveis, "eu")).toBe(false);
+  });
+
+  it("ordem por custo sem ver custo", () => {
+    expect(visaoForaDoAlcance({ ...p, ordem: "custo" }, restrito, visiveis, "eu")).toBe(true);
+  });
+
+  it("projeto que quem vê não enxerga", () => {
+    expect(visaoForaDoAlcance({ ...p, filtros: { ...p.filtros, projeto: ["p9"] } }, restrito, visiveis, "eu")).toBe(true);
+    expect(visaoForaDoAlcance({ ...p, filtros: { ...p.filtros, projeto: ["p1"] } }, restrito, visiveis, "eu")).toBe(false);
+  });
+});

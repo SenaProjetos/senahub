@@ -207,6 +207,7 @@ model User {
   tarefasDicionarioCriadas      TarefaDicionario[]            @relation("DicionarioAutor")
   solicitacoesDicionario        SolicitacaoTarefaDicionario[] @relation("DicionarioSolicitante")
   solicitacoesDicionarioDecid   SolicitacaoTarefaDicionario[] @relation("DicionarioDecisor")
+  visoesRelatorioHoras          VisaoRelatorioHoras[]         @relation("VisaoRelatorioDono")
   lancamentosAutor              Lancamento[]                @relation("LancamentoAutor")
   cenariosFinanceiros           CenarioFinanceiro[]         @relation("CenarioFinanceiroAutor")
   movimentosCaixinha            MovimentoCaixinha[]         @relation("MovimentoCaixinhaAutor")
@@ -5098,6 +5099,23 @@ model SolicitacaoTarefaDicionario {
 
   @@index([status])
   @@map("solicitacao_tarefa_dicionario")
+}
+
+/// Visão salva dos relatórios de horas por tarefa (spec 2026-12-04 §5.12): os parâmetros da tela, pessoal ou compartilhada.
+model VisaoRelatorioHoras {
+  id            String   @id @default(cuid())
+  nome          String
+  donoId        String
+  dono          User     @relation("VisaoRelatorioDono", fields: [donoId], references: [id], onDelete: Cascade)
+  compartilhada Boolean  @default(false)
+  parametros    Json
+  versao        Int      @default(1)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@unique([donoId, nome])
+  @@index([compartilhada])
+  @@map("visao_relatorio_horas")
 }
 
 /// Contador do ID Corporativo, por prefixo (`ATV-01842`). O ID é a IDENTIDADE PERMANENTE

@@ -2,19 +2,23 @@
 
 import { useCallback, useMemo, useState, useTransition } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { FileSpreadsheet } from "lucide-react";
+import { FileSpreadsheet, Ruler } from "lucide-react";
+import { BotaoAcoes } from "@/components/ui/acoes-menu";
 import { CabecalhoPagina } from "@/components/shell/cabecalho-pagina";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { compararEfetivo, criterioEfetivo, paraBusca, VISOES, type ParametrosRelatorio } from "@/modules/planejamento/relatorios/parametros";
 import type { OpcoesDosFiltros, RelatorioDaTela } from "@/modules/planejamento/relatorios/dto";
 import { cn } from "@/lib/utils";
+import type { VisaoDTO } from "@/modules/planejamento/relatorios/visoes/queries";
 import { DetalheDialog, type AlvoDetalhe } from "./detalhe-dialog";
+import { FaixasAreaDialog } from "./faixas-area-dialog";
 import { FiltrosRelatorio, type Mudanca } from "./filtros-relatorio";
 import { ModoApresentacao } from "./modo-apresentacao";
 import { Painel } from "./painel";
 import { RankingEstouros } from "./ranking-estouros";
 import { TabelaDimensao } from "./tabela-dimensao";
+import { VisoesMenu } from "./visoes-menu";
 
 const ROTULO_VISAO: Record<ParametrosRelatorio["visao"], string> = { painel: "Painel", tabela: "Tabela", ranking: "Ranking de estouros" };
 
@@ -24,20 +28,26 @@ export function RelatoriosView({
   dados,
   opcoes,
   viewerId,
-  acoes,
+  visoes,
+  contaPrincipal,
+  faixas,
 }: {
   p: ParametrosRelatorio;
   hoje: string;
   dados: RelatorioDaTela;
   opcoes: OpcoesDosFiltros;
   viewerId: string;
-  acoes?: React.ReactNode;
+  visoes: { minhas: VisaoDTO[]; compartilhadas: VisaoDTO[] };
+  contaPrincipal: boolean;
+  /** Limites das faixas de área em vigor (só a conta principal edita). */
+  faixas: readonly number[];
 }) {
   const router = useRouter();
   const pathname = usePathname();
   const [pendente, startTransition] = useTransition();
   const [alvo, setAlvo] = useState<AlvoDetalhe | null>(null);
   const [porPeriodo, setPorPeriodo] = useState(false);
+  const [editandoFaixas, setEditandoFaixas] = useState(false);
 
   const ir = useCallback(
     (m: Mudanca) => {
@@ -49,6 +59,7 @@ export function RelatoriosView({
   );
 
   const projetos = useMemo(() => new Map(opcoes.projeto.map((o) => [o.id, o.rotulo])), [opcoes.projeto]);
+  const projetosVisiveis = useMemo(() => new Set(projetos.keys()), [projetos]);
   const criterio = criterioEfetivo(p);
   const comparar = compararEfetivo(p);
 
@@ -62,7 +73,14 @@ export function RelatoriosView({
             <Button size="sm" variant="outline" render={<a href={`/api/planejamento/relatorios/excel?${paraBusca(p, hoje)}`} download />}>
               <FileSpreadsheet className="size-3.5" aria-hidden /> Excel
             </Button>
-            {acoes}
+            <VisoesMenu visoes={visoes} p={p} hoje={hoje} alcance={dados.alcance} projetosVisiveis={projetosVisiveis} viewerId={viewerId} contaPrincipal={contaPrincipal} />
+            {contaPrincipal && (
+              <BotaoAcoes
+                itens={[{ tipo: "acao", id: "faixas", rotulo: "Faixas de área…", icone: Ruler }]}
+                onSelect={() => setEditandoFaixas(true)}
+                rotulo="Mais ações dos relatórios"
+              />
+            )}
           </>
         }
       />
@@ -108,6 +126,7 @@ export function RelatoriosView({
         </div>
         <DetalheDialog alvo={alvo} p={p} nomeDoProjeto={(id) => projetos.get(id) ?? id} comCusto={dados.alcance.custo} onClose={() => setAlvo(null)} />
       </ModoApresentacao>
+      {editandoFaixas && <FaixasAreaDialog limites={faixas} onFechar={() => setEditandoFaixas(false)} />}
     </div>
   );
 }
