@@ -26,6 +26,8 @@ const PUROS = [
   "motor-concluidas.ts",
   "dto.ts",
   "planilha.ts",
+  // A geometria dos gráficos mora junto dos componentes, mas é pura do mesmo jeito.
+  "../../../components/planejamento/relatorios/graficos/geometria.ts",
 ];
 
 describe("relatórios por tarefa: motores puros", () => {

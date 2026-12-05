@@ -1,0 +1,24 @@
+/** Formato comum dos dados dos gráficos dos relatórios. */
+export type DadoGrafico = {
+  chave: string;
+  rotulo: string;
+  valor: number;
+  /** Segunda série (barras agrupadas: realizado ao lado do orçado). */
+  valor2?: number;
+  marca?: "parcial" | "estimado";
+};
+
+export type PropsGrafico = {
+  dados: DadoGrafico[];
+  formato: (v: number) => string;
+  aoClicar?: (chave: string) => void;
+  /** `aria-label` do gráfico: o que ele mostra, em uma frase. */
+  descricao: string;
+};
+
+/** Cores pelos tokens do tema (claro e escuro), em ordem fixa — nunca pela posição no ranking. */
+export const CORES_SERIE = ["var(--color-chart-3)", "var(--color-chart-4)", "var(--color-chart-1)", "var(--color-chart-5)", "var(--color-chart-2)"] as const;
+export const COR_OUTROS = "var(--color-muted-foreground)";
+export const COR_ALERTA = "var(--color-destructive)";
+
+export const curto = (t: string, n: number) => (t.length > n ? `${t.slice(0, n - 1)}…` : t);
