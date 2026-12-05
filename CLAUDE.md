@@ -835,6 +835,12 @@ corte usam `calcularRateioLegado`; todo leitor passa por `calcularRateioDoMes`. 
   gravity measures the floor with an auxiliary down-looking camera (fragments raycast is camera+screen only).
   The fragments gets its own camera copy with a 35% wider fov (`MARGEM_DE_CARGA`, load margin) — never hand it the
   screen camera. The walk minimap fills cut solids by stencil face counting (`mini-mapa.ts`), so it needs closed meshes.
+  Storey slide (`pisos-moveis.ts` pure + shader offset): level per element from its storey, corrected by its own box;
+  an element crossing storeys (Revit's continuous column) gets level 255 in the per-item map (hidden in the shader while
+  slid) and is drawn by `trechos.ts` copies clipped per storey. A highlight is a NEW material on an existing mesh: the
+  engine re-binds materials for some frames after each `onItemSet` (`conferirMateriaisNovos`); LOD materials get the
+  model color via `lodColor`. Conflict report photos: `iniciarFotosDeConflito`/`fotoDoConflito` (ghost the rest by
+  listing ids — a highlight over a ghost on the same item does not win —, A red, B blue, no camera animation).
 - **Portal 3D, andar e pedido no modelo** (spec `docs/superpowers/specs/2026-11-20-portal-visualizador-3d-design.md`):
   `/portal/[projetoId]/modelo` is its OWN viewer (`components/portal/modelo3d/`) on the same `ViewerEngine` — never
   `coordenacao-view.tsx` (internal data would leak). `modelosDoPortal` (`modules/portal/modelo3d/queries.ts`) is the one rule

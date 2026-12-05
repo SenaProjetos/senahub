@@ -10,10 +10,13 @@ import { montarRelatorioClashHtml, type ItemRelatorioClash } from "@/modules/coo
 import {
   agruparConflitos,
   chaveParCategorias,
+  conflitosDoRelatorio,
+  escopoInicialDoRelatorio,
   nomeDoLado,
   paresDeCategorias,
   rotuloCategoria,
   type ConflitoListavel,
+  type EscopoRelatorio,
 } from "@/modules/coordenacao/conflitos-lista";
 import {
   ACAO_APONTAR_CONFLITO,
@@ -29,7 +32,6 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { CollapsibleSection } from "@/components/ui/collapsible";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import {
   Select,
   SelectContent,
@@ -38,7 +40,14 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/checkbox";
-import { useConfirm } from "@/components/ui/confirm-dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { ProgressoCentral } from "@/components/coordenacao/progresso-central";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -123,7 +132,9 @@ export function ClashPainel({
     null,
   );
   const cancelarRelatorio = useRef(false);
-  const confirm = useConfirm();
+  const gerandoAgora = useRef(false);
+  const [escolhendoRelatorio, setEscolhendoRelatorio] = useState(false);
+  const [escopoRelatorio, setEscopoRelatorio] = useState<EscopoRelatorio>("um_por_elemento");
   const [toleranciaMm, setToleranciaMm] = useState("1");
   const [refinarPorMalha, setRefinarPorMalha] = useState(true);
   const [ignorados, setIgnorados] = useState<Set<string>>(new Set());
@@ -136,6 +147,19 @@ export function ClashPainel({
   }, [projetoId]);
 
   const nomeDe = (uploadId: string) => modelos.find((m) => m.uploadId === uploadId)?.label ?? "—";
+  /** O rótulo de cada modelo para o campo fechado (sem isto, o campo mostra o id quando o item some da lista). */
+  const rotulosDosModelos = useMemo(() => Object.fromEntries(modelos.map((m) => [m.uploadId, m.label])), [modelos]);
+
+  /** Escolher no lado A o modelo que já está no B (ou o contrário) troca os dois de lado. */
+  function escolherModelo(lado: "A" | "B", valor: string | null) {
+    const novo = valor || null;
+    const outro = lado === "A" ? modeloBId : modeloAId;
+    const atual = lado === "A" ? modeloAId : modeloBId;
+    const definirEste = lado === "A" ? setModeloAId : setModeloBId;
+    const definirOutro = lado === "A" ? setModeloBId : setModeloAId;
+    if (novo && novo === outro) definirOutro(atual);
+    definirEste(novo);
+  }
 
   const linhas = useMemo<Linha[]>(
     () =>
@@ -152,6 +176,11 @@ export function ClashPainel({
   const grupos = useMemo(() => agruparConflitos(linhas, ignorados), [linhas, ignorados]);
   const visiveis = useMemo(() => grupos.flatMap((g) => g.conflitos), [grupos]);
   const ocultos = linhas.length - visiveis.length;
+  const qtdMarcadosVisiveis = useMemo(() => visiveis.filter((l) => selecionados.has(l.chave)).length, [visiveis, selecionados]);
+  const qtdNoRelatorio = useMemo(
+    () => conflitosDoRelatorio(grupos, escopoRelatorio, (l) => selecionados.has(l.chave)).length,
+    [grupos, escopoRelatorio, selecionados],
+  );
 
   function alternarIgnorado(chave: string) {
     setIgnorados((atual) => {
@@ -193,7 +222,8 @@ export function ClashPainel({
         const semMalha = r.filter((conflito) => conflito.metodo === "aabb").length;
         if (semMalha > 0) {
           toast.warning(
-            `${numero.format(semMalha)} conflito(s) ficaram só pela caixa: a malha não pôde ser conferida a tempo ou o IFC não forneceu triângulos.`,
+            `${numero.format(semMalha)} conflito(s) não puderam ser conferidos pela malha (elemento muito detalhado, sem ` +
+              `triângulos no IFC ou conta inconclusiva). Eles continuam na lista, marcados "só pela caixa" — confira um a um.`,
           );
         }
       }
@@ -265,39 +295,32 @@ export function ClashPainel({
     else if (item.id === ACAO_IGNORAR_COMBINACAO) alternarIgnorado(chaveParCategorias(linha));
   }
 
-  async function gerarRelatorio() {
-    if (!engine || visiveis.length === 0) return;
-    const alvo = selecionados.size > 0 ? visiveis.filter((l) => selecionados.has(l.chave)) : visiveis;
-    if (
-      alvo.length > MUITOS_NO_RELATORIO &&
-      !(await confirm({
-        title: `Gerar o relatório com ${numero.format(alvo.length)} conflitos?`,
-        description:
-          "Cada conflito vira uma imagem do modelo, feita aqui no navegador — com muitos, leva vários minutos e a aba precisa " +
-          "ficar aberta até o fim. Para um relatório menor, marque só os conflitos que interessam na lista.",
-        confirmLabel: "Gerar mesmo assim",
-      }))
-    )
-      return;
-    // A aba abre já (no clique, senão o navegador bloqueia) e recebe o relatório no fim.
-    const aba = window.open("", "_blank");
-    if (!aba) {
-      toast.error("O navegador bloqueou a aba do relatório — permita pop-ups para este site.");
-      return;
-    }
-    aba.document.write("<p style=\"font-family:sans-serif;padding:24px\">Gerando o relatório de conflitos… pode voltar à aba do SenaHub.</p>");
+  /** Abre a escolha do que vai no relatório (marcados, um por elemento ou todos). */
+  function abrirRelatorio() {
+    if (visiveis.length === 0) return;
+    setEscopoRelatorio(escopoInicialDoRelatorio(qtdMarcadosVisiveis));
+    setEscolhendoRelatorio(true);
+  }
+
+  async function gerarRelatorio(escopo: EscopoRelatorio) {
+    // Um relatório por vez: o segundo guardaria a câmera da foto como a "de antes".
+    if (!engine || gerandoAgora.current) return;
+    const alvo = conflitosDoRelatorio(grupos, escopo, (l) => selecionados.has(l.chave));
+    if (alvo.length === 0) return;
+    gerandoAgora.current = true;
+    setEscolhendoRelatorio(false);
     cancelarRelatorio.current = false;
     setGerandoRelatorio(true);
     setAndamento({ tipo: "relatorio", feitos: 0, total: alvo.length, inicio: performance.now() });
+    let desfazer: (() => Promise<void>) | null = null;
     try {
+      desfazer = await engine.iniciarFotosDeConflito();
       const itens: ItemRelatorioClash[] = [];
       for (const [indice, linha] of alvo.entries()) {
         if (cancelarRelatorio.current) break;
         setAndamento((a) => (a ? { ...a, feitos: indice } : a));
         const c = linha.view;
-        await engine.focarConflito(c);
-        await engine.realcarConflito(c);
-        const blob = await engine.capturarSnapshot();
+        const blob = await engine.fotoDoConflito(c);
         if (!blob) continue;
         const imagemDataUrl = await blobParaDataUrl(blob);
         itens.push({
@@ -307,11 +330,11 @@ export function ClashPainel({
           elementoA: `${nomeDoLado(linha.a)} (${rotuloCategoria(c.categoriaA)})`,
           elementoB: `${nomeDoLado(linha.b)} (${rotuloCategoria(c.categoriaB)})`,
           profundidade: formatarMetros(c.profundidade),
+          soPelaCaixa: c.metodo === "aabb",
           imagemDataUrl,
         });
       }
       if (cancelarRelatorio.current) {
-        aba.close();
         toast.info("Relatório cancelado.");
         return;
       }
@@ -320,13 +343,15 @@ export function ClashPainel({
         projetoNome,
         geradoEm: formatarDataHora(new Date()),
       });
-      aba.document.open();
-      aba.document.write(html);
-      aba.document.close();
+      // Baixa um arquivo .html (abre em qualquer navegador e imprime em PDF) — sem aba nova esperando o fim.
+      baixarHtml(html, nomeDoRelatorio(projetoCodigo));
+      toast.success(`Relatório com ${numero.format(itens.length)} conflito(s) baixado.`);
     } catch (err) {
-      aba.close();
       toast.error(err instanceof Error ? err.message : "Falha ao gerar o relatório.");
     } finally {
+      await desfazer?.().catch(() => undefined);
+      gerandoAgora.current = false;
+      setAtivo(null);
       setGerandoRelatorio(false);
       setAndamento(null);
     }
@@ -357,12 +382,84 @@ export function ClashPainel({
           inicio={andamento.inicio}
           aviso={
             andamento.tipo === "relatorio"
-              ? "Feito aqui no navegador: deixe esta aba aberta até o fim (o modelo vai pulando de conflito em conflito)."
+              ? "Feito aqui no navegador: deixe o SenaHub aberto até o fim (o modelo vai pulando de conflito em conflito); o arquivo é baixado quando terminar."
               : "Feito aqui no navegador: deixe esta aba aberta até o fim."
           }
           onCancelar={andamento.tipo === "relatorio" ? () => (cancelarRelatorio.current = true) : undefined}
         />
       )}
+      <Dialog open={escolhendoRelatorio} onOpenChange={setEscolhendoRelatorio}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Relatório de conflitos</DialogTitle>
+            <DialogDescription>
+              Cada conflito vira uma imagem: o resto do modelo fica translúcido, o elemento de {nomeDe(modeloAId ?? "")} em
+              vermelho e o de {nomeDe(modeloBId ?? "")} em azul. O arquivo é baixado quando terminar.
+            </DialogDescription>
+          </DialogHeader>
+          <fieldset className="space-y-2">
+            <legend className="sr-only">O que entra no relatório</legend>
+            {(
+              [
+                {
+                  id: "marcados",
+                  titulo: `Os marcados na lista (${numero.format(qtdMarcadosVisiveis)})`,
+                  ajuda: "Marque a caixa de cada conflito na lista (abra o elemento para ver os conflitos dele).",
+                  desabilitado: qtdMarcadosVisiveis === 0,
+                },
+                {
+                  id: "um_por_elemento",
+                  titulo: `Um por elemento (${numero.format(grupos.length)})`,
+                  ajuda: "O de maior penetração de cada elemento da lista — a laje que bate em 40 vigas vira uma imagem só.",
+                  desabilitado: false,
+                },
+                {
+                  id: "todos",
+                  titulo: `Todos (${numero.format(visiveis.length)})`,
+                  ajuda: "Todos os conflitos da lista, fora as combinações ignoradas.",
+                  desabilitado: false,
+                },
+              ] as const
+            ).map((o) => (
+              <label
+                key={o.id}
+                className={cn(
+                  "flex cursor-pointer gap-2 rounded-md border p-2 text-sm has-[:checked]:border-primary has-[:checked]:bg-primary/5",
+                  o.desabilitado && "cursor-not-allowed opacity-50",
+                )}
+              >
+                <input
+                  type="radio"
+                  name="escopo-relatorio"
+                  className="mt-0.5"
+                  checked={escopoRelatorio === o.id}
+                  disabled={o.desabilitado}
+                  onChange={() => setEscopoRelatorio(o.id)}
+                />
+                <span className="min-w-0">
+                  <span className="block font-medium">{o.titulo}</span>
+                  <span className="block text-xs text-muted-foreground">{o.ajuda}</span>
+                </span>
+              </label>
+            ))}
+          </fieldset>
+          {qtdNoRelatorio > MUITOS_NO_RELATORIO && (
+            <p className="text-xs text-muted-foreground">
+              {numero.format(qtdNoRelatorio)} imagens levam alguns minutos, feitas aqui no navegador: deixe o SenaHub aberto
+              até o fim (pode usar outra aba).
+            </p>
+          )}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setEscolhendoRelatorio(false)}>
+              Cancelar
+            </Button>
+            <Button onClick={() => void gerarRelatorio(escopoRelatorio)} disabled={qtdNoRelatorio === 0 || gerandoRelatorio}>
+              <FileText className="mr-1.5 size-3.5" />
+              Gerar ({numero.format(qtdNoRelatorio)})
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
       <CardHeader className="pb-3">
         <CardTitle className="flex items-center gap-1.5 text-sm">
           <AlertTriangle className="size-4" /> Detecção de conflitos
@@ -370,7 +467,7 @@ export function ClashPainel({
       </CardHeader>
       <CardContent className="space-y-3">
         <div className="grid grid-cols-1 gap-2">
-          <Select value={modeloAId ?? ""} onValueChange={(v) => setModeloAId(v || null)}>
+          <Select value={modeloAId ?? ""} onValueChange={(v) => escolherModelo("A", v)} items={rotulosDosModelos}>
             <SelectTrigger className="h-8 w-full text-xs">
               <SelectValue placeholder="Disciplina A" />
             </SelectTrigger>
@@ -382,18 +479,16 @@ export function ClashPainel({
               ))}
             </SelectContent>
           </Select>
-          <Select value={modeloBId ?? ""} onValueChange={(v) => setModeloBId(v || null)}>
+          <Select value={modeloBId ?? ""} onValueChange={(v) => escolherModelo("B", v)} items={rotulosDosModelos}>
             <SelectTrigger className="h-8 w-full text-xs">
               <SelectValue placeholder="Disciplina B" />
             </SelectTrigger>
             <SelectContent>
-              {modelos
-                .filter((m) => m.uploadId !== modeloAId)
-                .map((m) => (
-                  <SelectItem key={m.uploadId} value={m.uploadId}>
-                    {m.label}
-                  </SelectItem>
-                ))}
+              {modelos.map((m) => (
+                <SelectItem key={m.uploadId} value={m.uploadId}>
+                  {m.label}
+                </SelectItem>
+              ))}
             </SelectContent>
           </Select>
         </div>
@@ -447,9 +542,9 @@ export function ClashPainel({
                 )}
               </div>
               <div className="flex shrink-0 gap-1">
-                <Button size="sm" variant="outline" onClick={gerarRelatorio} disabled={gerandoRelatorio || visiveis.length === 0}>
+                <Button size="sm" variant="outline" onClick={abrirRelatorio} disabled={gerandoRelatorio || visiveis.length === 0}>
                   <FileText className="mr-1.5 size-3.5" />
-                  {gerandoRelatorio ? "Gerando…" : selecionados.size > 0 ? `Relatório (${selecionados.size})` : "Relatório"}
+                  {gerandoRelatorio ? "Gerando…" : "Relatório…"}
                 </Button>
                 <Button size="sm" variant="ghost" onClick={limpar} title="Limpar resultado" aria-label="Limpar resultado">
                   <X className="size-3.5" />
@@ -477,8 +572,14 @@ export function ClashPainel({
               </div>
             </CollapsibleSection>
 
-            <ScrollArea className="max-h-[40vh]">
-              <div className="relative space-y-1 pr-3">
+            {/* Rolagem nativa: a área de rolagem do base-ui não rola com altura só máxima (a lista passava do fim). */}
+            <div
+              className="max-h-[40vh] overflow-y-auto overscroll-contain rounded focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+              tabIndex={0}
+              role="region"
+              aria-label="Conflitos encontrados"
+            >
+              <div className="relative space-y-1 pr-1">
                 {grupos.slice(0, limiteGrupos).map((grupo) => {
                   const chaveGrupo = `${grupo.elemento.modeloId}:${grupo.elemento.localId}`;
                   const aberto = abertos.has(chaveGrupo);
@@ -532,12 +633,32 @@ export function ClashPainel({
                   </Button>
                 )}
               </div>
-            </ScrollArea>
+            </div>
           </>
         )}
       </CardContent>
     </Card>
   );
+}
+
+/** "conflitos-260043-2026-12-05-1430.html" */
+function nomeDoRelatorio(projetoCodigo: string): string {
+  const d = new Date();
+  const p = (n: number) => String(n).padStart(2, "0");
+  const carimbo = `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}`;
+  return `conflitos-${projetoCodigo.replace(/[^\w.-]+/g, "_")}-${carimbo}.html`;
+}
+
+function baixarHtml(html: string, nome: string): void {
+  const url = URL.createObjectURL(new Blob([html], { type: "text/html;charset=utf-8" }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = nome;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  // O navegador já leu o blob quando o clique volta; um respiro antes de soltar.
+  window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 
 /** Uma linha de conflito dentro do grupo — fora do pai para não remontar e fechar o menu. */

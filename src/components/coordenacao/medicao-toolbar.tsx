@@ -7,6 +7,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 
+const NOME_DA_MEDICAO: Record<TipoMedicao, string> = { distancia: "Distância", angulo: "Ângulo", area: "Área" };
+
 /**
  * Barra flutuante de medição: inicia/para modo, mostra progresso e resultado.
  * Self-contained — recebe engine, gerencia estado local de UI. Visibilidade é
@@ -37,7 +39,7 @@ export function MedicaoToolbar({ engine, aberto }: { engine: ViewerEngine | null
 
   if (!engine?.medindo) {
     return (
-      <Card className="absolute bottom-4 left-4 w-60">
+      <Card className="absolute bottom-4 left-4 w-60 bg-card text-card-foreground shadow-lg">
         <CardContent className="space-y-2 pt-4">
           <p className="text-xs font-medium text-muted-foreground">Clique pontos na malha para medir</p>
           <div className="grid grid-cols-2 gap-2">
@@ -57,12 +59,13 @@ export function MedicaoToolbar({ engine, aberto }: { engine: ViewerEngine | null
   }
 
   return (
-    <Card className="absolute bottom-4 left-4 w-72 border-primary/50 bg-primary/5">
+    // Fundo opaco: o painel fica sobre o 3D, que pode ser claro (céu) com o tema escuro ou escuro com o tema claro.
+    <Card className="absolute bottom-4 left-4 w-72 border-primary/50 bg-card text-card-foreground shadow-lg">
       <CardContent className="space-y-3 pt-4">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Ruler className="size-4 text-primary" />
-            <span className="text-sm font-medium capitalize">{estado?.tipo || "—"}</span>
+            <span className="text-sm font-medium">{estado?.tipo ? NOME_DA_MEDICAO[estado.tipo] : "—"}</span>
             <Badge variant="secondary" className="text-xs">
               {estado?.pontos ?? 0} pt
             </Badge>
@@ -73,10 +76,10 @@ export function MedicaoToolbar({ engine, aberto }: { engine: ViewerEngine | null
         </div>
 
         {estado?.rotulo && (
-          <div className="space-y-1.5 rounded bg-primary/10 px-2.5 py-1.5">
-            <p className="font-mono text-sm font-semibold text-primary">{estado.rotulo}</p>
+          <div className="space-y-1.5 rounded bg-muted px-2.5 py-1.5">
+            <p className="font-mono text-base font-semibold text-foreground">{estado.rotulo}</p>
             {estado.componentes && (
-              <div className="grid grid-cols-3 gap-1 border-t border-primary/20 pt-1.5 text-center">
+              <div className="grid grid-cols-3 gap-1 border-t pt-1.5 text-center">
                 <div>
                   <p className="text-[10px] text-muted-foreground">ΔX</p>
                   <p className="font-mono text-xs">{estado.componentes.dx}</p>

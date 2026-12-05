@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   agruparConflitos,
   chaveParCategorias,
+  conflitosDoRelatorio,
+  escopoInicialDoRelatorio,
   nomeDoLado,
   paresDeCategorias,
   rotuloCategoria,
@@ -70,6 +72,21 @@ describe("agruparConflitos", () => {
       [2, [10]],
       [1, [12]],
     ]);
+  });
+});
+
+describe("conflitosDoRelatorio", () => {
+  const grupos = agruparConflitos(lista);
+  it("um por elemento: o de maior penetração de cada grupo", () => {
+    expect(conflitosDoRelatorio(grupos, "um_por_elemento", () => false).map((c) => c.b.localId)).toEqual([11, 10]);
+  });
+  it("marcados e todos, na ordem da lista", () => {
+    expect(conflitosDoRelatorio(grupos, "marcados", (c) => c.b.localId === 12).map((c) => c.b.localId)).toEqual([12]);
+    expect(conflitosDoRelatorio(grupos, "todos", () => false)).toHaveLength(4);
+  });
+  it("começa nos marcados se houver; senão, um por elemento", () => {
+    expect(escopoInicialDoRelatorio(3)).toBe("marcados");
+    expect(escopoInicialDoRelatorio(0)).toBe("um_por_elemento");
   });
 });
 

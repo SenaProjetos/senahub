@@ -33,6 +33,17 @@ funcionalidade, veja a seção correspondente no [manual](README.md).
   para cancelar).
 - Pisos móveis agora juntam os pavimentos pela altura de verdade: arquitetura e estrutura com nomes diferentes no
   mesmo andar sobem juntas.
+- Pisos móveis: o **pilar contínuo** (lançado inteiro no pavimento de baixo) e a parede de dois pés-direitos são
+  cortados em trechos, um por andar, e cada trecho sobe com o seu andar; o elemento lançado no pavimento errado (a
+  janela de cima no pavimento de baixo) sobe para onde está. Com os pavimentos afastados, a seleção aparece no lugar
+  afastado.
+- **Relatório de conflitos** mais claro: escolha o que entra (os marcados, um por elemento ou todos); cada imagem
+  mostra o resto do modelo translúcido, o elemento de uma disciplina em vermelho e o da outra em azul, centrada no
+  ponto do conflito. O relatório é baixado como arquivo (sem aba nova) e não para mais quando você troca de aba.
+- Conflitos: a lista rola até o fim; escolher no primeiro campo o modelo que está no segundo troca os dois de lugar.
+- **Medição:** o valor aparece escrito na linha medida, e o quadro da medição fica legível com o tema escuro sobre o
+  céu claro.
+- Cores por disciplina valem também para o que está longe (o desenho simplificado de longe ficava na cor do IFC).
 - **Pisos móveis:** afaste os pavimentos na vertical para ver cada andar por inteiro — clicar continua selecionando
   o que aparece na tela. Na Compatibilização e no portal do cliente.
 - **Solo:** um terreno no nível 0,00 (ou no nível digitado) para ver o que fica exposto e o que fica enterrado —

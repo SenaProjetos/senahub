@@ -21,7 +21,7 @@ export type UniformsDoMapa = {
 /** Pisos móveis: quanto cada nível sobe, no mundo (o mesmo objeto para todos os materiais). */
 export type UniformVetor = { value: THREE.Vector3 };
 
-const CHAVE_PROGRAMA = "senahub-textura-procedural-5";
+const CHAVE_PROGRAMA = "senahub-textura-procedural-6";
 
 const DECLARACOES_VERTICE = /* glsl */ `
 attribute vec4 id;
@@ -58,7 +58,10 @@ const CALCULO_VERTICE = /* glsl */ `
     float linhaPx = floor(idTx / tamanhoPisosTx.x);
     if (linhaPx < tamanhoPisosTx.y) {
       float nivelPx = floor(texelFetch(mapaPisosTx, ivec2(int(idTx - linhaPx * tamanhoPisosTx.x), int(linhaPx)), 0).r * 255.0 + 0.5);
-      if (nivelPx > 0.5) {
+      if (nivelPx > 254.5) {
+        // Em trechos: as cópias cortadas por andar desenham este elemento; o original sai da tela.
+        gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+      } else if (nivelPx > 0.5) {
         mvPosition.xyz += (viewMatrix * vec4(deslocamentoPisosTx * nivelPx, 0.0)).xyz;
         gl_Position = projectionMatrix * mvPosition;
       }

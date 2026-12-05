@@ -43,7 +43,9 @@ sinonimos: [maquete federada, federação de modelos, coordenação bim, juntar 
 - **Pisos móveis** (ícone de setas para cima e para baixo, ao lado do solo): afasta os pavimentos na vertical, de 0 a
   12 m, para ver cada um por inteiro — o mais baixo fica parado e cada andar de cima sobe conforme a ordem dele. O
   andar vem da altura do piso de cada pavimento, não do nome: "PAV. SUP." da arquitetura e "Nível 2" da estrutura na
-  mesma altura sobem juntos; elemento sem pavimento entra pela base dele. Só o desenho se afasta: clicar continua
+  mesma altura sobem juntos; elemento sem pavimento entra pela base dele, e o lançado no pavimento de baixo mas em pé no
+  de cima (a janela do 2º andar no térreo) sobe para onde está. O que atravessa andares — o pilar contínuo do Revit, a
+  parede de dois pés-direitos — é cortado na altura de cada andar e cada trecho sobe com o seu. Só o desenho se afasta: clicar continua
   selecionando o elemento que aparece na tela. Enquanto afastados, ficam desligados a sombra, o preenchimento do corte,
   o realce ao passar o mouse e os marcadores de apontamento; medir, andar e realinhar juntam os pavimentos de volta.
   Modelos sem pavimento (IfcBuildingStorey) não se movem.
@@ -66,10 +68,17 @@ sinonimos: [maquete federada, federação de modelos, coordenação bim, juntar 
 ## Detecção de conflitos: progresso e relatório
 
 A detecção e o relatório são feitos **no navegador**, com o modelo que está na tela: enquanto rodam, um quadro no
-centro mostra a porcentagem, quantos de quantos e quanto falta. A aba precisa ficar aberta até o fim — fechar ou
+centro mostra a porcentagem, quantos de quantos e quanto falta. O SenaHub precisa ficar aberto até o fim — fechar ou
 recarregar perde o trabalho. O relatório vira uma imagem do modelo por conflito, então com muitos conflitos leva
 minutos: acima de 150 o sistema pede confirmação, e dá para **Cancelar** no meio. Para um relatório menor, marque na
-lista só os conflitos que interessam antes de clicar em **Relatório**. O relatório abre numa aba nova (permita pop-ups).
+lista só os conflitos que interessam antes de clicar em **Relatório**.
+
+**Relatório…** pergunta o que entra: **os marcados** na lista (a caixa de cada conflito, dentro do elemento), **um por
+elemento** (o de maior penetração de cada elemento — a laje que bate em 40 vigas vira uma imagem) ou **todos**. Em cada
+imagem o resto do modelo fica translúcido, o elemento da 1ª disciplina em **vermelho** e o da 2ª em **azul**, olhando o
+ponto do conflito de cima, em diagonal. O conflito que não pôde ser conferido pela malha sai com o aviso "só pela caixa
+— confira se o conflito existe" (ele nunca some da lista). O arquivo `.html` é baixado no fim: abra no navegador e use
+**Imprimir → Salvar como PDF**. Pode trocar de aba enquanto gera; fechar ou recarregar o SenaHub perde o trabalho.
 
 ## Navegar e selecionar
 

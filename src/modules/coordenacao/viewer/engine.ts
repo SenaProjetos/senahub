@@ -114,12 +114,15 @@ import {
 import { MARCA_FANTASMA, MARCA_REALCE, type FundoViewer } from "@/modules/coordenacao/viewer/aparencia";
 import { planoDoSolo } from "@/modules/coordenacao/viewer/solo";
 import {
+  NIVEL_EM_TRECHOS,
   idsPorNivel,
   niveisPorAltura,
   passoValido,
-  type ElementoSolto,
+  type CaixaVertical,
   type PavimentoMedido,
+  type Trecho,
 } from "@/modules/coordenacao/viewer/pisos-moveis";
+import { TrechosDoModelo, type AmostraDoElemento, type ElementoEmTrechos } from "@/modules/coordenacao/viewer/trechos";
 import { chavePavimento } from "@/modules/coordenacao/filtros";
 import {
   alcasDaCaixa,
@@ -189,6 +192,9 @@ const MARGEM_DE_CARGA = 1.35;
 /** Elemento sob o cursor (antes de clicar): azul bem claro, para não se confundir com a seleção. */
 const COR_SOB_CURSOR = 0x93c5fd;
 const COR_CONFLITO = 0xdc2626; // destrutivo (vermelho) — realce dos 2 elementos em conflito
+/** Na foto do relatório, um elemento de cada cor: o da 1ª disciplina vermelho, o da 2ª azul. */
+export const COR_CONFLITO_A = 0xdc2626;
+export const COR_CONFLITO_B = 0x2563eb;
 const COR_DIFF_ADICIONADO = 0x22c55e; // verde — elemento novo na versão atual
 const COR_DIFF_MOVIDO = 0xeab308; // âmbar — mesmo guid, centro deslocou > tolerância
 /** Face cortada: preenchimento escuro e contorno quase preto, como o corte de um desenho. */
@@ -335,6 +341,8 @@ type EstadoMedicao = {
   grupo: THREE.Group; // marcadores + linhas na cena
   onAtualizar: (r: ResultadoMedicaoView) => void;
   finalizado: boolean; // só relevante p/ "area" (fecha o polígono)
+  /** O valor escrito no desenho (meio da linha, vértice do ângulo, centro da área); null = sem valor ainda. */
+  rotulo: { texto: string; ponto: THREE.Vector3 } | null;
 };
 
 export class ViewerEngine {
@@ -473,6 +481,7 @@ export class ViewerEngine {
     const materiais = this.fragments.models.materials.list as unknown as Map<number, THREE.Material>;
     this.fragments.models.materials.list.onItemSet.add(({ key, value }) => {
       if (!(value instanceof THREE.MeshLambertMaterial)) return;
+      this.quadrosParaConferir = 30;
       const fisico = materialFisico(value);
       const mapa: UniformsDoMapa = {
         mapa: { value: null },
@@ -505,13 +514,16 @@ export class ViewerEngine {
       if (mexeu && !this.giro) this.medirQuadro(delta);
       this.sincronizarCameraDoFragments();
       void this.fragments.update(); // a lib limita a taxa internamente (maxUpdateRate)
+      this.conferirMateriaisNovos();
       const agora = performance.now();
       // Ferramentas que mexem na tela sem mexer na câmera (andar, realinhar, medir) contam como movimento.
       if (mexeu || this.andar || this.realinhar || this.medicao) this.ultimoMovimento = agora;
       this.refinarAoParar(agora - this.ultimoMovimento > ESPERA_PARA_REFINAR_MS);
+      this.atualizarTrechos();
       this.desenharQuadro(delta);
       this.renderGuiaCaixa();
       this.renderGizmo();
+      if (this.medicao) this.posicionarRotuloMedicao();
       if (this.andar && this.miniMapa) {
         this.miniMapa.desenhar(this.renderer, this.modelosDaPlanta, this.planosCorte, this.andar.estado.pos, this.andar.estado.yaw);
       }
@@ -570,6 +582,12 @@ export class ViewerEngine {
     this.aoMudarCaixaDosModelos();
     this.mapaDePisos.get(modeloId)?.dispose();
     this.mapaDePisos.delete(modeloId);
+    const trechos = this.trechosDosModelos.get(modeloId);
+    if (trechos) {
+      this.scene.remove(trechos.grupo);
+      trechos.dispose();
+      this.trechosDosModelos.delete(modeloId);
+    }
     this.materiaisDoPick.get(modeloId)?.material.dispose();
     this.materiaisDoPick.delete(modeloId);
     this.corDoModelo.delete(modeloId);
@@ -582,6 +600,7 @@ export class ViewerEngine {
     void this.foraDaPlantaCache.get(modeloId)?.then((f) => f.textura?.dispose());
     this.foraDaPlantaCache.delete(modeloId);
     this.materiaisDoModelo.delete(modeloId);
+    this.lodDoModelo.delete(modeloId);
     const vivos = new Set(materiaisDoFragments(this.fragments));
     for (const material of [...this.mapaDoMaterial.keys()]) {
       if (!vivos.has(material)) this.mapaDoMaterial.delete(material);
@@ -649,6 +668,7 @@ export class ViewerEngine {
     if (cor === null) this.corDoModelo.delete(modeloId);
     else this.corDoModelo.set(modeloId, cor);
     for (const material of this.materiaisDoModelo.get(modeloId) ?? []) this.ligarCorNoMaterial(material, cor);
+    for (const material of this.lodDoModelo.get(modeloId) ?? []) this.ligarCorNoLod(material, cor);
   }
 
   private ligarCorNoMaterial(material: THREE.Material, cor: number | null): void {
@@ -683,24 +703,7 @@ export class ViewerEngine {
    * próprio) fica fora, o vidro recebe mas não faz — e os materiais delas passam a ler o mapa de famílias do modelo.
    */
   private ligarMalhasDoModelo(modeloId: string, objeto: THREE.Object3D): void {
-    const ligar = (o: THREE.Object3D) => {
-      const malha = o as THREE.Mesh & { geometry?: { isLODGeometry?: boolean } };
-      if (!malha.isMesh || malha.geometry?.isLODGeometry) return;
-      malha.castShadow = fazSombra(malha.material);
-      malha.receiveShadow = true;
-      if (this.pisosAplicados) malha.frustumCulled = false;
-      let materiais = this.materiaisDoModelo.get(modeloId);
-      if (!materiais) this.materiaisDoModelo.set(modeloId, (materiais = new Set()));
-      for (const material of Array.isArray(malha.material) ? malha.material : [malha.material]) {
-        if (materiais.has(material)) continue;
-        materiais.add(material);
-        this.ligarMapaNoMaterial(material, this.mapaDoModelo.get(modeloId) ?? null);
-        this.ligarPisosNoMaterial(material, this.mapaDePisos.get(modeloId) ?? null);
-        this.ligarCorNoMaterial(material, this.corDoModelo.get(modeloId) ?? null);
-        const op = this.opacidadeDoModelo.get(modeloId);
-        if (op != null) this.aplicarOpacidade(material, op);
-      }
-    };
+    const ligar = (o: THREE.Object3D) => this.ligarMalha(modeloId, o);
     objeto.traverse(ligar);
     const aoEntrar = (e: { child: THREE.Object3D }) => {
       // Malha que chega depois de o modelo sair não é mais deste engine.
@@ -708,6 +711,67 @@ export class ViewerEngine {
     };
     objeto.addEventListener("childadded", aoEntrar);
     this.desligarMalhas.set(modeloId, () => objeto.removeEventListener("childadded", aoEntrar));
+  }
+
+  private ligarMalha(modeloId: string, o: THREE.Object3D): void {
+    const malha = o as THREE.Mesh & { geometry?: { isLODGeometry?: boolean } };
+    if (!malha.isMesh) return;
+    if (malha.geometry?.isLODGeometry) {
+      this.ligarMalhaDeLonge(modeloId, malha);
+      return;
+    }
+    malha.castShadow = fazSombra(malha.material);
+    malha.receiveShadow = true;
+    if (this.pisosAplicados) malha.frustumCulled = false;
+    let materiais = this.materiaisDoModelo.get(modeloId);
+    if (!materiais) this.materiaisDoModelo.set(modeloId, (materiais = new Set()));
+    for (const material of Array.isArray(malha.material) ? malha.material : [malha.material]) {
+      if (materiais.has(material)) continue;
+      materiais.add(material);
+      this.ligarMapaNoMaterial(material, this.mapaDoModelo.get(modeloId) ?? null);
+      this.ligarPisosNoMaterial(material, this.mapaDePisos.get(modeloId) ?? null);
+      this.ligarCorNoMaterial(material, this.corDoModelo.get(modeloId) ?? null);
+      const op = this.opacidadeDoModelo.get(modeloId);
+      if (op != null) this.aplicarOpacidade(material, op);
+    }
+  }
+
+  /** Materiais do desenho de longe (LOD, shader próprio do fragments) de cada modelo: recebem só a cor do modelo. */
+  private lodDoModelo = new Map<string, Set<THREE.Material>>();
+
+  private ligarMalhaDeLonge(modeloId: string, malha: THREE.Mesh): void {
+    let materiais = this.lodDoModelo.get(modeloId);
+    if (!materiais) this.lodDoModelo.set(modeloId, (materiais = new Set()));
+    for (const material of Array.isArray(malha.material) ? malha.material : [malha.material]) {
+      if (materiais.has(material)) continue;
+      materiais.add(material);
+      this.ligarCorNoLod(material, this.corDoModelo.get(modeloId) ?? null);
+    }
+  }
+
+  /** O elemento visto de longe vira linha/caixa no shader do fragments: a cor única do modelo vale lá também. */
+  private ligarCorNoLod(material: THREE.Material, cor: number | null): void {
+    const lod = material as THREE.Material & { isLodMaterial?: boolean; lodColor?: THREE.Color };
+    if (!lod.isLodMaterial || !lod.lodColor) return;
+    const dados = lod.userData as { customId?: string; corOriginal?: THREE.Color };
+    if (dados.customId) return; // realce, fantasma: ficam nas cores deles
+    dados.corOriginal ??= lod.lodColor.clone();
+    lod.lodColor = cor === null ? dados.corOriginal.clone() : new THREE.Color(cor);
+  }
+
+  /** Quadros que ainda conferem as malhas depois de entrar material novo no fragments. */
+  private quadrosParaConferir = 0;
+
+  /**
+   * O realce (seleção, conflito, diff) entra como material NOVO numa malha que já existe — sem malha nova, ninguém
+   * ligava nele o mapa dos pisos, a cor do modelo nem a família: a seleção aparecia no lugar de verdade com os pisos
+   * afastados. Quando entra material novo no fragments, as malhas de todos os modelos são conferidas de novo por alguns
+   * quadros (a malha recebe o material na montagem seguinte do fragments, não no mesmo instante).
+   */
+  private conferirMateriaisNovos(): void {
+    if (this.quadrosParaConferir <= 0) return;
+    this.quadrosParaConferir--;
+    for (const [modeloId, model] of this.modelos) model.object.traverse((o) => this.ligarMalha(modeloId, o));
   }
 
   /** Tira o ouvinte de malhas novas de cada modelo (sai junto com o modelo). */
@@ -905,6 +969,7 @@ export class ViewerEngine {
         if (this.destruido || revisao !== this.revisaoVisibilidade) return;
         await operacao();
         this.agendarFacesDoCorte();
+        void this.atualizarOcultosDosTrechos();
       });
     this.filaVisibilidade = atual;
     return atual;
@@ -1494,17 +1559,15 @@ export class ViewerEngine {
    */
   private async calcularPisos(): Promise<void> {
     const pavimentos: PavimentoMedido[] = [];
-    const soltos: ElementoSolto[] = [];
+    const caixas = new Map<string, Map<number, CaixaVertical>>();
     for (const modeloId of this.modelos.keys()) {
       const indice = await this.indiceDoModelo(modeloId).catch(() => []);
       if (this.destruido) return;
       const grupos = new Map<string, { localId: number; category: string | null }[]>();
-      const semPavimento: number[] = [];
+      const todos: number[] = [];
       for (const e of indice) {
-        if (!e.pavimentoNome?.trim()) {
-          semPavimento.push(e.localId);
-          continue;
-        }
+        todos.push(e.localId);
+        if (!e.pavimentoNome?.trim()) continue;
         const chave = chavePavimento(e.pavimentoNome);
         const lista = grupos.get(chave) ?? [];
         lista.push({ localId: e.localId, category: e.category ?? null });
@@ -1516,22 +1579,37 @@ export class ViewerEngine {
         if (this.destruido) return;
         pavimentos.push({ modeloId, ids: elementos.map((e) => e.localId), pisoY });
       }
-      if (semPavimento.length > 0) {
-        const caixas = await this.bboxesDoModelo(modeloId, semPavimento).catch(() => [] as THREE.Box3[]);
-        if (this.destruido) return;
-        // Uma caixa por elemento, na ordem pedida; se não vier assim, o solto fica parado.
-        if (caixas.length === semPavimento.length) {
-          caixas.forEach((c, i) => {
-            if (!c.isEmpty()) soltos.push({ modeloId, localId: semPavimento[i], baseY: c.min.y });
-          });
-        }
+      // A altura de cada elemento: corrige o lançado no pavimento errado e acha quem atravessa andares.
+      const ids = [...new Set(todos)];
+      const doModelo = await this.bboxesDoModelo(modeloId, ids).catch(() => [] as THREE.Box3[]);
+      if (this.destruido) return;
+      const mapa = new Map<number, CaixaVertical>();
+      // Uma caixa por elemento, na ordem pedida; se não vier assim, cada um fica no nível do pavimento.
+      if (doModelo.length === ids.length) {
+        doModelo.forEach((c, i) => {
+          if (!c.isEmpty()) mapa.set(ids[i], { minY: c.min.y, maxY: c.max.y });
+        });
       }
+      caixas.set(modeloId, mapa);
     }
-    const { andares: qtd, porModelo: niveis } = niveisPorAltura(pavimentos, soltos);
+    const { andares: qtd, porModelo: niveis, trechos } = niveisPorAltura(pavimentos, caixas);
     const novos = new Map<string, THREE.DataTexture | null>();
-    for (const [modeloId, mapaNiveis] of niveis) {
+    const novosTrechos = new Map<string, TrechosDoModelo>();
+    const descartar = () => {
+      for (const t of novos.values()) t?.dispose();
+      for (const t of novosTrechos.values()) t.dispose();
+    };
+    for (const modeloId of new Set([...niveis.keys(), ...trechos.keys()])) {
       const model = this.modelos.get(modeloId);
       if (!model) continue;
+      const mapaNiveis = new Map(niveis.get(modeloId) ?? []);
+      const emTrechos = trechos.get(modeloId);
+      let desenho: TrechosDoModelo | null = null;
+      if (emTrechos && emTrechos.size > 0) {
+        desenho = await this.montarTrechos(model, emTrechos).catch(() => null);
+        // Sem a geometria das cópias, o elemento fica inteiro no nível dele (melhor que sumir).
+        if (desenho) for (const id of desenho.ids) mapaNiveis.set(id, NIVEL_EM_TRECHOS);
+      }
       let textura: THREE.DataTexture | null = null;
       try {
         const itensPorNivel = new Map<number, number[]>();
@@ -1545,17 +1623,21 @@ export class ViewerEngine {
           textura.needsUpdate = true;
         }
       } catch {
-        // Sem o mapa, o modelo fica parado (os outros se afastam).
+        // Sem o mapa, o modelo fica parado (os outros se afastam) — e sem cópias, que dobrariam o desenho.
+        desenho?.dispose();
+        desenho = null;
       }
       if (this.destruido || this.modelos.get(modeloId) !== model) {
         textura?.dispose();
+        desenho?.dispose();
         if (this.destruido) {
-          for (const t of novos.values()) t?.dispose();
+          descartar();
           return;
         }
         continue;
       }
       novos.set(modeloId, textura);
+      if (desenho) novosTrechos.set(modeloId, desenho);
     }
     // Troca tudo de uma vez: liga os mapas novos nos materiais e só então descarta os antigos.
     const antigos = this.mapaDePisos;
@@ -1565,8 +1647,105 @@ export class ViewerEngine {
     for (const [modeloId, textura] of novos) {
       for (const material of this.materiaisDoModelo.get(modeloId) ?? []) this.ligarPisosNoMaterial(material, textura);
     }
+    for (const modeloId of this.modelos.keys()) {
+      if (novos.has(modeloId)) continue;
+      for (const material of this.materiaisDoModelo.get(modeloId) ?? []) this.ligarPisosNoMaterial(material, null);
+    }
     for (const t of antigos.values()) t?.dispose();
+    for (const t of this.trechosDosModelos.values()) {
+      this.scene.remove(t.grupo);
+      t.dispose();
+    }
+    this.trechosDosModelos = novosTrechos;
+    for (const [modeloId, t] of novosTrechos) {
+      this.scene.add(t.grupo);
+      t.pintar(this.selecao.get(modeloId) ?? new Set(), this.corDoModelo.get(modeloId) ?? null, COR_SELECAO);
+    }
+    this.assinaturaDaPintura = "";
+    void this.atualizarOcultosDosTrechos();
     this.pisosCalculados = true;
+  }
+
+  /** O desenho em trechos de cada modelo (grupo na cena). */
+  private trechosDosModelos = new Map<string, TrechosDoModelo>();
+  private assinaturaDaPintura = "";
+
+  /** A geometria e a cor de cada elemento que atravessa andares, numa malha por trecho. */
+  private async montarTrechos(model: FragmentsModel, emTrechos: ReadonlyMap<number, Trecho[]>): Promise<TrechosDoModelo | null> {
+    const ids = [...emTrechos.keys()];
+    const geometrias = (await model.getItemsGeometry(ids)) as unknown as AmostraDoElemento[][];
+    const amostras = new Map<number, AmostraDoElemento[]>();
+    // Uma lista por ITEM de geometria (um elemento pode ter vários): o dono vem em `localId` de cada amostra; sem ele,
+    // só dá para casar pela ordem quando veio uma lista por id pedido.
+    const alinhado = geometrias.length === ids.length;
+    for (const [i, lista] of geometrias.entries()) {
+      for (const a of lista ?? []) {
+        const proprio = (a as { localId?: number }).localId;
+        const localId = typeof proprio === "number" ? proprio : alinhado ? ids[i] : undefined;
+        if (typeof localId !== "number") continue;
+        const atual = amostras.get(localId) ?? [];
+        atual.push(a);
+        amostras.set(localId, atual);
+      }
+    }
+    const cores = new Map<number, { cor: THREE.Color; opacidade: number }>();
+    const definicoes = await model.getItemsMaterialDefinition(ids).catch(() => []);
+    for (const { definition, localIds } of definicoes) {
+      const c = definition.color as { r: number; g: number; b: number; isColor?: boolean };
+      // Do worker vem um objeto simples: com `isColor`, é uma THREE.Color copiada (já linear); sem, a cor crua do IFC
+      // (sRGB), como o fragments a trata.
+      const cor = c.isColor ? new THREE.Color(c.r, c.g, c.b) : new THREE.Color().setRGB(c.r, c.g, c.b, THREE.SRGBColorSpace);
+      for (const id of localIds) if (!cores.has(id)) cores.set(id, { cor, opacidade: definition.opacity ?? 1 });
+    }
+    const elementos: ElementoEmTrechos[] = [];
+    for (const [localId, lista] of emTrechos) {
+      const geo = amostras.get(localId);
+      if (!geo || geo.length === 0) continue;
+      const c = cores.get(localId) ?? { cor: new THREE.Color(0xb8bec6), opacidade: 1 };
+      elementos.push({ localId, amostras: geo, cor: c.cor, opacidade: c.opacidade, trechos: lista });
+    }
+    if (elementos.length === 0) return null;
+    const desenho = new TrechosDoModelo(elementos);
+    return desenho.ids.length > 0 ? desenho : null;
+  }
+
+  /** A cada quadro com os pisos afastados: sobe e corta as cópias e repinta se a seleção mudou. */
+  private atualizarTrechos(): void {
+    if (this.trechosDosModelos.size === 0) return;
+    const ligados = this.pisosSeparados;
+    let assinatura = "";
+    for (const [modeloId, t] of this.trechosDosModelos) {
+      const model = this.modelos.get(modeloId);
+      if (!model) continue;
+      model.object.updateWorldMatrix(true, false);
+      t.atualizar(this.passoPisos, model.object.matrixWorld, this.planosCorte, ligados && model.object.visible);
+      t.definirOpacidade(this.opacidadeDoModelo.get(modeloId) ?? 1);
+      const sel = this.selecao.get(modeloId);
+      let soma = 0;
+      if (sel) for (const id of sel) soma = (soma * 31 + id) % 2147483647;
+      assinatura += `${modeloId}:${sel?.size ?? 0}:${soma}:${this.corDoModelo.get(modeloId) ?? "-"};`;
+    }
+    if (assinatura !== this.assinaturaDaPintura) {
+      this.assinaturaDaPintura = assinatura;
+      for (const [modeloId, t] of this.trechosDosModelos) {
+        t.pintar(this.selecao.get(modeloId) ?? new Set(), this.corDoModelo.get(modeloId) ?? null, COR_SELECAO);
+      }
+    }
+  }
+
+  private revisaoOcultosDosTrechos = 0;
+
+  /** O que está escondido no fragments (isolar, esconder) sai também das cópias. Só a leitura mais nova vale. */
+  private async atualizarOcultosDosTrechos(): Promise<void> {
+    const revisao = ++this.revisaoOcultosDosTrechos;
+    for (const [modeloId, t] of this.trechosDosModelos) {
+      const model = this.modelos.get(modeloId);
+      if (!model) continue;
+      const visiveis = await model.getVisible(t.ids).catch(() => null);
+      if (revisao !== this.revisaoOcultosDosTrechos) return;
+      if (!visiveis || this.trechosDosModelos.get(modeloId) !== t) continue;
+      t.definirOcultos(new Set(t.ids.filter((_, i) => visiveis[i] === false)));
+    }
   }
 
   /** Abriu ou saiu um modelo: os níveis valem de novo para todos (o mesmo nome é o mesmo andar). */
@@ -1628,8 +1807,12 @@ flat varying float vIdPk;`,
   float linhaPk = floor(idPk / tamanhoPisosPk.x);
   if (tamanhoPisosPk.y > 0.0 && linhaPk < tamanhoPisosPk.y) {
     float nivelPk = floor(texelFetch(pisosPk, ivec2(int(idPk - linhaPk * tamanhoPisosPk.x), int(linhaPk)), 0).r * 255.0 + 0.5);
-    mvPosition.xyz += (viewMatrix * vec4(deslocamentoPk * nivelPk, 0.0)).xyz;
-    gl_Position = projectionMatrix * mvPosition;
+    if (nivelPk > 254.5) {
+      gl_Position = vec4(2.0, 2.0, 2.0, 1.0); // em trechos: o pick vê as cópias
+    } else {
+      mvPosition.xyz += (viewMatrix * vec4(deslocamentoPk * nivelPk, 0.0)).xyz;
+      gl_Position = projectionMatrix * mvPosition;
+    }
   }
 }`,
           );
@@ -1699,6 +1882,17 @@ flat varying float vIdPk;`,
       this.renderer.autoClear = false;
       this.renderer.clear(true, true, false);
       for (const modeloId of ids) this.renderer.render(this.modelos.get(modeloId)!.object, camera);
+      // As cópias em trechos: o id local direto na cor, o índice do modelo + 128 no alfa.
+      ids.forEach((modeloId, i) => {
+        const t = this.trechosDosModelos.get(modeloId);
+        if (!t || !t.grupo.visible) return;
+        const restaurar = t.trocarParaPick(128 + i + 1);
+        try {
+          this.renderer.render(t.grupo, camera);
+        } finally {
+          restaurar();
+        }
+      });
       this.renderer.readRenderTargetPixels(this.alvoDoPick, 0, 0, 1, 1, pixel);
     } finally {
       for (const t of trocas) t.malha.material = t.antes;
@@ -1707,12 +1901,15 @@ flat varying float vIdPk;`,
       this.renderer.setClearColor(corAntes, alfaAntes);
       this.renderer.autoClear = autoClear;
     }
-    const indice = pixel[3];
-    if (indice === 0) return null;
-    const modeloId = ids[indice - 1];
+    const marca = pixel[3];
+    if (marca === 0) return null;
+    const emTrechos = marca > 128;
+    const modeloId = ids[(emTrechos ? marca - 128 : marca) - 1];
     const model = modeloId ? this.modelos.get(modeloId) : undefined;
     if (!model) return null;
-    const itemId = pixel[0] + pixel[1] * 256 + pixel[2] * 65536;
+    const valor = pixel[0] + pixel[1] * 256 + pixel[2] * 65536;
+    if (emTrechos) return { modeloId, localId: valor };
+    const itemId = valor;
     const locais = (await model.getLocalIdsFromItemIds([itemId]).catch(() => [])) as (number | null | undefined)[];
     const localId = locais[0];
     return typeof localId === "number" ? { modeloId, localId } : null;
@@ -3066,6 +3263,91 @@ flat varying float vIdPk;`,
     await this.fragments.update(true);
   }
 
+  /**
+   * Começa as fotos do relatório de conflitos: guarda a câmera e junta os pisos. Devolve quem desfaz tudo no fim (realce,
+   * fantasma, destaque de disciplina e seleção de antes, e a câmera).
+   */
+  async iniciarFotosDeConflito(): Promise<() => Promise<void>> {
+    this.encerrarAndar();
+    // Tudo o que muda é guardado antes de mudar: falhou no meio, o desfazer ainda volta o que já tinha mudado.
+    const ortogonal = this.camera === this.ortogonal;
+    const passo = this.passoPisos;
+    const posicao = this.controls.getPosition(new THREE.Vector3());
+    const alvo = this.controls.getTarget(new THREE.Vector3());
+    const desfazer = async () => {
+      if (this.destruido) return;
+      await this.limparRealceConflito();
+      await this.destacarModelo(this.focoDestaque); // refaz o fantasma da disciplina destacada e a seleção
+      await this.controls.setLookAt(posicao.x, posicao.y, posicao.z, alvo.x, alvo.y, alvo.z, false);
+      this.controls.update(0);
+      if (ortogonal) this.definirProjecao("ortogonal");
+      if (passo > 0) await this.separarPisos(passo);
+    };
+    try {
+      if (passo > 0) await this.separarPisos(0); // a foto é no lugar de verdade
+      // A foto é em perspectiva (a distância é que enquadra); a ortogonal volta no fim.
+      if (ortogonal) this.definirProjecao("perspectiva");
+    } catch (err) {
+      await desfazer().catch(() => undefined);
+      throw err;
+    }
+    return desfazer;
+  }
+
+  /**
+   * A foto de UM conflito para o relatório: o resto do modelo translúcido (nada tapa o problema), o elemento da 1ª
+   * disciplina em vermelho e o da 2ª em azul — cores que não se confundem com as "Cores por disciplina" porque o resto
+   * fica fantasma —, e a câmera em perspectiva de cima, em diagonal, centrada no ponto do conflito (não no elemento
+   * inteiro: um pilar de 30 m com uma janela virava a fachada toda). Sem animação: a aba pode estar em segundo plano.
+   */
+  async fotoDoConflito(c: ConflitoView): Promise<Blob | null> {
+    const [boxesA, boxesB] = [await this.bboxesDoModelo(c.modeloIdA, [c.localIdA]), await this.bboxesDoModelo(c.modeloIdB, [c.localIdB])];
+    const diagonal = (b: THREE.Box3 | undefined) => (b && !b.isEmpty() ? b.getSize(new THREE.Vector3()).length() : Infinity);
+    const menor = Math.min(diagonal(boxesA[0]), diagonal(boxesB[0]));
+    const raio = Math.min(Math.max(Number.isFinite(menor) ? menor * 0.6 : 2, 1.2), 5);
+    this.conflitoRealcado = true;
+    this.destaqueDoMouse = null;
+    const fantasma = {
+      color: new THREE.Color(0xffffff),
+      renderedFaces: RenderedFaces.TWO,
+      opacity: 0.1,
+      transparent: true,
+      customId: MARCA_FANTASMA,
+      preserveOriginalMaterial: true,
+      _explicitProps: ["color", "opacity", "transparent", "renderedFaces", "customId"],
+    };
+    const realce = (cor: number) => ({
+      color: new THREE.Color(cor),
+      renderedFaces: RenderedFaces.TWO,
+      opacity: 1,
+      transparent: false,
+      customId: MARCA_REALCE,
+    });
+    // Realce e fantasma em conjuntos separados: um realce por cima do fantasma no mesmo item não vale no fragments.
+    for (const [modeloId, model] of this.modelos) {
+      await model.resetHighlight();
+      const alvo = modeloId === c.modeloIdA ? c.localIdA : modeloId === c.modeloIdB ? c.localIdB : null;
+      const resto = [...new Set((await this.indiceDoModelo(modeloId)).map((e) => e.localId))].filter((id) => id !== alvo);
+      if (resto.length > 0) await model.highlight(resto, fantasma);
+    }
+    await this.modelos.get(c.modeloIdA)?.highlight([c.localIdA], realce(COR_CONFLITO_A));
+    await this.modelos.get(c.modeloIdB)?.highlight([c.localIdB], realce(COR_CONFLITO_B));
+    const centro = new THREE.Vector3(c.centro.x, c.centro.y, c.centro.z);
+    const meiaAbertura = THREE.MathUtils.degToRad(this.perspectiva.fov / 2);
+    const distancia = (raio / Math.sin(meiaAbertura)) * 1.15;
+    const direcao = new THREE.Vector3(1, 0.9, 1).normalize();
+    const olho = centro.clone().addScaledVector(direcao, distancia);
+    void this.controls.setLookAt(olho.x, olho.y, olho.z, centro.x, centro.y, centro.z, false);
+    this.controls.update(0);
+    this.sincronizarCameraDoFragments();
+    // O fragments remonta as malhas com o realce em seguida, não dentro do update: espera ele assentar.
+    for (let i = 0; i < 3; i++) {
+      await this.fragments.update(true);
+      await new Promise((r) => setTimeout(r, 60));
+    }
+    return this.capturarSnapshot();
+  }
+
   /** Remove o realce de conflito — reset total é barato (1 par por vez, poucos modelos). */
   async limparRealceConflito(): Promise<void> {
     this.conflitoRealcado = false;
@@ -3073,8 +3355,12 @@ flat varying float vIdPk;`,
     await this.fragments.update(true);
   }
 
-  /** Enquadra a câmera no centro do conflito (usa o bbox dos 2 elementos, com folga). */
-  async focarConflito(c: ConflitoView): Promise<void> {
+  /**
+   * Enquadra a câmera no centro do conflito (usa o bbox dos 2 elementos, com folga). `animar` = false pula direto (o
+   * relatório): a animação só termina com a tela desenhando, e o navegador para de desenhar a aba que não está à vista
+   * — o relatório parava em cada conflito enquanto a pessoa estava em outra aba.
+   */
+  async focarConflito(c: ConflitoView, animar = true): Promise<void> {
     const box = new THREE.Box3();
     const [boxesA, boxesB] = await Promise.all([
       this.bboxesDoModelo(c.modeloIdA, [c.localIdA]),
@@ -3084,7 +3370,16 @@ flat varying float vIdPk;`,
     if (boxesB[0]) box.union(boxesB[0]);
     if (box.isEmpty()) return;
     this.encerrarAndar();
-    await this.controls.fitToBox(box, true, { paddingLeft: 1, paddingRight: 1, paddingTop: 1, paddingBottom: 1 });
+    const folga = { paddingLeft: 1, paddingRight: 1, paddingTop: 1, paddingBottom: 1 };
+    if (animar) {
+      await this.controls.fitToBox(box, true, folga);
+      return;
+    }
+    void this.controls.fitToBox(box, false, folga);
+    this.controls.update(0);
+    this.sincronizarCameraDoFragments();
+    // Os tiles da vista nova carregados antes da imagem.
+    await this.fragments.update(true);
   }
 
   // ── Diff de versões (#4) ─────────────────────────────────────
@@ -3293,6 +3588,63 @@ flat varying float vIdPk;`,
     }
     m.grupo = grupo;
     this.scene.add(grupo);
+    m.rotulo = this.rotuloNoDesenho(m);
+    this.posicionarRotuloMedicao();
+  }
+
+  /** Onde e o que escrever no desenho da medição: o mesmo valor do painel. */
+  private rotuloNoDesenho(m: EstadoMedicao): EstadoMedicao["rotulo"] {
+    const texto = this.calcularResultadoMedicao().rotulo;
+    if (!texto || m.pontos.length < 2) return null;
+    const v = m.pontos.map(([x, y, z]) => new THREE.Vector3(x, y, z));
+    if (m.tipo === "distancia") return { texto, ponto: v[0].clone().add(v[1]).multiplyScalar(0.5) };
+    if (m.tipo === "angulo") return { texto, ponto: v[1] };
+    const centro = new THREE.Vector3();
+    for (const p of v) centro.add(p);
+    return { texto, ponto: centro.divideScalar(v.length) };
+  }
+
+  /** Etiqueta da medição sobre o 3D (HTML: texto nítido em qualquer fundo), reposta a cada quadro. */
+  private etiquetaMedicao: HTMLDivElement | null = null;
+
+  private posicionarRotuloMedicao(): void {
+    const rotulo = this.medicao?.rotulo ?? null;
+    if (!rotulo) {
+      if (this.etiquetaMedicao) this.etiquetaMedicao.style.display = "none";
+      return;
+    }
+    if (!this.etiquetaMedicao) {
+      const div = document.createElement("div");
+      div.setAttribute("aria-hidden", "true"); // o valor já está no painel da medição
+      Object.assign(div.style, {
+        position: "absolute",
+        left: "0",
+        top: "0",
+        pointerEvents: "none",
+        whiteSpace: "nowrap",
+        padding: "2px 6px",
+        borderRadius: "4px",
+        background: "#f59e0b", // a cor da linha da medição
+        color: "#111827",
+        font: "600 12px ui-monospace, SFMono-Regular, Menlo, monospace",
+        boxShadow: "0 1px 3px rgba(0,0,0,.35)",
+        zIndex: "5",
+      } satisfies Partial<CSSStyleDeclaration>);
+      this.container.appendChild(div);
+      this.etiquetaMedicao = div;
+    }
+    const div = this.etiquetaMedicao;
+    const t = rotulo.ponto.clone().project(this.camera);
+    // Atrás da câmera (ou fora do alcance dela) a projeção vira do avesso: some.
+    if (t.z < -1 || t.z > 1) {
+      div.style.display = "none";
+      return;
+    }
+    if (div.textContent !== rotulo.texto) div.textContent = rotulo.texto;
+    const x = ((t.x + 1) / 2) * this.container.clientWidth;
+    const y = ((1 - t.y) / 2) * this.container.clientHeight;
+    div.style.display = "block";
+    div.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px) translate(-50%, -130%)`;
   }
 
   /**
@@ -3424,7 +3776,7 @@ flat varying float vIdPk;`,
     if (this.medicao) this.sairMedicao();
     const grupo = new THREE.Group();
     this.scene.add(grupo);
-    this.medicao = { tipo, pontos: [], grupo, onAtualizar, finalizado: false };
+    this.medicao = { tipo, pontos: [], grupo, onAtualizar, finalizado: false, rotulo: null };
     onAtualizar(this.calcularResultadoMedicao());
   }
 
@@ -3478,6 +3830,7 @@ flat varying float vIdPk;`,
       (item.material as THREE.Material).dispose();
     }
     this.medicao = null;
+    this.posicionarRotuloMedicao();
     this.ocultarSnapHover();
   }
 
@@ -4421,6 +4774,8 @@ flat varying float vIdPk;`,
     }
     this.destruido = true;
     cancelAnimationFrame(this.raf);
+    this.etiquetaMedicao?.remove();
+    this.etiquetaMedicao = null;
     if (this.timerFace) clearTimeout(this.timerFace);
     for (const id of [...this.faces.keys()]) this.removerFace(id);
     this.materialFace.dispose();
@@ -4445,6 +4800,8 @@ flat varying float vIdPk;`,
     this.descartarSolo();
     for (const textura of this.mapaDePisos.values()) textura?.dispose();
     this.mapaDePisos.clear();
+    for (const t of this.trechosDosModelos.values()) t.dispose();
+    this.trechosDosModelos.clear();
     for (const m of this.materiaisDoPick.values()) m.material.dispose();
     this.materiaisDoPick.clear();
     this.alvoDoPick?.dispose();

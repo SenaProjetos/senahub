@@ -139,3 +139,25 @@ export function nomeDoLado(lado: LadoConflito): string {
   const nome = lado.nome?.trim();
   return nome ? nome : `${rotuloCategoria(lado.categoria)} #${lado.localId}`;
 }
+
+/** O que entra no relatório: os marcados na lista, o maior de cada elemento ou todos os visíveis. */
+export type EscopoRelatorio = "marcados" | "um_por_elemento" | "todos";
+
+/**
+ * Os conflitos do relatório, na ordem da lista. "Um por elemento" fica com o de maior penetração de cada grupo — a
+ * laje que bate em 40 vigas vira uma foto, não 40.
+ */
+export function conflitosDoRelatorio<T extends ConflitoListavel>(
+  grupos: readonly GrupoConflitos<T>[],
+  escopo: EscopoRelatorio,
+  marcado: (c: T) => boolean,
+): T[] {
+  if (escopo === "um_por_elemento") return grupos.map((g) => g.conflitos[0]).filter((c): c is T => c !== undefined);
+  const todos = grupos.flatMap((g) => g.conflitos);
+  return escopo === "marcados" ? todos.filter(marcado) : todos;
+}
+
+/** A escolha que já vem marcada: os marcados, se houver; senão, um por elemento. */
+export function escopoInicialDoRelatorio(qtdMarcados: number): EscopoRelatorio {
+  return qtdMarcados > 0 ? "marcados" : "um_por_elemento";
+}

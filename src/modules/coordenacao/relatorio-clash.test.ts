@@ -25,7 +25,9 @@ describe("montarRelatorioClashHtml", () => {
       meta,
     );
     expect(html).toContain("Conflito #1");
-    expect(html).toContain("Estrutural × Hidráulica");
+    expect(html).toContain('<span class="cor a"></span><span><strong>Estrutural</strong>');
+    expect(html).toContain('<span class="cor b"></span><span><strong>Hidráulica</strong>');
+    expect(html).not.toContain("só pela caixa");
     expect(html).toContain("0,05 m");
     expect(html).toContain('src="data:image/png;base64,AAAA"');
   });
@@ -76,6 +78,15 @@ describe("montarRelatorioClashHtml — elementos", () => {
       ],
       meta,
     );
-    expect(html).toContain("Laje &lt;L1&gt; × Viga V5");
+    expect(html).toContain("<strong>ARQ</strong> — Laje &lt;L1&gt;");
+    expect(html).toContain("<strong>EST</strong> — Viga V5");
+  });
+
+  it("conflito só pela caixa ganha o aviso", () => {
+    const html = montarRelatorioClashHtml(
+      [{ numero: 1, disciplinaA: "A", disciplinaB: "B", profundidade: "0,01 m", soPelaCaixa: true, imagemDataUrl: "data:," }],
+      meta,
+    );
+    expect(html).toContain("só pela caixa — confira se o conflito existe");
   });
 });
