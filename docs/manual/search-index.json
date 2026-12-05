@@ -887,6 +887,55 @@
       ]
     },
     {
+      "path": "projetos/relatorios-por-tarefa.md",
+      "titulo": "Relatórios por tarefa (horas, custo, estouro e atraso)",
+      "descricao": "Quantas horas cada tarefa do dicionário consome, quanto custa, quanto estourou o orçado e quanto atrasou — por tarefa, fase, disciplina, projeto, pessoa e outros agrupamentos.",
+      "resumo": "A tela Planejamento → Relatórios lê o ponto de todos os projetos e cruza com a EAP, o dicionário de tarefas e a linha de base. Tem três visões (Painel, Tabela e Ranking de estouros), dois critérios de data (horas trabalhadas no período ou tarefas concluídas no período), exporta para Excel e imagem, e guarda visões pessoais ou compartilhadas. Custo só para quem já vê custo.",
+      "tags": [
+        "relatórios",
+        "relatório de horas",
+        "horas por tarefa",
+        "dicionário de tarefas",
+        "custo por tarefa",
+        "estouro",
+        "desvio",
+        "atraso",
+        "ranking",
+        "painel",
+        "linha de base",
+        "visão salva",
+        "faixa de área"
+      ],
+      "palavrasChave": [
+        "horas por tarefa",
+        "horas por fase",
+        "horas por disciplina",
+        "custo da hora",
+        "custo estimado",
+        "orçado",
+        "planejado",
+        "realizado",
+        "desvio",
+        "atraso",
+        "mediana",
+        "h/m²",
+        "GEN",
+        "horas sem tarefa",
+        "ranking de estouros",
+        "tarefas concluídas",
+        "BL-00",
+        "visão compartilhada",
+        "faixas de área",
+        "modo apresentação"
+      ],
+      "sinonimos": [
+        "relatório de produtividade",
+        "horas por atividade",
+        "custo por atividade",
+        "dashboard de horas"
+      ]
+    },
+    {
       "titulo": "Recursos (capacidade × carga da equipe)",
       "path": "projetos/recursos.md",
       "descricao": "Tela de leitura da capacidade e da carga de cada pessoa, calculada das EAPs dos projetos, com filtros e sobrecarga em vermelho.",
