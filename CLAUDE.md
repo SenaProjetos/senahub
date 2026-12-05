@@ -824,8 +824,9 @@ corte usam `calcularRateioLegado`; todo leitor passa por `calcularRateioDoMes`. 
   `MeshLambertMaterial` the fragments creates is swapped for a `MeshStandardMaterial` IN its own material list (`onItemSet`,
   `ambiente.ts` `materialFisico`) — selection, ghost (marked `MARCA_FANTASMA`, never turned into glass) and diff colors go
   through it too. Sky IBL + sun with shadow (`Sol`), background is the canvas CSS (not `scene.background`). The
-  "Apresentação" style reads a per-model family map indexed by the fragments' INTERNAL item id (vertex attribute `id`, 4
-  bytes big-endian; `getLocalIdsFromItemIds`), never by color. Quality profiles (`qualidade.ts`) own shadow size and the
+  "Apresentação" style reads a per-model family map indexed by the fragments' geometry ITEM id (vertex attribute `id`, 4
+  bytes big-endian; one element can have several items — built with the worker's `getItemIdsByLocalIds` via
+  `model.threads.invoke`; `getLocalIdsFromItemIds` dedupes and skips, so it is NOT index-aligned), never by color. Quality profiles (`qualidade.ts`) own shadow size and the
   idle refine factor; never skip rendering idle frames (blank canvas without `preserveDrawingBuffer`). Saved views store
   the camera in the frame of `referencia` (first open model) — apply with `cameraNaCena`. Insolação = `sol.ts` (pure,
   NOAA) + `LocalizacaoCoordenacao` (`coordenacao:gerir` edits; portal reads through the portal access check).

@@ -70,9 +70,11 @@ vitrine, então ele abre no modo mais bonito que o aparelho aguenta.
 
 - **Fundo** no CSS do canvas, não na cena: assim ele não passa pelo tom nem pelo pós-processamento e sai igual nos três
   níveis; a imagem do apontamento e a de alta resolução pintam o mesmo degradê atrás (`pintarFundo`).
-- **Classificação do estilo** por elemento, não por cor: o fragments grava em cada vértice o id INTERNO do item (atributo
-  `id`, 4 bytes, o mais significativo primeiro); `getItemsOfCategories` + `getLocalIdsFromItemIds` montam um mapa de 1 byte
-  por item (`mapaDeFamilias`) que o shader lê no vértice. A cor do IFC não serve (a mesma cor é de parede e de laje, e o
+- **Classificação do estilo** por elemento, não por cor: o fragments grava em cada vértice o id do ITEM de geometria
+  (atributo `id`, 4 bytes, o mais significativo primeiro; um elemento pode ter vários itens); `getItemsOfCategories` dá
+  os ids locais de cada família e o `getItemIdsByLocalIds` do worker (por `model.threads.invoke`) dá os itens deles, que
+  viram um mapa de 1 byte por item (`mapaDeFamilias`) lido pelo shader no vértice. (`getLocalIdsFromItemIds` deduplica
+  e pula vazios — não serve para indexar.) A cor do IFC não serve (a mesma cor é de parede e de laje, e o
   modelo pinta paredes com estilo diferente da definição de material).
 - **Piso sem grade de placas**: o modelo pode estar girado no mundo e a grade sairia torta; o piso tem variação larga e
   brilho (rugosidade 0,45 na face de cima).

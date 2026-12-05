@@ -99,7 +99,7 @@ import { grausDoAnguloComposto } from "@/modules/coordenacao/viewer/sol";
 import { MARCA_FANTASMA, type FundoViewer } from "@/modules/coordenacao/viewer/aparencia";
 import {
   CLASSES_POR_FAMILIA,
-  familiasPorLocalId,
+  localIdsPorFamilia,
   mapaDeFamilias,
   type EstiloViewer,
 } from "@/modules/coordenacao/viewer/estilo";
@@ -299,7 +299,7 @@ export class ViewerEngine {
   private ortogonal: THREE.OrthographicCamera;
   private cameraDoFragments = new CameraDoFragments();
   /** Céu que ilumina (IBL) e o sol com sombra (`ambiente.ts`). */
-  private luzDoCeu: THREE.Texture;
+  private luzDoCeu: THREE.WebGLRenderTarget;
   private sol: Sol;
   private _fundo: FundoViewer = "ceu";
   /** Refinar ao parar: quando a câmera mexeu por último, o pixel ratio do nível e o último quadro desenhado parado. */
@@ -392,7 +392,7 @@ export class ViewerEngine {
 
     this.scene = new THREE.Scene();
     this.luzDoCeu = criarLuzDoCeu(this.renderer);
-    this.scene.environment = this.luzDoCeu;
+    this.scene.environment = this.luzDoCeu.texture;
     this.scene.environmentIntensity = INTENSIDADE_AMBIENTE;
     this.sol = new Sol(this.scene);
     this.sol.definirSombra(perfil.sombra);
@@ -501,6 +501,8 @@ export class ViewerEngine {
     this.removerFace(modeloId);
     await this.fragments.disposeModel(modeloId);
     this.sol.ajustarA(this.bboxGlobal());
+    this.desligarMalhas.get(modeloId)?.();
+    this.desligarMalhas.delete(modeloId);
     // O fragments descartou os materiais do modelo; o mapa e a referência deles saem daqui.
     this.mapaDoModelo.get(modeloId)?.dispose();
     this.mapaDoModelo.delete(modeloId);
@@ -538,11 +540,16 @@ export class ViewerEngine {
     this.mapaDoModelo.set(modeloId, null);
     let mapa: ReturnType<typeof mapaDeFamilias> = null;
     try {
-      const familias = familiasPorLocalId(await model.getItemsOfCategories(CLASSES_POR_FAMILIA.map((c) => c.classes)));
-      // O vértice traz o id INTERNO do item (0, 1, 2…); o fragments traduz cada um para o id local.
-      const quantos = (await model.getLocalIds()).length;
-      const itens = Array.from({ length: quantos }, (_, i) => i);
-      mapa = mapaDeFamilias(await model.getLocalIdsFromItemIds(itens), familias);
+      const porFamilia = localIdsPorFamilia(await model.getItemsOfCategories(CLASSES_POR_FAMILIA.map((c) => c.classes)));
+      // O vértice traz o id do ITEM de geometria (um elemento pode ter vários); o worker do fragments dá os itens de
+      // cada id local (`getItemIdsByLocalIds`, sem método público no modelo).
+      const itensPorFamilia = new Map<number, number[]>();
+      for (const [familia, localIds] of porFamilia) {
+        const itens = (await model.threads.invoke(model.modelId, "getItemIdsByLocalIds", [localIds])) as number[];
+        if (this.modelos.get(modeloId) !== model) return;
+        itensPorFamilia.set(familia, Array.isArray(itens) ? itens : []);
+      }
+      mapa = mapaDeFamilias(itensPorFamilia);
     } catch {
       // Sem classificação o modelo fica sem textura (as cores continuam); não vale um erro na tela.
     }
@@ -580,10 +587,16 @@ export class ViewerEngine {
       }
     };
     objeto.traverse(ligar);
-    objeto.addEventListener("childadded", (e) => {
-      (e as unknown as { child: THREE.Object3D }).child.traverse(ligar);
-    });
+    const aoEntrar = (e: { child: THREE.Object3D }) => {
+      // Malha que chega depois de o modelo sair não é mais deste engine.
+      if (this.modelos.has(modeloId)) e.child.traverse(ligar);
+    };
+    objeto.addEventListener("childadded", aoEntrar);
+    this.desligarMalhas.set(modeloId, () => objeto.removeEventListener("childadded", aoEntrar));
   }
+
+  /** Tira o ouvinte de malhas novas de cada modelo (sai junto com o modelo). */
+  private desligarMalhas = new Map<string, () => void>();
 
   // ── Seleção ────────────────────────────────────────────────
 
@@ -1090,11 +1103,11 @@ export class ViewerEngine {
     const larg = Math.max(1, Math.min(Math.round(largura), limite));
     const alt = Math.max(1, Math.min(Math.round((larg * h) / w), limite));
     const prAntes = this.renderer.getPixelRatio();
-    this.renderer.setPixelRatio(1);
-    this.renderer.setSize(larg, alt, false);
-    this.pos?.redimensionar(larg, alt, 1);
     let imagem: HTMLCanvasElement;
     try {
+      this.renderer.setPixelRatio(1);
+      this.renderer.setSize(larg, alt, false);
+      this.pos?.redimensionar(larg, alt, 1);
       imagem = this.quadroComFundo();
     } finally {
       this.renderer.setPixelRatio(prAntes);
@@ -2498,6 +2511,8 @@ export class ViewerEngine {
     m.object.position.copy(pos);
     m.object.rotation.set(0, rad, 0);
     m.object.updateWorldMatrix(true, false);
+    // A sombra acompanha o modelo que andou.
+    this.sol.ajustarA(this.bboxGlobal());
   }
 
   /** Pivô do giro em espaço IFC do ARQUIVO (metros) — vai junto na action ao aplicar. */
@@ -2697,6 +2712,7 @@ export class ViewerEngine {
       m.object.position.copy(r.posicaoBase);
       m.object.rotation.set(0, 0, 0);
       m.object.updateWorldMatrix(true, false);
+      this.sol.ajustarA(this.bboxGlobal());
     }
     this.realinhar = null;
     this.ocultarSnapHover();
@@ -3057,6 +3073,10 @@ export class ViewerEngine {
     this.luzDoCeu.dispose();
     for (const textura of this.mapaDoModelo.values()) textura?.dispose();
     this.mapaDoModelo.clear();
+    for (const desligar of this.desligarMalhas.values()) desligar();
+    this.desligarMalhas.clear();
+    this.mapaDoMaterial.clear();
+    this.materiaisDoModelo.clear();
     this.resizeObs.disconnect();
     this.controls.dispose();
     this.descartarGizmo();

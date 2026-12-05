@@ -6,8 +6,8 @@ import {
   ehEstiloViewer,
   estiloInicial,
   FAMILIAS,
-  familiasPorLocalId,
   LARGURA_MAPA_FAMILIAS,
+  localIdsPorFamilia,
   mapaDeFamilias,
 } from "@/modules/coordenacao/viewer/estilo";
 
@@ -50,28 +50,23 @@ describe("classes IFC", () => {
 });
 
 describe("mapaDeFamilias", () => {
-  const familias = familiasPorLocalId({ IFCWALLSTANDARDCASE: [30, 70], IFCSLAB: [100], IFCFURNISHINGELEMENT: [50] });
-
-  it("família pela classe; mobiliário fica de fora", () => {
-    expect(familias.get(30)).toBe(FAMILIAS.reboco);
-    expect(familias.get(100)).toBe(FAMILIAS.piso);
-    expect(familias.has(50)).toBe(false);
+  it("ids locais agrupados por família da classe; mobiliário fica de fora", () => {
+    const g = localIdsPorFamilia({ IFCWALLSTANDARDCASE: [30, 70], IFCWALL: [5], IFCSLAB: [100], IFCFURNISHINGELEMENT: [50] });
+    expect(g.get(FAMILIAS.reboco)).toEqual([30, 70, 5]);
+    expect(g.get(FAMILIAS.piso)).toEqual([100]);
+    expect(g.size).toBe(2);
   });
-  it("o byte vai na posição do item interno, não do id local", () => {
-    // item 0 = local 100 (laje), item 1 = local 50 (móvel), item 2 = local 30 (parede), item 3 sem id local
-    const m = mapaDeFamilias([100, 50, 30, null], familias)!;
-    expect(Array.from(m.dados.slice(0, 4))).toEqual([FAMILIAS.piso, 0, FAMILIAS.reboco, 0]);
+  it("o byte vai na posição do item de geometria (um elemento pode ter vários)", () => {
+    const m = mapaDeFamilias(new Map([[FAMILIAS.piso, [0, 4]], [FAMILIAS.reboco, [2]]]))!;
+    expect(Array.from(m.dados.slice(0, 5))).toEqual([FAMILIAS.piso, 0, FAMILIAS.reboco, 0, FAMILIAS.piso]);
   });
-  it("a altura cresce com a quantidade de itens", () => {
-    const itens = new Array<number>(LARGURA_MAPA_FAMILIAS * 2 + 1).fill(999);
-    itens[LARGURA_MAPA_FAMILIAS * 2] = 70;
-    const m = mapaDeFamilias(itens, familias)!;
+  it("a altura cresce com o maior item", () => {
+    const m = mapaDeFamilias(new Map([[FAMILIAS.madeira, [LARGURA_MAPA_FAMILIAS * 2 + 1]]]))!;
     expect(m.altura).toBe(3);
-    expect(m.dados[LARGURA_MAPA_FAMILIAS * 2]).toBe(FAMILIAS.reboco);
+    expect(m.dados[LARGURA_MAPA_FAMILIAS * 2 + 1]).toBe(FAMILIAS.madeira);
   });
-  it("sem nenhum item com família, nada", () => {
-    expect(mapaDeFamilias([50, 999], familias)).toBeNull();
-    expect(mapaDeFamilias([], familias)).toBeNull();
-    expect(mapaDeFamilias([1, 2], new Map())).toBeNull();
+  it("sem nenhum item, nada", () => {
+    expect(mapaDeFamilias(new Map())).toBeNull();
+    expect(mapaDeFamilias(new Map([[FAMILIAS.piso, []]]))).toBeNull();
   });
 });

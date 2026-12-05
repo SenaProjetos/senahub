@@ -188,7 +188,13 @@ export const LARGURAS_IMAGEM = [
 
 /** Desenha o quadro na largura pedida e baixa como PNG. Devolve false se a placa não conseguiu. */
 export async function baixarImagemDoViewer(engine: ViewerEngine, largura: number): Promise<boolean> {
-  const blob = await engine.imagemEmAlta(largura);
+  let blob: Blob | null = null;
+  try {
+    blob = await engine.imagemEmAlta(largura);
+  } catch (e) {
+    // Placa sem memória para o tamanho pedido: quem chama avisa e sugere a resolução menor.
+    console.error("[viewer] imagem em alta resolução falhou:", e);
+  }
   if (!blob) return false;
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");

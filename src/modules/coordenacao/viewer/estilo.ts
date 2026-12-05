@@ -60,36 +60,35 @@ export const LARGURA_MAPA_FAMILIAS = 2048;
 
 export type MapaDeFamilias = { dados: Uint8Array; largura: number; altura: number };
 
-/** Família (número de `FAMILIAS`) de cada id local, pela classe IFC. Classe fora da lista não entra. */
-export function familiasPorLocalId(porClasse: Readonly<Record<string, readonly number[]>>): Map<number, number> {
-  const familias = new Map<number, number>();
+/** Os ids locais de cada família (número de `FAMILIAS`), pela classe IFC. Classe fora da lista não entra. */
+export function localIdsPorFamilia(porClasse: Readonly<Record<string, readonly number[]>>): Map<number, number[]> {
+  const porFamilia = new Map<number, number[]>();
   for (const [classe, ids] of Object.entries(porClasse)) {
     const familia = CLASSES_POR_FAMILIA.find((c) => c.classes.test(classe))?.familia;
-    if (!familia) continue;
-    for (const id of ids) familias.set(id, FAMILIAS[familia]);
+    if (!familia || ids.length === 0) continue;
+    const lista = porFamilia.get(FAMILIAS[familia]) ?? [];
+    lista.push(...ids);
+    porFamilia.set(FAMILIAS[familia], lista);
   }
-  return familias;
+  return porFamilia;
 }
 
 /**
- * O mapa que o shader lê: 1 byte por item, na posição do id INTERNO do item (o que o fragments grava em cada vértice).
- * `localIdDoItem[i]` = id local do item interno i (`getLocalIdsFromItemIds`). Null quando nenhum item tem família.
+ * O mapa que o shader lê: 1 byte por item de geometria, na posição do id que o fragments grava em cada vértice (um
+ * elemento pode ter vários itens). `itensPorFamilia` = os ids de item de cada família (`getItemIdsByLocalIds` no worker).
+ * Null quando nenhum item tem família.
  */
-export function mapaDeFamilias(
-  localIdDoItem: readonly (number | null | undefined)[],
-  familias: ReadonlyMap<number, number>,
-): MapaDeFamilias | null {
-  if (familias.size === 0 || localIdDoItem.length === 0) return null;
+export function mapaDeFamilias(itensPorFamilia: ReadonlyMap<number, readonly number[]>): MapaDeFamilias | null {
+  let maior = -1;
+  for (const itens of itensPorFamilia.values()) {
+    for (const item of itens) if (Number.isInteger(item) && item > maior) maior = item;
+  }
+  if (maior < 0) return null;
   const largura = LARGURA_MAPA_FAMILIAS;
-  const altura = Math.ceil(localIdDoItem.length / largura);
+  const altura = Math.floor(maior / largura) + 1;
   const dados = new Uint8Array(largura * altura);
-  let algum = false;
-  localIdDoItem.forEach((localId, item) => {
-    const familia = localId == null ? undefined : familias.get(localId);
-    if (familia) {
-      dados[item] = familia;
-      algum = true;
-    }
-  });
-  return algum ? { dados, largura, altura } : null;
+  for (const [familia, itens] of itensPorFamilia) {
+    for (const item of itens) if (Number.isInteger(item) && item >= 0) dados[item] = familia;
+  }
+  return { dados, largura, altura };
 }

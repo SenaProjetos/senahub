@@ -24,8 +24,11 @@ export const INTENSIDADE_SOL = 2.4;
 export const INTENSIDADE_AMBIENTE = 0.5;
 const DIRECAO_SOL_PADRAO = new THREE.Vector3(0.7, 0.8, -0.4).normalize();
 
-/** Céu em degradê desenhado numa esfera e filtrado pelo PMREM: é a luz que vem de todo lado. */
-export function criarLuzDoCeu(renderer: THREE.WebGLRenderer): THREE.Texture {
+/**
+ * Céu em degradê desenhado numa esfera e filtrado pelo PMREM: é a luz que vem de todo lado. Devolve o render target
+ * (quem cria descarta ele inteiro, não só a textura).
+ */
+export function criarLuzDoCeu(renderer: THREE.WebGLRenderer): THREE.WebGLRenderTarget {
   const cena = new THREE.Scene();
   const material = new THREE.ShaderMaterial({
     side: THREE.BackSide,
@@ -61,7 +64,7 @@ export function criarLuzDoCeu(renderer: THREE.WebGLRenderer): THREE.Texture {
   pmrem.dispose();
   esfera.geometry.dispose();
   material.dispose();
-  return alvo.texture;
+  return alvo;
 }
 
 /**
