@@ -36,7 +36,7 @@ export function Rosca({ dados, formato, aoClicar, descricao }: PropsGrafico) {
               onClick={aoClicar && d.chave !== "__outros" ? () => aoClicar(d.chave) : undefined}
               style={aoClicar && d.chave !== "__outros" ? { cursor: "pointer" } : undefined}
             >
-              <title>{`${d.rotulo}: ${formato(d.valor)}`}</title>
+              <title>{d.dica ?? `${d.rotulo}: ${formato(d.valor)}`}</title>
             </path>
           );
         })}

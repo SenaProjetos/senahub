@@ -38,7 +38,7 @@ export function BarrasHorizontais({ dados, formato, aoClicar, descricao, alerta 
             onKeyDown={aoClicar ? (e) => (e.key === "Enter" || e.key === " ") && aoClicar(d.chave) : undefined}
             aria-label={`${d.rotulo}: ${formato(d.valor)}`}
           >
-            <title>{`${d.rotulo}: ${formato(d.valor)}${d.marca ? ` (${d.marca})` : ""}`}</title>
+            <title>{d.dica ?? `${d.rotulo}: ${formato(d.valor)}${d.marca ? ` (${d.marca})` : ""}`}</title>
             <rect x={0} y={y - 4} width={LARG} height={ALT_LINHA} fill="transparent" />
             <text x={ROTULO - 8} y={y + BARRA - 3} textAnchor="end" className="fill-foreground text-[12px]">
               {curto(d.rotulo, 30)}

@@ -57,6 +57,10 @@ export type ParametrosRelatorio = {
   filtros: Record<ChaveFiltro, string[]>;
   /** Tipo escolhido por cartão de gráfico (chave do cartão → tipo). */
   graficos: Record<string, TipoGrafico>;
+  /** Agrupamento escolhido por cartão do Painel (chave do cartão → dimensão). */
+  agrupamentos: Record<string, Dimensao>;
+  /** Tarefa do gráfico "Horas médias de uma tarefa" (P11); null = a que mais consome. */
+  serie: string | null;
 };
 
 const DIA = /^\d{4}-\d{2}-\d{2}$/;
@@ -79,6 +83,8 @@ export const parametrosSchema = z.object({
   ordem: z.enum(ORDENS),
   filtros: z.object(Object.fromEntries(CHAVES_FILTRO.map((k) => [k, z.array(ID).max(200)])) as Record<ChaveFiltro, z.ZodArray<typeof ID>>),
   graficos: z.record(z.string().max(32), z.enum(TIPOS_GRAFICO)),
+  agrupamentos: z.record(z.string().max(32), z.enum(DIMENSOES)).default({}),
+  serie: ID.nullable().default(null),
 });
 
 type Busca = Record<string, string | string[] | undefined>;
@@ -96,6 +102,7 @@ function padroes(hoje: string) {
 }
 
 const PREFIXO_GRAFICO = "g_";
+const PREFIXO_AGRUPAMENTO = "a_";
 
 export function lerParametros(busca: Busca, hoje: string): ParametrosRelatorio {
   const pad = padroes(hoje);
@@ -110,6 +117,13 @@ export function lerParametros(busca: Busca, hoje: string): ParametrosRelatorio {
     const tipo = um(v);
     if (tipo && (TIPOS_GRAFICO as readonly string[]).includes(tipo)) graficos[k.slice(PREFIXO_GRAFICO.length)] = tipo as TipoGrafico;
   }
+  const agrupamentos: Record<string, Dimensao> = {};
+  for (const [k, v] of Object.entries(busca)) {
+    if (!k.startsWith(PREFIXO_AGRUPAMENTO) || k.length > PREFIXO_AGRUPAMENTO.length + 32) continue;
+    const dim = um(v);
+    if (dim && (DIMENSOES as readonly string[]).includes(dim)) agrupamentos[k.slice(PREFIXO_AGRUPAMENTO.length)] = dim as Dimensao;
+  }
+  const serie = um(busca.serie);
   const comparar = um(busca.comparar);
 
   return {
@@ -125,6 +139,8 @@ export function lerParametros(busca: Busca, hoje: string): ParametrosRelatorio {
     ordem: escolha(ORDENS, um(busca.ordem), "horas"),
     filtros: Object.fromEntries(CHAVES_FILTRO.map((k) => [k, lista(busca[k])])) as Record<ChaveFiltro, string[]>,
     graficos,
+    agrupamentos,
+    serie: serie !== undefined && ID.safeParse(serie).success ? serie : null,
   };
 }
 
@@ -144,6 +160,8 @@ export function paraBusca(p: ParametrosRelatorio, hoje: string): string {
   if (p.ordem !== "horas") sp.set("ordem", p.ordem);
   for (const k of CHAVES_FILTRO) for (const v of p.filtros[k]) sp.append(k, v);
   for (const [k, v] of Object.entries(p.graficos)) sp.set(`${PREFIXO_GRAFICO}${k}`, v);
+  for (const [k, v] of Object.entries(p.agrupamentos)) sp.set(`${PREFIXO_AGRUPAMENTO}${k}`, v);
+  if (p.serie) sp.set("serie", p.serie);
   return sp.toString();
 }
 

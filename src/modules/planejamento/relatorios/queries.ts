@@ -18,6 +18,7 @@ import { lerFaixasArea } from "./faixas-service";
 import { montarFatos, type ItemBruto, type LinhaBruta, type SessaoBruta } from "./fatos";
 import { relatorioConcluidas } from "./motor-concluidas";
 import { relatorioHoras } from "./motor-horas";
+import { montarPainel } from "./painel";
 import { compararEfetivo, criterioEfetivo, type ParametrosRelatorio } from "./parametros";
 import type { Alcance, BaseRelatorio, Nomes } from "./tipos";
 
@@ -146,25 +147,23 @@ export async function carregarRelatorio(
     tarefaId: true,
     tarefa: { select: { eapTarefaId: true } },
   } as const;
-  const sessoesDb =
-    criterioEfetivo(p) === "horas"
-      ? await prisma.sessaoTrabalho.findMany({
-          where: {
-            projetoId: { in: projetoIds },
-            inicio: { gte: new Date(Date.parse(`${p.de}T00:00:00Z`) - DIA_MS), lt: new Date(Date.parse(`${p.ate}T00:00:00Z`) + 2 * DIA_MS) },
-          },
-          select: selectSessao,
-        })
-      : await prisma.sessaoTrabalho.findMany({
-          where: {
-            projetoId: {
-              in: p.incluirAndamento
-                ? projetoIds
-                : [...new Set(linhas.filter((l) => l.status === "con" && l.fimReal && l.fimReal >= p.de && l.fimReal <= p.ate).map((l) => l.projetoId))],
-            },
-          },
-          select: selectSessao,
-        });
+  // O Painel mostra os dois critérios: lê as duas janelas e junta sem repetir sessão.
+  const janelaHoras = () =>
+    prisma.sessaoTrabalho.findMany({
+      where: {
+        projetoId: { in: projetoIds },
+        inicio: { gte: new Date(Date.parse(`${p.de}T00:00:00Z`) - DIA_MS), lt: new Date(Date.parse(`${p.ate}T00:00:00Z`) + 2 * DIA_MS) },
+      },
+      select: selectSessao,
+    });
+  const projetosCandidatos = p.incluirAndamento
+    ? projetoIds
+    : [...new Set(linhas.filter((l) => l.status === "con" && l.fimReal && l.fimReal >= p.de && l.fimReal <= p.ate).map((l) => l.projetoId))];
+  const janelaConcluidas = () => prisma.sessaoTrabalho.findMany({ where: { projetoId: { in: projetosCandidatos } }, select: selectSessao });
+  const criterio = criterioEfetivo(p);
+  const lidas =
+    p.visao === "painel" ? [...(await janelaHoras()), ...(await janelaConcluidas())] : criterio === "horas" ? await janelaHoras() : await janelaConcluidas();
+  const sessoesDb = [...new Map(lidas.map((s) => [s.id, s])).values()];
   const sessoes: SessaoBruta[] = sessoesDb.map((s) => ({
     userId: s.userId,
     projetoId: s.projetoId as string,
@@ -265,7 +264,8 @@ async function carregarNomes(
 export async function relatorioDaTela(viewer: SessionUser, p: ParametrosRelatorio): Promise<RelatorioDaTela> {
   const { base, nomes, cal, hoje } = await carregarRelatorio(viewer, p);
   const concluidas = criterioEfetivo(p) === "concluidas" ? relatorioConcluidas(base, p, nomes, hoje, cal) : { linhas: [], periodos: [] };
-  return { alcance: base.alcance, horas: relatorioHoras(base, p, nomes), concluidas, nomes: nomesParaDTO(nomes, base) };
+  const painel = p.visao === "painel" ? montarPainel(base, p, nomes, hoje, cal) : null;
+  return { alcance: base.alcance, horas: relatorioHoras(base, p, nomes), concluidas, painel, nomes: nomesParaDTO(nomes, base) };
 }
 
 const ROTULO_SITUACAO: Record<SituacaoProjeto, string> = {

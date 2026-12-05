@@ -17,6 +17,7 @@ function dados(p: ParametrosRelatorio, alcance: Alcance = TODOS): RelatorioDaTel
     alcance,
     horas: relatorioHoras(base, p, nomes),
     concluidas: relatorioConcluidas(base, p, nomes, HOJE, criarCalendario()),
+    painel: null,
     nomes: nomesParaDTO(nomes, base),
   };
 }

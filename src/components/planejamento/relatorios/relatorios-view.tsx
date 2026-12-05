@@ -11,6 +11,9 @@ import type { OpcoesDosFiltros, RelatorioDaTela } from "@/modules/planejamento/r
 import { cn } from "@/lib/utils";
 import { DetalheDialog, type AlvoDetalhe } from "./detalhe-dialog";
 import { FiltrosRelatorio, type Mudanca } from "./filtros-relatorio";
+import { ModoApresentacao } from "./modo-apresentacao";
+import { Painel } from "./painel";
+import { RankingEstouros } from "./ranking-estouros";
 import { TabelaDimensao } from "./tabela-dimensao";
 
 const ROTULO_VISAO: Record<ParametrosRelatorio["visao"], string> = { painel: "Painel", tabela: "Tabela", ranking: "Ranking de estouros" };
@@ -66,7 +69,7 @@ export function RelatoriosView({
 
       <nav aria-label="Visões do relatório" className="flex flex-wrap gap-1">
         {VISOES.map((v) => (
-          <Button key={v} size="sm" variant={p.visao === v ? "secondary" : "ghost"} aria-current={p.visao === v ? "page" : undefined} onClick={() => p.visao !== v && ir({ visao: v })}>
+          <Button key={v} size="sm" variant={p.visao === v ? "secondary" : "ghost"} aria-current={p.visao === v ? "page" : undefined} onClick={() => p.visao !== v && ir(v === "ranking" ? { visao: v, agrupar: "tarefa", ordem: "atraso" } : { visao: v })}>
             {ROTULO_VISAO[v]}
           </Button>
         ))}
@@ -85,17 +88,26 @@ export function RelatoriosView({
             </>
           )}
         </p>
-        <label className="flex items-center gap-2">
-          <Switch checked={porPeriodo} onCheckedChange={setPorPeriodo} />
-          {criterio === "horas" ? "Colunas por período" : "Linhas por período"}
-        </label>
+        {p.visao === "tabela" && (
+          <label className="flex items-center gap-2">
+            <Switch checked={porPeriodo} onCheckedChange={setPorPeriodo} />
+            {criterio === "horas" ? "Colunas por período" : "Linhas por período"}
+          </label>
+        )}
       </div>
 
-      <div className={cn("transition-opacity", pendente && "opacity-60")} aria-busy={pendente}>
-        <TabelaDimensao p={p} dados={dados} porPeriodo={porPeriodo} onDetalhe={setAlvo} />
-      </div>
-
-      <DetalheDialog alvo={alvo} p={p} nomeDoProjeto={(id) => projetos.get(id) ?? id} comCusto={dados.alcance.custo} onClose={() => setAlvo(null)} />
+      <ModoApresentacao disponivel={p.visao === "painel" && dados.painel !== null} titulo="Relatórios de horas por tarefa">
+        <div className={cn("transition-opacity", pendente && "opacity-60")} aria-busy={pendente}>
+          {p.visao === "painel" && dados.painel ? (
+            <Painel p={p} dados={dados.painel} alcance={dados.alcance} ir={ir} onDetalhe={setAlvo} />
+          ) : p.visao === "ranking" ? (
+            <RankingEstouros p={p} linhas={dados.concluidas.linhas} alcance={dados.alcance} onDetalhe={setAlvo} />
+          ) : (
+            <TabelaDimensao p={p} dados={dados} porPeriodo={porPeriodo} onDetalhe={setAlvo} />
+          )}
+        </div>
+        <DetalheDialog alvo={alvo} p={p} nomeDoProjeto={(id) => projetos.get(id) ?? id} comCusto={dados.alcance.custo} onClose={() => setAlvo(null)} />
+      </ModoApresentacao>
     </div>
   );
 }

@@ -10,9 +10,11 @@ import { detalheRelatorioAction } from "@/modules/planejamento/relatorios/action
 import type { ItemDetalheConcluida } from "@/modules/planejamento/relatorios/motor-concluidas";
 import type { ItemDetalheHoras } from "@/modules/planejamento/relatorios/motor-horas";
 import type { ParametrosRelatorio } from "@/modules/planejamento/relatorios/parametros";
+import type { Dimensao } from "@/modules/planejamento/relatorios/tipos";
 import { comSinal, custo, dias, horas } from "./formato";
 
-export type AlvoDetalhe = { chave: string; rotulo: string; criterio: "horas" | "concluidas" };
+/** `agrupar` = o agrupamento do cartão do Painel, quando difere do da página. */
+export type AlvoDetalhe = { chave: string; rotulo: string; criterio: "horas" | "concluidas"; agrupar?: Dimensao };
 
 type Resultado = { criterio: "horas"; itens: ItemDetalheHoras[] } | { criterio: "concluidas"; itens: ItemDetalheConcluida[] };
 
@@ -35,7 +37,7 @@ export function DetalheDialog({
   useEffect(() => {
     if (!alvo) return;
     let vivo = true;
-    detalheRelatorioAction({ parametros: p, chave: alvo.chave, criterio: alvo.criterio }).then((r) => {
+    detalheRelatorioAction({ parametros: { ...p, agrupar: alvo.agrupar ?? p.agrupar }, chave: alvo.chave, criterio: alvo.criterio }).then((r) => {
       if (!vivo) return;
       setEstado(r.ok ? { chave: alvo.chave, dados: r.data, erro: null } : { chave: alvo.chave, dados: null, erro: r.error });
     });

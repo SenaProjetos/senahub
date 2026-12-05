@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compararEfetivo, criterioEfetivo, lerParametros, paraBusca } from "./parametros";
+import { compararEfetivo, criterioEfetivo, lerParametros, paraBusca, parametrosSchema } from "./parametros";
 
 const HOJE = "2026-12-04";
 
@@ -97,5 +97,26 @@ describe("efetivos", () => {
   it("ranking é sempre por tarefas concluídas", () => {
     expect(criterioEfetivo(lerParametros({ visao: "ranking", criterio: "horas" }, HOJE))).toBe("concluidas");
     expect(criterioEfetivo(lerParametros({ visao: "tabela", criterio: "concluidas" }, HOJE))).toBe("concluidas");
+  });
+});
+
+describe("agrupamento por cartão e tarefa da série (Painel)", () => {
+  it("a_<cartão> guarda a dimensão; valor inválido some", () => {
+    const p = lerParametros({ a_rosca: "fase", a_top: "x", serie: "item1" }, HOJE);
+    expect(p.agrupamentos).toEqual({ rosca: "fase" });
+    expect(p.serie).toBe("item1");
+    expect(lerParametros({}, HOJE)).toMatchObject({ agrupamentos: {}, serie: null });
+  });
+
+  it("ida e volta pelo endereço", () => {
+    const p = lerParametros({ a_rosca: "pessoa", serie: "m" }, HOJE);
+    expect(lerParametros(busca(paraBusca(p, HOJE)), HOJE)).toEqual(p);
+  });
+
+  it("visão salva antiga (sem os campos novos) ainda valida", () => {
+    const antigo: Partial<ReturnType<typeof lerParametros>> = { ...lerParametros({}, HOJE) };
+    delete antigo.agrupamentos;
+    delete antigo.serie;
+    expect(parametrosSchema.parse(antigo)).toMatchObject({ agrupamentos: {}, serie: null });
   });
 });

@@ -40,7 +40,7 @@ export function Linha({ dados, formato, aoClicar, descricao }: PropsGrafico) {
           tabIndex={aoClicar ? 0 : undefined}
           onKeyDown={aoClicar ? (e) => (e.key === "Enter" || e.key === " ") && aoClicar(d.chave) : undefined}
         >
-          <title>{`${d.rotulo}: ${formato(d.valor)}`}</title>
+          <title>{d.dica ?? `${d.rotulo}: ${formato(d.valor)}`}</title>
           <circle cx={px} cy={py} r={12} fill="transparent" />
           <circle cx={px} cy={py} r={4} fill={CORES_SERIE[0]} className="stroke-card" strokeWidth={2} />
           {escrever && (

@@ -6,6 +6,8 @@ export type DadoGrafico = {
   /** Segunda série (barras agrupadas: realizado ao lado do orçado). */
   valor2?: number;
   marca?: "parcial" | "estimado";
+  /** Texto da dica ao passar o mouse; sem ela, "rótulo: valor". */
+  dica?: string;
 };
 
 export type PropsGrafico = {

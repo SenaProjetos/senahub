@@ -3,6 +3,7 @@
  */
 import type { relatorioConcluidas } from "./motor-concluidas";
 import type { ResultadoHoras } from "./motor-horas";
+import type { PainelDados } from "./painel";
 import type { ChaveFiltro } from "./parametros";
 import type { Alcance, BaseRelatorio, Nomes } from "./tipos";
 
@@ -39,6 +40,8 @@ export type RelatorioDaTela = {
   alcance: Alcance;
   horas: ResultadoHoras;
   concluidas: ReturnType<typeof relatorioConcluidas>;
+  /** Só na visão Painel. */
+  painel: PainelDados | null;
   nomes: NomesDTO;
 };
 
