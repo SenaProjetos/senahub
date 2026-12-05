@@ -13,8 +13,15 @@ sinonimos: [maquete federada, federação de modelos, coordenação bim, juntar 
 
 - **Qualidade da imagem** (ícone de velocímetro na barra do visualizador; no celular, no menu **⋯**): **Leve** para
   celular e computador mais simples, com menos detalhe nos elementos distantes; **Normal** usa a resolução da tela e
-  mostra mais detalhe nos elementos pequenos. A escolha fica guardada neste navegador. Na primeira vez, aparelho com
-  pouca memória ou poucos núcleos começa no Leve.
+  mostra mais detalhe nos elementos pequenos; **Alta** desenha também o contorno das arestas (como no Revit) e uma
+  sombra suave nos cantos, entre parede e piso. A Alta pede uma placa de vídeo boa: se o giro ficar travando, volte
+  ao Normal. A escolha fica guardada neste navegador. Na primeira vez, aparelho com pouca memória ou poucos núcleos
+  começa no Leve e os demais no Normal — a Alta só por escolha. A imagem salva no apontamento sai como está na tela.
+- **Vista ortogonal** (botão ao lado das Vistas; no celular, no menu **⋯**): tira a perspectiva — linhas paralelas
+  continuam paralelas, como numa planta ou elevação do Revit. A troca mantém o enquadramento; na ortogonal, a roda do
+  mouse (ou a pinça) aproxima pelo zoom. Combina bem com as Vistas superior, frontal e laterais. O modo andar volta
+  para a perspectiva; a imagem do apontamento sai como está na tela. A escolha não fica guardada: o visualizador
+  sempre abre em perspectiva.
 - **Plano de corte:** a parte cortada de paredes, lajes e outros elementos aparece preenchida em cinza escuro, com o
   contorno, como num corte de desenho. O preenchimento aparece logo depois de soltar o controle (no Leve, demora um
   pouco mais). Só os elementos à mostra ganham preenchimento: o que está oculto ou fora do isolamento fica de fora.

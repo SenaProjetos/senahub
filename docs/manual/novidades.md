@@ -20,13 +20,15 @@ funcionalidade, veja a seção correspondente no [manual](README.md).
 > automaticamente a partir dos commits a cada publicação e lista *todas* as mudanças —
 > inclusive as internas. Esta aqui é a leitura em linguagem do dia a dia.
 
-## Visualizador 3D: corte preenchido e qualidade da imagem (dezembro/2026)
+## Visualizador 3D: corte preenchido, qualidade da imagem e vista ortogonal (dezembro/2026)
 
 - No **plano de corte** da Compatibilização e no corte horizontal do portal do cliente, a parte cortada de paredes e
   lajes aparece preenchida em cinza escuro, com contorno — antes ela ficava oca.
 - Nova iluminação: piso, paredes e forro saem em tons diferentes, e o modelo branco não fica mais "estourado".
-- **Qualidade da imagem**: **Leve** (celular e computador mais simples) ou **Normal**. A escolha fica guardada no
-  navegador. Detalhes em [Compatibilização](projetos/compatibilizacao.md#qualidade-da-imagem-e-corte).
+- **Qualidade da imagem**: **Leve** (celular e computador mais simples), **Normal** ou **Alta** — esta com contorno
+  nas arestas e sombra nos cantos, para quem tem uma placa de vídeo boa. A escolha fica guardada no navegador.
+- **Vista ortogonal**: um botão tira a perspectiva do 3D, na Compatibilização e no portal do cliente. Detalhes em
+  [Compatibilização](projetos/compatibilizacao.md#qualidade-da-imagem-e-corte).
 
 ## Dicionário de tarefas (dezembro/2026)
 

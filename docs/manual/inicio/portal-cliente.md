@@ -130,8 +130,10 @@ Quando a equipe compartilha modelos IFC nas Entregas, o projeto ganha o botão *
   de cada um é a do piso, a partir do pavimento mais baixo.
 - **Corte:** o **Corte horizontal** esconde o que está acima da altura escolhida. A parte cortada de paredes e lajes
   aparece preenchida em cinza escuro, com o contorno.
-- **Qualidade:** **Leve** para celular e computador mais simples; **Normal** com mais detalhe. A escolha fica guardada
-  neste navegador.
+- **Ortogonal:** tira a perspectiva (linhas paralelas continuam paralelas, como numa planta). Clique de novo para
+  voltar. Indisponível enquanto você anda pela obra.
+- **Qualidade:** **Leve** para celular e computador mais simples; **Normal** com mais detalhe; **Alta** com o contorno
+  das arestas e sombra nos cantos (pede uma placa de vídeo boa). A escolha fica guardada neste navegador.
 - **Propriedades:** clique (ou toque) num elemento para ver o nome, o tipo, o pavimento e as propriedades dele.
 - **Enquadrar** e **Vistas** (topo, frente, lados, isométrica) mudam o ponto de vista. No celular, **Modelos e corte**
   abre o painel.

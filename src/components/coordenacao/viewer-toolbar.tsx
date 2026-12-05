@@ -23,16 +23,20 @@ import {
   FileDown,
   Footprints,
   Gauge,
+  Axis3d,
   type LucideIcon,
 } from "lucide-react";
 import type { CorteConfig, EixoCorte } from "@/modules/coordenacao/viewer/engine";
 import { VISTAS_PADRAO, type VistaPadrao } from "@/modules/coordenacao/viewer/vistas";
 import type { QualidadeViewer } from "@/modules/coordenacao/viewer/qualidade";
 import { ItensQualidade } from "@/components/coordenacao/qualidade-viewer";
+import type { ProjecaoViewer } from "@/modules/coordenacao/viewer/projecao";
+import { MOTIVO_ORTOGONAL_ANDANDO } from "@/components/coordenacao/projecao-viewer";
 import type { AcaoItem, AcaoItemAcao } from "@/components/ui/acoes";
 import { AcoesMenuItens } from "@/components/ui/acoes-menu";
 import {
   DropdownMenu,
+  DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuGroup,
   DropdownMenuItem,
@@ -158,6 +162,8 @@ export function ViewerToolbar({
   andarDesabilitado = false,
   qualidade = null,
   onQualidade,
+  projecao = null,
+  onAlternarProjecao,
 }: {
   temSelecao: boolean;
   corte: CorteConfig;
@@ -188,7 +194,11 @@ export function ViewerToolbar({
   /** Qualidade da imagem (Leve/Normal); null até o visualizador abrir. */
   qualidade?: QualidadeViewer | null;
   onQualidade?: (qualidade: QualidadeViewer) => void;
+  /** Perspectiva × vista ortogonal; null = sem o botão. */
+  projecao?: ProjecaoViewer | null;
+  onAlternarProjecao?: () => void;
 }) {
+  const ortogonal = projecao === "ortogonal";
   const [aberto, setAberto] = useState(false);
   const itensPaineis: AcaoItem[] = PAINEIS_NO_MENU.map((p) => ({
     tipo: "acao",
@@ -234,6 +244,19 @@ export function ViewerToolbar({
             </DropdownMenuGroup>
           </DropdownMenuContent>
         </DropdownMenu>
+      )}
+      {projecao && onAlternarProjecao && (
+        <span className="hidden sm:contents">
+          <BotaoTool
+            // Rótulo fixo: ligada ou não vem do `aria-pressed`.
+            label={andando ? MOTIVO_ORTOGONAL_ANDANDO : "Vista ortogonal (sem perspectiva)"}
+            ativo={ortogonal}
+            disabled={andando}
+            onClick={onAlternarProjecao}
+          >
+            <Axis3d className="size-4" />
+          </BotaoTool>
+        </span>
       )}
 
       <Popover open={aberto} onOpenChange={setAberto}>
@@ -464,6 +487,18 @@ export function ViewerToolbar({
             <DropdownMenuItem onClick={() => window.dispatchEvent(new Event(EVENTO_MODO_FOCO))}>
               <Maximize2 aria-hidden /> Modo foco
             </DropdownMenuItem>
+            {projecao && onAlternarProjecao && (
+              <DropdownMenuCheckboxItem
+                // Trocou, fecha: a vista muda na hora e o menu cobriria o modelo.
+                closeOnClick
+                checked={ortogonal}
+                disabled={andando}
+                title={andando ? MOTIVO_ORTOGONAL_ANDANDO : undefined}
+                onCheckedChange={() => onAlternarProjecao()}
+              >
+                <Axis3d aria-hidden /> Vista ortogonal
+              </DropdownMenuCheckboxItem>
+            )}
             {qualidade && onQualidade && (
               <>
                 <DropdownMenuSeparator />

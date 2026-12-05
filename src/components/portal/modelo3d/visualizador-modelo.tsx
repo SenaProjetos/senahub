@@ -4,7 +4,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState, useTransition
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Box, Crosshair, Footprints, Gauge, Info, ListChecks, Maximize, MessageSquarePlus, RotateCw, SlidersHorizontal } from "lucide-react";
+import { Axis3d, Box, Crosshair, Footprints, Gauge, Info, ListChecks, Maximize, MessageSquarePlus, RotateCw, SlidersHorizontal } from "lucide-react";
 import type { ModeloDoPortal } from "@/modules/portal/modelo3d/queries";
 import { MSG_ABRIR_FALHOU, mensagemDaFalhaAoAbrir } from "@/modules/portal/modelo3d/mensagens";
 import {
@@ -23,6 +23,7 @@ import { VISTAS_PADRAO } from "@/modules/coordenacao/viewer/vistas";
 import { elementosDoPiso, maisBaixoParaAndar, pisoDeEntrada } from "@/modules/coordenacao/viewer/andar";
 import { CamadaAndar } from "@/components/coordenacao/controle-andar";
 import { ItensQualidade, useQualidadeDoViewer } from "@/components/coordenacao/qualidade-viewer";
+import { MOTIVO_ORTOGONAL_ANDANDO, useProjecaoDoViewer } from "@/components/coordenacao/projecao-viewer";
 import { cn } from "@/lib/utils";
 import { useAlturaRestante } from "@/lib/use-altura-restante";
 import { LIMITE_TEXTO_MARCACAO, MAX_MARCACOES } from "@/modules/portal/pedido-revisao/regras";
@@ -148,6 +149,7 @@ export function VisualizadorModelo({
   const [selecao, setSelecao] = useState<SelecaoInfo | null>(null);
   const [folhaAberta, setFolhaAberta] = useState(false);
   const [andando, setAndando] = useState(false);
+  const [projecao, alternarProjecao] = useProjecaoDoViewer(engine, andando);
 
   // Pedido de revisão no modelo (só com `pedir`).
   const [pedindo, setPedindo] = useState(false);
@@ -627,6 +629,20 @@ export function VisualizadorModelo({
               ))}
             </DropdownMenuContent>
           </DropdownMenu>
+          {engine && (
+            <Button
+              size="sm"
+              variant={projecao === "ortogonal" ? "default" : "outline"}
+              // Rótulo fixo; ligada ou não vem do `aria-pressed`.
+              aria-label="Vista ortogonal (sem perspectiva)"
+              aria-pressed={projecao === "ortogonal"}
+              onClick={alternarProjecao}
+              disabled={andando || nenhumNaCena}
+              title={andando ? MOTIVO_ORTOGONAL_ANDANDO : undefined}
+            >
+              <Axis3d className="size-4" /> <span className="hidden sm:inline">Ortogonal</span>
+            </Button>
+          )}
           {qualidade && (
             <DropdownMenu>
               <DropdownMenuTrigger render={<Button size="sm" variant="outline" aria-label="Qualidade da imagem" />}>

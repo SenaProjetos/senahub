@@ -88,9 +88,35 @@ import {
 } from "@/modules/coordenacao/clash-malha";
 import { diffVersoes, type CentroPorGuid, type ResultadoDiff } from "@/modules/coordenacao/diff";
 import { perfilDaQualidade, type QualidadeViewer } from "@/modules/coordenacao/viewer/qualidade";
-import { geometriaDaFace } from "@/modules/coordenacao/viewer/face-corte";
+import { faceDosDoisLados, geometriaDaFace } from "@/modules/coordenacao/viewer/face-corte";
+import { PosProcessamento } from "@/modules/coordenacao/viewer/pos-processamento";
+import {
+  distanciaDaOrtogonal,
+  distanciaEquivalente,
+  fovEquivalente,
+  frustumOrtogonal,
+  meiaAlturaNaDistancia,
+  metrosPorPixel,
+  zoomParaDistancia,
+  type ProjecaoViewer,
+} from "@/modules/coordenacao/viewer/projecao";
 
 CameraControls.install({ THREE });
+
+/**
+ * A câmera que o fragments recebe na vista ortogonal. Ele só mede o tamanho na tela (detalhe e o que some de tão
+ * pequeno) em perspectiva — com uma ortogonal a conta dele vira NaN. Esta é uma perspectiva na pose da ortogonal, com a
+ * abertura que mostra a mesma altura no alvo (`fovEquivalente`), mas o frustum (o que fica de fora) é o da ortogonal.
+ */
+class CameraDoFragments extends THREE.PerspectiveCamera {
+  ortogonal: THREE.OrthographicCamera | null = null;
+
+  override updateProjectionMatrix(): void {
+    if (!this.ortogonal) return super.updateProjectionMatrix();
+    this.projectionMatrix.copy(this.ortogonal.projectionMatrix);
+    this.projectionMatrixInverse.copy(this.ortogonal.projectionMatrixInverse);
+  }
+}
 
 const COR_SELECAO = 0x2563eb; // primário (azul) — highlight de seleção
 const COR_CONFLITO = 0xdc2626; // destrutivo (vermelho) — realce dos 2 elementos em conflito
@@ -228,7 +254,12 @@ export class ViewerEngine {
   private container: HTMLElement;
   private renderer: THREE.WebGLRenderer;
   private scene: THREE.Scene;
-  private camera: THREE.PerspectiveCamera;
+  /** A câmera em uso: uma das duas abaixo (`definirProjecao` troca). */
+  private camera: THREE.PerspectiveCamera | THREE.OrthographicCamera;
+  /** A perspectiva fica sempre com a abertura e a proporção certas: as contas de enquadramento usam ela. */
+  private perspectiva: THREE.PerspectiveCamera;
+  private ortogonal: THREE.OrthographicCamera;
+  private cameraDoFragments = new CameraDoFragments();
   private controls: CameraControls;
   private clock = new THREE.Clock();
   private fragments: FragmentsModels;
@@ -263,6 +294,8 @@ export class ViewerEngine {
   private gizmoCamera: THREE.OrthographicCamera | null = null;
   private gizmoRoot: THREE.Group | null = null;
   private _qualidade: QualidadeViewer;
+  /** Contorno e sombra nos cantos do nível Alta; null nos outros (desenho direto pelo renderer). */
+  private pos: PosProcessamento | null = null;
   /** Face cortada por modelo — só existe com corte ativo. */
   private faces = new Map<string, FaceDoCorte>();
   /** Descarta resultado de cálculo da face já superado por outro corte/visibilidade. */
@@ -270,16 +303,15 @@ export class ViewerEngine {
   private timerFace: ReturnType<typeof setTimeout> | null = null;
   /** Modelo em destaque (`destacarModelo`) — a face dos outros fica translúcida como eles. */
   private focoDestaque: string | null = null;
+  // Só a frente: a geometria da face já traz os dois lados (`faceDosDoisLados`), um de cada vez à mostra.
   private materialFace = new THREE.MeshBasicMaterial({
     color: COR_FACE_CORTE,
-    side: THREE.DoubleSide,
     polygonOffset: true,
     polygonOffsetFactor: -1,
     polygonOffsetUnits: -1,
   });
   private materialFaceFantasma = new THREE.MeshBasicMaterial({
     color: COR_FACE_CORTE,
-    side: THREE.DoubleSide,
     transparent: true,
     opacity: 0.12,
     depthWrite: false,
@@ -301,13 +333,15 @@ export class ViewerEngine {
     this.scene = new THREE.Scene();
     this.criarLuzes();
 
-    this.camera = new THREE.PerspectiveCamera(
+    this.perspectiva = new THREE.PerspectiveCamera(
       55,
       container.clientWidth / Math.max(container.clientHeight, 1),
       0.1,
       5000,
     );
-    this.camera.position.set(25, 20, 25);
+    this.perspectiva.position.set(25, 20, 25);
+    this.camera = this.perspectiva;
+    this.ortogonal = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 5000);
     this.controls = new CameraControls(this.camera, this.renderer.domElement);
     this.controls.dollyToCursor = true;
 
@@ -318,6 +352,7 @@ export class ViewerEngine {
     this.resizeObs.observe(container);
 
     this.criarGizmoEixos();
+    if (perfil.posProcessamento) this.ligarPosProcessamento();
 
     const loop = () => {
       if (this.destruido) return;
@@ -325,8 +360,9 @@ export class ViewerEngine {
       const delta = this.clock.getDelta();
       if (this.andar) this.quadroDoAndar(Math.min(delta, DT_MAXIMO_ANDAR));
       this.controls.update(delta);
+      if (this.camera === this.ortogonal) this.sincronizarCameraDoFragments();
       void this.fragments.update(); // a lib limita a taxa internamente (maxUpdateRate)
-      this.renderer.render(this.scene, this.camera);
+      this.desenharQuadro(delta);
       this.renderGizmo();
       this.conferirFacesDoCorte();
       for (const cb of this.frameCallbacks) cb();
@@ -351,12 +387,12 @@ export class ViewerEngine {
     const buffer = await resp.arrayBuffer();
     if (this.destruido) return;
 
-    const model = await this.fragments.load(buffer, { modelId: modeloId, camera: this.camera });
+    const model = await this.fragments.load(buffer, { modelId: modeloId, camera: this.cameraParaFragments() });
     if (this.destruido) {
       await this.fragments.disposeModel(modeloId);
       return;
     }
-    model.useCamera(this.camera);
+    model.useCamera(this.cameraParaFragments()); // a de agora: a projeção pode ter mudado durante o download
     model.getClippingPlanesEvent = () => this.planosCorte;
     this.scene.add(model.object);
     this.modelos.set(modeloId, model);
@@ -735,7 +771,12 @@ export class ViewerEngine {
     if (!plano) return;
     const superado = () => this.destruido || revisao !== this.revisaoFace;
 
-    const resultados: { modeloId: string; matriz: THREE.Matrix4; geometria: ReturnType<typeof geometriaDaFace> }[] = [];
+    const resultados: {
+      modeloId: string;
+      matriz: THREE.Matrix4;
+      normal: [number, number, number];
+      geometria: ReturnType<typeof geometriaDaFace>;
+    }[] = [];
     for (const [modeloId, model] of this.modelos) {
       model.object.updateWorldMatrix(true, false);
       const matriz = model.object.matrixWorld.clone();
@@ -751,18 +792,21 @@ export class ViewerEngine {
       const secao =
         visiveis && visiveis.length === 0 ? null : await model.getSection(planoLocal, visiveis).catch(() => null);
       if (superado()) return;
-      resultados.push({ modeloId, matriz, geometria: secao ? geometriaDaFace(secao) : null });
+      const normal: [number, number, number] = [planoLocal.normal.x, planoLocal.normal.y, planoLocal.normal.z];
+      resultados.push({ modeloId, matriz, normal, geometria: secao ? geometriaDaFace(secao) : null });
     }
 
     for (const id of [...this.faces.keys()]) this.removerFace(id);
     const afastamento = new THREE.Matrix4().makeTranslation(plano.normal.clone().multiplyScalar(AFASTAMENTO_FACE_CORTE));
-    for (const { modeloId, matriz, geometria } of resultados) {
+    for (const { modeloId, matriz, normal, geometria } of resultados) {
       if (!this.modelos.has(modeloId) || !geometria) continue;
 
-      const posicoes = new THREE.BufferAttribute(geometria.posicoes, 3);
+      const doisLados = faceDosDoisLados(geometria.posicoes, geometria.triangulos, normal);
+      const posicoes = new THREE.BufferAttribute(doisLados.posicoes, 3);
       const geoPreenchimento = new THREE.BufferGeometry();
       geoPreenchimento.setAttribute("position", posicoes);
-      geoPreenchimento.setIndex(new THREE.BufferAttribute(geometria.triangulos, 1));
+      geoPreenchimento.setAttribute("normal", new THREE.BufferAttribute(doisLados.normais, 3));
+      geoPreenchimento.setIndex(new THREE.BufferAttribute(doisLados.triangulos, 1));
       const preenchimento = new THREE.Mesh(geoPreenchimento, this.materialFace);
       preenchimento.visible = geometria.triangulos.length > 0;
       const geoContorno = new THREE.BufferGeometry();
@@ -812,10 +856,36 @@ export class ViewerEngine {
     this._qualidade = qualidade;
     const perfil = perfilDaQualidade(qualidade);
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, perfil.pixelRatioMaximo));
+    if (perfil.posProcessamento && !this.pos) this.ligarPosProcessamento();
+    if (!perfil.posProcessamento && this.pos) {
+      this.pos.dispose();
+      this.pos = null;
+    }
     this.redimensionar();
     this.fragments.settings.graphicsQuality = perfil.qualidadeGrafica;
     for (const model of this.modelos.values()) model.graphicsQuality = perfil.qualidadeGrafica;
     void this.fragments.update(true);
+  }
+
+  private ligarPosProcessamento(): void {
+    const w = this.container.clientWidth;
+    const h = Math.max(this.container.clientHeight, 1);
+    try {
+      this.pos = new PosProcessamento(this.renderer, this.scene, this.camera, w, h);
+    } catch {
+      // Placa sem o que o pós-processamento pede (render target de meia precisão, MSAA): fica o desenho do Normal.
+      this.pos = null;
+    }
+  }
+
+  private desenharQuadro(delta: number): void {
+    if (this.pos) {
+      if (this.camera === this.ortogonal) {
+        this.pos.distanciaOrtogonal = distanciaEquivalente(this.ortogonal.top, this.ortogonal.zoom, this.perspectiva.fov);
+      }
+      this.pos.render(delta);
+    }
+    else this.renderer.render(this.scene, this.camera);
   }
 
   /**
@@ -878,10 +948,12 @@ export class ViewerEngine {
       vista,
       [box.min.x, box.min.y, box.min.z],
       [box.max.x, box.max.y, box.max.z],
-      this.camera.fov,
-      this.camera.aspect,
+      this.perspectiva.fov,
+      this.perspectiva.aspect,
     );
-    await this.controls.setLookAt(...posicao, ...alvo, true);
+    const zoom = this.zoomOrtogonalPara(posicao, alvo, true);
+    await this.controls.setLookAt(...this.recuoOrtogonal(posicao, alvo), ...alvo, true);
+    await zoom;
   }
 
   /**
@@ -905,8 +977,17 @@ export class ViewerEngine {
 
   /** Captura a câmera atual em espaço IFC (Z-up) — o que o Apontamento persiste. */
   capturarCamera(): CameraApontamento {
-    const pos = this.camera.position;
     const alvo = this.controls.getTarget(new THREE.Vector3());
+    // Na ortogonal, a posição que a perspectiva teria para mostrar o mesmo (o apontamento e o BCF guardam perspectiva).
+    const pos =
+      this.camera === this.ortogonal
+        ? alvo
+            .clone()
+            .addScaledVector(
+              this.ortogonal.getWorldDirection(new THREE.Vector3()),
+              -distanciaEquivalente(this.ortogonal.top, this.ortogonal.zoom, this.perspectiva.fov),
+            )
+        : this.camera.position;
     return {
       position: threeParaIfc([pos.x, pos.y, pos.z]),
       target: threeParaIfc([alvo.x, alvo.y, alvo.z]),
@@ -918,7 +999,112 @@ export class ViewerEngine {
     this.encerrarAndar();
     const [px, py, pz] = ifcParaThree(camera.position);
     const [tx, ty, tz] = ifcParaThree(camera.target);
-    await this.controls.setLookAt(px, py, pz, tx, ty, tz, true);
+    const zoom = this.zoomOrtogonalPara([px, py, pz], [tx, ty, tz], true);
+    await this.controls.setLookAt(...this.recuoOrtogonal([px, py, pz], [tx, ty, tz]), tx, ty, tz, true);
+    await zoom;
+  }
+
+  private cameraParaFragments(): THREE.PerspectiveCamera {
+    return this.camera === this.ortogonal ? this.cameraDoFragments : this.perspectiva;
+  }
+
+  /** Põe a câmera do fragments na pose da ortogonal, com a abertura que mostra a mesma altura no alvo. */
+  private sincronizarCameraDoFragments(): void {
+    const o = this.ortogonal;
+    const c = this.cameraDoFragments;
+    c.ortogonal = o;
+    c.position.copy(o.position);
+    c.quaternion.copy(o.quaternion);
+    c.aspect = this.perspectiva.aspect;
+    c.fov = fovEquivalente(o.top / o.zoom, o.position.distanceTo(this.controls.getTarget(this.alvoTemp)));
+    c.updateMatrixWorld();
+    c.updateProjectionMatrix();
+  }
+
+  private alvoTemp = new THREE.Vector3();
+
+  /** Na ortogonal, a mesma direção com a câmera fora dos modelos (`distanciaDaOrtogonal`); na perspectiva, igual. */
+  private recuoOrtogonal(posicao: Vec3, alvo: Vec3): Vec3 {
+    const box = this.camera === this.ortogonal ? this.bboxGlobal() : null;
+    if (!box) return posicao;
+    const esfera = box.getBoundingSphere(new THREE.Sphere());
+    const a = new THREE.Vector3(...alvo);
+    const direcao = new THREE.Vector3(...posicao).sub(a);
+    const distancia = direcao.length();
+    if (distancia < 1e-9) return posicao;
+    const recuo = distanciaDaOrtogonal(distancia, a.distanceTo(esfera.center), esfera.radius);
+    const p = a.addScaledVector(direcao.normalize(), recuo);
+    return [p.x, p.y, p.z];
+  }
+
+  /** Na ortogonal, leva o zoom ao tamanho que a perspectiva mostraria dessa posição para esse alvo. */
+  private zoomOrtogonalPara(posicao: Vec3, alvo: Vec3, animar: boolean): Promise<void> {
+    if (this.camera !== this.ortogonal) return Promise.resolve();
+    const distancia = Math.hypot(posicao[0] - alvo[0], posicao[1] - alvo[1], posicao[2] - alvo[2]);
+    return this.controls.zoomTo(zoomParaDistancia(this.ortogonal.top, distancia, this.perspectiva.fov), animar);
+  }
+
+  // ── Projeção (perspectiva × vista ortogonal) ─────────────────
+
+  get projecao(): ProjecaoViewer {
+    return this.camera === this.ortogonal ? "ortogonal" : "perspectiva";
+  }
+
+  /**
+   * Troca entre perspectiva e vista ortogonal sem mudar o enquadramento: mesmo alvo, mesma direção e a mesma altura
+   * de tela no plano do alvo. O modo andar é só na perspectiva (pedir a ortogonal andando não faz nada).
+   */
+  definirProjecao(projecao: ProjecaoViewer): void {
+    if (this.destruido || projecao === this.projecao) return;
+    if (projecao === "ortogonal" && this.andar) return;
+    const alvo = this.controls.getTarget(new THREE.Vector3());
+    const fov = this.perspectiva.fov;
+    const aspecto = this.perspectiva.aspect;
+    const p = this.perspectiva;
+    const o = this.ortogonal;
+    if (projecao === "ortogonal") {
+      const f = frustumOrtogonal(meiaAlturaNaDistancia(p.position.distanceTo(alvo), fov), aspecto);
+      o.left = f.esquerda;
+      o.right = f.direita;
+      o.top = f.topo;
+      o.bottom = f.base;
+      o.zoom = 1;
+      o.position.copy(p.position);
+      o.up.copy(p.up);
+      o.quaternion.copy(p.quaternion);
+      o.updateProjectionMatrix();
+      this.camera = o;
+    } else {
+      const direcao = o.getWorldDirection(new THREE.Vector3());
+      p.position.copy(alvo).addScaledVector(direcao, -distanciaEquivalente(o.top, o.zoom, fov));
+      p.up.copy(o.up);
+      p.quaternion.copy(o.quaternion);
+      p.zoom = 1;
+      p.updateProjectionMatrix();
+      this.camera = p;
+    }
+    this.controls.camera = this.camera;
+    // Roda e pinça: na ortogonal aproximar é zoom (a distância não muda o tamanho); na perspectiva, dolly.
+    const ehOrto = this.camera === o;
+    this.controls.mouseButtons.wheel = ehOrto ? CameraControls.ACTION.ZOOM : CameraControls.ACTION.DOLLY;
+    this.controls.mouseButtons.middle = ehOrto ? CameraControls.ACTION.ZOOM : CameraControls.ACTION.DOLLY;
+    this.controls.touches.two = ehOrto ? CameraControls.ACTION.TOUCH_ZOOM_TRUCK : CameraControls.ACTION.TOUCH_DOLLY_TRUCK;
+    const pos = this.recuoOrtogonal([this.camera.position.x, this.camera.position.y, this.camera.position.z], [
+      alvo.x,
+      alvo.y,
+      alvo.z,
+    ]);
+    void this.controls.zoomTo(1, false);
+    void this.controls.setLookAt(...pos, alvo.x, alvo.y, alvo.z, false);
+    // O fragments escolhe detalhe e o que some pela câmera; o GTAO decide o tipo de câmera ao nascer.
+    if (this.camera === o) this.sincronizarCameraDoFragments();
+    for (const model of this.modelos.values()) model.useCamera(this.cameraParaFragments());
+    void this.fragments.update(true);
+    if (this.pos) {
+      this.pos.dispose();
+      this.pos = null;
+      this.ligarPosProcessamento();
+    }
   }
 
   /**
@@ -927,7 +1113,8 @@ export class ViewerEngine {
    * task síncrona do render, antes do navegador limpar o back buffer.
    */
   capturarSnapshot(): Promise<Blob | null> {
-    this.renderer.render(this.scene, this.camera);
+    // A imagem do apontamento sai como a tela mostra (com contorno e sombra, no nível Alta).
+    this.desenharQuadro(0);
     return new Promise((resolve) => this.renderer.domElement.toBlob((b) => resolve(b), "image/png"));
   }
 
@@ -1726,9 +1913,11 @@ export class ViewerEngine {
         marker.position.copy(snap.ponto);
         // Tamanho fixo na TELA (~6 px de raio): com a esfera de 6 cm, o indicador sumia
         // ao olhar o prédio inteiro de longe.
-        const altura = this.renderer.domElement.clientHeight || 1;
-        const metrosPorPx =
-          (2 * this.camera.position.distanceTo(snap.ponto) * Math.tan((this.camera.fov * Math.PI) / 360)) / altura;
+        const meiaAltura =
+          this.camera === this.ortogonal
+            ? this.ortogonal.top / this.ortogonal.zoom
+            : meiaAlturaNaDistancia(this.camera.position.distanceTo(snap.ponto), this.perspectiva.fov);
+        const metrosPorPx = metrosPorPixel(meiaAltura, this.renderer.domElement.clientHeight || 1);
         marker.scale.setScalar(Math.max(1, (6 * metrosPorPx) / 0.06));
         // Meio da aresta em amarelo, para a pessoa saber que vai grudar no meio.
         (marker.material as THREE.MeshBasicMaterial).color.setHex(snap.tipo === "meio" ? 0xfacc15 : 0x22d3ee);
@@ -2279,6 +2468,8 @@ export class ViewerEngine {
     if (this.realinhar) this.sairRealinhamento();
     // Medindo, o clique curto marcaria ponto em vez de selecionar e o cartão da medição cobriria a ajuda do andar.
     if (this.medicao) this.sairMedicao();
+    // Andar é olhar de pessoa: só na perspectiva (a tela volta o botão da vista ortogonal ao entrar).
+    this.definirProjecao("perspectiva");
     const box = this.bboxGlobal();
     const cam = this.camera.position;
     const caixa =
@@ -2550,9 +2741,14 @@ export class ViewerEngine {
   private redimensionar() {
     const w = this.container.clientWidth;
     const h = Math.max(this.container.clientHeight, 1);
-    this.camera.aspect = w / h;
-    this.camera.updateProjectionMatrix();
+    this.perspectiva.aspect = w / h;
+    this.perspectiva.updateProjectionMatrix();
+    const f = frustumOrtogonal(this.ortogonal.top, w / h);
+    this.ortogonal.left = f.esquerda;
+    this.ortogonal.right = f.direita;
+    this.ortogonal.updateProjectionMatrix();
     this.renderer.setSize(w, h);
+    this.pos?.redimensionar(w, h, this.renderer.getPixelRatio());
   }
 
   async dispose(): Promise<void> {
@@ -2571,6 +2767,8 @@ export class ViewerEngine {
     this.materialFace.dispose();
     this.materialFaceFantasma.dispose();
     this.materialContorno.dispose();
+    this.pos?.dispose();
+    this.pos = null;
     this.resizeObs.disconnect();
     this.controls.dispose();
     this.descartarGizmo();

@@ -27,13 +27,26 @@ describe("qualidadeInicial", () => {
     expect(qualidadeInicial("normal", { memoriaGb: 2 })).toBe("normal");
     expect(qualidadeInicial("leve", { memoriaGb: 16, nucleos: 16 })).toBe("leve");
   });
+  it("Alta guardada vale mesmo em aparelho fraco (foi escolha da pessoa)", () => {
+    expect(qualidadeInicial("alta", { memoriaGb: 2 })).toBe("alta");
+  });
   it("valor estranho guardado cai no aparelho", () => {
-    expect(qualidadeInicial("alta", { memoriaGb: 2 })).toBe("leve");
+    expect(qualidadeInicial("ultra", { memoriaGb: 2 })).toBe("leve");
     expect(qualidadeInicial(null, { memoriaGb: 16, nucleos: 16 })).toBe("normal");
   });
 });
 
 describe("perfis", () => {
+  it("o aparelho nunca começa na Alta", () => {
+    expect(qualidadeDoAparelho({ memoriaGb: 64, nucleos: 32 })).toBe("normal");
+  });
+  it("só a Alta liga o pós-processamento, e ela não pesa menos que o Normal", () => {
+    expect(QUALIDADES_VIEWER.filter((q) => perfilDaQualidade(q.id).posProcessamento).map((q) => q.id)).toEqual(["alta"]);
+    const normal = perfilDaQualidade("normal");
+    const alta = perfilDaQualidade("alta");
+    expect(alta.qualidadeGrafica).toBeGreaterThanOrEqual(normal.qualidadeGrafica);
+    expect(alta.pixelRatioMaximo).toBeGreaterThanOrEqual(normal.pixelRatioMaximo);
+  });
   it("todo nível listado tem perfil, e o Leve nunca pesa mais que o Normal", () => {
     for (const q of QUALIDADES_VIEWER) expect(ehQualidadeViewer(q.id)).toBe(true);
     const leve = perfilDaQualidade("leve");

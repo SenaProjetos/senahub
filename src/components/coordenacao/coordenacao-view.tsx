@@ -56,6 +56,7 @@ import { gerarDxfDoCorte, nomeDoArquivoDeCorte } from "@/modules/coordenacao/cor
 import { avisosDeOrigem, formatarDistancia, modelosDistantes, type ModeloDistante } from "@/modules/coordenacao/origem";
 import { ViewerToolbar, type PainelId } from "@/components/coordenacao/viewer-toolbar";
 import { useQualidadeDoViewer } from "@/components/coordenacao/qualidade-viewer";
+import { useProjecaoDoViewer } from "@/components/coordenacao/projecao-viewer";
 import { VistasPanel } from "@/components/coordenacao/vistas-painel";
 import { ApontamentoPins } from "@/components/coordenacao/apontamento-pins";
 import { ApontamentosLista } from "@/components/coordenacao/apontamentos-lista";
@@ -282,9 +283,10 @@ export function CoordenacaoView({
     [modelosCarregadosInfo, modelosClash, modelosDiff],
   );
 
-  // O motor também como estado só para a qualidade da imagem (o resto da tela fala com ele pelo ref).
+  // O motor também como estado só para a qualidade da imagem e a projeção (o resto da tela fala com ele pelo ref).
   const [engineDaQualidade, setEngineDaQualidade] = useState<ViewerEngine | null>(null);
   const [qualidade, mudarQualidade] = useQualidadeDoViewer(engineDaQualidade);
+  const [projecao, alternarProjecao] = useProjecaoDoViewer(engineDaQualidade, andando);
   const onReady = useCallback((engine: ViewerEngine) => {
     engineRef.current = engine;
     setEngineDaQualidade(engine);
@@ -1011,6 +1013,8 @@ export function CoordenacaoView({
               andarDesabilitado={carregados.size === 0 || realinharAberto}
               qualidade={qualidade}
               onQualidade={mudarQualidade}
+              projecao={engineDaQualidade ? projecao : null}
+              onAlternarProjecao={alternarProjecao}
             />
             </div>
             <div

@@ -3,11 +3,12 @@
  * recebe na primeira vez. Puro — o engine aplica, a tela escolhe e guarda a escolha neste navegador.
  */
 
-export type QualidadeViewer = "leve" | "normal";
+export type QualidadeViewer = "leve" | "normal" | "alta";
 
 export const QUALIDADES_VIEWER: readonly { id: QualidadeViewer; rotulo: string; descricao: string }[] = [
   { id: "leve", rotulo: "Leve", descricao: "Para celular e computador mais simples: menos detalhe ao longe." },
   { id: "normal", rotulo: "Normal", descricao: "Resolução da tela e mais detalhe nos elementos pequenos." },
+  { id: "alta", rotulo: "Alta", descricao: "Contorno nas arestas e sombra nos cantos. Pede uma placa de vídeo boa." },
 ];
 
 export type PerfilQualidade = {
@@ -20,12 +21,16 @@ export type PerfilQualidade = {
   qualidadeGrafica: number;
   /** Espera (ms) depois do último movimento do corte antes de calcular a face cortada. */
   esperaDaFaceDoCorte: number;
+  /** Contorno nas arestas e sombra nos cantos (pós-processamento a cada quadro). */
+  posProcessamento: boolean;
 };
 
 const PERFIS: Record<QualidadeViewer, PerfilQualidade> = {
   // O mesmo detalhe de antes desta opção existir (graphicsQuality 0, o padrão da biblioteca), sem a tela retina.
-  leve: { pixelRatioMaximo: 1, qualidadeGrafica: 0, esperaDaFaceDoCorte: 450 },
-  normal: { pixelRatioMaximo: 2, qualidadeGrafica: 0.5, esperaDaFaceDoCorte: 120 },
+  leve: { pixelRatioMaximo: 1, qualidadeGrafica: 0, esperaDaFaceDoCorte: 450, posProcessamento: false },
+  normal: { pixelRatioMaximo: 2, qualidadeGrafica: 0.5, esperaDaFaceDoCorte: 120, posProcessamento: false },
+  // Mesmo teto de resolução do Normal: o pós-processamento já multiplica o custo de cada pixel.
+  alta: { pixelRatioMaximo: 2, qualidadeGrafica: 1, esperaDaFaceDoCorte: 120, posProcessamento: true },
 };
 
 export function perfilDaQualidade(qualidade: QualidadeViewer): PerfilQualidade {
@@ -33,13 +38,13 @@ export function perfilDaQualidade(qualidade: QualidadeViewer): PerfilQualidade {
 }
 
 export function ehQualidadeViewer(valor: unknown): valor is QualidadeViewer {
-  return valor === "leve" || valor === "normal";
+  return valor === "leve" || valor === "normal" || valor === "alta";
 }
 
 /** O que o navegador conta do aparelho (`navigator.deviceMemory` só existe no Chrome/Edge). */
 export type Aparelho = { memoriaGb?: number | null; nucleos?: number | null };
 
-/** Aparelho com até 4 GB de memória ou até 4 núcleos começa no Leve; sem a informação, Normal. */
+/** Aparelho com até 4 GB de memória ou até 4 núcleos começa no Leve; sem a informação, Normal. Alta só por escolha. */
 export function qualidadeDoAparelho(aparelho: Aparelho): QualidadeViewer {
   const { memoriaGb, nucleos } = aparelho;
   if (memoriaGb != null && memoriaGb > 0 && memoriaGb <= 4) return "leve";
