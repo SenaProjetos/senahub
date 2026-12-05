@@ -60,3 +60,9 @@ export function materialFisicoDe(opacidade: number, marca?: string): MaterialFis
   }
   return { rugosidade: 0.85, metalico: 0, opacidade: 1, tintaDeVidro: 0, fazSombra: true };
 }
+
+/** Recuo pela normal (m) da sombra: 1,5 texel do mapa que cobre a esfera de raio `raio`, nunca menos de 2 cm. */
+export function normalBiasDaSombra(raio: number, ladoDoMapa: number): number {
+  const texel = (2 * Math.max(raio, 1)) / Math.max(ladoDoMapa, 1);
+  return Math.max(0.02, texel * 1.5);
+}

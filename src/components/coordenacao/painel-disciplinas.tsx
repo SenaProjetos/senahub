@@ -32,6 +32,8 @@ export function PainelDisciplinas({
   projetoId,
   podeGerir,
   ultimaGeracao,
+  opacidades,
+  onOpacidade,
 }: {
   modelos: ModeloRow[];
   carregados: Set<string>;
@@ -42,6 +44,9 @@ export function PainelDisciplinas({
   projetoId: string;
   podeGerir: boolean;
   ultimaGeracao: GeracaoResumo | null;
+  /** Transparência de cada modelo aberto (fora do mapa = opaco) e a troca. */
+  opacidades?: ReadonlyMap<string, number>;
+  onOpacidade?: (uploadId: string, opacidade: number) => void;
 }) {
   const [aberto, setAberto] = useState(true);
   const [exportarAberto, setExportarAberto] = useState(false);
@@ -132,6 +137,25 @@ export function PainelDisciplinas({
                   {m.nomeArquivo} · {rotuloRevisao(m.versao)}
                 </p>
                 {m.oculto && <p className="text-xs text-muted-foreground">Fora da compatibilização</p>}
+                {onOpacidade && carregados.has(m.uploadId) && (
+                  <label className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
+                    <span className="shrink-0">Opacidade</span>
+                    <input
+                      type="range"
+                      min={10}
+                      max={100}
+                      step={10}
+                      value={Math.round((opacidades?.get(m.uploadId) ?? 1) * 100)}
+                      onChange={(e) => onOpacidade(m.uploadId, Number(e.target.value) / 100)}
+                      className="min-w-0 flex-1 accent-primary"
+                      aria-label={`Opacidade de ${m.disciplinaNome}`}
+                      aria-valuetext={`${Math.round((opacidades?.get(m.uploadId) ?? 1) * 100)}%`}
+                    />
+                    <span className="w-8 shrink-0 text-right tabular-nums">
+                      {Math.round((opacidades?.get(m.uploadId) ?? 1) * 100)}%
+                    </span>
+                  </label>
+                )}
               </div>
               <div className="flex shrink-0 items-center gap-1.5">
                 {botaoOcultar(m)}

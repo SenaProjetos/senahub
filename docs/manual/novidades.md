@@ -20,6 +20,18 @@ funcionalidade, veja a seção correspondente no [manual](README.md).
 > automaticamente a partir dos commits a cada publicação e lista *todas* as mudanças —
 > inclusive as internas. Esta aqui é a leitura em linguagem do dia a dia.
 
+## Visualizador 3D: navegação, menu do botão direito e andar com gravidade (dezembro/2026)
+
+- **Botão direito** sobre o modelo abre o menu do que está selecionado (isolar, ocultar, enquadrar, propriedades, novo
+  apontamento…). **Atalhos** de teclado (I, H, F, Ctrl+Z, Esc) e a lista completa no botão de teclado ou na tecla **?**.
+- O giro passa a ser **em volta do ponto sob o cursor**; **passar o mouse** realça o elemento; **duplo clique**
+  enquadra; **Shift + arrastar** seleciona por área; **Desfazer visibilidade** volta o último isolar/ocultar.
+- **Caixa de corte** (seis planos) e **opacidade por disciplina** no painel Disciplinas.
+- **Modo andar** mais rápido (2 m/s), com **gravidade** (sobe escadas e rampas sozinho) e **mini-mapa** da planta.
+- Correções: o fundo **Céu** não voltava depois do **Claro**; listras finas na diagonal nas faces ao sol (a sombra da
+  própria face) sumiram.
+- **Qualidade automática:** se o giro travar, o 3D baixa um nível sozinho e avisa.
+
 ## Visualizador 3D: luz, sombra, estilo de apresentação, insolação e passeio (dezembro/2026)
 
 - O modelo 3D ganhou céu e sol: **sombra projetada** (Normal e Alta), fachadas em tons diferentes conforme o sol e

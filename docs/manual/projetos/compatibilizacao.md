@@ -47,6 +47,30 @@ sinonimos: [maquete federada, federação de modelos, coordenação bim, juntar 
 - **Plano de corte:** a parte cortada de paredes, lajes e outros elementos aparece preenchida em cinza escuro, com o
   contorno, como num corte de desenho. O preenchimento aparece logo depois de soltar o controle (no Leve, demora um
   pouco mais). Só os elementos à mostra ganham preenchimento: o que está oculto ou fora do isolamento fica de fora.
+- **Caixa de corte** (no mesmo botão da tesoura): seis planos, dois por eixo, para isolar um cômodo ou um trecho — cada
+  eixo tem o início e o fim do que fica à mostra. As faces cortadas aparecem em todos os lados da caixa.
+
+## Navegar e selecionar
+
+- **Girar em volta do que você está olhando:** o giro é em volta do ponto sob o cursor (como no Revit e no
+  Navisworks), não de um alvo distante.
+- **Passar o mouse** realça em azul-claro o elemento embaixo do cursor, antes de clicar.
+- **Duplo clique** seleciona e enquadra o elemento. **Shift + arrastar** desenha um retângulo e seleciona tudo dentro
+  dele (Ctrl soma à seleção).
+- **Botão direito** sobre o modelo (sem arrastar) abre o menu do que está selecionado: Isolar, Ocultar, Enquadrar,
+  Propriedades, Novo apontamento, Mostrar tudo, Desfazer visibilidade e Limpar seleção. Arrastado, o botão direito
+  continua movendo a vista.
+- **Desfazer visibilidade** (seta de voltar na barra, ou Ctrl+Z): volta o último isolar, ocultar, mostrar tudo ou filtro,
+  até 20 passos.
+- **Opacidade por disciplina:** no painel Disciplinas, cada modelo aberto tem o controle de opacidade — deixe a
+  arquitetura translúcida para ver as instalações por dentro.
+- **Atalhos:** I isola, H oculta, Shift+H mostra tudo, F enquadra, Ctrl+Z desfaz, Esc limpa a seleção, 1 a 7 as vistas.
+  O botão de teclado (ou a tecla ?) mostra a lista completa.
+- **Qualidade automática:** se o giro ficar travando por alguns segundos, o visualizador baixa um nível de qualidade
+  sozinho e avisa. Escolher a qualidade à mão desliga isso até fechar a tela.
+- **Modo andar:** o mesmo do portal — veja abaixo em "Andar". A velocidade é de 2 m/s (Shift corre), o olho segue o
+  piso sozinho (sobe escadas e rampas, desce degraus, cai em vãos) e um **mini-mapa** no canto mostra a planta em volta,
+  com uma seta na sua posição e direção.
 
 ## Tirar um modelo da compatibilização
 

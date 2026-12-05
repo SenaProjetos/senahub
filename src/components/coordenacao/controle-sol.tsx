@@ -77,7 +77,8 @@ export function ControleSol({
   }, [engine, ativo, posicao, localizacao]);
 
   const referencias = diasDeReferencia(Number(dia.slice(0, 4)) || new Date().getFullYear());
-  const rotulo = ativo ? "Insolação: ligada" : "Insolação";
+  // O nome contém o texto visível do botão do portal ("Sol").
+  const rotulo = ativo ? "Sol: insolação ligada" : "Sol: insolação";
 
   return (
     <Popover>
@@ -119,6 +120,11 @@ export function ControleSol({
               <Label htmlFor="sol-real">Sol na posição real</Label>
               <Switch id="sol-real" checked={ativo} onCheckedChange={setAtivo} />
             </div>
+            {!ativo && (
+              <p id="sol-desligado" className="text-xs text-muted-foreground">
+                Ligue a insolação para ajustar o dia e a hora.
+              </p>
+            )}
             <div className="space-y-1">
               <Label htmlFor="sol-dia">Dia</Label>
               <Input
@@ -127,6 +133,7 @@ export function ControleSol({
                 value={dia}
                 onChange={(e) => e.target.value && setMomento((m) => ({ ...m, dia: e.target.value }))}
                 disabled={!ativo}
+                aria-describedby={ativo ? undefined : "sol-desligado"}
               />
             </div>
             <div className="space-y-1">
@@ -143,6 +150,8 @@ export function ControleSol({
                 onChange={(e) => setMomento((m) => ({ ...m, hora: Number(e.target.value) }))}
                 className="w-full accent-primary"
                 disabled={!ativo}
+                aria-valuetext={rotuloDaHora(hora)}
+                aria-describedby={ativo ? undefined : "sol-desligado"}
               />
             </div>
             <div className="flex flex-wrap gap-1.5">

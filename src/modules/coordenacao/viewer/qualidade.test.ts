@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  AMOSTRAS_PARA_DECIDIR,
   ehQualidadeViewer,
+  giroLento,
+  nivelAbaixo,
   pixelRatioDoQuadro,
   perfilDaQualidade,
   qualidadeDoAparelho,
@@ -78,5 +81,22 @@ describe("pixelRatioDoQuadro", () => {
   it("o Leve não refina", () => {
     expect(perfilDaQualidade("leve").fatorAoParar).toBe(1);
     expect(pixelRatioDoQuadro({ base: 1, fator: perfilDaQualidade("leve").fatorAoParar, parado: true, ...tela })).toBe(1);
+  });
+});
+
+describe("qualidade automática", () => {
+  it("desce um nível por vez e para no Leve", () => {
+    expect(nivelAbaixo("alta")).toBe("normal");
+    expect(nivelAbaixo("normal")).toBe("leve");
+    expect(nivelAbaixo("leve")).toBeNull();
+  });
+  it("lento pela mediana, só com amostras suficientes", () => {
+    const lentas = new Array(AMOSTRAS_PARA_DECIDIR).fill(60);
+    expect(giroLento(lentas)).toBe(true);
+    expect(giroLento(lentas.slice(0, 10))).toBe(false);
+    const comSoluco = new Array(AMOSTRAS_PARA_DECIDIR).fill(16);
+    comSoluco[0] = 500;
+    comSoluco[1] = 400;
+    expect(giroLento(comSoluco)).toBe(false);
   });
 });

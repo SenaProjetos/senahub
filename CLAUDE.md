@@ -830,6 +830,9 @@ corte usam `calcularRateioLegado`; todo leitor passa por `calcularRateioDoMes`. 
   idle refine factor; never skip rendering idle frames (blank canvas without `preserveDrawingBuffer`). Saved views store
   the camera in the frame of `referencia` (first open model) — apply with `cameraNaCena`. Insolação = `sol.ts` (pure,
   NOAA) + `LocalizacaoCoordenacao` (`coordenacao:gerir` edits; portal reads through the portal access check).
+  Interaction rules are pure in `viewer/interacao.ts` (right-click menu descriptor, shortcuts, box select, visibility
+  undo); hover realce uses the fragments highlight and stands down whenever ghost/diff/clash paint elements; walk-mode
+  gravity measures the floor with an auxiliary down-looking camera (fragments raycast is camera+screen only).
 - **Portal 3D, andar e pedido no modelo** (spec `docs/superpowers/specs/2026-11-20-portal-visualizador-3d-design.md`):
   `/portal/[projetoId]/modelo` is its OWN viewer (`components/portal/modelo3d/`) on the same `ViewerEngine` — never
   `coordenacao-view.tsx` (internal data would leak). `modelosDoPortal` (`modules/portal/modelo3d/queries.ts`) is the one rule

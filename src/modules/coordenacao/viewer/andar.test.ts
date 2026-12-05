@@ -4,7 +4,9 @@ import {
   FATOR_CORRER,
   PITCH_MAXIMO_RAD,
   VELOCIDADE_M_S,
+  alturaComGravidade,
   alvoDoOlhar,
+  subindoOuDescendo,
   elementosDoPiso,
   entradaDoAndar,
   maisBaixoParaAndar,
@@ -32,14 +34,14 @@ describe("entradaDoAndar", () => {
 });
 
 describe("passoDoAndar", () => {
-  it("W por 1 s anda 1,4 m na direção do olhar (yaw), sem mudar a altura", () => {
+  it("W por 1 s anda a velocidade (2 m) na direção do olhar (yaw), sem mudar a altura", () => {
     for (const yaw of [0, Math.PI / 2, 2.1]) {
       const e = parado(yaw);
       const n = passoDoAndar(e, teclas("KeyW"), 1);
       const alvo = alvoDoOlhar(e);
       const dir = [alvo[0] - e.pos[0], 0, alvo[2] - e.pos[2]];
       perto(n.pos, [e.pos[0] + dir[0] * VELOCIDADE_M_S, e.pos[1], e.pos[2] + dir[2] * VELOCIDADE_M_S]);
-      expect(Math.hypot(n.pos[0] - e.pos[0], n.pos[2] - e.pos[2])).toBeCloseTo(1.4, 6);
+      expect(Math.hypot(n.pos[0] - e.pos[0], n.pos[2] - e.pos[2])).toBeCloseTo(2, 6);
     }
   });
 
@@ -66,10 +68,10 @@ describe("passoDoAndar", () => {
 
   it("A/D andam de lado, perpendicular ao olhar (D para a direita)", () => {
     const e = parado(0); // yaw 0 olha para −Z; a direita é +X
-    perto(passoDoAndar(e, teclas("KeyD"), 1).pos, [1.4, 1.6, 0]);
-    perto(passoDoAndar(e, teclas("KeyA"), 1).pos, [-1.4, 1.6, 0]);
-    perto(passoDoAndar(e, teclas("ArrowRight"), 1).pos, [1.4, 1.6, 0]);
-    perto(passoDoAndar(e, teclas("KeyW"), 1).pos, [0, 1.6, -1.4]);
+    perto(passoDoAndar(e, teclas("KeyD"), 1).pos, [2, 1.6, 0]);
+    perto(passoDoAndar(e, teclas("KeyA"), 1).pos, [-2, 1.6, 0]);
+    perto(passoDoAndar(e, teclas("ArrowRight"), 1).pos, [2, 1.6, 0]);
+    perto(passoDoAndar(e, teclas("KeyW"), 1).pos, [0, 1.6, -2]);
   });
 
   it("diagonal não anda mais rápido que reto", () => {
@@ -93,9 +95,9 @@ describe("passoDoAndar", () => {
 
   it("joystick (0, −1) anda para a frente; (1, 0) para a direita; meio curso anda metade", () => {
     const e = parado(0);
-    perto(passoDoAndar(e, teclas(), 1, { x: 0, y: -1 }).pos, [0, 1.6, -1.4]);
-    perto(passoDoAndar(e, teclas(), 1, { x: 1, y: 0 }).pos, [1.4, 1.6, 0]);
-    perto(passoDoAndar(e, teclas(), 1, { x: 0, y: -0.5 }).pos, [0, 1.6, -0.7]);
+    perto(passoDoAndar(e, teclas(), 1, { x: 0, y: -1 }).pos, [0, 1.6, -2]);
+    perto(passoDoAndar(e, teclas(), 1, { x: 1, y: 0 }).pos, [2, 1.6, 0]);
+    perto(passoDoAndar(e, teclas(), 1, { x: 0, y: -0.5 }).pos, [0, 1.6, -1]);
   });
 
   it("joystick somado ao teclado nunca passa da velocidade cheia", () => {
@@ -249,5 +251,39 @@ describe("elementosDoPiso + pisoPelaCotaMaisFrequente (piso pelos pilares e pare
     const r = elementosDoPiso(els);
     expect(r.soFundacao).toBe(true);
     expect(r.elementos).toHaveLength(4);
+  });
+});
+
+describe("alturaComGravidade", () => {
+  const OLHO = 1.6;
+  it("no piso, fica", () => {
+    expect(alturaComGravidade(OLHO, 0, 0, 0.1, false)).toEqual({ y: OLHO, vy: 0 });
+  });
+  it("degrau acima: sobe suave até 1,60 m dele", () => {
+    const r = alturaComGravidade(OLHO, 0.17, 0, 0.02, false);
+    expect(r.y).toBeGreaterThan(OLHO);
+    expect(r.y).toBeLessThanOrEqual(OLHO + 0.17);
+    expect(alturaComGravidade(OLHO, 0.17, 0, 1, false).y).toBeCloseTo(OLHO + 0.17);
+  });
+  it("obstáculo alto (mesa, peitoril): fica onde está", () => {
+    expect(alturaComGravidade(OLHO, 0.75, 0, 0.1, false).y).toBe(OLHO);
+  });
+  it("degrau abaixo: desce suave; vão: cai acelerando até o piso", () => {
+    expect(alturaComGravidade(OLHO, -0.17, 0, 1, false).y).toBeCloseTo(OLHO - 0.17);
+    let g = { y: OLHO, vy: 0 };
+    for (let i = 0; i < 200; i++) g = alturaComGravidade(g.y, -3, g.vy, 0.016, false);
+    expect(g.y).toBeCloseTo(OLHO - 3);
+    expect(g.vy).toBe(0);
+    const primeiro = alturaComGravidade(OLHO, -3, 0, 0.016, false);
+    expect(primeiro.vy).toBeGreaterThan(0);
+  });
+  it("sem piso embaixo, ou com Q/E apertado, não mexe", () => {
+    expect(alturaComGravidade(5, null, 2, 0.1, false)).toEqual({ y: 5, vy: 0 });
+    expect(alturaComGravidade(5, 0, 0, 0.1, true)).toEqual({ y: 5, vy: 0 });
+  });
+  it("Q/E contam como mudança manual de altura", () => {
+    expect(subindoOuDescendo(new Set(["KeyQ"]))).toBe(true);
+    expect(subindoOuDescendo(new Set(["PageDown"]))).toBe(true);
+    expect(subindoOuDescendo(new Set(["KeyW"]))).toBe(false);
   });
 });

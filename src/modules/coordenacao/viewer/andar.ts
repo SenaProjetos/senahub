@@ -1,7 +1,7 @@
 /**
  * Modo andar do visualizador 3D (spec 2026-11-20, "Andar"): contas puras da câmera em primeira pessoa, no espaço do
- * three (Y para cima, metros). Sem colisão nem gravidade — atravessa paredes e lajes. O motor (`engine.ts`) aplica o
- * estado à câmera a cada quadro; aqui não há three, React nem DOM.
+ * three (Y para cima, metros). Sem colisão (atravessa paredes); a gravidade (`alturaComGravidade`) segue o piso que o
+ * motor mede abaixo do olho. O motor (`engine.ts`) aplica o estado à câmera a cada quadro; aqui não há three, React nem DOM.
  *
  * Convenção do olhar: yaw 0 olha para −Z (a câmera padrão do three) e cresce girando para a esquerda (anti-horário
  * visto de cima); pitch positivo olha para cima.
@@ -10,8 +10,8 @@ import type { Vec3 } from "@/modules/coordenacao/viewer/coords";
 
 /** Altura do olho acima do piso do pavimento. */
 export const ALTURA_OLHO_M = 1.6;
-/** Passo normal (m/s) — andar de gente. */
-export const VELOCIDADE_M_S = 1.4;
+/** Passo normal (m/s) — um pouco acima do andar de gente: num modelo grande, 1,4 m/s cansava. */
+export const VELOCIDADE_M_S = 2;
 /** Shift corre. */
 export const FATOR_CORRER = 2.5;
 /** O olhar nunca chega ao zênite/nadir (a câmera vira de ponta-cabeça lá). */
@@ -195,4 +195,37 @@ export function pisoDeEntrada(pisos: readonly number[], caixas: readonly { min: 
   if (conhecidos.length > 0) return Math.min(...conhecidos);
   const fundos = caixas.map((c) => c.min[1]).filter(Number.isFinite);
   return fundos.length > 0 ? Math.min(...fundos) : null;
+}
+
+// ── Gravidade ─────────────────────────────────────────────────
+
+/** Maior degrau que o olho sobe sozinho (escada, rampa, soleira). Mais alto que isso é obstáculo: fica onde está. */
+export const DEGRAU_MAXIMO_M = 0.5;
+/** Velocidade (m/s) de subir ou descer degrau — suave, sem "teleporte" a cada degrau. */
+export const VELOCIDADE_DEGRAU_M_S = 2.5;
+/** Aceleração da queda (m/s²) quando o piso some embaixo por mais que um degrau (vão, borda de laje). */
+export const GRAVIDADE_M_S2 = 9.8;
+
+export type Gravidade = { y: number; vy: number };
+
+/**
+ * A altura do olho com gravidade: mantém o olho a 1,60 m do `piso` medido logo abaixo (null = nada embaixo: fica onde
+ * está). Piso mais alto até um degrau: sobe suave; mais alto que isso: é obstáculo (mesa, peitoril) e fica. Piso mais
+ * baixo até um degrau: desce suave; mais que isso: cai acelerando até ele. `manual` (Q/E apertado): sem gravidade.
+ */
+export function alturaComGravidade(y: number, piso: number | null, vy: number, dt: number, manual: boolean): Gravidade {
+  if (manual || piso == null || !Number.isFinite(piso) || dt <= 0) return { y, vy: 0 };
+  const alvo = piso + ALTURA_OLHO_M;
+  const diferenca = alvo - y;
+  if (diferenca > DEGRAU_MAXIMO_M) return { y, vy: 0 };
+  if (diferenca >= 0) return { y: Math.min(alvo, y + VELOCIDADE_DEGRAU_M_S * dt), vy: 0 };
+  if (-diferenca <= DEGRAU_MAXIMO_M && vy === 0) return { y: Math.max(alvo, y - VELOCIDADE_DEGRAU_M_S * dt), vy: 0 };
+  const novaVy = vy + GRAVIDADE_M_S2 * dt;
+  const novoY = Math.max(alvo, y - novaVy * dt);
+  return { y: novoY, vy: novoY === alvo ? 0 : novaVy };
+}
+
+/** Q/E (ou Page Up/Down) apertado: a pessoa está mudando a altura à mão. */
+export function subindoOuDescendo(teclas: ReadonlySet<string>): boolean {
+  return algum(teclas, SOBE) || algum(teclas, DESCE);
 }

@@ -4,7 +4,7 @@
  * em `aparencia.ts`, puro.
  */
 import * as THREE from "three";
-import { materialFisicoDe, type FundoViewer } from "@/modules/coordenacao/viewer/aparencia";
+import { materialFisicoDe, normalBiasDaSombra, type FundoViewer } from "@/modules/coordenacao/viewer/aparencia";
 
 /** Cores do céu que ilumina (linear depois da conversão): zênite azul claro, horizonte quase branco, chão terroso. */
 const ZENITE = new THREE.Color(0x9cc3ec);
@@ -14,6 +14,8 @@ const CHAO = new THREE.Color(0x7a7268);
 const FUNDO_TOPO = "#5f93cf";
 const FUNDO_HORIZONTE = "#e4ecf3";
 const FUNDO_CLARO = "#eceff2";
+/** O Claro também vai como degradê (de uma cor só): o Chrome não repinta o canvas ao trocar cor lisa por degradê. */
+const CSS_CLARO = `linear-gradient(${FUNDO_CLARO}, ${FUNDO_CLARO})`;
 const VIDRO = new THREE.Color(0x9fc3d8);
 
 /**
@@ -72,7 +74,7 @@ export function criarLuzDoCeu(renderer: THREE.WebGLRenderer): THREE.WebGLRenderT
  * pós-processamento e sai igual nos três níveis. "Escuro" = nada (o azul da página aparece pelo canvas).
  */
 export function cssDoFundo(fundo: FundoViewer): string {
-  if (fundo === "claro") return FUNDO_CLARO;
+  if (fundo === "claro") return CSS_CLARO;
   if (fundo === "escuro") return "";
   return `linear-gradient(to bottom, ${FUNDO_TOPO} 0%, ${FUNDO_HORIZONTE} 75%, ${FUNDO_HORIZONTE} 100%)`;
 }
@@ -132,8 +134,7 @@ export class Sol {
   private esfera = new THREE.Sphere(new THREE.Vector3(), 30);
 
   constructor(cena: THREE.Scene) {
-    this.luz.shadow.bias = -0.0004;
-    this.luz.shadow.normalBias = 0.03;
+    this.luz.shadow.bias = -0.0005;
     this.luz.shadow.radius = 2;
     cena.add(this.luz);
     cena.add(this.luz.target);
@@ -148,6 +149,7 @@ export class Sol {
       this.luz.shadow.mapSize.set(tamanho, tamanho);
       this.luz.shadow.map?.dispose();
       this.luz.shadow.map = null;
+      this.reposicionar();
     }
   }
 
@@ -183,6 +185,9 @@ export class Sol {
     cam.near = 0.1;
     cam.far = r * 4;
     cam.updateProjectionMatrix();
+    // Contra a "acne" (listras finas na diagonal de uma face sombreando ela mesma): o recuo pela normal acompanha o
+    // tamanho do texel do mapa, que cresce com o modelo (2048 px num prédio de 100 m = 10 cm por texel).
+    this.luz.shadow.normalBias = normalBiasDaSombra(r, this.luz.shadow.mapSize.x);
     this.luz.target.updateMatrixWorld();
     this.luz.updateMatrixWorld();
   }

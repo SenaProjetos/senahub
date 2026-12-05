@@ -174,7 +174,7 @@ export function VisualizadorModelo({
   const router = useRouter();
   const quadro = useAlturaRestante<HTMLDivElement>({ minimo: 480 });
   const [engine, setEngine] = useState<ViewerEngine | null>(null);
-  const [qualidade, mudarQualidade] = useQualidadeDoViewer(engine);
+  const [qualidade, mudarQualidade, qualidadeBaixouSozinha] = useQualidadeDoViewer(engine);
   const [fundo, mudarFundo] = useFundoDoViewer(engine);
   const [estilo, mudarEstilo] = useEstiloDoViewer(engine, "portal");
   const [girando, setGirando] = useState(false);
@@ -716,9 +716,11 @@ export function VisualizadorModelo({
             <Button
               size="sm"
               variant={passo !== null ? "default" : "outline"}
+              aria-label={`Passeio pelas vistas da equipe (${passeio.length})`}
               aria-pressed={passo !== null}
               onClick={() => (passo !== null ? setPasso(null) : void irParaPasso(0))}
               disabled={!engine || nenhumNaCena || andando}
+              title={andando ? "Saia do modo andar para fazer o passeio." : undefined}
             >
               <Presentation className="size-4" /> <span className="hidden sm:inline">Passeio ({passeio.length})</span>
             </Button>
@@ -819,6 +821,9 @@ export function VisualizadorModelo({
             onSelecionar={onSelecionar}
             onAndar={setAndando}
             onGiro={setGirando}
+            onQualidadeAutomatica={qualidadeBaixouSozinha}
+            // Marcando um pedido, cada clique já vira uma marcação: o duplo clique não enquadra (nem marca duas vezes).
+            duploCliqueEnquadra={!pedindo}
             contexto="portal"
             rotulo="Modelo 3D do projeto. Arraste para girar e use a roda do mouse ou dois dedos para aproximar."
           />

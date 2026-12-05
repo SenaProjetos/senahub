@@ -86,3 +86,20 @@ vitrine, então ele abre no modo mais bonito que o aparelho aguenta.
 - **Localização** numa tabela própria (`LocalizacaoCoordenacao`, sem FK, como as vistas), editada no popover da insolação
   por quem tem `coordenacao:gerir`; "Usar a do IFC" lê `IfcSite.RefLatitude/RefLongitude` dos modelos abertos. Hora sempre
   de Brasília.
+
+## Fase E — navegação e uso (pedido de 05/12)
+
+- Correções: Céu depois do Claro (o Chrome não repinta cor lisa → degradê no canvas; o Claro também vai como degradê);
+  "acne" da sombra (recuo pela normal proporcional ao texel do mapa, `normalBiasDaSombra`).
+- Andar a 2 m/s, com gravidade (`alturaComGravidade`, puro): o motor mede o piso abaixo do olho a cada 100 ms com uma
+  câmera auxiliar olhando para baixo (o raycast do fragments é por câmera e tela); degrau até 50 cm sobe/desce suave,
+  vão cai acelerando, mais alto que um degrau é obstáculo; nada embaixo mantém o último piso; Q/E manda na altura; a
+  primeira medida ao entrar encaixa o olho. Mini-mapa (`mini-mapa.ts`): janela de 30 m em volta, cortada acima do olho.
+- Interação (`interacao.ts`, puro): menu do botão direito (descritor ADR-0002, `MenuDoViewer`; arrastado continua sendo
+  câmera; toque longo não abre), atalhos (I, H, Shift+H, F, Ctrl+Z, Esc, ?), duplo clique enquadra, Shift+arrastar seleciona
+  por área (centro da caixa no retângulo, sem oclusão), desfazer visibilidade (20 passos, foto dos ocultos por modelo).
+- Giro em volta do ponto sob o cursor (`setOrbitPoint` com o último acerto do realce do mouse) e realce ao passar o mouse
+  (highlight do fragments, só quando nada mais pinta elementos: destaque de disciplina, diff, conflito, ferramentas).
+- Caixa de corte (seis planos, faces por modelo e plano), opacidade por modelo (nos próprios materiais do modelo, sem
+  passar pela regra do vidro) e qualidade automática (mediana dos quadros em movimento acima de 45 ms → um nível abaixo;
+  a escolha à mão desliga).

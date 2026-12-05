@@ -50,6 +50,8 @@ import {
   entradaDoAndar,
   olhar,
   passoDoAndar,
+  alturaComGravidade,
+  subindoOuDescendo,
   type EstadoAndar,
 } from "@/modules/coordenacao/viewer/andar";
 import { direcoesDeTela, passoDoTeclado } from "@/modules/coordenacao/teclado-realinhamento";
@@ -88,14 +90,24 @@ import {
 } from "@/modules/coordenacao/clash-malha";
 import { diffVersoes, type CentroPorGuid, type ResultadoDiff } from "@/modules/coordenacao/diff";
 import {
+  AMOSTRAS_PARA_DECIDIR,
   ESPERA_PARA_REFINAR_MS,
+  giroLento,
+  nivelAbaixo,
   perfilDaQualidade,
   pixelRatioDoQuadro,
   type QualidadeViewer,
 } from "@/modules/coordenacao/viewer/qualidade";
+import { MiniMapa } from "@/modules/coordenacao/viewer/mini-mapa";
 import { faceDosDoisLados, geometriaDaFace } from "@/modules/coordenacao/viewer/face-corte";
 import { PosProcessamento } from "@/modules/coordenacao/viewer/pos-processamento";
 import { grausDoAnguloComposto } from "@/modules/coordenacao/viewer/sol";
+import {
+  dentroDaArea,
+  empilharVisibilidade,
+  type FotoVisibilidade,
+  type Retangulo,
+} from "@/modules/coordenacao/viewer/interacao";
 import { MARCA_FANTASMA, type FundoViewer } from "@/modules/coordenacao/viewer/aparencia";
 import {
   CLASSES_POR_FAMILIA,
@@ -151,6 +163,8 @@ class CameraDoFragments extends THREE.PerspectiveCamera {
 }
 
 const COR_SELECAO = 0x2563eb; // primário (azul) — highlight de seleção
+/** Elemento sob o cursor (antes de clicar): azul bem claro, para não se confundir com a seleção. */
+const COR_SOB_CURSOR = 0x93c5fd;
 const COR_CONFLITO = 0xdc2626; // destrutivo (vermelho) — realce dos 2 elementos em conflito
 const COR_DIFF_ADICIONADO = 0x22c55e; // verde — elemento novo na versão atual
 const COR_DIFF_MOVIDO = 0xeab308; // âmbar — mesmo guid, centro deslocou > tolerância
@@ -207,6 +221,10 @@ export type EngineOpts = {
   onAndar?: (andando: boolean) => void;
   /** O giro automático parou sozinho (a pessoa mexeu na câmera, entrou no andar). */
   onGiro?: (girando: boolean) => void;
+  /** Mudou se há visibilidade para desfazer (o botão e o menu acompanham). */
+  onHistoricoVisibilidade?: (podeDesfazer: boolean) => void;
+  /** O giro travava e o motor baixou a qualidade sozinho (a tela avisa e acompanha). */
+  onQualidadeAutomatica?: (qualidade: QualidadeViewer) => void;
   /** Nível de qualidade inicial (a tela lê a escolha guardada; muda depois com `definirQualidade`). */
   qualidade?: QualidadeViewer;
   /** Fundo inicial (a tela lê a escolha guardada; muda depois com `definirFundo`). */
@@ -216,7 +234,13 @@ export type EngineOpts = {
 };
 
 /** Face cortada de um modelo: preenchimento + contorno, num grupo com a matriz do modelo do cálculo. */
-type FaceDoCorte = { grupo: THREE.Group; preenchimento: THREE.Mesh; contorno: THREE.LineSegments };
+type FaceDoCorte = { modeloId: string; grupo: THREE.Group; preenchimento: THREE.Mesh; contorno: THREE.LineSegments };
+
+/**
+ * Caixa de corte: o que fica à mostra em cada eixo do IFC (X, Y, Z), em fração 0–1 da caixa dos modelos. Seis planos
+ * no lugar de um.
+ */
+export type CaixaDeCorte = { min: Vec3; max: Vec3 };
 
 /** Câmera do Apontamento — persistida em espaço IFC (Z-up, metros). */
 export type CameraApontamento = { position: Vec3; target: Vec3 };
@@ -441,6 +465,7 @@ export class ViewerEngine {
       if (this.andar) this.quadroDoAndar(Math.min(delta, DT_MAXIMO_ANDAR));
       if (this.giro) void this.controls.rotate(this.giro * Math.min(delta, 0.1), 0, false);
       const mexeu = this.controls.update(delta);
+      if (mexeu && !this.giro) this.medirQuadro(delta);
       if (this.camera === this.ortogonal) this.sincronizarCameraDoFragments();
       void this.fragments.update(); // a lib limita a taxa internamente (maxUpdateRate)
       const agora = performance.now();
@@ -449,6 +474,9 @@ export class ViewerEngine {
       this.refinarAoParar(agora - this.ultimoMovimento > ESPERA_PARA_REFINAR_MS);
       this.desenharQuadro(delta);
       this.renderGizmo();
+      if (this.andar && this.miniMapa) {
+        this.miniMapa.desenhar(this.renderer, this.scene, this.planosCorte, this.andar.estado.pos, this.andar.estado.yaw);
+      }
       this.conferirFacesDoCorte();
       for (const cb of this.frameCallbacks) cb();
     };
@@ -498,7 +526,7 @@ export class ViewerEngine {
     this.indiceCache.delete(modeloId);
     this.indicePsetsCache.delete(modeloId);
     this.scene.remove(model.object);
-    this.removerFace(modeloId);
+    this.removerFacesDoModelo(modeloId);
     await this.fragments.disposeModel(modeloId);
     this.sol.ajustarA(this.bboxGlobal());
     this.desligarMalhas.get(modeloId)?.();
@@ -584,6 +612,8 @@ export class ViewerEngine {
         if (materiais.has(material)) continue;
         materiais.add(material);
         this.ligarMapaNoMaterial(material, this.mapaDoModelo.get(modeloId) ?? null);
+        const op = this.opacidadeDoModelo.get(modeloId);
+        if (op != null) this.aplicarOpacidade(material, op);
       }
     };
     objeto.traverse(ligar);
@@ -763,6 +793,7 @@ export class ViewerEngine {
     if (!this.temSelecao) return;
     const selecao = new Map([...this.selecao].map(([id, ids]) => [id, [...ids]]));
     await this.enfileirarVisibilidade(async () => {
+      await this.guardarVisibilidade();
       for (const [modeloId, model] of this.modelos) {
         const ids = selecao.get(modeloId);
         await model.setVisible(undefined, false);
@@ -773,6 +804,7 @@ export class ViewerEngine {
   }
 
   async ocultarSelecao(): Promise<void> {
+    if (this.temSelecao) await this.enfileirarVisibilidade(() => this.guardarVisibilidade());
     for (const [modeloId, ids] of this.selecao) {
       const model = this.modelos.get(modeloId);
       if (model && ids.size > 0) await model.setVisible([...ids], false);
@@ -783,11 +815,256 @@ export class ViewerEngine {
 
   async mostrarTudo(): Promise<void> {
     await this.enfileirarVisibilidade(async () => {
+      await this.guardarVisibilidade();
       for (const model of this.modelos.values()) {
         await model.setVisible(undefined, true);
       }
       await this.fragments.update(true);
     });
+  }
+
+  // ── Desfazer visibilidade ─────────────────────────────────
+
+  private historicoVisibilidade: FotoVisibilidade[] = [];
+
+  get podeDesfazerVisibilidade(): boolean {
+    return this.historicoVisibilidade.length > 0;
+  }
+
+  /** Foto do que está escondido agora (antes de isolar/ocultar/mostrar), para o "Desfazer visibilidade". */
+  private async guardarVisibilidade(): Promise<void> {
+    const foto = new Map<string, number[]>();
+    for (const [modeloId, model] of this.modelos) foto.set(modeloId, await model.getItemsByVisibility(false));
+    const antes = this.podeDesfazerVisibilidade;
+    this.historicoVisibilidade = empilharVisibilidade(this.historicoVisibilidade, foto);
+    if (!antes) this.opts.onHistoricoVisibilidade?.(true);
+  }
+
+  /** Volta a visibilidade de antes da última mudança (isolar, ocultar, mostrar tudo, filtro). */
+  async desfazerVisibilidade(): Promise<boolean> {
+    const foto = this.historicoVisibilidade.pop();
+    if (!foto) return false;
+    if (!this.podeDesfazerVisibilidade) this.opts.onHistoricoVisibilidade?.(false);
+    await this.enfileirarVisibilidade(async () => {
+      for (const [modeloId, model] of this.modelos) {
+        await model.setVisible(undefined, true);
+        const escondidos = foto.get(modeloId);
+        if (escondidos && escondidos.length > 0) await model.setVisible([...escondidos], false);
+      }
+      await this.fragments.update(true);
+    });
+    return true;
+  }
+
+  // ── Enquadrar a seleção, área, passar o mouse ───────────────
+
+  /** Enquadra a seleção (a caixa de todos os elementos selecionados); sem seleção, o modelo. */
+  async enquadrarSelecao(): Promise<void> {
+    const box = new THREE.Box3();
+    for (const [modeloId, ids] of this.selecao) {
+      const model = this.modelos.get(modeloId);
+      if (!model || ids.size === 0) continue;
+      model.object.updateWorldMatrix(true, true);
+      box.union(await model.getMergedBox([...ids]));
+    }
+    if (box.isEmpty()) return this.enquadrar();
+    this.encerrarAndar();
+    // Folga: elemento pequeno não enche a tela inteira.
+    const esfera = box.getBoundingSphere(new THREE.Sphere());
+    esfera.radius = Math.max(esfera.radius * 1.4, 0.5);
+    await this.controls.fitToSphere(esfera, true);
+  }
+
+  /**
+   * Seleciona os elementos visíveis cujo centro cai no retângulo da tela (coordenadas de client). `acumular` soma à
+   * seleção. Devolve quantos entraram.
+   */
+  async selecionarArea(r: Retangulo, acumular: boolean): Promise<number> {
+    const dom = this.renderer.domElement.getBoundingClientRect();
+    if (!acumular) await this.limparSelecao(false);
+    let total = 0;
+    let primeiro: { modeloId: string; localId: number } | null = null;
+    const v = new THREE.Vector3();
+    const centro = new THREE.Vector3();
+    for (const [modeloId, model] of this.modelos) {
+      const ids = await model.getItemsByVisibility(true);
+      if (ids.length === 0) continue;
+      model.object.updateWorldMatrix(true, true);
+      const caixas = await model.getBoxes(ids);
+      const centros = caixas.map((c) => {
+        if (!c || c.isEmpty()) return null;
+        c.getCenter(centro);
+        v.copy(centro).project(this.camera);
+        if (v.z < -1 || v.z > 1) return null;
+        return { x: dom.left + ((v.x + 1) / 2) * dom.width, y: dom.top + ((1 - v.y) / 2) * dom.height };
+      });
+      const dentro = dentroDaArea(centros, r).map((i) => ids[i]);
+      if (dentro.length === 0) continue;
+      const selecionados = this.selecao.get(modeloId) ?? new Set<number>();
+      for (const id of dentro) selecionados.add(id);
+      this.selecao.set(modeloId, selecionados);
+      await model.highlight(dentro, {
+        color: new THREE.Color(COR_SELECAO),
+        renderedFaces: RenderedFaces.TWO,
+        opacity: 1,
+        transparent: false,
+      });
+      total += dentro.length;
+      primeiro ??= { modeloId, localId: dentro[0] };
+    }
+    await this.fragments.update(true);
+    this.opts.onSelecionar?.(primeiro ? await this.montarInfo(primeiro.modeloId, primeiro.localId) : null);
+    return total;
+  }
+
+  /** Passar o mouse: o elemento sob o cursor (para o destaque) e o ponto dele (o giro passa a ser em volta dele). */
+  private sobCursor: {
+    modeloId: string | null;
+    localId: number | null;
+    ponto: THREE.Vector3 | null;
+    x: number;
+    y: number;
+    t: number;
+  } = { modeloId: null, localId: null, ponto: null, x: 0, y: 0, t: 0 };
+  private consultandoCursor = false;
+  private ultimaConsultaCursor = 0;
+  /** Realce de conflito do clash na tela: o destaque do mouse fica fora para não apagar o vermelho dele. */
+  private conflitoRealcado = false;
+
+  /** O destaque do mouse só quando nada mais pinta elementos (diff, destaque de disciplina, conflito, ferramentas). */
+  private get destaqueDoMouseLivre(): boolean {
+    return (
+      !this.andar &&
+      !this.realinhar &&
+      !this.medicao &&
+      this.focoDestaque == null &&
+      this.diffCarregados.size === 0 &&
+      !this.conflitoRealcado
+    );
+  }
+
+  /**
+   * O cursor andou sobre o canvas (coordenadas de client): mede o que está embaixo (no máximo a cada 80 ms, uma medida
+   * por vez) e realça o elemento, sem mexer na seleção.
+   */
+  aoMoverCursor(clientX: number, clientY: number): void {
+    const agora = performance.now();
+    if (this.consultandoCursor || agora - this.ultimaConsultaCursor < 80 || this.destruido) return;
+    this.consultandoCursor = true;
+    this.ultimaConsultaCursor = agora;
+    const mouse = new THREE.Vector2(clientX, clientY);
+    const dom = this.renderer.domElement;
+    void (async () => {
+      let melhor: { modeloId: string; localId: number; distancia: number; ponto: THREE.Vector3 } | null = null;
+      try {
+        for (const [modeloId, model] of this.modelos) {
+          const hit = await model.raycast({ camera: this.camera, mouse, dom });
+          if (hit && (melhor === null || hit.distance < melhor.distancia)) {
+            melhor = { modeloId, localId: hit.localId, distancia: hit.distance, ponto: hit.point.clone() };
+          }
+        }
+        await this.trocarDestaqueDoMouse(melhor?.modeloId ?? null, melhor?.localId ?? null);
+        this.sobCursor = {
+          modeloId: melhor?.modeloId ?? null,
+          localId: melhor?.localId ?? null,
+          ponto: melhor?.ponto ?? null,
+          x: clientX,
+          y: clientY,
+          t: performance.now(),
+        };
+      } catch {
+        // Sem medida, fica o destaque anterior.
+      } finally {
+        this.consultandoCursor = false;
+      }
+    })();
+  }
+
+  /** O cursor saiu do canvas: tira o destaque. */
+  aoSairCursor(): void {
+    this.sobCursor = { ...this.sobCursor, ponto: null };
+    void this.trocarDestaqueDoMouse(null, null);
+  }
+
+  private destaqueDoMouse: { modeloId: string; localId: number } | null = null;
+
+  /** As trocas do realce do mouse vão em fila: realçar e tirar no worker podem terminar fora de ordem. */
+  private filaDestaqueDoMouse: Promise<void> = Promise.resolve();
+
+  private trocarDestaqueDoMouse(modeloId: string | null, localId: number | null): Promise<void> {
+    this.filaDestaqueDoMouse = this.filaDestaqueDoMouse
+      .catch(() => {})
+      .then(() => this.aplicarDestaqueDoMouse(modeloId, localId));
+    return this.filaDestaqueDoMouse;
+  }
+
+  private async aplicarDestaqueDoMouse(modeloId: string | null, localId: number | null): Promise<void> {
+    if (this.destruido) return;
+    const antes = this.destaqueDoMouse;
+    const novo = this.destaqueDoMouseLivre && modeloId != null && localId != null ? { modeloId, localId } : null;
+    if (antes?.modeloId === novo?.modeloId && antes?.localId === novo?.localId) return;
+    this.destaqueDoMouse = novo;
+    // Destaque de disciplina, diff e conflito repintam os elementos (e já apagaram o do mouse): tirar o realce agora
+    // apagaria o deles. Só as ferramentas (andar, medir, realinhar) deixam o do mouse para trás.
+    const outroPinta = this.focoDestaque != null || this.diffCarregados.size > 0 || this.conflitoRealcado;
+    if (antes && !outroPinta && !this.selecao.get(antes.modeloId)?.has(antes.localId)) {
+      await this.modelos.get(antes.modeloId)?.resetHighlight([antes.localId]);
+    }
+    if (novo && !this.selecao.get(novo.modeloId)?.has(novo.localId)) {
+      await this.modelos.get(novo.modeloId)?.highlight([novo.localId], {
+        color: new THREE.Color(COR_SOB_CURSOR),
+        renderedFaces: RenderedFaces.TWO,
+        opacity: 1,
+        transparent: false,
+      });
+    }
+    await this.fragments.update(true);
+  }
+
+  /**
+   * O botão de girar foi apertado (coordenadas de client): se o cursor estava há pouco sobre um elemento ali, o giro
+   * passa a ser em volta desse ponto (como no Revit e no Navisworks), não do alvo antigo, que costuma ficar longe.
+   */
+  aoApertarParaGirar(clientX: number, clientY: number): void {
+    const c = this.sobCursor;
+    if (!c.ponto || this.andar || this.realinhar) return;
+    if (performance.now() - c.t > 600 || Math.hypot(clientX - c.x, clientY - c.y) > 12) return;
+    this.controls.setOrbitPoint(c.ponto.x, c.ponto.y, c.ponto.z);
+  }
+
+  /** Liga/desliga a câmera (a seleção por área segura o arraste). */
+  set cameraLivre(livre: boolean) {
+    this.controls.enabled = livre;
+  }
+
+  // ── Transparência por modelo ─────────────────────────────────
+
+  private opacidadeDoModelo = new Map<string, number>();
+
+  opacidadeDe(modeloId: string): number {
+    return this.opacidadeDoModelo.get(modeloId) ?? 1;
+  }
+
+  /**
+   * Deixa um modelo translúcido (0,1 a 1), para ver através dele (a arquitetura sobre as instalações). Mexe só nos
+   * materiais do próprio modelo; a seleção e o fantasma continuam por cima.
+   */
+  definirOpacidadeModelo(modeloId: string, opacidade: number): void {
+    const op = Math.min(Math.max(opacidade, 0.1), 1);
+    if (op >= 1) this.opacidadeDoModelo.delete(modeloId);
+    else this.opacidadeDoModelo.set(modeloId, op);
+    for (const material of this.materiaisDoModelo.get(modeloId) ?? []) this.aplicarOpacidade(material, op);
+  }
+
+  private aplicarOpacidade(material: THREE.Material, op: number): void {
+    const dados = material.userData as { opacidadeOriginal?: { opacity: number; transparent: boolean; depthWrite: boolean } };
+    dados.opacidadeOriginal ??= { opacity: material.opacity, transparent: material.transparent, depthWrite: material.depthWrite };
+    const o = dados.opacidadeOriginal;
+    const transparente = o.transparent || op < 1;
+    if (material.transparent !== transparente) material.needsUpdate = true;
+    material.transparent = transparente;
+    material.opacity = o.opacity * op;
+    material.depthWrite = op < 1 ? false : o.depthWrite;
   }
 
   /**
@@ -797,7 +1074,9 @@ export class ViewerEngine {
    */
   async destacarModelo(focoId: string | null): Promise<void> {
     this.focoDestaque = focoId;
-    for (const [id, face] of this.faces) this.aplicarFantasmaNaFace(id, face);
+    // O reset abaixo apaga o realce do mouse; ele não deve ser "desfeito" depois por cima do fantasma.
+    this.destaqueDoMouse = null;
+    for (const face of this.faces.values()) this.aplicarFantasmaNaFace(face.modeloId, face);
     for (const [id, model] of this.modelos) {
       await model.resetHighlight();
       if (focoId && id !== focoId) {
@@ -865,6 +1144,39 @@ export class ViewerEngine {
         const ponto = new THREE.Vector3(...plano.ponto);
         this.planosCorte.push(new THREE.Plane().setFromNormalAndCoplanarPoint(normal, ponto));
       }
+    }
+    this.caixaDeCorte = null;
+    this.renderer.clippingPlanes = this.planosCorte;
+    this.agendarFacesDoCorte();
+  }
+
+  private caixaDeCorte: CaixaDeCorte | null = null;
+
+  /**
+   * Caixa de corte: seis planos, dois por eixo do IFC, mantendo só o que está entre `min` e `max` (frações 0–1 da caixa
+   * dos modelos). Null desliga. Substitui o plano de corte (e vice-versa).
+   */
+  definirCaixaDeCorte(caixa: CaixaDeCorte | null): void {
+    this.planosCorte.length = 0;
+    this.caixaDeCorte = caixa;
+    const box = caixa ? this.bboxGlobal() : null;
+    if (caixa && box) {
+      const eixos: EixoCorte[] = ["x", "y", "z"];
+      eixos.forEach((eixo, i) => {
+        const lo = Math.min(caixa.min[i], caixa.max[i]);
+        const hi = Math.max(caixa.min[i], caixa.max[i]);
+        // Plano de cima/fim: mantém o lado de baixo (como o corte comum); plano de baixo/início: o de cima. Lado na borda
+        // da caixa não corta nada: fica de fora (cada plano custa uma seção por modelo).
+        const lados: (readonly [number, boolean])[] = [];
+        if (hi < 0.999) lados.push([hi, false]);
+        if (lo > 0.001) lados.push([lo, true]);
+        for (const [posicao, invertido] of lados) {
+          const plano = planoCorteIfcParaThree(eixo, posicao, [box.min.x, box.min.y, box.min.z], [box.max.x, box.max.y, box.max.z]);
+          const normal = new THREE.Vector3(...plano.normal);
+          if (invertido) normal.negate();
+          this.planosCorte.push(new THREE.Plane().setFromNormalAndCoplanarPoint(normal, new THREE.Vector3(...plano.ponto)));
+        }
+      });
     }
     this.renderer.clippingPlanes = this.planosCorte;
     this.agendarFacesDoCorte();
@@ -953,20 +1265,21 @@ export class ViewerEngine {
 
   private async atualizarFacesDoCorte(): Promise<void> {
     const revisao = this.revisaoFace;
-    const plano = this.planosCorte[0];
-    if (!plano) return;
+    const planos = [...this.planosCorte];
+    if (planos.length === 0) return;
     const superado = () => this.destruido || revisao !== this.revisaoFace;
 
     const resultados: {
+      chave: string;
       modeloId: string;
       matriz: THREE.Matrix4;
+      plano: THREE.Plane;
       normal: [number, number, number];
       geometria: ReturnType<typeof geometriaDaFace>;
     }[] = [];
     for (const [modeloId, model] of this.modelos) {
       model.object.updateWorldMatrix(true, false);
       const matriz = model.object.matrixWorld.clone();
-      const planoLocal = plano.clone().applyMatrix4(matriz.clone().invert());
       // Só o que está à mostra ganha face (isolado/oculto/filtro). Nada oculto = o modelo inteiro, sem lista.
       const ocultos = await model.getItemsByVisibility(false);
       if (superado()) return;
@@ -975,17 +1288,22 @@ export class ViewerEngine {
         visiveis = await model.getItemsByVisibility(true);
         if (superado()) return;
       }
-      const secao =
-        visiveis && visiveis.length === 0 ? null : await model.getSection(planoLocal, visiveis).catch(() => null);
-      if (superado()) return;
-      const normal: [number, number, number] = [planoLocal.normal.x, planoLocal.normal.y, planoLocal.normal.z];
-      resultados.push({ modeloId, matriz, normal, geometria: secao ? geometriaDaFace(secao) : null });
+      // Um plano (corte) ou seis (caixa de corte): uma face por modelo e plano; os outros planos recortam ela.
+      for (let i = 0; i < planos.length; i++) {
+        const plano = planos[i];
+        const planoLocal = plano.clone().applyMatrix4(matriz.clone().invert());
+        const secao =
+          visiveis && visiveis.length === 0 ? null : await model.getSection(planoLocal, visiveis).catch(() => null);
+        if (superado()) return;
+        const normal: [number, number, number] = [planoLocal.normal.x, planoLocal.normal.y, planoLocal.normal.z];
+        resultados.push({ chave: `${modeloId}#${i}`, modeloId, matriz, plano, normal, geometria: secao ? geometriaDaFace(secao) : null });
+      }
     }
 
     for (const id of [...this.faces.keys()]) this.removerFace(id);
-    const afastamento = new THREE.Matrix4().makeTranslation(plano.normal.clone().multiplyScalar(AFASTAMENTO_FACE_CORTE));
-    for (const { modeloId, matriz, normal, geometria } of resultados) {
+    for (const { chave, modeloId, matriz, plano, normal, geometria } of resultados) {
       if (!this.modelos.has(modeloId) || !geometria) continue;
+      const afastamento = new THREE.Matrix4().makeTranslation(plano.normal.clone().multiplyScalar(AFASTAMENTO_FACE_CORTE));
 
       const doisLados = faceDosDoisLados(geometria.posicoes, geometria.triangulos, normal);
       const posicoes = new THREE.BufferAttribute(doisLados.posicoes, 3);
@@ -1008,10 +1326,10 @@ export class ViewerEngine {
       grupo.matrix.multiplyMatrices(afastamento, matriz);
       grupo.add(preenchimento, contorno);
       grupo.updateMatrixWorld(true);
-      const face: FaceDoCorte = { grupo, preenchimento, contorno };
+      const face: FaceDoCorte = { modeloId, grupo, preenchimento, contorno };
       this.aplicarFantasmaNaFace(modeloId, face);
       this.scene.add(grupo);
-      this.faces.set(modeloId, face);
+      this.faces.set(chave, face);
     }
   }
 
@@ -1021,13 +1339,18 @@ export class ViewerEngine {
     face.contorno.visible = !fantasma;
   }
 
-  private removerFace(modeloId: string): void {
-    const face = this.faces.get(modeloId);
+  private removerFace(chave: string): void {
+    const face = this.faces.get(chave);
     if (!face) return;
-    this.faces.delete(modeloId);
+    this.faces.delete(chave);
     this.scene.remove(face.grupo);
     face.preenchimento.geometry.dispose();
     face.contorno.geometry.dispose();
+  }
+
+  /** Todas as faces de um modelo (uma por plano). */
+  private removerFacesDoModelo(modeloId: string): void {
+    for (const [chave, face] of [...this.faces]) if (face.modeloId === modeloId) this.removerFace(chave);
   }
 
   // ── Qualidade e luz ─────────────────────────────────────────
@@ -1036,8 +1359,36 @@ export class ViewerEngine {
     return this._qualidade;
   }
 
-  /** Troca o nível na hora: resolução do canvas e detalhe do fragments (a próxima atualização da vista já usa). */
-  definirQualidade(qualidade: QualidadeViewer): void {
+  // ── Qualidade automática ─────────────────────────────────────
+
+  /** Durações (ms) dos últimos quadros com a câmera andando; a qualidade escolhida à mão desliga a automática. */
+  private quadrosEmMovimento: number[] = [];
+  private qualidadeAutomatica = true;
+  private ultimaTrocaAutomatica = performance.now();
+
+  private medirQuadro(delta: number): void {
+    if (!this.qualidadeAutomatica || delta <= 0 || delta > 1) return;
+    this.quadrosEmMovimento.push(delta * 1000);
+    if (this.quadrosEmMovimento.length > AMOSTRAS_PARA_DECIDIR) this.quadrosEmMovimento.shift();
+    // Nunca nos primeiros segundos (o modelo ainda abrindo) nem logo depois de outra troca.
+    if (performance.now() - this.ultimaTrocaAutomatica < 8000 || !giroLento(this.quadrosEmMovimento)) return;
+    const abaixo = nivelAbaixo(this._qualidade);
+    if (!abaixo) {
+      this.qualidadeAutomatica = false;
+      return;
+    }
+    this.ultimaTrocaAutomatica = performance.now();
+    this.quadrosEmMovimento = [];
+    this.definirQualidade(abaixo, { automatica: true });
+    this.opts.onQualidadeAutomatica?.(abaixo);
+  }
+
+  /**
+   * Troca o nível na hora: resolução do canvas e detalhe do fragments (a próxima atualização da vista já usa). Escolhido
+   * pela pessoa (não `automatica`), a qualidade automática não mexe mais nesta sessão.
+   */
+  definirQualidade(qualidade: QualidadeViewer, opcoes: { automatica?: boolean } = {}): void {
+    if (!opcoes.automatica) this.qualidadeAutomatica = false;
     if (this.destruido || qualidade === this._qualidade) return;
     this._qualidade = qualidade;
     const perfil = perfilDaQualidade(qualidade);
@@ -1657,6 +2008,7 @@ export class ViewerEngine {
   async isolarElementos(modeloId: string, localIds: number[]): Promise<void> {
     const ids = [...localIds];
     await this.enfileirarVisibilidade(async () => {
+      await this.guardarVisibilidade();
       for (const model of this.modelos.values()) await model.setVisible(undefined, false);
       const model = this.modelos.get(modeloId);
       if (model && ids.length > 0) await model.setVisible(ids, true);
@@ -1672,6 +2024,7 @@ export class ViewerEngine {
   async isolarPorModelo(visiveis: ReadonlyMap<string, readonly number[]>): Promise<void> {
     const copia = new Map([...visiveis].map(([id, ids]) => [id, [...ids]]));
     await this.enfileirarVisibilidade(async () => {
+      await this.guardarVisibilidade();
       for (const model of this.modelos.values()) await model.setVisible(undefined, false);
       for (const [modeloId, ids] of copia) {
         const model = this.modelos.get(modeloId);
@@ -1870,6 +2223,8 @@ export class ViewerEngine {
    */
   async realcarConflito(c: ConflitoView): Promise<void> {
     await this.limparRealceConflito();
+    await this.trocarDestaqueDoMouse(null, null);
+    this.conflitoRealcado = true;
     const modelA = this.modelos.get(c.modeloIdA);
     const modelB = this.modelos.get(c.modeloIdB);
     const material = {
@@ -1885,6 +2240,7 @@ export class ViewerEngine {
 
   /** Remove o realce de conflito — reset total é barato (1 par por vez, poucos modelos). */
   async limparRealceConflito(): Promise<void> {
+    this.conflitoRealcado = false;
     for (const model of this.modelos.values()) await model.resetHighlight();
     await this.fragments.update(true);
   }
@@ -1986,6 +2342,7 @@ export class ViewerEngine {
    * carrega as 2 (se preciso), compara por guid+centro e coloriza a cena.
    */
   async rodarDiff(uploadIdAntigo: string, uploadIdNovo: string): Promise<ResultadoDiff> {
+    this.destaqueDoMouse = null;
     // Marca quem NÃO estava na cena: foi o diff que trouxe → descarregar de verdade ao sair
     // (senão a versão fica sobreposta à atual — o "modelo duplicado").
     if (!this.modelos.has(uploadIdAntigo)) {
@@ -2737,6 +3094,15 @@ export class ViewerEngine {
     down: (e: PointerEvent) => void;
     move: (e: PointerEvent) => void;
     up: (e: PointerEvent) => void;
+    /** Gravidade: o piso medido abaixo do olho (null = nada embaixo ou ainda sem medida) e a velocidade da queda. */
+    piso: number | null;
+    vy: number;
+    medindoPiso: boolean;
+    ultimaMedida: number;
+    /** Ao entrar (ou trocar de pavimento), a primeira medida põe o olho direto no piso, mesmo acima de um degrau. */
+    encaixar: boolean;
+    /** Sobe a cada troca de pavimento: medida que chega de uma troca anterior é descartada. */
+    geracaoPiso: number;
   } | null = null;
 
   get andando(): boolean {
@@ -2834,8 +3200,17 @@ export class ViewerEngine {
       down,
       move,
       up,
+      piso: null,
+      vy: 0,
+      medindoPiso: false,
+      ultimaMedida: 0,
+      encaixar: true,
+      geracaoPiso: 0,
     };
     this.quadroDoAndar(0);
+    // Mini-mapa do pavimento no canto, enquanto anda.
+    this.miniMapa ??= new MiniMapa();
+    this.miniMapa.ajustarA(this.bboxGlobal());
     this.opts.onAndar?.(true);
   }
 
@@ -2844,6 +3219,11 @@ export class ViewerEngine {
     const a = this.andar;
     if (!a || !Number.isFinite(pisoY)) return;
     a.estado = { ...a.estado, pos: [a.estado.pos[0], pisoY + ALTURA_OLHO_M, a.estado.pos[2]] };
+    // A medida do piso antigo não vale no pavimento novo; a primeira do novo encaixa o olho.
+    a.piso = null;
+    a.vy = 0;
+    a.encaixar = true;
+    a.geracaoPiso++;
     a.sujo = true;
   }
 
@@ -2888,12 +3268,76 @@ export class ViewerEngine {
   private quadroDoAndar(dt: number): void {
     const a = this.andar;
     if (!a) return;
-    const novo = passoDoAndar(a.estado, a.teclas, dt, a.joystick ?? undefined);
+    let novo = passoDoAndar(a.estado, a.teclas, dt, a.joystick ?? undefined);
+    // Gravidade: o olho segue o piso medido (escada, rampa, terreno); Q/E apertado manda na altura.
+    const manual = subindoOuDescendo(a.teclas);
+    if (manual) a.piso = null;
+    if (a.encaixar && a.piso != null && !manual) {
+      a.encaixar = false;
+      novo = { ...novo, pos: [novo.pos[0], a.piso + ALTURA_OLHO_M, novo.pos[2]] };
+    }
+    const g = alturaComGravidade(novo.pos[1], a.piso, a.vy, dt, manual);
+    a.vy = g.vy;
+    if (g.y !== novo.pos[1]) novo = { ...novo, pos: [novo.pos[0], g.y, novo.pos[2]] };
+    this.medirPisoDoAndar();
     if (novo === a.estado && !a.sujo) return;
     a.estado = novo;
     a.sujo = false;
     const alvo = alvoDoOlhar(novo);
     void this.controls.setLookAt(novo.pos[0], novo.pos[1], novo.pos[2], alvo[0], alvo[1], alvo[2], false);
+  }
+
+  private miniMapa: MiniMapa | null = null;
+
+  /** Câmera auxiliar que olha para baixo, do olho, para medir o piso (o raycast do fragments é por câmera e tela). */
+  private cameraDoPiso = new THREE.PerspectiveCamera(20, 1, 0.05, 50);
+
+  /**
+   * Mede o piso logo abaixo do olho (no máximo a cada 100 ms, uma medida por vez): raio para baixo em todos os modelos,
+   * o acerto mais alto que ainda está abaixo do olho. Nada embaixo: fica o último piso medido.
+   */
+  private medirPisoDoAndar(): void {
+    const a = this.andar;
+    const agora = performance.now();
+    if (!a || a.medindoPiso || agora - a.ultimaMedida < 100) return;
+    a.medindoPiso = true;
+    a.ultimaMedida = agora;
+    const [x, y, z] = a.estado.pos;
+    const dom = this.renderer.domElement;
+    const r = dom.getBoundingClientRect();
+    const cam = this.cameraDoPiso;
+    cam.aspect = r.width / Math.max(r.height, 1);
+    cam.position.set(x, y, z);
+    cam.up.set(0, 0, -1);
+    cam.lookAt(x, y - 1, z);
+    cam.updateProjectionMatrix();
+    cam.updateMatrixWorld();
+    const centro = new THREE.Vector2(r.left + r.width / 2, r.top + r.height / 2);
+    const geracao = a.geracaoPiso;
+    // Raycast que não volta não pode congelar a gravidade: a medida seguinte sai depois de 1 s.
+    const limite = setTimeout(() => {
+      if (this.andar === a && a.geracaoPiso === geracao) a.medindoPiso = false;
+    }, 1000);
+    void (async () => {
+      let piso: number | null = null;
+      try {
+        for (const model of this.modelos.values()) {
+          const hit = await model.raycast({ camera: cam, mouse: centro, dom });
+          if (hit && hit.point.y <= y && (piso === null || hit.point.y > piso)) piso = hit.point.y;
+        }
+      } catch {
+        // Sem medida, a gravidade fica parada neste quadro.
+      } finally {
+        clearTimeout(limite);
+        // Medida de antes de uma troca de pavimento (ou de outro andar) não vale mais.
+        if (this.andar === a && a.geracaoPiso === geracao) {
+          // Nada embaixo (fora do prédio, vão sem nada abaixo): segue no último piso, não flutua no meio de uma queda.
+          if (subindoOuDescendo(a.teclas)) a.piso = null;
+          else if (piso !== null) a.piso = piso;
+          a.medindoPiso = false;
+        }
+      }
+    })();
   }
 
   /** Desfaz o modo andar sem mexer na câmera (quem chama decide para onde ela vai). */
@@ -2908,6 +3352,8 @@ export class ViewerEngine {
     Object.assign(this.controls.mouseButtons, a.botoesAntes);
     Object.assign(this.controls.touches, a.toquesAntes);
     this.andar = null;
+    this.miniMapa?.dispose();
+    this.miniMapa = null;
     if (notificar) this.opts.onAndar?.(false);
   }
 

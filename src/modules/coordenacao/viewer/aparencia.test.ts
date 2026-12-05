@@ -5,6 +5,7 @@ import {
   fundoInicial,
   MARCA_FANTASMA,
   materialFisicoDe,
+  normalBiasDaSombra,
   OPACIDADE_DE_VIDRO,
 } from "@/modules/coordenacao/viewer/aparencia";
 
@@ -34,5 +35,17 @@ describe("materialFisicoDe", () => {
   });
   it("o fantasma do destaque fica translúcido como veio, sem virar vidro", () => {
     expect(materialFisicoDe(0.12, MARCA_FANTASMA)).toMatchObject({ opacidade: 0.12, tintaDeVidro: 0, fazSombra: false });
+  });
+});
+
+describe("normalBiasDaSombra", () => {
+  it("1,5 texel do mapa, que cresce com o modelo", () => {
+    // Prédio de raio 100 m num mapa de 2048: texel de ~9,8 cm.
+    expect(normalBiasDaSombra(100, 2048)).toBeCloseTo((200 / 2048) * 1.5);
+    expect(normalBiasDaSombra(100, 4096)).toBeLessThan(normalBiasDaSombra(100, 2048));
+  });
+  it("nunca menos de 2 cm (modelo pequeno, mapa grande)", () => {
+    expect(normalBiasDaSombra(2, 4096)).toBe(0.02);
+    expect(normalBiasDaSombra(0, 0)).toBeGreaterThan(0);
   });
 });

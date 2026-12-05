@@ -25,9 +25,12 @@ import {
   Palette,
   Axis3d,
   Rotate3d,
+  ScanSearch,
+  Undo2,
+  Keyboard,
   type LucideIcon,
 } from "lucide-react";
-import type { CorteConfig, EixoCorte } from "@/modules/coordenacao/viewer/engine";
+import type { CaixaDeCorte, CorteConfig, EixoCorte } from "@/modules/coordenacao/viewer/engine";
 import { VISTAS_PADRAO, type VistaPadrao } from "@/modules/coordenacao/viewer/vistas";
 import type { QualidadeViewer } from "@/modules/coordenacao/viewer/qualidade";
 import { ItensEstilo, ItensFundo, ItensImagem, ItensQualidade } from "@/components/coordenacao/qualidade-viewer";
@@ -175,6 +178,12 @@ export function ViewerToolbar({
   onGiro,
   onBaixarImagem,
   controleSol,
+  onEnquadrarSelecao,
+  caixa = null,
+  onCaixa,
+  podeDesfazerVisibilidade = false,
+  onDesfazerVisibilidade,
+  onAtalhos,
 }: {
   temSelecao: boolean;
   corte: CorteConfig;
@@ -221,6 +230,16 @@ export function ViewerToolbar({
   onBaixarImagem?: (largura: number) => void;
   /** Botão da insolação (popover próprio), ao lado do giro no computador. */
   controleSol?: React.ReactNode;
+  /** Enquadra a seleção (tecla F, duplo clique). */
+  onEnquadrarSelecao?: () => void;
+  /** Caixa de corte (seis planos); null = desligada. Liga no lugar do plano de corte. */
+  caixa?: CaixaDeCorte | null;
+  onCaixa?: (caixa: CaixaDeCorte | null) => void;
+  /** Volta a última mudança de visibilidade (Ctrl+Z). */
+  podeDesfazerVisibilidade?: boolean;
+  onDesfazerVisibilidade?: () => void;
+  /** Painel "?" com os atalhos. */
+  onAtalhos?: () => void;
 }) {
   const ortogonal = projecao === "ortogonal";
   const [aberto, setAberto] = useState(false);
@@ -286,13 +305,31 @@ export function ViewerToolbar({
       <Popover open={aberto} onOpenChange={setAberto}>
         <PopoverTrigger
           render={
-            <Button variant={corte ? "default" : "secondary"} size="icon" aria-label="Plano de corte">
+            <Button
+              variant={corte || caixa ? "default" : "secondary"}
+              size="icon"
+              aria-label="Plano de corte"
+              aria-pressed={!!(corte || caixa)}
+            >
               <Scissors className="size-4" />
             </Button>
           }
         />
         <PopoverContent align="start" className="w-72 space-y-4">
-          <p className="text-sm font-medium">Plano de corte</p>
+          <p className="text-sm font-medium">{caixa ? "Caixa de corte" : "Plano de corte"}</p>
+          {onCaixa && (
+            <div className="flex items-center justify-between">
+              <Label htmlFor="corte-caixa">Caixa de corte</Label>
+              <Switch
+                id="corte-caixa"
+                checked={!!caixa}
+                onCheckedChange={(v) => onCaixa(v ? { min: [0, 0, 0], max: [1, 1, 1] } : null)}
+              />
+            </div>
+          )}
+          {caixa && onCaixa && <ControleCaixa caixa={caixa} onCaixa={onCaixa} />}
+          {!caixa && (
+          <>
           <div className="space-y-2">
             <Label>Eixo</Label>
             <Select
@@ -352,6 +389,8 @@ export function ViewerToolbar({
               </Button>
             </>
           )}
+          </>
+          )}
         </PopoverContent>
       </Popover>
 
@@ -388,6 +427,20 @@ export function ViewerToolbar({
       <BotaoTool label="Limpar seleção" onClick={onLimparSelecao} disabled={!temSelecao}>
         <X className="size-4" />
       </BotaoTool>
+      {onEnquadrarSelecao && (
+        <BotaoTool label="Enquadrar seleção (F)" onClick={onEnquadrarSelecao} disabled={!temSelecao}>
+          <ScanSearch className="size-4" />
+        </BotaoTool>
+      )}
+      {onDesfazerVisibilidade && (
+        <BotaoTool
+          label={podeDesfazerVisibilidade ? "Desfazer visibilidade (Ctrl+Z)" : "Desfazer visibilidade: nada para desfazer"}
+          onClick={onDesfazerVisibilidade}
+          disabled={!podeDesfazerVisibilidade}
+        >
+          <Undo2 className="size-4" />
+        </BotaoTool>
+      )}
 
       <div className="mx-1 h-5 w-px bg-border" />
 
@@ -447,6 +500,11 @@ export function ViewerToolbar({
       <BotaoTool label="Medição" ativo={medicaoAberta} onClick={onToggleMedicao}>
         <Ruler className="size-4" />
       </BotaoTool>
+      {onAtalhos && (
+        <BotaoTool label="Atalhos do teclado e do mouse (?)" onClick={onAtalhos}>
+          <Keyboard className="size-4" />
+        </BotaoTool>
+      )}
       {qualidade && onQualidade && (
         <DropdownMenu>
           <DropdownMenuTrigger
@@ -529,6 +587,16 @@ export function ViewerToolbar({
               <DropdownMenuItem disabled={!temSelecao} onClick={onLimparSelecao}>
                 <X aria-hidden /> Limpar seleção
               </DropdownMenuItem>
+              {onEnquadrarSelecao && (
+                <DropdownMenuItem disabled={!temSelecao} onClick={onEnquadrarSelecao}>
+                  <ScanSearch aria-hidden /> Enquadrar seleção
+                </DropdownMenuItem>
+              )}
+              {onDesfazerVisibilidade && (
+                <DropdownMenuItem disabled={!podeDesfazerVisibilidade} onClick={onDesfazerVisibilidade}>
+                  <Undo2 aria-hidden /> Desfazer visibilidade
+                </DropdownMenuItem>
+              )}
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={onToggleMedicao}>
@@ -537,6 +605,11 @@ export function ViewerToolbar({
             <DropdownMenuItem onClick={() => window.dispatchEvent(new Event(EVENTO_MODO_FOCO))}>
               <Maximize2 aria-hidden /> Modo foco
             </DropdownMenuItem>
+            {onAtalhos && (
+              <DropdownMenuItem onClick={onAtalhos}>
+                <Keyboard aria-hidden /> Atalhos
+              </DropdownMenuItem>
+            )}
             {onGiro && (
               <DropdownMenuCheckboxItem closeOnClick checked={girando} disabled={andando} onCheckedChange={() => onGiro()}>
                 <Rotate3d aria-hidden /> Girar o modelo
@@ -590,6 +663,56 @@ export function ViewerToolbar({
           </DropdownMenuContent>
         </DropdownMenu>
       </span>
+    </div>
+  );
+}
+
+const EIXOS_DA_CAIXA: readonly { indice: 0 | 1 | 2; rotulo: string }[] = [
+  { indice: 0, rotulo: "Eixo X" },
+  { indice: 1, rotulo: "Eixo Y" },
+  { indice: 2, rotulo: "Eixo Z (altura)" },
+];
+
+/** Dois controles por eixo (início e fim do que fica à mostra), em % da caixa dos modelos. */
+function ControleCaixa({ caixa, onCaixa }: { caixa: CaixaDeCorte; onCaixa: (caixa: CaixaDeCorte) => void }) {
+  const mudar = (lado: "min" | "max", indice: 0 | 1 | 2, valor: number) => {
+    const novo: CaixaDeCorte = { min: [...caixa.min], max: [...caixa.max] };
+    novo[lado][indice] = valor;
+    // Início nunca passa do fim (e vice-versa): fica uma fatia mínima de 1%.
+    if (lado === "min") novo.min[indice] = Math.min(valor, novo.max[indice] - 0.01);
+    else novo.max[indice] = Math.max(valor, novo.min[indice] + 0.01);
+    onCaixa(novo);
+  };
+  return (
+    <div className="space-y-3">
+      {EIXOS_DA_CAIXA.map(({ indice, rotulo }) => (
+        <div key={indice} className="space-y-1">
+          <Label>{rotulo}</Label>
+          <span className="block text-xs text-muted-foreground">Início</span>
+          <input
+            type="range"
+            min={0}
+            max={100}
+            value={Math.round(caixa.min[indice] * 100)}
+            onChange={(e) => mudar("min", indice, Number(e.target.value) / 100)}
+            className="w-full accent-primary"
+            aria-label={`${rotulo}: início`}
+          />
+          <span className="block text-xs text-muted-foreground">Fim</span>
+          <input
+            type="range"
+            min={0}
+            max={100}
+            value={Math.round(caixa.max[indice] * 100)}
+            onChange={(e) => mudar("max", indice, Number(e.target.value) / 100)}
+            className="w-full accent-primary"
+            aria-label={`${rotulo}: fim`}
+          />
+        </div>
+      ))}
+      <Button variant="outline" size="sm" className="w-full" onClick={() => onCaixa({ min: [0, 0, 0], max: [1, 1, 1] })}>
+        Caixa inteira
+      </Button>
     </div>
   );
 }

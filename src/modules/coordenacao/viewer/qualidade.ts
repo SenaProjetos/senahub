@@ -87,3 +87,24 @@ export function pixelRatioDoQuadro(args: {
   const pelaPlaca = maiorLadoDaPlaca > 0 ? maiorLadoDaPlaca / lado : Infinity;
   return Math.max(base, Math.min(base * fator, PIXEL_RATIO_REFINADO_MAXIMO, pelaPlaca));
 }
+
+// ── Qualidade automática ─────────────────────────────────────
+
+/** Quadro mais lento que isto (ms), em mediana, com a câmera andando: o giro está travando (abaixo de ~22 fps). */
+export const QUADRO_LENTO_MS = 45;
+/** Quantos quadros em movimento entram na conta antes de decidir. */
+export const AMOSTRAS_PARA_DECIDIR = 90;
+
+/** O nível de baixo (Alta → Normal → Leve); o Leve não tem para onde ir. */
+export function nivelAbaixo(qualidade: QualidadeViewer): QualidadeViewer | null {
+  if (qualidade === "alta") return "normal";
+  if (qualidade === "normal") return "leve";
+  return null;
+}
+
+/** Com as últimas durações de quadro em movimento (ms), o giro está lento? Mediana, para um soluço não contar. */
+export function giroLento(amostras: readonly number[], limiteMs = QUADRO_LENTO_MS): boolean {
+  if (amostras.length < AMOSTRAS_PARA_DECIDIR) return false;
+  const ordenadas = [...amostras].sort((a, b) => a - b);
+  return ordenadas[Math.floor(ordenadas.length / 2)] > limiteMs;
+}

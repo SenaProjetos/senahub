@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { toast } from "sonner";
 import {
   CHAVE_QUALIDADE_VIEWER,
   ehQualidadeViewer,
@@ -177,7 +178,13 @@ export function useQualidadeDoViewer(engine: ViewerEngine | null) {
     },
     [engine],
   );
-  return [qualidade, mudar] as const;
+  /** O motor baixou a qualidade sozinho (o giro travava): a tela acompanha e avisa; a escolha guardada não muda. */
+  const aoBaixarSozinho = useCallback((nova: QualidadeViewer) => {
+    setQualidade(nova);
+    const rotulo = QUALIDADES_VIEWER.find((q) => q.id === nova)?.rotulo ?? nova;
+    toast.info(`O 3D estava travando: a qualidade passou para ${rotulo}. Dá para voltar em Aparência.`);
+  }, []);
+  return [qualidade, mudar, aoBaixarSozinho] as const;
 }
 
 /** Larguras da imagem baixada (px): Full HD e 4K. */

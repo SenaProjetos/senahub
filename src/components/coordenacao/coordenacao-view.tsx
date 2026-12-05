@@ -15,6 +15,7 @@ import { useTelaLarga } from "@/lib/use-tela-larga";
 import type {
   ViewerEngine,
   SelecaoInfo,
+  CaixaDeCorte,
   CorteConfig,
   CameraApontamento,
   EtapaPontos,
@@ -64,6 +65,9 @@ import {
 import { useProjecaoDoViewer } from "@/components/coordenacao/projecao-viewer";
 import { VistasPanel } from "@/components/coordenacao/vistas-painel";
 import { ControleSol } from "@/components/coordenacao/controle-sol";
+import { MenuDoViewer } from "@/components/coordenacao/menu-do-viewer";
+import { AtalhosViewerDialog, atalhosDeUmaTeclaDesligados } from "@/components/coordenacao/atalhos-viewer-dialog";
+import { atalhoDoViewer, type AcaoDoViewer } from "@/modules/coordenacao/viewer/interacao";
 import { cameraParaGravar } from "@/modules/coordenacao/viewer/vistas";
 import { ApontamentoPins } from "@/components/coordenacao/apontamento-pins";
 import { ApontamentosLista } from "@/components/coordenacao/apontamentos-lista";
@@ -296,10 +300,23 @@ export function CoordenacaoView({
 
   // O motor também como estado só para a qualidade da imagem e a projeção (o resto da tela fala com ele pelo ref).
   const [engineDaQualidade, setEngineDaQualidade] = useState<ViewerEngine | null>(null);
-  const [qualidade, mudarQualidade] = useQualidadeDoViewer(engineDaQualidade);
+  const [qualidade, mudarQualidade, qualidadeBaixouSozinha] = useQualidadeDoViewer(engineDaQualidade);
   const [fundo, mudarFundo] = useFundoDoViewer(engineDaQualidade);
   const [estilo, mudarEstilo] = useEstiloDoViewer(engineDaQualidade, "coordenacao");
   const [girando, setGirando] = useState(false);
+  const [podeDesfazerVisibilidade, setPodeDesfazerVisibilidade] = useState(false);
+  const [atalhosAbertos, setAtalhosAbertos] = useState(false);
+  /** Transparência de cada modelo (0,1 a 1); fora do mapa = opaco. */
+  const [opacidades, setOpacidades] = useState<Map<string, number>>(new Map());
+  const mudarOpacidade = useCallback((uploadId: string, opacidade: number) => {
+    engineRef.current?.definirOpacidadeModelo(uploadId, opacidade);
+    setOpacidades((atual) => {
+      const novo = new Map(atual);
+      if (opacidade >= 1) novo.delete(uploadId);
+      else novo.set(uploadId, opacidade);
+      return novo;
+    });
+  }, []);
   const alternarGiro = useCallback(() => {
     const engine = engineRef.current;
     if (engine) engine.definirGiro(!engine.girando);
@@ -403,7 +420,14 @@ export function CoordenacaoView({
 
   const aplicarCorte = useCallback((config: CorteConfig) => {
     setCorte(config);
+    setCaixa(null);
     engineRef.current?.definirCorte(config);
+  }, []);
+  const [caixa, setCaixa] = useState<CaixaDeCorte | null>(null);
+  const aplicarCaixa = useCallback((nova: CaixaDeCorte | null) => {
+    setCaixa(nova);
+    setCorte(null);
+    engineRef.current?.definirCaixaDeCorte(nova);
   }, []);
 
   // ── Aviso de origem incompatível: modelo carregado longe dos demais ──
@@ -682,6 +706,56 @@ export function CoordenacaoView({
 
   // ── Criar apontamento (a partir da seleção atual do viewer) ──
 
+  /** Uma ação do visualizador — do menu do botão direito, de um atalho ou da barra. */
+  function executarAcaoDoViewer(acao: AcaoDoViewer) {
+    const engine = engineRef.current;
+    if (!engine) return;
+    if (acao === "isolar") void engine.isolarSelecao();
+    else if (acao === "ocultar") void engine.ocultarSelecao();
+    else if (acao === "mostrar-tudo") void engine.mostrarTudo();
+    else if (acao === "enquadrar-selecao") void engine.enquadrarSelecao();
+    else if (acao === "limpar-selecao") void engine.limparSelecao();
+    else if (acao === "desfazer-visibilidade") void engine.desfazerVisibilidade();
+    else if (acao === "propriedades") setPainelAtivo("propriedades");
+    else if (acao === "novo-apontamento") {
+      if (podeGerir) abrirNovoApontamento();
+    } else if (acao === "atalhos") setAtalhosAbertos(true);
+  }
+  const executarRef = useRef(executarAcaoDoViewer);
+  executarRef.current = executarAcaoDoViewer;
+
+  // Teclado do visualizador (I, H, Shift+H, F, Ctrl+Z, Esc, ?): fora de campos e diálogos, e nunca andando.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented) return;
+      const alvo = e.target as HTMLElement | null;
+      const alvoEditavel =
+        !!alvo &&
+        (alvo.isContentEditable ||
+          /^(INPUT|TEXTAREA|SELECT)$/.test(alvo.tagName) ||
+          !!alvo.closest("[role=dialog],[role=menu],[role=listbox],[role=combobox]"));
+      const engine = engineRef.current;
+      // Realinhando ou medindo, as teclas são dessas ferramentas (e esconder elementos no meio de uma medida atrapalha).
+      if (!engine || engine.realinhamentoAtivo || engine.medindo) return;
+      const acao = atalhoDoViewer({
+        key: e.key,
+        shiftKey: e.shiftKey,
+        ctrlKey: e.ctrlKey,
+        metaKey: e.metaKey,
+        altKey: e.altKey,
+        alvoEditavel,
+        andando: engine.andando,
+        umaTeclaDesligada: atalhosDeUmaTeclaDesligados(),
+      });
+      if (!acao) return;
+      if (acao === "limpar-selecao" && !engine.temSelecao) return;
+      e.preventDefault();
+      executarRef.current(acao);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
   function abrirNovoApontamento() {
     const engine = engineRef.current;
     if (!engine || !engine.temSelecao) return;
@@ -945,6 +1019,8 @@ export function CoordenacaoView({
           projetoId={projetoId}
           podeGerir={podeGerir}
           ultimaGeracao={ultimaGeracao}
+          opacidades={opacidades}
+          onOpacidade={mudarOpacidade}
         />
       )}
       {painelAtivo === "elementos" && (
@@ -1039,7 +1115,13 @@ export function CoordenacaoView({
               onExportarCorte={() => void exportarCorteDxf()}
               exportandoCorte={exportandoCorte}
               onCorte={aplicarCorte}
+              caixa={caixa}
+              onCaixa={aplicarCaixa}
               onIsolar={() => void engineRef.current?.isolarSelecao()}
+              onEnquadrarSelecao={() => executarAcaoDoViewer("enquadrar-selecao")}
+              podeDesfazerVisibilidade={podeDesfazerVisibilidade}
+              onDesfazerVisibilidade={() => executarAcaoDoViewer("desfazer-visibilidade")}
+              onAtalhos={() => setAtalhosAbertos(true)}
               onOcultar={() => void engineRef.current?.ocultarSelecao()}
               onMostrarTudo={() => void engineRef.current?.mostrarTudo()}
               onLimparSelecao={() => void engineRef.current?.limparSelecao()}
@@ -1124,12 +1206,22 @@ export function CoordenacaoView({
         </div>
         {/* No celular o ⋯ da barra liga o modo foco por evento: este é quem escuta. */}
         <ModoFocoBotao semBotao />
-        <Viewer3D
-          onReady={onEngineReadyEfeito}
-          onSelecionar={onSelecionarViewer}
-          onAndar={setAndando}
-          onGiro={setGirando}
-        />
+        <MenuDoViewer
+          engine={engineDaQualidade}
+          podeApontar={podeGerir}
+          podeDesfazerVisibilidade={podeDesfazerVisibilidade}
+          onAcao={executarAcaoDoViewer}
+        >
+          <Viewer3D
+            onReady={onEngineReadyEfeito}
+            onSelecionar={onSelecionarViewer}
+            onAndar={setAndando}
+            onGiro={setGirando}
+            onHistoricoVisibilidade={setPodeDesfazerVisibilidade}
+            onQualidadeAutomatica={qualidadeBaixouSozinha}
+          />
+        </MenuDoViewer>
+        <AtalhosViewerDialog aberto={atalhosAbertos} onAberto={setAtalhosAbertos} />
         {andando && (
           <CamadaAndar
             onSair={() => void engineRef.current?.sairAndar()}
