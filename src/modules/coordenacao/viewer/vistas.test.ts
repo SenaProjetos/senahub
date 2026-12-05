@@ -2,6 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   atalhoDeVistaPermitido,
   cameraDaVista,
+  cameraNaCena,
+  cameraParaGravar,
+  esperarReferencia,
   cameraDaVistaParaCaixa,
   direcaoDaVista,
   VISTAS_PADRAO,
@@ -77,5 +80,43 @@ describe("cameraDaVistaParaCaixa", () => {
     expect(ifc[1]).toBeLessThan(0);
     expect(Math.abs(ifc[1])).toBeGreaterThan(40);
     expect(Math.abs(ifc[1])).toBeLessThan(60); // a esfera daria ~110 m
+  });
+});
+
+describe("câmera da vista salva no referencial do modelo", () => {
+  const cena = { position: [10, 20, 30] as [number, number, number], target: [1, 2, 3] as [number, number, number] };
+
+  it("grava sem o deslocamento do modelo de referência e aplica somando o desta cena", () => {
+    const gravada = cameraParaGravar(cena, "u1", [5, 5, 5]);
+    expect(gravada).toEqual({ position: [5, 15, 25], target: [-4, -3, -2], referencia: "u1" });
+    // Na mesma cena volta igual; numa cena em que o modelo ficou noutro lugar, acompanha o modelo.
+    expect(cameraNaCena(gravada, () => [5, 5, 5])).toEqual(cena);
+    expect(cameraNaCena(gravada, () => [0, 0, 0])).toEqual({ position: [5, 15, 25], target: [-4, -3, -2] });
+  });
+
+  it("sem modelo de referência aberto, ou vista antiga, usa os números como vieram", () => {
+    const gravada = cameraParaGravar(cena, "u1", [5, 5, 5]);
+    expect(cameraNaCena(gravada, () => null)).toEqual({ position: [5, 15, 25], target: [-4, -3, -2] });
+    expect(cameraParaGravar(cena, null, null)).toEqual(cena);
+    expect(cameraNaCena(cena, () => [9, 9, 9])).toEqual(cena);
+  });
+});
+
+describe("esperarReferencia", () => {
+  it("espera o modelo de referência abrir", async () => {
+    let chamadas = 0;
+    await esperarReferencia("u1", () => ++chamadas >= 3, () => true, 5000, 1);
+    expect(chamadas).toBe(3);
+  });
+  it("sem referência, ou com ela fora do que vai abrir, não espera", async () => {
+    let chamadas = 0;
+    await esperarReferencia(undefined, () => (chamadas++, false), () => true, 5000, 1);
+    await esperarReferencia("u1", () => (chamadas++, false), () => false, 5000, 1);
+    expect(chamadas).toBe(0);
+  });
+  it("desiste no limite", async () => {
+    const inicio = Date.now();
+    await esperarReferencia("u1", () => false, () => true, 30, 5);
+    expect(Date.now() - inicio).toBeLessThan(1000);
   });
 });

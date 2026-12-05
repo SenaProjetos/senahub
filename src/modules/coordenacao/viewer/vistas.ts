@@ -136,3 +136,47 @@ export function atalhoDeVistaPermitido(evento: {
   if (evento.ctrlKey || evento.metaKey || evento.altKey || evento.alvoEditavel) return null;
   return vistaDaTecla(evento.key);
 }
+
+/**
+ * Câmera de uma vista salva. Com `referencia`, posição e alvo estão no referencial do PRÓPRIO modelo de referência (como
+ * se ele tivesse aberto primeiro) — o mundo do visualizador é o do primeiro modelo aberto, que muda de uma tela para
+ * outra (Compatibilização × portal). Sem `referencia` (vistas antigas), os números são da cena de quem salvou.
+ */
+export type CameraDaVista = { position: Vec3; target: Vec3; referencia?: string };
+
+/** Para gravar: a câmera da cena no referencial do modelo `referencia` (`deslocamento` = o dele na cena). */
+export function cameraParaGravar(camera: { position: Vec3; target: Vec3 }, referencia: string | null, deslocamento: Vec3 | null): CameraDaVista {
+  if (!referencia || !deslocamento) return { position: camera.position, target: camera.target };
+  const menos = (p: Vec3): Vec3 => [p[0] - deslocamento[0], p[1] - deslocamento[1], p[2] - deslocamento[2]];
+  return { position: menos(camera.position), target: menos(camera.target), referencia };
+}
+
+/**
+ * Para aplicar: de volta à cena de agora. O modelo de referência aberto aqui → soma o deslocamento dele nesta cena; não
+ * aberto (ou vista antiga) → os números como vieram.
+ */
+export function cameraNaCena(
+  camera: CameraDaVista,
+  deslocamentoDe: (modeloId: string) => Vec3 | null,
+): { position: Vec3; target: Vec3 } {
+  const d = camera.referencia ? deslocamentoDe(camera.referencia) : null;
+  if (!d) return { position: camera.position, target: camera.target };
+  const mais = (p: Vec3): Vec3 => [p[0] + d[0], p[1] + d[1], p[2] + d[2]];
+  return { position: mais(camera.position), target: mais(camera.target) };
+}
+
+/**
+ * Espera o modelo de referência da vista abrir na cena (até `limiteMs`), para a câmera não cair no lugar errado quando
+ * a vista é aplicada logo depois de ligar os modelos dela. Sem referência, ou com ela fora da lista de quem abre, volta na hora.
+ */
+export async function esperarReferencia(
+  referencia: string | undefined,
+  aberto: (modeloId: string) => boolean,
+  vaiAbrir: (modeloId: string) => boolean,
+  limiteMs = 30_000,
+  passoMs = 250,
+): Promise<void> {
+  if (!referencia || !vaiAbrir(referencia)) return;
+  const fim = Date.now() + limiteMs;
+  while (!aberto(referencia) && Date.now() < fim) await new Promise((r) => setTimeout(r, passoMs));
+}

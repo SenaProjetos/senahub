@@ -21,7 +21,7 @@ import type {
   ModoPontos,
 } from "@/modules/coordenacao/viewer/engine";
 import { DESVIO_ESCALA_AVISO } from "@/modules/coordenacao/realinhamento";
-import type { ApontamentoView, VistaView } from "@/modules/coordenacao/queries";
+import type { ApontamentoView, LocalizacaoDoProjeto, VistaView } from "@/modules/coordenacao/queries";
 import {
   criarApontamentoCoordenacao,
   editarApontamentoCoordenacao,
@@ -63,6 +63,8 @@ import {
 } from "@/components/coordenacao/qualidade-viewer";
 import { useProjecaoDoViewer } from "@/components/coordenacao/projecao-viewer";
 import { VistasPanel } from "@/components/coordenacao/vistas-painel";
+import { ControleSol } from "@/components/coordenacao/controle-sol";
+import { cameraParaGravar } from "@/modules/coordenacao/viewer/vistas";
 import { ApontamentoPins } from "@/components/coordenacao/apontamento-pins";
 import { ApontamentosLista } from "@/components/coordenacao/apontamentos-lista";
 import { ApontamentoForm, type ApontamentoDraft } from "@/components/coordenacao/apontamento-form";
@@ -141,6 +143,7 @@ export function CoordenacaoView({
   modelos,
   apontamentosIniciais,
   vistasIniciais,
+  localizacaoInicial,
   projetoId,
   projetoCodigo,
   projetoNome,
@@ -157,6 +160,8 @@ export function CoordenacaoView({
   modelos: ModeloRow[];
   apontamentosIniciais: ApontamentoView[];
   vistasIniciais: VistaView[];
+  /** Onde fica o projeto (insolação); null = ainda não informado. */
+  localizacaoInicial: LocalizacaoDoProjeto | null;
   projetoId: string;
   projetoCodigo: string;
   projetoNome: string;
@@ -197,6 +202,7 @@ export function CoordenacaoView({
   const [andando, setAndando] = useState(false);
   const pavimentosFiltroRef = useRef<PavimentosDoFiltro | null>(null);
   const [vistas, setVistas] = useState<VistaView[]>(vistasIniciais);
+  const [localizacao, setLocalizacao] = useState<LocalizacaoDoProjeto | null>(localizacaoInicial);
 
   // ── Realinhamento (offset de IFC) ──
   const [realinharAberto, setRealinharAberto] = useState(false);
@@ -637,7 +643,13 @@ export function CoordenacaoView({
   async function salvarVistaAtual(nome: string): Promise<boolean> {
     const engine = engineRef.current;
     if (!engine) return false;
-    const camera = engine.capturarCamera();
+    // Gravada no referencial do primeiro modelo aberto: o portal (que pode abrir os modelos em outra ordem) acha o lugar.
+    const referencia = engine.modelosCarregados[0] ?? null;
+    const camera = cameraParaGravar(
+      engine.capturarCamera(),
+      referencia,
+      referencia ? engine.deslocamentoDoModelo(referencia) : null,
+    );
     const r = await criarVistaCoordenacao({
       projetoId,
       nome,
@@ -650,7 +662,18 @@ export function CoordenacaoView({
       return false;
     }
     setVistas((vs) => [
-      { id: r.data.id, nome, camera, modelosVisiveis: [...carregados], corte, autorId: currentUserId, autor: "Você", autorImage: null, createdAt: new Date().toISOString() },
+      {
+        id: r.data.id,
+        nome,
+        camera,
+        modelosVisiveis: [...carregados],
+        corte,
+        noPortal: false,
+        autorId: currentUserId,
+        autor: "Você",
+        autorImage: null,
+        createdAt: new Date().toISOString(),
+      },
       ...vs,
     ]);
     toast.success(`Vista "${nome}" salva.`);
@@ -984,6 +1007,10 @@ export function CoordenacaoView({
           onAplicarCorte={aplicarCorte}
           currentUserId={currentUserId}
           podeAdministrarVistas={perfilGlobal}
+          podeMostrarNoPortal={podeGerir}
+          onVistaNoPortal={(id, noPortal) =>
+            setVistas((atuais) => atuais.map((vista) => (vista.id === id ? { ...vista, noPortal } : vista)))
+          }
           onSalvarAtual={salvarVistaAtual}
           onVistaRenomeada={(id, nome) =>
             setVistas((atuais) =>
@@ -1041,6 +1068,13 @@ export function CoordenacaoView({
               girando={girando}
               onGiro={alternarGiro}
               onBaixarImagem={(largura) => void baixarImagem(largura)}
+              controleSol={
+                <ControleSol
+                  engine={engineDaQualidade}
+                  localizacao={localizacao}
+                  editar={podeGerir ? { projetoId, onSalva: setLocalizacao } : undefined}
+                />
+              }
             />
             </div>
             <div

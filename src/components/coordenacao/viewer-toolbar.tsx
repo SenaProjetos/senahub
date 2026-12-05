@@ -174,6 +174,7 @@ export function ViewerToolbar({
   girando = false,
   onGiro,
   onBaixarImagem,
+  controleSol,
 }: {
   temSelecao: boolean;
   corte: CorteConfig;
@@ -218,6 +219,8 @@ export function ViewerToolbar({
   onGiro?: () => void;
   /** Baixa o quadro atual em alta resolução (largura em px). */
   onBaixarImagem?: (largura: number) => void;
+  /** Botão da insolação (popover próprio), ao lado do giro no computador. */
+  controleSol?: React.ReactNode;
 }) {
   const ortogonal = projecao === "ortogonal";
   const [aberto, setAberto] = useState(false);
@@ -370,6 +373,7 @@ export function ViewerToolbar({
           <Rotate3d className="size-4" />
         </BotaoTool>
       )}
+      {controleSol}
       <div className="mx-1 h-5 w-px bg-border" />
 
       <BotaoTool label="Isolar seleção" onClick={onIsolar} disabled={!temSelecao}>

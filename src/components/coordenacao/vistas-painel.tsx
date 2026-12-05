@@ -1,13 +1,15 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Check, ChevronDown, Eye, Pencil, Save, Trash2, X } from "lucide-react";
+import { Check, ChevronDown, Eye, Pencil, Presentation, Save, Trash2, X } from "lucide-react";
 import type { ViewerEngine } from "@/modules/coordenacao/viewer/engine";
 import type { VistaView } from "@/modules/coordenacao/queries";
 import {
+  definirVistaNoPortal,
   excluirVistaCoordenacao,
   renomearVistaCoordenacao,
 } from "@/modules/coordenacao/actions";
+import { cameraNaCena, esperarReferencia } from "@/modules/coordenacao/viewer/vistas";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -25,6 +27,8 @@ export function VistasPanel({
   onAplicarCorte,
   currentUserId,
   podeAdministrarVistas,
+  podeMostrarNoPortal = false,
+  onVistaNoPortal,
   onSalvarAtual,
   onVistaRenomeada,
 }: {
@@ -36,6 +40,9 @@ export function VistasPanel({
   currentUserId: string;
   /** Perfis globais podem alterar vistas de outros autores, igual ao gate do servidor. */
   podeAdministrarVistas: boolean;
+  /** Quem gerencia a coordenação põe e tira vistas do passeio do portal do cliente. */
+  podeMostrarNoPortal?: boolean;
+  onVistaNoPortal?: (id: string, noPortal: boolean) => void;
   /** Salva a câmera + modelos visíveis + corte atuais como uma nova vista nomeada. */
   onSalvarAtual: (nome: string) => Promise<boolean>;
   onVistaRenomeada: (id: string, nome: string) => void;
@@ -66,8 +73,6 @@ export function VistasPanel({
   async function aplicarVista(vista: VistaView) {
     if (!engine) return;
     try {
-      // Restaura câmera.
-      await engine.restaurarCamera(vista.camera);
       // Só mexe no que precisa mudar: desliga quem não está na vista, liga quem falta.
       // Desligar+religar o mesmo modelo na mesma leva não funciona — onToggleModelo(id, true)
       // ainda vê `carregados` com o id presente (o desligar é assíncrono) e não faz nada.
@@ -78,6 +83,13 @@ export function VistasPanel({
       for (const modeloId of vista.modelosVisiveis) {
         if (!carregados.has(modeloId)) onToggleModelo(modeloId, true);
       }
+      // A câmera vem no referencial do modelo em que foi gravada: espera ele abrir antes de restaurar.
+      await esperarReferencia(
+        vista.camera.referencia,
+        (id) => engine.modelosCarregados.includes(id),
+        (id) => desejados.has(id) || carregados.has(id),
+      );
+      await engine.restaurarCamera(cameraNaCena(vista.camera, (id) => engine.deslocamentoDoModelo(id)));
       // Reaplicar corte.
       onAplicarCorte(vista.corte);
       toast.success(`Vista "${vista.nome}" aplicada.`);
@@ -110,6 +122,22 @@ export function VistasPanel({
         toast.success(`Vista renomeada para "${r.data.nome}".`);
       } else {
         toast.error(r.error || "Erro ao renomear vista.");
+      }
+    });
+  }
+
+  function alternarNoPortal(vista: VistaView) {
+    start(async () => {
+      const r = await definirVistaNoPortal({ id: vista.id, noPortal: !vista.noPortal });
+      if (r.ok) {
+        onVistaNoPortal?.(vista.id, r.data.noPortal);
+        toast.success(
+          r.data.noPortal
+            ? `"${vista.nome}" entrou no passeio do portal do cliente.`
+            : `"${vista.nome}" saiu do passeio do portal do cliente.`,
+        );
+      } else {
+        toast.error(r.error || "Erro ao mudar a vista no portal.");
       }
     });
   }
@@ -199,7 +227,10 @@ export function VistasPanel({
                         <AvatarUsuario nome={v.autor} image={v.autorImage} size="sm" className="size-6 shrink-0" title={v.autor} />
                         <div className="min-w-0">
                           <p className="truncate font-medium">{v.nome}</p>
-                          <p className="truncate text-xs text-muted-foreground">{v.autor}</p>
+                          <p className="truncate text-xs text-muted-foreground">
+                            {v.autor}
+                            {v.noPortal && " · no portal"}
+                          </p>
                         </div>
                       </div>
                     )}
@@ -238,6 +269,20 @@ export function VistasPanel({
                           >
                             <Eye className="size-3.5" />
                           </Button>
+                          {podeMostrarNoPortal && (
+                            <Button
+                              size="icon"
+                              variant={v.noPortal ? "secondary" : "ghost"}
+                              className="size-7"
+                              onClick={() => alternarNoPortal(v)}
+                              title={v.noPortal ? "Tirar do passeio do portal do cliente" : "Mostrar no passeio do portal do cliente"}
+                              aria-label={`Passeio do portal: ${v.nome}`}
+                              aria-pressed={v.noPortal}
+                              disabled={pending}
+                            >
+                              <Presentation className="size-3.5" />
+                            </Button>
+                          )}
                           <Button
                             size="icon"
                             variant="ghost"

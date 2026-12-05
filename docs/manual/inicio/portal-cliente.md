@@ -139,6 +139,12 @@ Quando a equipe compartilha modelos IFC nas Entregas, o projeto ganha o botão *
 - **Propriedades:** clique (ou toque) num elemento para ver o nome, o tipo, o pavimento e as propriedades dele.
 - **Enquadrar** e **Vistas** (topo, frente, lados, isométrica) mudam o ponto de vista. No celular, **Modelos e corte**
   abre o painel.
+- **Passeio:** quando a equipe separa pontos de vista para você, o botão **Passeio** mostra cada um, com **anterior** e
+  **próxima**.
+- **Sol:** com a localização do projeto informada pela equipe, põe o sol na posição real num dia e hora — veja a
+  sombra da fachada no inverno e no verão.
+- **Girar:** o modelo gira devagar sozinho (para quando você mexe). Em **Aparência → Baixar imagem**, salve a vista
+  atual em Full HD ou 4K.
 - **Andar:** entra no pavimento escolhido (ou no mais baixo), com o olho a 1,60 m do piso. No computador, W/A/S/D ou
   as setas andam, Q/E (ou Page Up/Page Down) sobem e descem, Shift corre, arrastar o mouse olha em volta e Esc sai. No
   celular, o controle de direção no canto anda e arrastar o resto da tela olha. Atravessa paredes e lajes. Andando,

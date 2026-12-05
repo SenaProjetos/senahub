@@ -20,13 +20,17 @@ funcionalidade, veja a seção correspondente no [manual](README.md).
 > automaticamente a partir dos commits a cada publicação e lista *todas* as mudanças —
 > inclusive as internas. Esta aqui é a leitura em linguagem do dia a dia.
 
-## Visualizador 3D: luz, sombra e estilo de apresentação (dezembro/2026)
+## Visualizador 3D: luz, sombra, estilo de apresentação, insolação e passeio (dezembro/2026)
 
 - O modelo 3D ganhou céu e sol: **sombra projetada** (Normal e Alta), fachadas em tons diferentes conforme o sol e
   vidro translúcido com reflexo.
 - Menu **Aparência** (antes "Qualidade"): escolha o **fundo** (Céu, Escuro ou Claro) e o **estilo** — **Cores do
   projeto** ou **Apresentação**, com textura leve em paredes, pisos, concreto, portas, metal e terreno. O portal do
   cliente abre em Apresentação; a Compatibilização, em Cores do projeto.
+- **Insolação:** o sol na posição real do projeto, no dia e hora escolhidos (solstícios em um clique). A coordenação
+  informa a localização uma vez (ou usa a do IFC) e ela vale também no portal.
+- **Passeio no portal:** a coordenação marca vistas salvas para o cliente, que passa por elas com anterior/próxima.
+- **Girar o modelo**, **imagem nítida ao parar a câmera** e **Baixar imagem** em Full HD ou 4K.
 
 ## Relatórios por tarefa (dezembro/2026)
 

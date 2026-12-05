@@ -6,7 +6,7 @@ import { requireUser } from "@/lib/session";
 import { ehContaObra } from "@/modules/portal/obra/acesso";
 import { ModeloDaObra } from "@/components/portal/obra/modelo-da-obra";
 import { clienteDoUsuario, projetoDoCliente } from "@/modules/portal/queries";
-import { modelosDoPortal } from "@/modules/portal/modelo3d/queries";
+import { localizacaoDoPortal, modelosDoPortal, vistasDoPortal } from "@/modules/portal/modelo3d/queries";
 import { motivoSemModelo } from "@/modules/portal/modelo3d/regras";
 import { marcasAguardandoNoModelo } from "@/modules/portal/pedido-revisao/modelo-queries";
 import { CabecalhoPagina } from "@/components/shell/cabecalho-pagina";
@@ -72,6 +72,20 @@ export default async function ModeloDoPortalPage({
         return [];
       });
 
+  // Passeio e localização são acréscimos: se a leitura falhar, o 3D abre sem eles.
+  const [passeio, localizacao] = texto
+    ? [[], null]
+    : await Promise.all([
+        vistasDoPortal(user, projetoId, modelos.map((m) => m.modeloId)).catch((e: unknown) => {
+          console.error("[portal] passeio do 3D não carregou:", e);
+          return [];
+        }),
+        localizacaoDoPortal(user, projetoId).catch((e: unknown) => {
+          console.error("[portal] localização do projeto não carregou:", e);
+          return null;
+        }),
+      ]);
+
   return (
     <div className="space-y-3">
       <CabecalhoPagina
@@ -90,6 +104,8 @@ export default async function ModeloDoPortalPage({
           foco={foco}
           pedir={{ userId: user.id, voltarPara: `/portal/${projetoId}` }}
           aguardando={aguardando}
+          passeio={passeio}
+          localizacao={localizacao}
         />
       ) : (
         <Card>

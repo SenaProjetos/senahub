@@ -148,11 +148,16 @@ export class Sol {
     }
   }
 
-  /** Direção de onde a luz vem (do chão para o sol), no espaço do three (Y para cima). */
-  definirDirecao(direcao: THREE.Vector3): void {
-    if (direcao.lengthSq() < 1e-9) return;
-    this.direcao.copy(direcao).normalize();
+  /** Direção de onde a luz vem (do chão para o sol), no espaço do three (Y para cima); null = a de sempre. */
+  definirDirecao(direcao: THREE.Vector3 | null): void {
+    if (direcao && direcao.lengthSq() < 1e-9) return;
+    this.direcao.copy(direcao ?? DIRECAO_SOL_PADRAO).normalize();
     this.reposicionar();
+  }
+
+  /** Força do sol, 0 a 1 (insolação: some ao pôr do sol). A sombra some junto, com a luz. */
+  definirForca(forca: number): void {
+    this.luz.intensity = INTENSIDADE_SOL * Math.min(Math.max(forca, 0), 1);
   }
 
   /** Ajusta a câmera de sombra à esfera que envolve os modelos. */

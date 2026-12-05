@@ -13,6 +13,7 @@ import {
   pontoNoModelo,
   vistaNaCena,
   vistaNoModelo,
+  vistasParaOPortal,
   type UploadDaCadeia,
 } from "./regras";
 
@@ -328,5 +329,34 @@ describe("temModelo3dNoPortal", () => {
     expect(temModelo3dNoPortal([{ origem: "cliente", situacao: "pronto" }])).toBe(true);
     expect(temModelo3dNoPortal([{ origem: "cliente", situacao: "preparando" }])).toBe(false);
     expect(temModelo3dNoPortal([{ origem: "cliente", situacao: "erro" }])).toBe(false);
+  });
+});
+
+describe("vistasParaOPortal", () => {
+  const cam = { position: [1, 2, 3], target: [4, 5, 6] };
+  it("só id, nome e câmera; referência só quando o cliente vê o modelo", () => {
+    const r = vistasParaOPortal(
+      [
+        { id: "a", nome: "Fachada", camera: { ...cam, referencia: "u-entrega" } },
+        { id: "b", nome: "Interna", camera: { ...cam, referencia: "u-interno" } },
+      ],
+      new Set(["u-entrega"]),
+    );
+    expect(r).toEqual([
+      { id: "a", nome: "Fachada", camera: { ...cam, referencia: "u-entrega" } },
+      { id: "b", nome: "Interna", camera: cam },
+    ]);
+  });
+  it("câmera ilegível sai do passeio", () => {
+    expect(
+      vistasParaOPortal(
+        [
+          { id: "x", nome: "x", camera: null },
+          { id: "y", nome: "y", camera: { position: [1, 2], target: [0, 0, 0] } },
+          { id: "z", nome: "z", camera: { position: [1, 2, Number.NaN], target: [0, 0, 0] } },
+        ],
+        new Set(),
+      ),
+    ).toEqual([]);
   });
 });

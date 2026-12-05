@@ -5,6 +5,7 @@ import { refDocumento, serieDoModelo } from "@/modules/coordenacao/modelo-ref";
 import type { SessionUser } from "@/lib/session";
 import { escopoProjeto } from "@/modules/projetos/queries";
 import { ORIGENS_FORA_DOS_MODELOS } from "@/modules/documentos-cliente/origens";
+import type { CameraDaVista } from "@/modules/coordenacao/viewer/vistas";
 
 /** Rótulo do "grupo" onde os IFCs recebidos do cliente aparecem no painel. */
 export const GRUPO_RECEBIDOS = "Recebido do cliente";
@@ -279,14 +280,27 @@ export async function dashboardApontamentos(
 export type VistaView = {
   id: string;
   nome: string;
-  camera: { position: [number, number, number]; target: [number, number, number] };
+  camera: CameraDaVista;
   modelosVisiveis: string[];
   corte: { eixo: "x" | "y" | "z"; posicao: number; invertido: boolean } | null;
+  /** Aparece no passeio do modelo 3D do portal do cliente. */
+  noPortal: boolean;
   autorId: string;
   autor: string;
   autorImage: string | null;
   createdAt: string;
 };
+
+export type LocalizacaoDoProjeto = { latitude: number; longitude: number; norteGraus: number };
+
+/** Onde fica o projeto (insolação no 3D); null = ninguém informou ainda. */
+export async function localizacaoDoProjeto(projetoId: string): Promise<LocalizacaoDoProjeto | null> {
+  const l = await prisma.localizacaoCoordenacao.findUnique({
+    where: { projetoId },
+    select: { latitude: true, longitude: true, norteGraus: true },
+  });
+  return l ?? null;
+}
 
 /** Vistas salvas de um projeto (câmera + modelos visíveis + corte), mais recentes primeiro. */
 export async function vistasDoProjeto(projetoId: string): Promise<VistaView[]> {
@@ -306,6 +320,7 @@ export async function vistasDoProjeto(projetoId: string): Promise<VistaView[]> {
     camera: r.camera as VistaView["camera"],
     modelosVisiveis: r.modelosVisiveis as string[],
     corte: (r.corte as VistaView["corte"]) ?? null,
+    noPortal: r.noPortal,
     autorId: r.autorId,
     autor: nome.get(r.autorId) ?? "—",
     autorImage: imagemAutor.get(r.autorId) ?? null,

@@ -4,7 +4,24 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState, useTransition
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Axis3d, Box, Crosshair, Footprints, Info, ListChecks, Maximize, MessageSquarePlus, Palette, Rotate3d, RotateCw, SlidersHorizontal } from "lucide-react";
+import {
+  Axis3d,
+  Box,
+  ChevronLeft,
+  ChevronRight,
+  Crosshair,
+  Footprints,
+  Info,
+  ListChecks,
+  Maximize,
+  MessageSquarePlus,
+  Palette,
+  Presentation,
+  Rotate3d,
+  RotateCw,
+  SlidersHorizontal,
+  X,
+} from "lucide-react";
 import type { ModeloDoPortal } from "@/modules/portal/modelo3d/queries";
 import { MSG_ABRIR_FALHOU, mensagemDaFalhaAoAbrir } from "@/modules/portal/modelo3d/mensagens";
 import {
@@ -19,7 +36,9 @@ import {
   type PavimentoDoModelo,
 } from "@/modules/portal/modelo3d/regras";
 import type { SelecaoInfo, ViewerEngine } from "@/modules/coordenacao/viewer/engine";
-import { VISTAS_PADRAO } from "@/modules/coordenacao/viewer/vistas";
+import { cameraNaCena, esperarReferencia, VISTAS_PADRAO } from "@/modules/coordenacao/viewer/vistas";
+import type { VistaDoPortal } from "@/modules/portal/modelo3d/regras";
+import { ControleSol } from "@/components/coordenacao/controle-sol";
 import { elementosDoPiso, maisBaixoParaAndar, pisoDeEntrada } from "@/modules/coordenacao/viewer/andar";
 import { CamadaAndar } from "@/components/coordenacao/controle-andar";
 import {
@@ -134,6 +153,8 @@ export function VisualizadorModelo({
   pedir = null,
   aguardando = [],
   leitura = null,
+  passeio = [],
+  localizacao = null,
 }: {
   projetoId: string;
   modelos: ModeloDoPortal[];
@@ -145,6 +166,10 @@ export function VisualizadorModelo({
   aguardando?: MarcaModeloLeitura[];
   /** Detalhe da coordenação: as marcações do pedido, só leitura. */
   leitura?: MarcaModeloLeitura[] | null;
+  /** Vistas que a coordenação marcou para o passeio do cliente (só câmera). */
+  passeio?: VistaDoPortal[];
+  /** Onde fica o projeto (insolação); null = a equipe ainda não informou. */
+  localizacao?: { latitude: number; longitude: number; norteGraus: number } | null;
 }) {
   const router = useRouter();
   const quadro = useAlturaRestante<HTMLDivElement>({ minimo: 480 });
@@ -153,6 +178,8 @@ export function VisualizadorModelo({
   const [fundo, mudarFundo] = useFundoDoViewer(engine);
   const [estilo, mudarEstilo] = useEstiloDoViewer(engine, "portal");
   const [girando, setGirando] = useState(false);
+  /** Passeio: índice da vista em que o cliente está (null = fora do passeio). */
+  const [passo, setPasso] = useState<number | null>(null);
   const [estados, setEstados] = useState<Map<string, EstadoNaCena>>(new Map());
   const [dados, setDados] = useState<Map<string, DadosDoModelo>>(new Map());
   const [desligados, setDesligados] = useState<Set<string>>(new Set());
@@ -513,6 +540,21 @@ export function VisualizadorModelo({
   const alturaDoCorte = faixaY ? (faixaY.max - faixaY.min) * corte.posicao : null;
   const algumCarregando = [...estados.values()].some((e) => e.tipo === "carregando" || e.tipo === "fila");
   const nenhumNaCena = carregados.length === 0;
+
+  /** Leva a câmera à vista `i` do passeio (no referencial do modelo em que a equipe a gravou, se ele está aberto). */
+  async function irParaPasso(i: number) {
+    const vista = passeio[i];
+    if (!engine || !vista) return;
+    setPasso(i);
+    engine.definirGiro(false);
+    // O modelo de referência da vista ainda abrindo (ou desligado): espera ele, senão a câmera cai fora do lugar.
+    await esperarReferencia(
+      vista.camera.referencia,
+      (id) => engine.modelosCarregados.includes(id),
+      (id) => modelos.some((m) => m.modeloId === id && m.situacao === "pronto") && !desligados.has(id),
+    );
+    await engine.restaurarCamera(cameraNaCena(vista.camera, (id) => engine.deslocamentoDoModelo(id)));
+  }
   // Todos os modelos abertos estão desligados: a cena fica vazia — diz por quê.
   const todosDesligados = carregados.length > 0 && carregados.every((id) => desligados.has(id));
   // Desabilitado com o motivo (title + texto para leitor de tela), como no resto do sistema.
@@ -669,6 +711,18 @@ export function VisualizadorModelo({
               <Rotate3d className="size-4" /> <span className="hidden sm:inline">Girar</span>
             </Button>
           )}
+          {engine && !leitura && <ControleSol engine={engine} localizacao={localizacao} variante="texto" />}
+          {passeio.length > 0 && (
+            <Button
+              size="sm"
+              variant={passo !== null ? "default" : "outline"}
+              aria-pressed={passo !== null}
+              onClick={() => (passo !== null ? setPasso(null) : void irParaPasso(0))}
+              disabled={!engine || nenhumNaCena || andando}
+            >
+              <Presentation className="size-4" /> <span className="hidden sm:inline">Passeio ({passeio.length})</span>
+            </Button>
+          )}
           {qualidade && (
             <DropdownMenu>
               <DropdownMenuTrigger render={<Button size="sm" variant="outline" aria-label="Aparência do 3D" />}>
@@ -768,6 +822,41 @@ export function VisualizadorModelo({
             contexto="portal"
             rotulo="Modelo 3D do projeto. Arraste para girar e use a roda do mouse ou dois dedos para aproximar."
           />
+          {passo !== null && passeio[passo] && (
+            <div
+              role="group"
+              aria-label="Passeio pelas vistas da equipe"
+              className="absolute left-1/2 top-3 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center gap-1 rounded-lg border bg-background/95 p-1 shadow-sm"
+            >
+              <Button
+                size="icon"
+                variant="ghost"
+                aria-label="Vista anterior"
+                disabled={passo === 0}
+                onClick={() => void irParaPasso(passo - 1)}
+              >
+                <ChevronLeft className="size-4" />
+              </Button>
+              <span className="min-w-0 truncate px-1 text-sm" aria-live="polite">
+                <span className="text-muted-foreground">
+                  {passo + 1}/{passeio.length}
+                </span>{" "}
+                {passeio[passo].nome}
+              </span>
+              <Button
+                size="icon"
+                variant="ghost"
+                aria-label="Próxima vista"
+                disabled={passo === passeio.length - 1}
+                onClick={() => void irParaPasso(passo + 1)}
+              >
+                <ChevronRight className="size-4" />
+              </Button>
+              <Button size="icon" variant="ghost" aria-label="Sair do passeio" onClick={() => setPasso(null)}>
+                <X className="size-4" />
+              </Button>
+            </div>
+          )}
           {/* A mira do "Marcar o que está no centro da vista". */}
           {pedindo && (
             <Crosshair

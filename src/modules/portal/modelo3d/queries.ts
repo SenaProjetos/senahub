@@ -7,7 +7,13 @@ import { conteudoDoAlcanceSemSelos } from "@/modules/projetos/arquivos/link-publ
 import type { AlcanceArquivos } from "@/modules/projetos/arquivos/link-publico-regras";
 import { uploadsComBloqueioDeDownload } from "@/modules/uploads/ciclo/service";
 import { acessoDoUsuarioAoProjetoDoPortal, acessoDoUsuarioAosArquivosDoPortal, type UsuarioDaSessao } from "../acesso";
-import { modeloServidoDaOrigem, versaoIfcDoRecebido, type UploadDaCadeia } from "./regras";
+import {
+  modeloServidoDaOrigem,
+  versaoIfcDoRecebido,
+  vistasParaOPortal,
+  type UploadDaCadeia,
+  type VistaDoPortal,
+} from "./regras";
 
 export type ModeloDoPortal = {
   /** uploadId servido (a origem ou o realinhado mais recente dela) ou `d:<versaoId>` do IFC recebido. */
@@ -90,6 +96,38 @@ export async function modelosDoPortal(user: UsuarioDaSessao, projetoId: string):
   const acesso = await acessoDoUsuarioAoProjetoDoPortal(user, projetoId);
   if (!acesso.ok) return null;
   return modelosDoAlcance(projetoId, acesso.alcance, { incluirRecebidos: true });
+}
+
+/**
+ * Passeio do modelo 3D: as vistas que a coordenação marcou para o portal, na ordem em que foram criadas. `modelos` = os
+ * ids que o cliente vê (a referência de câmera só sai para eles). Sem acesso ao projeto, nada.
+ */
+export async function vistasDoPortal(
+  user: UsuarioDaSessao,
+  projetoId: string,
+  modelos: readonly string[],
+): Promise<VistaDoPortal[]> {
+  const acesso = await acessoDoUsuarioAoProjetoDoPortal(user, projetoId);
+  if (!acesso.ok) return [];
+  const linhas = await prisma.vistaCoordenacao.findMany({
+    where: { projetoId, noPortal: true },
+    orderBy: { createdAt: "asc" },
+    select: { id: true, nome: true, camera: true },
+  });
+  return vistasParaOPortal(linhas, new Set(modelos));
+}
+
+/** Onde fica o projeto, para o sol no 3D do portal (mesmo acesso dos modelos). */
+export async function localizacaoDoPortal(
+  user: UsuarioDaSessao,
+  projetoId: string,
+): Promise<{ latitude: number; longitude: number; norteGraus: number } | null> {
+  const acesso = await acessoDoUsuarioAoProjetoDoPortal(user, projetoId);
+  if (!acesso.ok) return null;
+  return prisma.localizacaoCoordenacao.findUnique({
+    where: { projetoId },
+    select: { latitude: true, longitude: true, norteGraus: true },
+  });
 }
 
 /**

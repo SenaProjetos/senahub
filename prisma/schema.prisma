@@ -8394,11 +8394,27 @@ model VistaCoordenacao {
   modelosVisiveis Json
   /// CorteConfig (eixo/posicao/invertido) ou null.
   corte           Json?
+  /// Aparece no passeio "Vistas" do modelo 3D do portal do cliente (só a câmera; a coordenação decide).
+  noPortal        Boolean  @default(false)
   autorId         String
   createdAt       DateTime @default(now())
 
   @@index([projetoId])
   @@map("vista_coordenacao")
+}
+
+/// Coordenação BIM: onde fica o projeto, para a posição do sol no 3D (insolação). Um por projeto, sem FK (como as
+/// vistas). O norte é o ângulo, em graus no sentido horário, do eixo Y do modelo (o "norte do projeto" da planta) até o
+/// norte verdadeiro — o "Ângulo do norte verdadeiro" do Revit.
+model LocalizacaoCoordenacao {
+  projetoId       String   @id
+  latitude        Float
+  longitude       Float
+  norteGraus      Float    @default(0)
+  atualizadoPorId String
+  updatedAt       DateTime @updatedAt
+
+  @@map("localizacao_coordenacao")
 }
 
 /// Coordenação BIM: estado da conversão IFC → Fragments (.frag) de um Upload.

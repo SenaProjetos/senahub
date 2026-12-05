@@ -820,6 +820,15 @@ corte usam `calcularRateioLegado`; todo leitor passa por `calcularRateioDoMes`. 
   da prancha escolhida (camada em DWG pede o PDF; nunca converte posição de DWG por adivinhação) + a imagem pela rota
   `/api/pendencias/anexo`; "Enviar apontamentos" é `enviarApontamentos` por prancha via `useLote` — nenhum `pendencia.create` neste
   módulo. Cruzamentos é ajuda visual (grade de `pendencias/diff.ts`), nunca cria apontamento. Smoke: `npm run smoke:sobreposicao`.
+- **Viewer appearance** (spec `docs/superpowers/specs/2026-12-04-visualizador-3d-apresentacao-design.md`): every
+  `MeshLambertMaterial` the fragments creates is swapped for a `MeshStandardMaterial` IN its own material list (`onItemSet`,
+  `ambiente.ts` `materialFisico`) — selection, ghost (marked `MARCA_FANTASMA`, never turned into glass) and diff colors go
+  through it too. Sky IBL + sun with shadow (`Sol`), background is the canvas CSS (not `scene.background`). The
+  "Apresentação" style reads a per-model family map indexed by the fragments' INTERNAL item id (vertex attribute `id`, 4
+  bytes big-endian; `getLocalIdsFromItemIds`), never by color. Quality profiles (`qualidade.ts`) own shadow size and the
+  idle refine factor; never skip rendering idle frames (blank canvas without `preserveDrawingBuffer`). Saved views store
+  the camera in the frame of `referencia` (first open model) — apply with `cameraNaCena`. Insolação = `sol.ts` (pure,
+  NOAA) + `LocalizacaoCoordenacao` (`coordenacao:gerir` edits; portal reads through the portal access check).
 - **Portal 3D, andar e pedido no modelo** (spec `docs/superpowers/specs/2026-11-20-portal-visualizador-3d-design.md`):
   `/portal/[projetoId]/modelo` is its OWN viewer (`components/portal/modelo3d/`) on the same `ViewerEngine` — never
   `coordenacao-view.tsx` (internal data would leak). `modelosDoPortal` (`modules/portal/modelo3d/queries.ts`) is the one rule

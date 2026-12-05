@@ -89,12 +89,23 @@ const corteSchema = z.object({
 export const criarVistaSchema = z.object({
   projetoId: z.string().min(1),
   nome: z.string().trim().min(1, "Dê um nome à vista.").max(120),
-  camera: cameraSchema,
+  // `referencia`: modelo em cujo referencial a câmera foi gravada (`cameraParaGravar`).
+  camera: cameraSchema.extend({ referencia: z.string().min(1).max(200).optional() }),
   modelosVisiveis: z.array(z.string().min(1)).max(50),
   corte: corteSchema.nullish(),
 });
 
 export const idVistaSchema = z.object({ id: z.string().min(1) });
+export const vistaNoPortalSchema = idVistaSchema.extend({ noPortal: z.boolean() });
+
+/** Localização do projeto para a insolação: latitude/longitude em graus decimais, norte em graus (horário). */
+export const localizacaoSchema = z.object({
+  projetoId: z.string().min(1),
+  latitude: z.number().min(-90, "Latitude entre -90 e 90.").max(90, "Latitude entre -90 e 90."),
+  longitude: z.number().min(-180, "Longitude entre -180 e 180.").max(180, "Longitude entre -180 e 180."),
+  norteGraus: z.number().min(-360, "Ângulo do norte entre -360 e 360.").max(360, "Ângulo do norte entre -360 e 360."),
+});
+
 export const renomearVistaSchema = idVistaSchema.extend({
   nome: z.string().trim().min(1, "Dê um nome à vista.").max(120),
 });

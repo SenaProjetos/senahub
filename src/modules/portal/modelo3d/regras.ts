@@ -247,3 +247,25 @@ export function vistaNoModelo(v: { position: V3; target: V3 }, d: V3): { positio
 export function vistaNaCena(v: { position: V3; target: V3 }, d: V3): { position: V3; target: V3 } {
   return { position: pontoNaCena(v.position, d), target: pontoNaCena(v.target, d) };
 }
+
+export type VistaDoPortal = { id: string; nome: string; camera: { position: V3; target: V3; referencia?: string } };
+
+/**
+ * As vistas do passeio como o cliente recebe: só id, nome e câmera. A referência (o modelo em cujo referencial a câmera
+ * foi gravada) só vai quando é um modelo que o cliente VÊ — id de modelo de fora das Entregas não sai do servidor (a
+ * câmera fica com os números como vieram). Câmera ilegível tira a vista do passeio.
+ */
+export function vistasParaOPortal(
+  linhas: readonly { id: string; nome: string; camera: unknown }[],
+  modelosDoCliente: ReadonlySet<string>,
+): VistaDoPortal[] {
+  const ehV3 = (v: unknown): v is V3 => Array.isArray(v) && v.length === 3 && v.every((n) => typeof n === "number" && Number.isFinite(n));
+  const saida: VistaDoPortal[] = [];
+  for (const l of linhas) {
+    const c = l.camera as { position?: unknown; target?: unknown; referencia?: unknown } | null;
+    if (!c || !ehV3(c.position) || !ehV3(c.target)) continue;
+    const referencia = typeof c.referencia === "string" && modelosDoCliente.has(c.referencia) ? c.referencia : undefined;
+    saida.push({ id: l.id, nome: l.nome, camera: { position: c.position, target: c.target, ...(referencia ? { referencia } : {}) } });
+  }
+  return saida;
+}

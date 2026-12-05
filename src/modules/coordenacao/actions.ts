@@ -27,6 +27,8 @@ import {
   criarVistaSchema,
   idVistaSchema,
   renomearVistaSchema,
+  vistaNoPortalSchema,
+  localizacaoSchema,
   importarTopicoBcfSchema,
   lerGeorrefSchema,
   gravarGeorrefSchema,
@@ -619,6 +621,59 @@ export const excluirVistaCoordenacao = defineAction(
     await prisma.vistaCoordenacao.delete({ where: { id: input.id } });
     revalidarCoordenacao(vista.projetoId);
     return { id: input.id };
+  },
+);
+
+/**
+ * Põe ou tira uma vista do passeio do modelo 3D no portal do cliente (só a câmera vai). É o que o cliente vê, então é de
+ * quem gerencia a coordenação e participa do projeto.
+ */
+export const definirVistaNoPortal = defineAction(
+  {
+    ...baseVista,
+    permissao: "gerir",
+    interno: true,
+    acao: "vista-no-portal",
+    schema: vistaNoPortalSchema,
+    entidadeId: (_d, i) => i.id,
+    capturarAntes: (input) =>
+      prisma.vistaCoordenacao.findUnique({ where: { id: input.id }, select: { id: true, projetoId: true, noPortal: true } }),
+  },
+  async (input, { user }) => {
+    const vista = await prisma.vistaCoordenacao.findUnique({ where: { id: input.id }, select: { projetoId: true, nome: true } });
+    if (!vista) throw new ActionError("Vista não encontrada.");
+    if (!(await veModelosDoProjeto(user, vista.projetoId))) throw new ActionError("Você não participa deste projeto.");
+    await prisma.vistaCoordenacao.update({ where: { id: input.id }, data: { noPortal: input.noPortal } });
+    revalidarCoordenacao(vista.projetoId);
+    revalidatePath(`/portal/${vista.projetoId}/modelo`);
+    return { id: input.id, nome: vista.nome, noPortal: input.noPortal };
+  },
+);
+
+/** Grava onde fica o projeto (latitude, longitude e norte), para o sol na posição real no 3D. */
+export const salvarLocalizacaoProjeto = defineAction(
+  {
+    modulo: "coordenacao",
+    recurso: "coordenacao",
+    permissao: "gerir",
+    interno: true,
+    acao: "localizacao-projeto",
+    entidade: "LocalizacaoCoordenacao",
+    schema: localizacaoSchema,
+    entidadeId: (_d, i) => i.projetoId,
+    capturarAntes: (input) => prisma.localizacaoCoordenacao.findUnique({ where: { projetoId: input.projetoId } }),
+  },
+  async (input, { user }) => {
+    if (!(await veModelosDoProjeto(user, input.projetoId))) throw new ActionError("Você não participa deste projeto.");
+    const dados = { latitude: input.latitude, longitude: input.longitude, norteGraus: input.norteGraus, atualizadoPorId: user.id };
+    await prisma.localizacaoCoordenacao.upsert({
+      where: { projetoId: input.projetoId },
+      create: { projetoId: input.projetoId, ...dados },
+      update: dados,
+    });
+    revalidarCoordenacao(input.projetoId);
+    revalidatePath(`/portal/${input.projetoId}/modelo`);
+    return { latitude: input.latitude, longitude: input.longitude, norteGraus: input.norteGraus };
   },
 );
 

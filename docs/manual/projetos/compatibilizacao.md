@@ -19,12 +19,26 @@ sinonimos: [maquete federada, federação de modelos, coordenação bim, juntar 
 - **Estilo:** **Cores do projeto** (padrão aqui, a cor de cada elemento no IFC, boa para ler as disciplinas) ou
   **Apresentação**: paredes, pisos, concreto, portas, metal e terreno ganham uma textura leve conforme o tipo do
   elemento, e o piso reflete um pouco o céu. Janelas e móveis ficam na cor do projeto.
-- **Qualidade da imagem:** **Leve** para
-  celular e computador mais simples, sem sombra e com menos detalhe nos elementos distantes; **Normal** usa a resolução
-  da tela, tem sombra do sol e mostra mais detalhe nos elementos pequenos; **Alta** desenha também o contorno das arestas (como no Revit) e uma
-  sombra suave nos cantos, entre parede e piso. A Alta pede uma placa de vídeo boa: se o giro ficar travando, volte
+- **Qualidade da imagem:** **Leve** para celular e computador mais simples, sem sombra e com menos detalhe nos
+  elementos distantes; **Normal** usa a resolução da tela, tem sombra do sol e mostra mais detalhe nos elementos
+  pequenos; **Alta** desenha também o contorno das arestas (como no Revit) e uma sombra suave nos cantos, entre parede e piso. A Alta pede uma placa de vídeo boa: se o giro ficar travando, volte
   ao Normal. A escolha fica guardada neste navegador. Na primeira vez, aparelho com pouca memória ou poucos núcleos
   começa no Leve e os demais no Normal — a Alta só por escolha. A imagem salva no apontamento sai como está na tela.
+- **Câmera parada, imagem mais nítida:** no Normal e na Alta, quando a câmera para, a imagem é redesenhada em
+  resolução maior; ao girar, volta à normal para não travar.
+- **Baixar imagem** (menu Aparência): o ponto de vista atual em Full HD (1920 px) ou 4K (3840 px), com o fundo e a
+  qualidade escolhidos — para relatório, apresentação ou WhatsApp.
+- **Girar o modelo** (ícone de giro 3D; no celular, no menu **⋯**): o modelo gira devagar sozinho. Para quando você
+  mexe na câmera.
+- **Insolação** (ícone de sol): põe o sol na posição real do projeto, num dia e hora (horário de Brasília), com atalhos
+  para o solstício de verão (21/12), de inverno (21/06) e agora; abaixo do horizonte, o sol se apaga. Na primeira vez,
+  quem gerencia a coordenação informa a **latitude**, a **longitude** e o **ângulo do norte** (o "norte verdadeiro" do
+  Revit: graus no sentido horário do eixo Y do modelo até o norte; 0 se o modelo já aponta para o norte) — **Usar a do
+  IFC** preenche latitude e longitude quando o arquivo traz a localização do terreno (IfcSite). A localização vale para
+  todos, inclusive o portal do cliente.
+- **Passeio do portal:** no painel **Vistas salvas**, quem gerencia a coordenação marca uma vista com o ícone de quadro
+  de apresentação, e ela entra no **Passeio** do modelo 3D no portal do cliente (só o ponto de vista vai; modelos e
+  corte, não). A lista mostra "no portal" ao lado de quem salvou. Clique de novo para tirar.
 - **Vista ortogonal** (botão ao lado das Vistas; no celular, no menu **⋯**): tira a perspectiva — linhas paralelas
   continuam paralelas, como numa planta ou elevação do Revit. A troca mantém o enquadramento; na ortogonal, a roda do
   mouse (ou a pinça) aproxima pelo zoom. Combina bem com as Vistas superior, frontal e laterais. O modo andar volta

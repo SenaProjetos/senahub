@@ -65,3 +65,22 @@ vitrine, então ele abre no modo mais bonito que o aparelho aguenta.
 
 - Render fotorrealista (path tracing).
 - Texturas de imagem baixadas.
+
+## Como ficou (desvios do plano acima)
+
+- **Fundo** no CSS do canvas, não na cena: assim ele não passa pelo tom nem pelo pós-processamento e sai igual nos três
+  níveis; a imagem do apontamento e a de alta resolução pintam o mesmo degradê atrás (`pintarFundo`).
+- **Classificação do estilo** por elemento, não por cor: o fragments grava em cada vértice o id INTERNO do item (atributo
+  `id`, 4 bytes, o mais significativo primeiro); `getItemsOfCategories` + `getLocalIdsFromItemIds` montam um mapa de 1 byte
+  por item (`mapaDeFamilias`) que o shader lê no vértice. A cor do IFC não serve (a mesma cor é de parede e de laje, e o
+  modelo pinta paredes com estilo diferente da definição de material).
+- **Piso sem grade de placas**: o modelo pode estar girado no mundo e a grade sairia torta; o piso tem variação larga e
+  brilho (rugosidade 0,45 na face de cima).
+- **Janela fica sem textura** (o caixilho pode ser de madeira, alumínio ou PVC); metal = guarda-corpo, chapa e membro.
+- **Refinar ao parar** sem pular quadros parados: pular deixava o canvas em branco (sem `preserveDrawingBuffer`).
+- **Passeio**: a câmera da vista é gravada no referencial do primeiro modelo aberto (`cameraParaGravar`, `referencia`) e
+  aplicada com o deslocamento desse modelo na cena de quem abre (`cameraNaCena`); a referência só vai ao cliente quando é
+  um modelo que ele vê (`vistasParaOPortal`). Vistas antigas, sem referência, usam os números como vieram.
+- **Localização** numa tabela própria (`LocalizacaoCoordenacao`, sem FK, como as vistas), editada no popover da insolação
+  por quem tem `coordenacao:gerir`; "Usar a do IFC" lê `IfcSite.RefLatitude/RefLongitude` dos modelos abertos. Hora sempre
+  de Brasília.

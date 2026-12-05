@@ -95,6 +95,7 @@ import {
 } from "@/modules/coordenacao/viewer/qualidade";
 import { faceDosDoisLados, geometriaDaFace } from "@/modules/coordenacao/viewer/face-corte";
 import { PosProcessamento } from "@/modules/coordenacao/viewer/pos-processamento";
+import { grausDoAnguloComposto } from "@/modules/coordenacao/viewer/sol";
 import { MARCA_FANTASMA, type FundoViewer } from "@/modules/coordenacao/viewer/aparencia";
 import {
   CLASSES_POR_FAMILIA,
@@ -1100,6 +1101,41 @@ export class ViewerEngine {
       this.redimensionar();
     }
     return new Promise((resolve) => imagem.toBlob((b) => resolve(b), "image/png"));
+  }
+
+  /**
+   * Insolação: o sol vindo de `direcaoIfc` (espaço IFC, do chão para o sol; `direcaoDoSol` em `sol.ts`) com a força
+   * dada (0 = noite). Null volta ao sol de sempre.
+   */
+  definirSol(direcaoIfc: Vec3 | null, forca = 1): void {
+    if (this.destruido) return;
+    this.sol.definirDirecao(direcaoIfc ? new THREE.Vector3(...ifcParaThree(direcaoIfc)) : null);
+    this.sol.definirForca(direcaoIfc ? forca : 1);
+    this.ultimoMovimento = performance.now();
+  }
+
+  /**
+   * Latitude e longitude do IfcSite dos modelos abertos (RefLatitude/RefLongitude), quando o arquivo traz. Para
+   * sugerir a localização do projeto; nunca grava nada.
+   */
+  async localizacaoDoIfc(): Promise<{ latitude: number; longitude: number } | null> {
+    for (const model of this.modelos.values()) {
+      try {
+        const sites = (await model.getItemsOfCategories([/^IFCSITE$/])).IFCSITE ?? [];
+        if (sites.length === 0) continue;
+        const dados = await model.getItemsData(sites, { attributesDefault: true });
+        for (const item of dados as unknown as Record<string, { value?: unknown } | undefined>[]) {
+          const latitude = grausDoAnguloComposto(item.RefLatitude?.value);
+          const longitude = grausDoAnguloComposto(item.RefLongitude?.value);
+          if (latitude != null && longitude != null && !(latitude === 0 && longitude === 0)) {
+            return { latitude, longitude };
+          }
+        }
+      } catch {
+        // IFC sem IfcSite legível: segue para o próximo modelo.
+      }
+    }
+    return null;
   }
 
   get fundo(): FundoViewer {

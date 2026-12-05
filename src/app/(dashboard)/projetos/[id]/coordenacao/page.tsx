@@ -10,6 +10,7 @@ import {
   apontamentosDoProjeto,
   dashboardApontamentos,
   vistasDoProjeto,
+  localizacaoDoProjeto,
 } from "@/modules/coordenacao/queries";
 import {
   contarConflitosAbertos,
@@ -43,7 +44,7 @@ export default async function CoordenacaoPage({
   const projeto = await projetoVisivel(user, id);
   if (!projeto) notFound();
 
-  const [modelos, podeGerir, atuaEmDisciplinaAlheia, apontamentos, minhasDisciplinas, resumoDashboard, vistas, ultima] = await Promise.all([
+  const [modelos, podeGerir, atuaEmDisciplinaAlheia, apontamentos, minhasDisciplinas, resumoDashboard, vistas, ultima, localizacao] = await Promise.all([
     modelosCoordenacao(id),
     can(user, "coordenacao", "gerir"),
     podeAtuarEmDisciplinaAlheia(user),
@@ -55,6 +56,7 @@ export default async function CoordenacaoPage({
     dashboardApontamentos(id),
     vistasDoProjeto(id),
     ultimaGeracao(id),
+    localizacaoDoProjeto(id),
   ]);
 
   // Sem nenhum IFC (EP típico) a Coordenação abre na Sobreposição 2D. O param se chama
@@ -129,6 +131,7 @@ export default async function CoordenacaoPage({
           modelos={rows}
           apontamentosIniciais={apontamentos}
           vistasIniciais={vistas}
+          localizacaoInicial={localizacao}
           projetoId={id}
           projetoCodigo={formatarCodigo(projeto.codigo)}
           projetoNome={projeto.nome}
