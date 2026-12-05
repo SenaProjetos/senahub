@@ -112,6 +112,7 @@ npm run verify:fusoes-clientes      # (só leitura, transação READ ONLY) linha
 npm run smoke:ponto-disciplina     # rateio R2: disciplina na sessão, reunião ligada a projeto, quem pode marcar, tarefa obrigatória com 2+ disciplinas, correção do dia pelo responsável da data
 npm run smoke:rateio-fechamento    # rateio R3: fechar só mês terminado, reabrir com motivo (evento), recalcular mês antigo, divergência depois do fechamento
 npm run smoke:horas-disciplina     # rateio R5: orçado (linha de base) × planejado (EAP) × realizado (ponto), coordenador × projetista, reais só para quem vê custo
+npm run smoke:relatorios-horas      # relatórios por tarefa: números do ensaio (horas, custo real × estimado, fases, concluídas BL-00 × atual, em andamento, Ranking, P4–P13), projetista sem outras pessoas nem custo, fora do escopo vê zero, visão compartilhada por alcance menor, Excel = tela, tempo de 12 meses
 npm run smoke:folha-financeiro     # folha R4: 7 contas no fechamento, guias no dia 20, mesma conta ao fechar de novo, parte que sai é cancelada, reabrir com motivo e versão assinada
 npm run smoke:ifc-federado         # IFC federado: child de verdade, modelo fora da compatibilização (série), R00/R01/R02 nunca repetida, trava de geração viva, arquivo sumido, unidade recusada, geração travada liberada, regra de leitura
 npm run verify:ifc-federado -- <projetoId>   # junta os IFCs vigentes de um projeto real (sem gravar) e confere IfcProduct do federado = soma dos modelos
