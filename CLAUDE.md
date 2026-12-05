@@ -112,6 +112,7 @@ npm run verify:fusoes-clientes      # (só leitura, transação READ ONLY) linha
 npm run smoke:ponto-disciplina     # rateio R2: disciplina na sessão, reunião ligada a projeto, quem pode marcar, tarefa obrigatória com 2+ disciplinas, correção do dia pelo responsável da data
 npm run smoke:rateio-fechamento    # rateio R3: fechar só mês terminado, reabrir com motivo (evento), recalcular mês antigo, divergência depois do fechamento
 npm run smoke:horas-disciplina     # rateio R5: orçado (linha de base) × planejado (EAP) × realizado (ponto), coordenador × projetista, reais só para quem vê custo
+npm run smoke:relatorios-horas      # relatórios por tarefa: números do ensaio (horas, custo real × estimado, fases, concluídas BL-00 × atual, em andamento, Ranking, P4–P13), projetista sem outras pessoas nem custo, fora do escopo vê zero, visão compartilhada por alcance menor, Excel = tela, tempo de 12 meses
 npm run smoke:folha-financeiro     # folha R4: 7 contas no fechamento, guias no dia 20, mesma conta ao fechar de novo, parte que sai é cancelada, reabrir com motivo e versão assinada
 npm run smoke:ifc-federado         # IFC federado: child de verdade, modelo fora da compatibilização (série), R00/R01/R02 nunca repetida, trava de geração viva, arquivo sumido, unidade recusada, geração travada liberada, regra de leitura
 npm run verify:ifc-federado -- <projetoId>   # junta os IFCs vigentes de um projeto real (sem gravar) e confere IfcProduct do federado = soma dos modelos
@@ -950,6 +951,25 @@ e sincroniza os cards. Gestão, sistemas, pedidos e classificação assistida s�
 superusuário ou sócio). Modelos guardam o CÓDIGO (`codigoTarefa`, opcional); aplicar mapeia por `itemPorCodigo` (desconhecido/desativado →
 GEN + `codigosIgnorados`). Sugestão por nome (`sugestao.ts`, dentro da disciplina efetiva) + memória em `ConfigSistema`
 `planejamento.dicionario.memoria`. Achado do verificador `disciplina_diferente_dicionario` (peso zero). Smoke: `npm run smoke:dicionario-tarefas`.
+
+**Relatórios por tarefa** (`modules/planejamento/relatorios/`, tela `/planejamento/relatorios`, spec
+`docs/superpowers/specs/2026-12-04-relatorios-horas-por-tarefa-design.md`, plano com o ensaio de números feitos à mão no anexo A):
+só leitura sobre o ponto × EAP × dicionário × linha de base. Permissão própria `planejamento:relatorios` (de saída só sócios, pela
+migração, e superusuário). Os MOTORES são puros (guarda `pureza-guarda.test.ts`: tipos, estatística, período, parâmetros, alcance,
+custo da hora, fatos, dimensões, faixas, `motor-horas`, `motor-concluidas`, `painel`, `planilha`, `dto`, `visoes/regras|acoes`, a
+geometria dos gráficos); `queries.ts` só lê, uma consulta por model. Dois critérios: **horas** = cada sessão pelo dia de São Paulo;
+**concluídas** = par projeto × tarefa entra quando TODAS as linhas estão `con` e o maior `fimReal` cai no período, com o realizado de
+qualquer data (orçado da BL-00 ou da atual — `compararEfetivo`; o Ranking é sempre concluídas). Variante soma na mãe; `GEN` e "horas
+sem tarefa" (sem card, card manual, linha sem código, reunião) são linhas fixas, para o total fechar com o ponto. **O alcance é do
+servidor** (`alcance.ts` → `montarFatos`): projetos todos ou `escopoProjeto`; pessoas todas (superusuário, sócio, perfil Coordenador)
+ou só a própria (as outras saem com `pessoaId: null`, nome fora de `nomes`); custo só com `podeVerCusto` (sem isso o rateio nem é
+lido); atraso/duração só com `podeVerDatasDoPlanejamento`. Custo da hora (`custo-hora.ts`) = `RateioHora` ÷ minutos do mês FECHADO
+(`FechamentoRateio`); mês aberto usa o último fechado da própria pessoa e marca `estimado`; sem rateio = sem custo. Parâmetros da tela
+no endereço (`lerParametros`/`paraBusca`, Zod `parametrosSchema` com `default` para visão antiga continuar válida). Visões salvas =
+`VisaoRelatorioHoras` (pessoal ou compartilhada, `@@unique([donoId, nome])`, trava por `versao`; só o dono altera, conta principal
+exclui compartilhada alheia). Faixas de área em `ConfigSistema` `planejamento.relatorios.faixasArea` (só conta principal). Gráficos em
+SVG próprio (`components/planejamento/relatorios/graficos/`, cores pelos tokens `--color-chart-*`, todo valor escrito); Excel só pela
+rota `/api/planejamento/relatorios/excel` (`excel.ts`, ExcelJS por `createRequire`). Smoke: `npm run smoke:relatorios-horas`.
 
 **Treinamentos** (`modules/treinamentos/`, `/guias/treinamentos`, spec `docs/superpowers/specs/2026-11-29-videos-treinamento-design.md`):
 catálogo de vídeos não listados do YouTube dentro dos Guias de uso. Só o catálogo é nosso (`VideoTreinamento`, `youtubeId` único);

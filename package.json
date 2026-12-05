@@ -84,6 +84,7 @@
     "smoke:rateio-fechamento": "tsx --tsconfig tsconfig.server.json scripts/smoke-rateio-fechamento.ts",
     "smoke:folha-financeiro": "tsx --tsconfig tsconfig.server.json scripts/smoke-folha-financeiro.ts",
     "smoke:horas-disciplina": "tsx --tsconfig tsconfig.server.json scripts/smoke-horas-disciplina.ts",
+    "smoke:relatorios-horas": "tsx --tsconfig tsconfig.server.json scripts/smoke-relatorios-horas.ts",
     "smoke:pagamento-fase": "tsx --tsconfig tsconfig.server.json scripts/smoke-pagamento-fase.ts",
     "smoke:status-pelas-fases": "tsx --tsconfig tsconfig.server.json scripts/smoke-status-pelas-fases.ts",
     "disciplinas:recalcular-status": "tsx --tsconfig tsconfig.server.json scripts/recalcular-status-disciplinas.ts",

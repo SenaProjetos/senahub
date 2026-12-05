@@ -43,6 +43,7 @@ import {
   type LucideIcon,
   ListTree,
   FileWarning,
+  BarChart3,
 } from "lucide-react";
 import type { Setor } from "@/generated/prisma/enums";
 
@@ -435,6 +436,13 @@ export const NAV_GROUPS: NavGroup[] = [
         href: "/planejamento/modelos",
         icon: ListTree,
         permissao: "planejamento:ver",
+      },
+      {
+        title: "Relatórios",
+        href: "/planejamento/relatorios",
+        icon: BarChart3,
+        permissao: "planejamento:relatorios",
+        tipo: "interno",
       },
       {
         title: "Recursos",

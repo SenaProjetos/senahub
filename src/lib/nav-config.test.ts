@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { NAV_GROUPS, hrefAtivo } from "@/lib/nav-config";
+import { NAV_GROUPS, hrefAtivo, navItemsPara } from "@/lib/nav-config";
 
 const itens = NAV_GROUPS.flatMap((g) => g.items);
 
@@ -43,5 +43,21 @@ describe("item Pedidos do cliente", () => {
     const item = itens.find((i) => i.href === "/arquivos/pedidos-cliente");
     expect(item).toMatchObject({ title: "Pedidos do cliente", permissao: "arquivos:alterar_status", tipo: "interno" });
     expect(hrefAtivo("/arquivos/pedidos-cliente/abc", itens)).toBe("/arquivos/pedidos-cliente");
+  });
+});
+
+describe("item Relatórios (horas por tarefa)", () => {
+  const relatorios = (permitidas: string[]) =>
+    navItemsPara({ permitidas, tipo: "interno", setor: null })
+      .flatMap((g) => g.items)
+      .find((i) => i.href === "/planejamento/relatorios");
+
+  it("acende só Relatórios, não Planejamento", () => {
+    expect(hrefAtivo("/planejamento/relatorios", itens)).toBe("/planejamento/relatorios");
+  });
+
+  it("só com planejamento:relatorios — planejamento:ver não basta", () => {
+    expect(relatorios(["planejamento:ver"])).toBeUndefined();
+    expect(relatorios(["planejamento:relatorios"])).toMatchObject({ title: "Relatórios", tipo: "interno" });
   });
 });

@@ -20,6 +20,17 @@ funcionalidade, veja a seção correspondente no [manual](README.md).
 > automaticamente a partir dos commits a cada publicação e lista *todas* as mudanças —
 > inclusive as internas. Esta aqui é a leitura em linguagem do dia a dia.
 
+## Relatórios por tarefa (dezembro/2026)
+
+- Nova tela **Planejamento → Relatórios**: horas, custo, estouro e atraso por tarefa do dicionário, fase, disciplina,
+  projeto, pessoa, cliente, tipo de empreendimento e faixa de área.
+- Três visões: **Painel** (gráficos, com modo **Apresentar** em tela cheia), **Tabela** e **Ranking de estouros**.
+- Dois critérios de data: **horas trabalhadas no período** ou **tarefas concluídas no período** (todas as horas da
+  tarefa, comparadas com a linha de base original ou a atual).
+- **Excel**, **imagem** de cada gráfico e **visões salvas**, pessoais ou compartilhadas.
+- Custo só para quem já vê custo; mês ainda não fechado no rateio sai como **estimado**. De saída, a tela é dos sócios
+  e do superusuário. Detalhes em [Relatórios por tarefa](projetos/relatorios-por-tarefa.md).
+
 ## Visualizador 3D: corte preenchido, qualidade da imagem e vista ortogonal (dezembro/2026)
 
 - No **plano de corte** da Compatibilização e no corte horizontal do portal do cliente, a parte cortada de paredes e

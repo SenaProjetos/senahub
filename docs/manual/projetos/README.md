@@ -21,6 +21,7 @@ Documentação de projetos e do trabalho operacional.
 | [Cronograma: equipe, horas e custo](cronograma-equipe-e-custo.md) | `/planejamento/{projeto}` | ✅ documentado |
 | [Valor Agregado](valor-agregado.md) | `/planejamento/{projeto}` | ✅ documentado |
 | [Modelos de EAP (importar do MS Project)](modelos-de-eap.md) | `/planejamento/modelos` | ✅ documentado |
+| [Relatórios por tarefa](relatorios-por-tarefa.md) | `/planejamento/relatorios` | ✅ documentado |
 | [Etapas da disciplina e pagamento por fase](etapas-e-pagamento-por-fase.md) | `/projetos/{projeto}` | ✅ documentado |
 | [Recursos](recursos.md) | `/recursos` | ✅ documentado |
 | [Compatibilização (modelo federado)](compatibilizacao.md) | `/projetos/{projeto}/coordenacao` | ✅ documentado |
