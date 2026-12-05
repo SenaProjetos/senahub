@@ -22,7 +22,8 @@ com a fase, a disciplina e a linha de base do cronograma.
 **Relatórios por tarefa** abre a tela já filtrada no projeto.
 
 Quem acessa: quem tem a permissão **Ver relatórios de horas por tarefa** (Planejamento). De saída, só superusuário e
-sócios; o administrador libera para outras pessoas em Configurações → Usuários ou no perfil de acesso.
+sócios ativos na data da atualização; o administrador libera para outras pessoas (e para sócio que entrar depois) em
+Configurações → Usuários ou no perfil de acesso.
 
 ## O que cada pessoa vê
 
