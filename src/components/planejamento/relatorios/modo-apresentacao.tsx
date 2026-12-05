@@ -4,12 +4,14 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Maximize2, Minimize2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PortalContainerProvider } from "@/components/ui/portal-container";
+import { Toaster } from "@/components/ui/sonner";
 import { cn } from "@/lib/utils";
 
 /**
  * Modo apresentação (spec §5.10): o Painel em tela cheia, sem menu e sem filtros, para a reunião. Esc (do navegador) sai.
  * Em tela cheia só o elemento e seus descendentes aparecem, então as janelas (detalhe, seletores) se penduram nele
- * pelo `PortalContainerProvider` — senão abririam invisíveis atrás (gotcha do CLAUDE.md).
+ * pelo `PortalContainerProvider` — senão abririam invisíveis atrás (gotcha do CLAUDE.md). O `Toaster` daqui espelha os
+ * avisos do global, que mora no body (mesmo jeito do visualizador de prancha).
  */
 export function ModoApresentacao({ disponivel, titulo, children }: { disponivel: boolean; titulo: string; children: React.ReactNode }) {
   const raizRef = useRef<HTMLDivElement>(null);
@@ -48,7 +50,10 @@ export function ModoApresentacao({ disponivel, titulo, children }: { disponivel:
           </Button>
         </div>
       )}
-      <PortalContainerProvider container={el}>{children}</PortalContainerProvider>
+      <PortalContainerProvider container={el}>
+        {emTelaCheia && <Toaster position="top-right" richColors />}
+        {children}
+      </PortalContainerProvider>
     </div>
   );
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import { ChevronDown, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -46,13 +47,13 @@ export function FiltrosRelatorio({
           <Label htmlFor="rel-de" className="text-xs">
             De
           </Label>
-          <Input id="rel-de" type="date" className="h-8 w-38" defaultValue={p.de} key={`de-${p.de}`} onBlur={(e) => e.target.value && e.target.value !== p.de && ir({ de: e.target.value })} />
+          <CampoDia id="rel-de" valor={p.de} aplicar={(de) => ir({ de })} />
         </div>
         <div className="grid gap-1">
           <Label htmlFor="rel-ate" className="text-xs">
             Até
           </Label>
-          <Input id="rel-ate" type="date" className="h-8 w-38" defaultValue={p.ate} key={`ate-${p.ate}`} onBlur={(e) => e.target.value && e.target.value !== p.ate && ir({ ate: e.target.value })} />
+          <CampoDia id="rel-ate" valor={p.ate} aplicar={(ate) => ir({ ate })} />
         </div>
         <Escolha rotulo="Unidade" valor={p.unidade} itens={UNIDADES.map((u) => [u, ROTULO_UNIDADE[u]])} onChange={(v) => ir({ unidade: v as Unidade })} />
         <Escolha rotulo="Agrupar por" valor={p.agrupar} itens={DIMENSOES.map((d) => [d, ROTULO_DIMENSAO[d]])} onChange={(v) => ir({ agrupar: v as Dimensao })} />
@@ -103,6 +104,35 @@ export function FiltrosRelatorio({
         )}
       </div>
     </div>
+  );
+}
+
+const ESPERA_DIA_MS = 900;
+// Ano de 4 dígitos começando em 19/20: enquanto a pessoa digita, o campo passa por anos como "0002".
+const DIA_COMPLETO = /^(19|20)\d{2}-\d{2}-\d{2}$/;
+
+/**
+ * Dia que aplica sozinho: escolher no calendário (ou terminar de digitar) aplica depois de uma pausa curta; sair do
+ * campo aplica na hora. Sem isso, a data escolhida só valia ao clicar fora.
+ */
+function CampoDia({ id, valor, aplicar }: { id: string; valor: string; aplicar: (v: string) => void }) {
+  const espera = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => void (espera.current && clearTimeout(espera.current)), []);
+  const tentar = (v: string, depois: number) => {
+    if (espera.current) clearTimeout(espera.current);
+    if (!DIA_COMPLETO.test(v) || v === valor) return;
+    espera.current = setTimeout(() => aplicar(v), depois);
+  };
+  return (
+    <Input
+      id={id}
+      type="date"
+      className="h-8 w-38"
+      defaultValue={valor}
+      key={`${id}-${valor}`}
+      onChange={(e) => tentar(e.target.value, ESPERA_DIA_MS)}
+      onBlur={(e) => tentar(e.target.value, 0)}
+    />
   );
 }
 

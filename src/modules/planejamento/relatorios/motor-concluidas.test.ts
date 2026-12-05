@@ -144,6 +144,9 @@ describe("paresDeDisciplina — duração em dias úteis (P12)", () => {
     const p2 = paresDeDisciplina(base, anoAbsurdo, nomes, "2026-12-01", CAL).find((x) => x.projetoId === "p2");
     expect(p2).toBeDefined();
     expect(p2?.duracaoDias).toBeNull();
+    // Término 7 mil anos depois da linha de base: digitação errada, não atraso.
+    // (antes: 2.554.553 dias). Fica o atraso das outras linhas da disciplina.
+    expect(Math.abs(p2?.atrasoDias ?? 0)).toBeLessThanOrEqual(3653);
   });
 });
 

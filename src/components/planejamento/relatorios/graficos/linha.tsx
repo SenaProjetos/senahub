@@ -1,6 +1,6 @@
 "use client";
 
-import { escalaLinear, ticksBonitos } from "./geometria";
+import { escalaLinear, ticksNaUnidade } from "./geometria";
 import { aoTeclar, CLASSE_FOCO, comMarca, CORES_SERIE, curto, papelDoGrafico, type PropsGrafico } from "./tipos";
 
 const LARG = 640;
@@ -11,8 +11,8 @@ const TOPO = 16;
 const BASE = 36;
 
 /** Série no tempo (P11): uma linha de 2 px, marcadores de 8 px, valor escrito no ponto quando cabe (até 12 pontos). */
-export function Linha({ dados, formato, aoClicar, descricao }: PropsGrafico) {
-  const ticks = ticksBonitos(Math.max(0, ...dados.map((d) => d.valor)), 4);
+export function Linha({ dados, formato, aoClicar, descricao, unidade = 1 }: PropsGrafico) {
+  const ticks = ticksNaUnidade(Math.max(0, ...dados.map((d) => d.valor)), 4, unidade);
   const y = escalaLinear([0, ticks[ticks.length - 1]], [ALT - BASE, TOPO]);
   const x = escalaLinear([0, Math.max(1, dados.length - 1)], [ESQ + 10, LARG - DIR - 10]);
   const pontos = dados.map((d, i) => ({ d, px: dados.length === 1 ? (ESQ + LARG - DIR) / 2 : x(i), py: y(d.valor) }));
@@ -39,7 +39,7 @@ export function Linha({ dados, formato, aoClicar, descricao }: PropsGrafico) {
           role={aoClicar ? "button" : undefined}
           tabIndex={aoClicar ? 0 : undefined}
           onKeyDown={aoClicar ? aoTeclar(() => aoClicar(d.chave)) : undefined}
-          aria-label={comMarca(`${d.rotulo}: ${formato(d.valor)}`, d.marca)}
+          aria-label={comMarca(d.dica ?? `${d.rotulo}: ${formato(d.valor)}`, d.marca)}
         >
           <title>{d.dica ?? `${d.rotulo}: ${formato(d.valor)}`}</title>
           <circle className="foco" cx={px} cy={py} r={12} fill="transparent" />

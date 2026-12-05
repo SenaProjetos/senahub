@@ -8,7 +8,7 @@ import type { LinhaComparacao } from "@/modules/planejamento/relatorios/motor-co
 import type { LinhaHoras, ResultadoHoras } from "@/modules/planejamento/relatorios/motor-horas";
 import type { ParametrosRelatorio } from "@/modules/planejamento/relatorios/parametros";
 import { rotuloDoPeriodo } from "@/modules/planejamento/relatorios/periodo";
-import type { RelatorioDaTela } from "@/modules/planejamento/relatorios/dto";
+import type { DadosDaTela } from "@/modules/planejamento/relatorios/dto";
 import { DIMENSOES_DO_ITEM, MOTIVOS_SEM_TAREFA, type Resumo } from "@/modules/planejamento/relatorios/tipos";
 import type { AlvoDetalhe } from "./detalhe-dialog";
 import type { Mudanca } from "./filtros-relatorio";
@@ -18,11 +18,23 @@ import { SemResultado } from "./sem-resultado";
 const resumo = (r: Resumo, f: (v: number) => string) =>
   r.n === 0 ? "—" : `${f(r.media as number)} / ${f(r.mediana as number)}`;
 
+/** Média em cima, mediana embaixo: lado a lado, as colunas de resumo empurravam a tabela para fora da tela a 1366. */
+function Resumida({ r, f }: { r: Resumo; f: (v: number) => string }) {
+  if (r.n === 0) return <>—</>;
+  return (
+    <>
+      {f(r.media as number)}
+      <span className="block text-xs text-muted-foreground">med. {f(r.mediana as number)}</span>
+    </>
+  );
+}
+
 function BotaoGrupo({ rotulo, inativo, onClick }: { rotulo: string; inativo?: boolean; onClick: () => void }) {
   return (
-    <button type="button" onClick={onClick} className="max-w-72 truncate text-left font-medium hover:underline" title={`Ver o que compõe: ${rotulo}`}>
+    <button type="button" onClick={onClick} className="max-w-60 truncate text-left font-medium hover:underline" title={`Ver o que compõe: ${rotulo}`}>
       {rotulo}
       {inativo && <span className="ml-1 text-xs font-normal text-muted-foreground">(inativa)</span>}
+      <span className="sr-only"> — ver o que compõe</span>
     </button>
   );
 }
@@ -35,7 +47,7 @@ export function TabelaDimensao({
   onDetalhe,
 }: {
   p: ParametrosRelatorio;
-  dados: RelatorioDaTela;
+  dados: DadosDaTela;
   porPeriodo: boolean;
   ir: (m: Mudanca) => void;
   onDetalhe: (alvo: AlvoDetalhe) => void;
@@ -175,7 +187,7 @@ function TabelaConcluidas({
   onDetalhe,
 }: {
   p: ParametrosRelatorio;
-  dados: RelatorioDaTela;
+  dados: DadosDaTela;
   porPeriodo: boolean;
   ir: (m: Mudanca) => void;
   onDetalhe: (alvo: AlvoDetalhe) => void;
@@ -189,79 +201,84 @@ function TabelaConcluidas({
 
   if (linhas.length === 0) return <SemResultado p={p} criterio="concluidas" ir={ir} titulo="Nenhuma tarefa concluída no período e nos filtros escolhidos." />;
 
-  const colunas = 6 + (pessoa ? 0 : 4) + (comDatas ? 1 : 0) + (disc ? 2 : 0) + (comCusto ? 1 : 0);
+  const colunas = 6 + (pessoa ? 0 : 3) + (comDatas ? 1 : 0) + (disc ? 2 : 0) + (comCusto ? 1 : 0);
 
   return (
-    <div className="overflow-x-auto rounded-sm border">
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>Grupo</TableHead>
-            <TableHead className="text-right">Projetos</TableHead>
-            {!pessoa && <TableHead className="text-right">Orçado</TableHead>}
-            {!pessoa && <TableHead className="text-right">Planejado</TableHead>}
-            <TableHead className="text-right">Realizado</TableHead>
-            {!pessoa && <TableHead className="text-right">Desvio h</TableHead>}
-            {!pessoa && <TableHead className="text-right">Desvio %</TableHead>}
-            {comDatas && <TableHead className="text-right" title="Média / mediana, em dias corridos">Atraso</TableHead>}
-            <TableHead className="text-right" title="Média / mediana por projeto">Horas por projeto</TableHead>
-            <TableHead className="text-right" title="Média / mediana; projetos sem área ficam de fora">h/m²</TableHead>
-            {disc && <TableHead className="text-right" title="Disciplina inteira concluída: média / mediana por projeto">Horas da disciplina</TableHead>}
-            {disc && <TableHead className="text-right" title="Dias úteis do 1º início real ao último término real">Duração</TableHead>}
-            {comCusto && <TableHead className="text-right">Custo</TableHead>}
-            <TableHead className="text-right">n</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {linhas.map((l) => (
-            <Fragment key={l.chave}>
-              <TableRow>
-                <TableCell>
-                  <BotaoGrupo rotulo={l.rotulo} inativo={l.inativo} onClick={() => abrir(l)} />
-                  {l.parciais > 0 && (
-                    <Badge variant="outline" className="ml-2">
-                      {l.parciais} parcial{l.parciais > 1 ? "is" : ""}
-                    </Badge>
-                  )}
-                </TableCell>
-                <TableCell className="text-right tabular-nums">{l.projetos}</TableCell>
-                {!pessoa && <TableCell className="text-right tabular-nums">{horas(l.orcadoMin)}</TableCell>}
-                {!pessoa && <TableCell className="text-right tabular-nums">{horas(l.planejadoMin)}</TableCell>}
-                <TableCell className="text-right tabular-nums">{horas(l.realizadoMin)}</TableCell>
-                {!pessoa && <TableCell className="text-right tabular-nums">{comSinal(l.desvioMin, horas)}</TableCell>}
-                {!pessoa && (
-                  <TableCell className="text-right tabular-nums">
-                    {comSinal(l.desvioPct, pct)}
-                    {l.semBase > 0 && <span className="block text-xs text-muted-foreground">{l.semBase} sem linha de base</span>}
+    <div className="space-y-1">
+      <p className="text-xs text-muted-foreground">
+        {comDatas ? "Atraso (dias corridos), horas" : "Horas"} por projeto, h/m²{disc ? ", horas da disciplina e duração" : ""}: média, com a mediana embaixo. h/m² deixa de fora
+        projetos sem área.
+      </p>
+      <div className="overflow-x-auto rounded-sm border">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Grupo</TableHead>
+              <TableHead className="text-right">Projetos</TableHead>
+              {!pessoa && <TableHead className="text-right">Orçado</TableHead>}
+              {!pessoa && <TableHead className="text-right">Planejado</TableHead>}
+              <TableHead className="text-right">Realizado</TableHead>
+              {!pessoa && <TableHead className="text-right">Desvio</TableHead>}
+              {comDatas && <TableHead className="text-right" title="Média / mediana, em dias corridos">Atraso</TableHead>}
+              <TableHead className="w-24 text-right whitespace-normal" title="Média / mediana por projeto">Horas por projeto</TableHead>
+              <TableHead className="text-right" title="Média / mediana; projetos sem área ficam de fora">h/m²</TableHead>
+              {disc && <TableHead className="w-24 text-right whitespace-normal" title="Disciplina inteira concluída: média / mediana por projeto">Horas da disciplina</TableHead>}
+              {disc && <TableHead className="text-right" title="Dias úteis do 1º início real ao último término real">Duração</TableHead>}
+              {comCusto && <TableHead className="text-right">Custo</TableHead>}
+              <TableHead className="text-right">n</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {linhas.map((l) => (
+              <Fragment key={l.chave}>
+                <TableRow>
+                  <TableCell>
+                    <BotaoGrupo rotulo={l.rotulo} inativo={l.inativo} onClick={() => abrir(l)} />
+                    {l.parciais > 0 && (
+                      <Badge variant="outline" className="mt-1 flex w-fit">
+                        {l.parciais} parcial{l.parciais > 1 ? "is" : ""}
+                      </Badge>
+                    )}
                   </TableCell>
-                )}
-                {comDatas && <TableCell className="text-right tabular-nums">{resumo(l.atraso, dias)}</TableCell>}
-                <TableCell className="text-right tabular-nums">{resumo(l.horas, horas)}</TableCell>
-                <TableCell className="text-right tabular-nums">
-                  {resumo(l.hm2, hm2)}
-                  {l.hm2.semArea > 0 && <span className="block text-xs text-muted-foreground">{l.hm2.semArea} sem área</span>}
-                </TableCell>
-                {disc && <TableCell className="text-right tabular-nums">{l.disciplinaProjeto ? resumo(l.disciplinaProjeto.horas, horas) : "—"}</TableCell>}
-                {disc && <TableCell className="text-right tabular-nums">{l.disciplinaProjeto && comDatas ? resumo(l.disciplinaProjeto.duracao, dias) : "—"}</TableCell>}
-                {comCusto && <TableCell className="text-right tabular-nums">{custo(l.custoCent)}</TableCell>}
-                <TableCell className="text-right tabular-nums">{l.pares}</TableCell>
-              </TableRow>
-              {porPeriodo &&
-                Object.entries(l.porPeriodo)
-                  .sort(([a], [b]) => a.localeCompare(b))
-                  .map(([k, r]) => (
-                    <TableRow key={`${l.chave}|${k}`} className="text-muted-foreground">
-                      <TableCell className="pl-8 text-xs">{rotuloDoPeriodo(k, p.unidade)}</TableCell>
-                      <TableCell colSpan={colunas - 2} className="text-right text-xs tabular-nums">
-                        Horas por projeto: {resumo(r, horas)}
-                      </TableCell>
-                      <TableCell className="text-right text-xs tabular-nums">{r.n}</TableCell>
-                    </TableRow>
-                  ))}
-            </Fragment>
-          ))}
-        </TableBody>
-      </Table>
+                  <TableCell className="text-right tabular-nums">{l.projetos}</TableCell>
+                  {!pessoa && <TableCell className="text-right tabular-nums">{horas(l.orcadoMin)}</TableCell>}
+                  {!pessoa && <TableCell className="text-right tabular-nums">{horas(l.planejadoMin)}</TableCell>}
+                  <TableCell className="text-right tabular-nums">{horas(l.realizadoMin)}</TableCell>
+                  {!pessoa && (
+                    <TableCell className="text-right tabular-nums">
+                      {comSinal(l.desvioMin, horas)}
+                      <span className="block text-xs text-muted-foreground">{comSinal(l.desvioPct, pct)}</span>
+                      {l.semBase > 0 && <span className="block text-xs whitespace-normal text-muted-foreground">{l.semBase} sem linha de base</span>}
+                    </TableCell>
+                  )}
+                  {comDatas && <TableCell className="text-right tabular-nums"><Resumida r={l.atraso} f={dias} /></TableCell>}
+                  <TableCell className="text-right tabular-nums"><Resumida r={l.horas} f={horas} /></TableCell>
+                  <TableCell className="text-right tabular-nums">
+                    <Resumida r={l.hm2} f={hm2} />
+                    {l.hm2.semArea > 0 && <span className="block text-xs text-muted-foreground">{l.hm2.semArea} sem área</span>}
+                  </TableCell>
+                  {disc && <TableCell className="text-right tabular-nums">{l.disciplinaProjeto ? <Resumida r={l.disciplinaProjeto.horas} f={horas} /> : "—"}</TableCell>}
+                  {disc && <TableCell className="text-right tabular-nums">{l.disciplinaProjeto && comDatas ? <Resumida r={l.disciplinaProjeto.duracao} f={dias} /> : "—"}</TableCell>}
+                  {comCusto && <TableCell className="text-right tabular-nums">{custo(l.custoCent)}</TableCell>}
+                  <TableCell className="text-right tabular-nums">{l.pares}</TableCell>
+                </TableRow>
+                {porPeriodo &&
+                  Object.entries(l.porPeriodo)
+                    .sort(([a], [b]) => a.localeCompare(b))
+                    .map(([k, r]) => (
+                      <TableRow key={`${l.chave}|${k}`} className="text-muted-foreground">
+                        <TableCell className="pl-8 text-xs">{rotuloDoPeriodo(k, p.unidade)}</TableCell>
+                        <TableCell colSpan={colunas - 2} className="text-right text-xs tabular-nums">
+                          Horas por projeto: {resumo(r, horas)}
+                        </TableCell>
+                        <TableCell className="text-right text-xs tabular-nums">{r.n}</TableCell>
+                      </TableRow>
+                    ))}
+              </Fragment>
+            ))}
+          </TableBody>
+        </Table>
+      </div>
     </div>
   );
 }

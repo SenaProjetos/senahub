@@ -54,7 +54,7 @@ export function Painel({
     rotulo: "Agrupar por",
     onChange: (v: string) => ir({ agrupamentos: { ...p.agrupamentos, [cartao]: v as Dimensao } }),
   });
-  const top = { valor: p.top as number, opcoes: TOPS.map((t) => [t as number, `Top ${t}`] as const), rotulo: "Quantos", onChange: (v: number) => ir({ top: v as ParametrosRelatorio["top"] }) };
+  const top = { valor: p.top as number, opcoes: TOPS.map((t) => [t as number, `${t} primeiros`] as const), rotulo: "Quantos", onChange: (v: number) => ir({ top: v as ParametrosRelatorio["top"] }) };
   const abrirHoras = (dim: Dimensao, itens: { chave: string; rotulo: string }[]) => (chave: string) => {
     if (chave === "__outros") return;
     onDetalhe({ chave, rotulo: itens.find((i) => i.chave === chave)?.rotulo ?? chave, criterio: "horas", agrupar: dim });
@@ -152,7 +152,7 @@ export function Painel({
         >
           <Vazio vazio={dadosSerie.length === 0} p={p} ir={ir} concluidas texto="A tarefa não tem conclusões no período.">
             {tipoSerie === "linha" ? (
-              <Linha dados={dadosSerie} formato={formatoH} descricao="Horas médias da tarefa por período de conclusão" />
+              <Linha dados={dadosSerie} formato={formatoH} unidade={60} descricao="Horas médias da tarefa por período de conclusão" />
             ) : (
               <BarrasHorizontais dados={dadosSerie} formato={formatoH} descricao="Horas médias da tarefa por período de conclusão" />
             )}

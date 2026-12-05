@@ -55,7 +55,7 @@ export type EntradaFatos = {
   agora: Date;
 };
 
-function montarLinhas(e: EntradaFatos): Map<string, LinhaFato> {
+function montarLinhas(e: EntradaFatos): { linhas: Map<string, LinhaFato>; faseDe: (id: string) => string | null } {
   const comFilhas = new Set(e.linhas.map((l) => l.parentId).filter((p): p is string => p !== null));
   const efetivas = efetivasDaArvore(
     e.linhas.map((l) => ({ id: l.id, parentId: l.parentId, disciplinaId: l.disciplinaCatId, etapaId: l.etapaId })),
@@ -88,7 +88,7 @@ function montarLinhas(e: EntradaFatos): Map<string, LinhaFato> {
       codigoEap: l.codigoEap,
     });
   }
-  return r;
+  return { linhas: r, faseDe: (id) => efetivas.get(id)?.etapaId ?? null };
 }
 
 function motivoSemTarefa(s: SessaoBruta, linha: LinhaFato | undefined): MotivoSemTarefa | null {
@@ -100,7 +100,7 @@ function motivoSemTarefa(s: SessaoBruta, linha: LinhaFato | undefined): MotivoSe
 }
 
 export function montarFatos(e: EntradaFatos, alcance: Alcance, viewerId: string): BaseRelatorio {
-  const linhas = montarLinhas(e);
+  const { linhas, faseDe } = montarLinhas(e);
   const fatos: FatoHora[] = e.sessoes.map((s) => {
     const linha = s.eapTarefaId ? linhas.get(s.eapTarefaId) : undefined;
     const dia = diaDeSaoPaulo(s.inicio);
@@ -113,6 +113,7 @@ export function montarFatos(e: EntradaFatos, alcance: Alcance, viewerId: string)
       minutos,
       disciplinaId: s.disciplinaCatId ?? linha?.disciplinaId ?? null,
       linhaId: linha ? linha.id : null,
+      faseId: linha ? linha.faseId : s.eapTarefaId ? faseDe(s.eapTarefaId) : null,
       semTarefa: motivoSemTarefa(s, linha),
       custoCent: custo?.custoCent ?? null,
       estimado: custo?.estimado ?? false,

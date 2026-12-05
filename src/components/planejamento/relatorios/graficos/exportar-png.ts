@@ -11,6 +11,20 @@ function copiarEstilos(origem: Element, destino: Element) {
   for (let i = 0; i < origem.children.length; i++) copiarEstilos(origem.children[i], destino.children[i]);
 }
 
+const transparente = (cor: string) => cor === "" || cor === "transparent" || /^rgba\(.*,\s*0\)$/.test(cor) || /\/\s*0\)$/.test(cor);
+
+/**
+ * O primeiro fundo pintado subindo a partir do gráfico (cartão, página, `body`, `html`): um cartão sem fundo próprio
+ * devolve "transparente", e o PNG sairia preto no tema escuro ou branco com texto claro.
+ */
+function fundoVisivel(el: Element): string {
+  for (let atual: Element | null = el; atual; atual = atual.parentElement) {
+    const cor = getComputedStyle(atual).backgroundColor;
+    if (!transparente(cor)) return cor;
+  }
+  return document.documentElement.classList.contains("dark") ? "#0a0a0a" : "#ffffff";
+}
+
 export async function exportarPng(svg: SVGSVGElement, nome: string): Promise<void> {
   const clone = svg.cloneNode(true) as SVGSVGElement;
   copiarEstilos(svg, clone);
@@ -19,7 +33,7 @@ export async function exportarPng(svg: SVGSVGElement, nome: string): Promise<voi
   clone.setAttribute("height", String(height));
   clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
 
-  const fundo = getComputedStyle(svg.closest("[data-cartao-grafico]") ?? document.body).backgroundColor || "#ffffff";
+  const fundo = fundoVisivel(svg);
   const url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(clone)], { type: "image/svg+xml;charset=utf-8" }));
   try {
     const img = new Image();

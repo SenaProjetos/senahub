@@ -47,6 +47,8 @@ export type FatoHora = {
   /** Id do `DisciplinaCatalogo` (da sessão; sem ela, a efetiva da linha). */
   disciplinaId: string | null;
   linhaId: string | null;
+  /** Fase efetiva da linha da sessão — também quando a linha é um agrupamento (que não vira `LinhaFato`). */
+  faseId: string | null;
   /** null = a hora tem tarefa do dicionário (ou é GEN). */
   semTarefa: MotivoSemTarefa | null;
   /** null = sem permissão de custo ou sem custo da hora. */

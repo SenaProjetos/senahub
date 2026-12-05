@@ -17,6 +17,15 @@ export const MOTIVO_VISAO_SUMIU = "A visão não existe mais.";
 
 export const NOME_VISAO_MAX = 80;
 
+/** Teto de visões por pessoa: a lista é um menu, e sem teto um clique repetido enche a tabela. */
+export const VISOES_POR_PESSOA_MAX = 50;
+export const MOTIVO_VISOES_DEMAIS = `Você já tem ${VISOES_POR_PESSOA_MAX} visões salvas. Exclua uma para salvar outra.`;
+
+/** `qtd` = visões que a pessoa já tem. */
+export function motivoParaCriarVisao(qtd: number): string | null {
+  return qtd >= VISOES_POR_PESSOA_MAX ? MOTIVO_VISOES_DEMAIS : null;
+}
+
 export type VisaoDona = { donoId: string; compartilhada: boolean };
 export type QuemAltera = { id: string; contaPrincipal: boolean };
 
@@ -38,11 +47,19 @@ export const AVISO_VISAO_FORA_DO_ALCANCE = "Alguns filtros desta visão não val
 
 /**
  * A visão (de outra pessoa) traz filtro que o servidor vai ignorar para quem abre: pessoa alheia sem ver as horas de
- * todos, ordem por custo sem ver custo, projeto que a pessoa não enxerga. Só decide o aviso — quem filtra é a leitura.
+ * todos, ordem por custo sem ver custo, projeto que a pessoa não enxerga, faixa de área que não existe mais (os limites
+ * mudaram depois de salvar). Só decide o aviso — quem filtra é a leitura.
  */
-export function visaoForaDoAlcance(p: ParametrosRelatorio, alcance: Alcance, projetosVisiveis: ReadonlySet<string>, viewerId: string): boolean {
+export function visaoForaDoAlcance(
+  p: ParametrosRelatorio,
+  alcance: Alcance,
+  projetosVisiveis: ReadonlySet<string>,
+  viewerId: string,
+  faixasValidas?: ReadonlySet<string>,
+): boolean {
   if (alcance.pessoas !== "todas" && p.filtros.pessoa.some((id) => id !== viewerId)) return true;
   if (!alcance.custo && p.ordem === "custo") return true;
+  if (faixasValidas && p.filtros.faixaArea.some((id) => !faixasValidas.has(id))) return true;
   return p.filtros.projeto.some((id) => !projetosVisiveis.has(id));
 }
 

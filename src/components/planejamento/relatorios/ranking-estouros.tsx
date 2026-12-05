@@ -13,11 +13,12 @@ import { BarrasHorizontais } from "./graficos/barras-horizontais";
 import { CartaoGrafico } from "./graficos/cartao-grafico";
 import { SemResultado } from "./sem-resultado";
 
-const estoura = (l: LinhaComparacao) => (l.desvioPct ?? 0) > 0 || (l.atraso.media ?? 0) > 0;
+const estouraHoras = (l: LinhaComparacao) => (l.desvioPct ?? 0) > 0;
+const atrasa = (l: LinhaComparacao, alcance: Alcance) => alcance.datas && (l.atraso.media ?? 0) > 0;
 
 /**
- * "Tarefas que mais estouram" (P2): desvio de horas em barra, atraso e nº de projetos ao lado. Quem estoura (horas ou
- * prazo) vai no tom de alerta, com o número escrito; quem fica abaixo do planejado, no neutro.
+ * "Tarefas que mais estouram" (P2): desvio de horas em barra, atraso e nº de projetos ao lado. A barra é o desvio de
+ * horas, então só ela acende no tom de alerta quando passa do orçado; o atraso tem selo próprio na tabela.
  */
 export function RankingEstouros({
   p,
@@ -52,7 +53,7 @@ export function RankingEstouros({
           descricao="Desvio de horas das tarefas concluídas no período"
           alerta={(chave) => {
             const l = porChave.get(chave);
-            return l ? estoura(l) : false;
+            return l ? estouraHoras(l) : false;
           }}
           aoClicar={abrir}
         />
@@ -76,9 +77,14 @@ export function RankingEstouros({
                   <button type="button" className="max-w-72 truncate text-left font-medium hover:underline" onClick={() => abrir(l.chave)}>
                     {l.rotulo}
                   </button>
-                  {estoura(l) && (
+                  {estouraHoras(l) && (
                     <Badge variant="destructive" className="ml-2">
-                      estoura
+                      estoura horas
+                    </Badge>
+                  )}
+                  {atrasa(l, alcance) && (
+                    <Badge variant="destructive" className="ml-2">
+                      atrasa
                     </Badge>
                   )}
                   {l.parciais > 0 && (

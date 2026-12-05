@@ -45,5 +45,8 @@ export type RelatorioDaTela = {
   nomes: NomesDTO;
 };
 
+/** O que a página manda ao navegador: sem os nomes (só o Excel, no servidor, usa). */
+export type DadosDaTela = Omit<RelatorioDaTela, "nomes">;
+
 export type Opcao = { id: string; rotulo: string; detalhe?: string | null };
 export type OpcoesDosFiltros = Record<ChaveFiltro, Opcao[]>;

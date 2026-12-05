@@ -16,6 +16,8 @@ export type PropsGrafico = {
   aoClicar?: (chave: string) => void;
   /** `aria-label` do gráfico: o que ele mostra, em uma frase. */
   descricao: string;
+  /** Quanto do dado vale 1 na unidade mostrada (minutos em horas = 60); as marcas do eixo ficam redondas nela. */
+  unidade?: number;
 };
 
 /** Cores pelos tokens do tema (claro e escuro), em ordem fixa — nunca pela posição no ranking. */

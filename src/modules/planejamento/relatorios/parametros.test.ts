@@ -183,3 +183,19 @@ describe("saidasDoVazio — o que a tela vazia oferece", () => {
     expect(saidasDoVazio({ ...p, incluirAndamento: true }, "concluidas")).toEqual([]);
   });
 });
+
+describe("parametrosSchema — tamanho dos registros", () => {
+  it("recusa mais de 12 chaves em graficos ou agrupamentos", () => {
+    const base = lerParametros({}, HOJE);
+    const muitos = Object.fromEntries(Array.from({ length: 13 }, (_, i) => [`c${i}`, "barras"]));
+    expect(parametrosSchema.safeParse({ ...base, graficos: muitos }).success).toBe(false);
+    const muitosA = Object.fromEntries(Array.from({ length: 13 }, (_, i) => [`c${i}`, "tarefa"]));
+    expect(parametrosSchema.safeParse({ ...base, agrupamentos: muitosA }).success).toBe(false);
+    expect(parametrosSchema.safeParse(base).success).toBe(true);
+  });
+
+  it("lerParametros guarda no máximo 12 chaves de gráfico vindas do endereço", () => {
+    const busca = Object.fromEntries(Array.from({ length: 20 }, (_, i) => [`g_c${i}`, "barras"]));
+    expect(Object.keys(lerParametros(busca, HOJE).graficos).length).toBe(12);
+  });
+});

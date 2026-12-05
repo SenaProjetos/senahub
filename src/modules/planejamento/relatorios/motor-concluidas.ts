@@ -106,6 +106,10 @@ function duracao(linhas: LinhaFato[], cal: Calendario): number | null {
   }
 }
 
+/** Atraso acima de 10 anos (para mais ou para menos) é data digitada errado, não atraso: fica fora das contas. */
+const ATRASO_MAXIMO_DIAS = 3653;
+const atrasoPlausivel = (d: number | null) => (d !== null && Math.abs(d) <= ATRASO_MAXIMO_DIAS ? d : null);
+
 /** Monta o par a partir das linhas e das horas delas; nulo se não entra no período. */
 function montarPar(
   projetoId: string,
@@ -130,7 +134,7 @@ function montarPar(
 
   const comBase = linhas.filter((l) => l.orcadoMin !== null);
   const datas = base.alcance.datas;
-  const atrasos = linhas.map((l) => diasDeVariacao(l.fimBase, l.fimReal)).filter((d): d is number => d !== null);
+  const atrasos = linhas.map((l) => atrasoPlausivel(diasDeVariacao(l.fimBase, l.fimReal))).filter((d): d is number => d !== null);
   const porPessoa = new Map<string | null, number>();
   let realizado = 0;
   let custo: number | null = base.alcance.custo ? 0 : null;
@@ -204,13 +208,22 @@ export function paresDeDisciplina(base: BaseRelatorio, p: ParametrosRelatorio, n
     ChaveFiltro,
     string[]
   >;
+  // As sessões indexadas uma vez por projeto × disciplina (antes, um filtro na lista inteira por par).
+  const fatosDoPar = new Map<string, FatoHora[]>();
+  for (const f of base.fatos) {
+    if (f.disciplinaId === null) continue;
+    const k = `${f.projetoId}|${f.disciplinaId}`;
+    const g = fatosDoPar.get(k) ?? [];
+    g.push(f);
+    fatosDoPar.set(k, g);
+  }
   const r: Par[] = [];
   for (const doGrupo of grupos.values()) {
     const linhas = [...doGrupo].sort(ordemDaLinha);
     const projeto = base.projetos.get(linhas[0].projetoId);
     const disciplinaId = linhas[0].disciplinaId as string;
     if (!projeto || !passaNosFiltros(filtros, { projeto, linha: linhas[0] }, nomes)) continue;
-    const fatos = base.fatos.filter((f) => f.projetoId === projeto.id && f.disciplinaId === disciplinaId);
+    const fatos = fatosDoPar.get(`${projeto.id}|${disciplinaId}`) ?? [];
     const par = montarPar(projeto.id, disciplinaId, linhas, fatos, base, p, hoje, cal);
     if (par) r.push(par);
   }

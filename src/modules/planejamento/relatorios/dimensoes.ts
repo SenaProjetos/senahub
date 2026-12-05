@@ -67,7 +67,8 @@ export function idDaDimensao(dim: Dimensao, c: Contexto, nomes: Nomes): string |
     case "disciplina":
       return c.fato ? c.fato.disciplinaId : (c.linha?.disciplinaId ?? null);
     case "fase":
-      return c.linha?.faseId ?? null;
+      // A hora vem da sessão (que pode estar num agrupamento); o par de concluídas, da linha.
+      return c.fato ? c.fato.faseId : (c.linha?.faseId ?? null);
     case "projeto":
       return c.projeto.id;
     case "cliente":

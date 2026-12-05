@@ -30,6 +30,7 @@ const PUROS = [
   "planilha.ts",
   "painel.ts",
   "acesso.ts",
+  "tela.ts",
   // A geometria dos gráficos mora junto dos componentes, mas é pura do mesmo jeito.
   "../../../components/planejamento/relatorios/graficos/geometria.ts",
 ];

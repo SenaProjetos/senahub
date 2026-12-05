@@ -26,6 +26,7 @@ export function VisoesMenu({
   hoje,
   alcance,
   projetosVisiveis,
+  faixasValidas,
   viewerId,
   contaPrincipal,
 }: {
@@ -34,6 +35,8 @@ export function VisoesMenu({
   hoje: string;
   alcance: Alcance;
   projetosVisiveis: ReadonlySet<string>;
+  /** Faixas de área em vigor: a visão salva com limites antigos avisa ao abrir. */
+  faixasValidas: ReadonlySet<string>;
   viewerId: string;
   contaPrincipal: boolean;
 }) {
@@ -47,10 +50,10 @@ export function VisoesMenu({
 
   function abrir(v: VisaoDTO) {
     if (!v.parametros) return toast.error(MOTIVO_FORMATO_ANTIGO);
-    if (v.filtrosOcultos || visaoForaDoAlcance(v.parametros, alcance, projetosVisiveis, viewerId)) toast.info(AVISO_VISAO_FORA_DO_ALCANCE);
+    if (v.filtrosOcultos || visaoForaDoAlcance(v.parametros, alcance, projetosVisiveis, viewerId, faixasValidas)) toast.info(AVISO_VISAO_FORA_DO_ALCANCE);
     setAberto(false);
     const qs = paraBusca(v.parametros, hoje);
-    router.push(qs ? `${pathname}?${qs}` : pathname);
+    start(() => router.push(qs ? `${pathname}?${qs}` : pathname));
   }
 
   async function executar(v: VisaoDTO, a: AcaoItemAcao) {

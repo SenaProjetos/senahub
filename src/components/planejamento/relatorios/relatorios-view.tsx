@@ -1,16 +1,19 @@
 "use client";
 
 import { useCallback, useMemo, useState, useTransition } from "react";
+import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { FileSpreadsheet, Ruler } from "lucide-react";
+import { Ruler } from "lucide-react";
 import { BotaoAcoes } from "@/components/ui/acoes-menu";
 import { CabecalhoPagina } from "@/components/shell/cabecalho-pagina";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { compararEfetivo, criterioEfetivo, mudancaDeVisao, paraBusca, VISOES, type ParametrosRelatorio } from "@/modules/planejamento/relatorios/parametros";
-import type { OpcoesDosFiltros, RelatorioDaTela } from "@/modules/planejamento/relatorios/dto";
+import type { DadosDaTela, OpcoesDosFiltros } from "@/modules/planejamento/relatorios/dto";
+import { faixasDosLimites } from "@/modules/planejamento/relatorios/faixas-area";
 import { cn } from "@/lib/utils";
 import type { VisaoDTO } from "@/modules/planejamento/relatorios/visoes/queries";
+import { BotaoExcel } from "./botao-excel";
 import { DetalheDialog, type AlvoDetalhe } from "./detalhe-dialog";
 import { FaixasAreaDialog } from "./faixas-area-dialog";
 import { FiltrosRelatorio, type Mudanca } from "./filtros-relatorio";
@@ -34,7 +37,7 @@ export function RelatoriosView({
 }: {
   p: ParametrosRelatorio;
   hoje: string;
-  dados: RelatorioDaTela;
+  dados: DadosDaTela;
   opcoes: OpcoesDosFiltros;
   viewerId: string;
   visoes: { minhas: VisaoDTO[]; compartilhadas: VisaoDTO[] };
@@ -49,17 +52,22 @@ export function RelatoriosView({
   const [porPeriodo, setPorPeriodo] = useState(false);
   const [editandoFaixas, setEditandoFaixas] = useState(false);
 
-  const ir = useCallback(
+  const endereco = useCallback(
     (m: Mudanca) => {
       const novo: ParametrosRelatorio = { ...p, ...m, filtros: { ...p.filtros, ...m.filtros } } as ParametrosRelatorio;
       const qs = paraBusca(novo, hoje);
-      startTransition(() => router.push(qs ? `${pathname}?${qs}` : pathname, { scroll: false }));
+      return qs ? `${pathname}?${qs}` : pathname;
     },
-    [p, hoje, pathname, router],
+    [p, hoje, pathname],
+  );
+  const ir = useCallback(
+    (m: Mudanca) => startTransition(() => router.push(endereco(m), { scroll: false })),
+    [endereco, router],
   );
 
   const projetos = useMemo(() => new Map(opcoes.projeto.map((o) => [o.id, o.rotulo])), [opcoes.projeto]);
   const projetosVisiveis = useMemo(() => new Set(projetos.keys()), [projetos]);
+  const faixasValidas = useMemo(() => new Set(faixasDosLimites(faixas)), [faixas]);
   const criterio = criterioEfetivo(p);
   const comparar = compararEfetivo(p);
 
@@ -70,10 +78,8 @@ export function RelatoriosView({
         descricao="Horas, custo, estouro e atraso por tarefa do dicionário."
         acoes={
           <>
-            <Button size="sm" variant="outline" render={<a href={`/api/planejamento/relatorios/excel?${paraBusca(p, hoje)}`} download />}>
-              <FileSpreadsheet className="size-3.5" aria-hidden /> Excel
-            </Button>
-            <VisoesMenu visoes={visoes} p={p} hoje={hoje} alcance={dados.alcance} projetosVisiveis={projetosVisiveis} viewerId={viewerId} contaPrincipal={contaPrincipal} />
+            <BotaoExcel busca={paraBusca(p, hoje)} />
+            <VisoesMenu visoes={visoes} p={p} hoje={hoje} alcance={dados.alcance} projetosVisiveis={projetosVisiveis} faixasValidas={faixasValidas} viewerId={viewerId} contaPrincipal={contaPrincipal} />
             {contaPrincipal && (
               <BotaoAcoes
                 itens={[{ tipo: "acao", id: "faixas", rotulo: "Faixas de área…", icone: Ruler }]}
@@ -86,8 +92,25 @@ export function RelatoriosView({
       />
 
       <nav aria-label="Visões do relatório" className="flex flex-wrap gap-1">
+        {/* Links de verdade (abrem em outra aba); o clique simples segue pela transição, que esmaece o conteúdo. */}
         {VISOES.map((v) => (
-          <Button key={v} size="sm" variant={p.visao === v ? "secondary" : "ghost"} aria-current={p.visao === v ? "page" : undefined} onClick={() => p.visao !== v && ir(mudancaDeVisao(p, v))}>
+          <Button
+            key={v}
+            size="sm"
+            variant={p.visao === v ? "secondary" : "ghost"}
+            aria-current={p.visao === v ? "page" : undefined}
+            render={
+              <Link
+                href={endereco(mudancaDeVisao(p, v))}
+                scroll={false}
+                onClick={(e) => {
+                  if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+                  e.preventDefault();
+                  if (p.visao !== v) ir(mudancaDeVisao(p, v));
+                }}
+              />
+            }
+          >
             {ROTULO_VISAO[v]}
           </Button>
         ))}

@@ -1,10 +1,11 @@
 import { NextResponse } from "next/server";
+import { logAudit } from "@/lib/audit";
 import { diaDeSaoPaulo } from "@/lib/data";
 import { can } from "@/lib/permissions";
 import { getSession } from "@/lib/session";
 import { podeAbrirRelatorios } from "@/modules/planejamento/relatorios/acesso";
 import { planilhaDoRelatorio } from "@/modules/planejamento/relatorios/excel";
-import { lerParametros } from "@/modules/planejamento/relatorios/parametros";
+import { criterioEfetivo, lerParametros } from "@/modules/planejamento/relatorios/parametros";
 import { relatorioDaTela } from "@/modules/planejamento/relatorios/queries";
 
 /**
@@ -28,6 +29,14 @@ export async function GET(req: Request) {
   const p = lerParametros(busca, diaDeSaoPaulo());
   const r = await relatorioDaTela(user, p);
   const buffer = await planilhaDoRelatorio(r, p);
+  // A planilha leva horas (e custo, para quem vê) de pessoas: a saída fica na trilha, com os filtros usados.
+  await logAudit({
+    userId: user.id,
+    modulo: "planejamento",
+    acao: "exportar-relatorio-horas",
+    entidade: "RelatorioHoras",
+    detalhe: { criterio: criterioEfetivo(p), de: p.de, ate: p.ate, agrupar: p.agrupar, filtros: p.filtros, custo: r.alcance.custo },
+  });
 
   return new NextResponse(new Uint8Array(buffer), {
     headers: {

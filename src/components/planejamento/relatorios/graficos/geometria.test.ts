@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { arcosDaRosca, cortarTop, escalaLinear, faixaHorizontal, larguraEstimada, rotuloQueCabe, ticksBonitos } from "./geometria";
+import { arcosDaRosca, cortarTop, escalaLinear, faixaHorizontal, larguraEstimada, rotuloQueCabe, ticksBonitos, ticksNaUnidade } from "./geometria";
 
 describe("geometria dos gráficos", () => {
   it("escala linear", () => {
@@ -12,6 +12,12 @@ describe("geometria dos gráficos", () => {
     expect(ticksBonitos(11)).toEqual([0, 2, 4, 6, 8, 10, 12]);
     expect(ticksBonitos(0)).toEqual([0, 1]);
     expect(ticksBonitos(100)).toEqual([0, 20, 40, 60, 80, 100]);
+  });
+
+  it("marcas do eixo redondas na unidade mostrada (minutos lidos em horas)", () => {
+    // 1000 min = 16,7 h: as marcas caem em 5 h, 10 h, 15 h, 20 h — não em 500/1000 min (8,3 h, 16,7 h).
+    expect(ticksNaUnidade(1000, 4, 60)).toEqual([0, 300, 600, 900, 1200]);
+    expect(ticksNaUnidade(11, 5, 1)).toEqual(ticksBonitos(11, 5));
   });
 
   it("rosca: dois valores iguais = dois arcos de 180°", () => {

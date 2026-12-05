@@ -90,9 +90,9 @@ export function DetalheDialog({
   );
 }
 
-function LinkEap({ projetoId }: { projetoId: string }) {
+function LinkEap({ projetoId, projeto }: { projetoId: string; projeto: string }) {
   return (
-    <Link href={`/planejamento/${projetoId}`} className="inline-flex items-center gap-1 text-primary hover:underline" aria-label="Abrir a EAP do projeto">
+    <Link href={`/planejamento/${projetoId}`} className="inline-flex items-center gap-1 text-primary hover:underline" aria-label={`Abrir a EAP de ${projeto}`}>
       EAP <ExternalLink className="size-3" aria-hidden />
     </Link>
   );
@@ -118,7 +118,7 @@ function TabelaHoras({ itens, nomeDoProjeto, comCusto }: { itens: ItemDetalheHor
             <TableCell className="text-right tabular-nums">{horas(it.minutos)}</TableCell>
             {comCusto && <TableCell className="text-right tabular-nums">{custo(it.custoCent)}</TableCell>}
             <TableCell>
-              <LinkEap projetoId={it.projetoId} />
+              <LinkEap projetoId={it.projetoId} projeto={nomeDoProjeto(it.projetoId)} />
             </TableCell>
           </TableRow>
         ))}
@@ -157,7 +157,7 @@ function TabelaConcluidas({ itens, comCusto }: { itens: ItemDetalheConcluida[]; 
             <TableCell className="text-right tabular-nums">{comSinal(it.atrasoDias, dias)}</TableCell>
             {comCusto && <TableCell className="text-right tabular-nums">{custo(it.custoCent)}</TableCell>}
             <TableCell>
-              <LinkEap projetoId={it.projetoId} />
+              <LinkEap projetoId={it.projetoId} projeto={it.projeto} />
             </TableCell>
           </TableRow>
         ))}

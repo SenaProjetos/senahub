@@ -82,6 +82,15 @@ describe("montarFatos", () => {
     expect(base.linhas.has("fase")).toBe(false);
   });
 
+  it("hora apontada numa linha de agrupamento leva a fase dele (não cai em Sem fase)", () => {
+    const e = entrada();
+    e.sessoes.push({ userId: "ana", projetoId: "p1", inicio: at("2031-11-13T13:00:00Z"), fim: at("2031-11-13T14:00:00Z"), tipoAlocacao: "projeto", disciplinaCatId: "est", eapTarefaId: "fase", temTarefa: true });
+    const b = montarFatos(e, TODOS, "ana");
+    expect(b.fatos.at(-1)).toMatchObject({ linhaId: null, faseId: "bs" });
+    expect(b.fatos[0].faseId).toBe("bs"); // l1 herda do agrupamento
+    expect(b.fatos[4].faseId).toBeNull(); // card manual: sem linha
+  });
+
   it("linha de base, planejado e conclusão", () => {
     expect(base.linhas.get("l1")).toMatchObject({ orcadoMin: 180, fimBase: "2031-10-15", planejadoMin: 240, concluida: true, fimReal: "2031-10-20" });
     expect(base.linhas.get("l4")).toMatchObject({ orcadoMin: null, fimBase: null, concluida: false });

@@ -21,7 +21,7 @@ export function BarrasHorizontais({ dados, formato, aoClicar, descricao, alerta 
   const zero = x(0);
 
   return (
-    <svg data-grafico viewBox={`0 0 ${LARG} ${alt}`} className="h-auto w-full" role={papelDoGrafico(Boolean(aoClicar))} aria-label={descricao}>
+    <svg data-grafico viewBox={`0 0 ${LARG} ${alt}`} className="h-auto w-full max-w-[56rem]" role={papelDoGrafico(Boolean(aoClicar))} aria-label={descricao}>
       <line x1={zero} x2={zero} y1={0} y2={alt} className="stroke-border" strokeWidth={1} />
       {dados.map((d, i) => {
         const y = i * ALT_LINHA + 4;
@@ -36,7 +36,7 @@ export function BarrasHorizontais({ dados, formato, aoClicar, descricao, alerta 
             role={aoClicar ? "button" : undefined}
             tabIndex={aoClicar ? 0 : undefined}
             onKeyDown={aoClicar ? aoTeclar(() => aoClicar(d.chave)) : undefined}
-            aria-label={comMarca(`${d.rotulo}: ${formato(d.valor)}`, d.marca)}
+            aria-label={comMarca(d.dica ?? `${d.rotulo}: ${formato(d.valor)}`, d.marca)}
           >
             <title>{d.dica ?? `${d.rotulo}: ${formato(d.valor)}${d.marca ? ` (${d.marca})` : ""}`}</title>
             <rect className="foco" x={0} y={y - 4} width={LARG} height={ALT_LINHA} fill="transparent" />

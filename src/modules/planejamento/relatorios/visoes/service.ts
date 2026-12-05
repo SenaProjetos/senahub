@@ -10,6 +10,7 @@ import {
   MOTIVO_VISAO_MUDOU,
   MOTIVO_VISAO_SUMIU,
   motivoParaAlterarVisao,
+  motivoParaCriarVisao,
   normalizarNomeVisao,
   type OperacaoVisao,
   type QuemAltera,
@@ -32,11 +33,15 @@ function nome(n: string): string {
 
 const parametros = (p: unknown): ParametrosRelatorio => parametrosSchema.parse(p);
 
+/** Conta e cria na mesma transação, com trava por dono: dois cliques ao mesmo tempo não passam juntos do teto. */
 export async function criarVisao(i: { nome: string; compartilhada: boolean; parametros: unknown }, donoId: string) {
+  const data = { nome: nome(i.nome), compartilhada: i.compartilhada, parametros: parametros(i.parametros), donoId };
   try {
-    return await prisma.visaoRelatorioHoras.create({
-      data: { nome: nome(i.nome), compartilhada: i.compartilhada, parametros: parametros(i.parametros), donoId },
-      select: { id: true, nome: true, versao: true },
+    return await prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`visao-relatorio:${donoId}`}))`;
+      const motivo = motivoParaCriarVisao(await tx.visaoRelatorioHoras.count({ where: { donoId } }));
+      if (motivo) throw new ActionError(motivo);
+      return tx.visaoRelatorioHoras.create({ data, select: { id: true, nome: true, versao: true } });
     });
   } catch (e) {
     if (ehNomeRepetido(e)) throw new ActionError(MOTIVO_NOME_REPETIDO);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { lerParametros } from "../parametros";
-import { MOTIVO_NOME_VISAO, MOTIVO_VISAO_DE_OUTRA_PESSOA, motivoParaAlterarVisao, normalizarNomeVisao, OPERACOES_VISAO, parametrosParaQuemVe, visaoForaDoAlcance } from "./regras";
+import { MOTIVO_NOME_VISAO, MOTIVO_VISAO_DE_OUTRA_PESSOA, motivoParaAlterarVisao, normalizarNomeVisao, motivoParaCriarVisao, OPERACOES_VISAO, parametrosParaQuemVe, VISOES_POR_PESSOA_MAX, visaoForaDoAlcance } from "./regras";
 
 const dono = { id: "u1", contaPrincipal: false };
 const outro = { id: "u2", contaPrincipal: false };
@@ -93,5 +93,23 @@ describe("parametrosParaQuemVe — o filtro de pessoa de outra pessoa não sai d
     const r = parametrosParaQuemVe(p, restrito, "eu");
     expect(r.parametros).toEqual(p);
     expect(r.filtrosOcultos).toBe(false);
+  });
+});
+
+describe("visaoForaDoAlcance — faixa de área que não existe mais", () => {
+  const p = lerParametros({ de: "2031-10-01", ate: "2031-11-30" }, "2031-11-30");
+  const todos = { projetos: "todos", pessoas: "todas", custo: true, datas: true } as const;
+  const faixas = new Set(["0-150", "150-500"]);
+
+  it("faixa gravada com limites antigos avisa; faixa em vigor não", () => {
+    expect(visaoForaDoAlcance({ ...p, filtros: { ...p.filtros, faixaArea: ["150-600"] } }, todos, new Set(), "eu", faixas)).toBe(true);
+    expect(visaoForaDoAlcance({ ...p, filtros: { ...p.filtros, faixaArea: ["150-500"] } }, todos, new Set(), "eu", faixas)).toBe(false);
+  });
+});
+
+describe("motivoParaCriarVisao — teto de visões por pessoa", () => {
+  it(`até ${VISOES_POR_PESSOA_MAX} cria; acima, recusa com a frase`, () => {
+    expect(motivoParaCriarVisao(VISOES_POR_PESSOA_MAX - 1)).toBeNull();
+    expect(motivoParaCriarVisao(VISOES_POR_PESSOA_MAX)).toMatch(/visões/);
   });
 });

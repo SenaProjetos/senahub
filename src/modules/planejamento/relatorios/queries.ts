@@ -11,15 +11,13 @@ import { montarCalendarioComNomes } from "@/modules/planejamento/agenda";
 import { ehPerfilCoordenador } from "@/modules/projetos/coordenacao";
 import { escopoProjeto } from "@/modules/projetos/queries";
 import { alcanceDoRelatorio } from "./alcance";
-import { nomesParaDTO, type OpcoesDosFiltros, type RelatorioDaTela } from "./dto";
+import type { OpcoesDosFiltros, RelatorioDaTela } from "./dto";
 import { tabelaDeCustoHora } from "./custo-hora";
 import { faixasDosLimites, rotuloDaFaixa } from "./faixas-area";
 import { lerFaixasArea } from "./faixas-service";
 import { montarFatos, type ItemBruto, type LinhaBruta, type SessaoBruta } from "./fatos";
-import { relatorioConcluidas } from "./motor-concluidas";
-import { relatorioHoras } from "./motor-horas";
-import { montarPainel } from "./painel";
 import { compararEfetivo, criterioEfetivo, type ParametrosRelatorio } from "./parametros";
+import { relatorioParaTela } from "./tela";
 import type { Alcance, BaseRelatorio, Nomes } from "./tipos";
 
 export type { NomesDTO, Opcao, OpcoesDosFiltros, RelatorioDaTela } from "./dto";
@@ -223,7 +221,7 @@ async function carregarNomes(
   alcance: Alcance,
   viewer: SessionUser,
 ): Promise<Nomes> {
-  const fasesIds = [...new Set([...base.linhas.values()].map((l) => l.faseId).filter((x): x is string => x !== null))];
+  const fasesIds = [...new Set([...[...base.linhas.values()].map((l) => l.faseId), ...base.fatos.map((f) => f.faseId)].filter((x): x is string => x !== null))];
   const pessoaIds = [...new Set(base.fatos.map((f) => f.pessoaId).filter((x): x is string => x !== null))];
   const clienteIds = [...new Set(projetos.map((x) => x.clienteId))];
   const tipoIds = [...new Set(projetos.map((x) => x.tipoEmpreendimentoId).filter((x): x is string => x !== null))];
@@ -264,9 +262,7 @@ async function carregarNomes(
 /** O que a página e a rota de Excel usam: os dois critérios já calculados para o filtro, mais os nomes. */
 export async function relatorioDaTela(viewer: SessionUser, p: ParametrosRelatorio): Promise<RelatorioDaTela> {
   const { base, nomes, cal, hoje } = await carregarRelatorio(viewer, p);
-  const concluidas = criterioEfetivo(p) === "concluidas" ? relatorioConcluidas(base, p, nomes, hoje, cal) : { linhas: [], periodos: [] };
-  const painel = p.visao === "painel" ? montarPainel(base, p, nomes, hoje, cal) : null;
-  return { alcance: base.alcance, horas: relatorioHoras(base, p, nomes), concluidas, painel, nomes: nomesParaDTO(nomes, base) };
+  return relatorioParaTela(base, p, nomes, hoje, cal);
 }
 
 const ROTULO_SITUACAO: Record<SituacaoProjeto, string> = {

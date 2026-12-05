@@ -83,6 +83,9 @@ const inicioMinimo = (ate: string) => primeiroDiaDoMes(somarMeses(ate, -(MESES_M
 
 const ID = z.string().min(1).max(64);
 
+/** Teto de chaves em `graficos`/`agrupamentos`: a tela tem menos gráficos que isso; o resto é lixo de endereço. */
+export const CHAVES_POR_MAPA_MAX = 12;
+
 /** Valida o objeto inteiro (visão salva): dias que existem, início até o fim e no máximo 10 anos. */
 export const parametrosSchema = z
   .object({
@@ -97,8 +100,13 @@ export const parametrosSchema = z
   top: z.union([z.literal(5), z.literal(10), z.literal(20)]),
   ordem: z.enum(ORDENS),
   filtros: z.object(Object.fromEntries(CHAVES_FILTRO.map((k) => [k, z.array(ID).max(200)])) as Record<ChaveFiltro, z.ZodArray<typeof ID>>),
-  graficos: z.record(z.string().max(32), z.enum(TIPOS_GRAFICO)),
-  agrupamentos: z.record(z.string().max(32), z.enum(DIMENSOES)).default({}),
+  graficos: z
+    .record(z.string().max(32), z.enum(TIPOS_GRAFICO))
+    .refine((r) => Object.keys(r).length <= CHAVES_POR_MAPA_MAX, "Gráficos demais."),
+  agrupamentos: z
+    .record(z.string().max(32), z.enum(DIMENSOES))
+    .refine((r) => Object.keys(r).length <= CHAVES_POR_MAPA_MAX, "Agrupamentos demais.")
+    .default({}),
   serie: ID.nullable().default(null),
   })
   .superRefine((v, ctx) => {
@@ -136,12 +144,14 @@ export function lerParametros(busca: Busca, hoje: string): ParametrosRelatorio {
   const topNum = Number(um(busca.top));
   const graficos: Record<string, TipoGrafico> = {};
   for (const [k, v] of Object.entries(busca)) {
+    if (Object.keys(graficos).length >= CHAVES_POR_MAPA_MAX) break;
     if (!k.startsWith(PREFIXO_GRAFICO) || k.length > PREFIXO_GRAFICO.length + 32) continue;
     const tipo = um(v);
     if (tipo && (TIPOS_GRAFICO as readonly string[]).includes(tipo)) graficos[k.slice(PREFIXO_GRAFICO.length)] = tipo as TipoGrafico;
   }
   const agrupamentos: Record<string, Dimensao> = {};
   for (const [k, v] of Object.entries(busca)) {
+    if (Object.keys(agrupamentos).length >= CHAVES_POR_MAPA_MAX) break;
     if (!k.startsWith(PREFIXO_AGRUPAMENTO) || k.length > PREFIXO_AGRUPAMENTO.length + 32) continue;
     const dim = um(v);
     if (dim && (DIMENSOES as readonly string[]).includes(dim)) agrupamentos[k.slice(PREFIXO_AGRUPAMENTO.length)] = dim as Dimensao;

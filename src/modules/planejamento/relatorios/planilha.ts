@@ -13,6 +13,8 @@ export type Celula = string | number | null;
 export type Planilha = { titulo: string; cabecalho: string[]; linhas: Celula[][] };
 
 const r2 = (v: number | null | undefined): number | null => (v === null || v === undefined ? null : Math.round(v * 100) / 100);
+// Horas com 2 casas de propósito (a tela mostra 1): na planilha o número entra em soma e fórmula, e arredondar a 1 casa
+// faria o total da coluna não bater com a soma das linhas.
 const h = (min: number | null | undefined) => (min === null || min === undefined ? null : r2(min / 60));
 const reais = (cent: number | null | undefined) => (cent === null || cent === undefined ? null : r2(cent / 100));
 const dataBr = (d: string) => d.split("-").reverse().join("/");

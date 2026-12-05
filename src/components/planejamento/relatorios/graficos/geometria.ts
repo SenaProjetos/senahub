@@ -20,6 +20,11 @@ export function ticksBonitos(max: number, alvo = 5): number[] {
   return Array.from({ length: n + 1 }, (_, i) => Math.round(i * passo * 1e6) / 1e6);
 }
 
+/** Marcas redondas na unidade que o eixo MOSTRA (`unidade` = quanto do dado vale 1 na tela, ex.: 60 min = 1 h). */
+export function ticksNaUnidade(max: number, alvo: number, unidade: number): number[] {
+  return ticksBonitos(max / unidade, alvo).map((t) => Math.round(t * unidade * 1e6) / 1e6);
+}
+
 const ponto = (r: number, ang: number) => `${(r * Math.sin(ang)).toFixed(3)} ${(-r * Math.cos(ang)).toFixed(3)}`;
 
 function setor(raio: number, interno: number, a0: number, a1: number): string {
