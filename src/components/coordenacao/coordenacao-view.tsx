@@ -67,6 +67,7 @@ import { VistasPanel } from "@/components/coordenacao/vistas-painel";
 import { ControleSol } from "@/components/coordenacao/controle-sol";
 import { ControleSolo } from "@/components/coordenacao/controle-solo";
 import { ControlePisos } from "@/components/coordenacao/controle-pisos";
+import { corDaDisciplina, hexDaCor, type CorDoModelo } from "@/modules/coordenacao/viewer/cores-modelo";
 import { MenuDoViewer } from "@/components/coordenacao/menu-do-viewer";
 import { AtalhosViewerDialog, atalhosDeUmaTeclaDesligados } from "@/components/coordenacao/atalhos-viewer-dialog";
 import { atalhoDoViewer, type AcaoDoViewer } from "@/modules/coordenacao/viewer/interacao";
@@ -319,6 +320,25 @@ export function CoordenacaoView({
       return novo;
     });
   }, []);
+  /** Cor única de cada modelo (análise por disciplina); fora do mapa = as cores do IFC. */
+  const [cores, setCores] = useState<Map<string, CorDoModelo>>(new Map());
+  const mudarCor = useCallback((uploadId: string, cor: CorDoModelo | null) => {
+    setCores((atual) => {
+      const novo = new Map(atual);
+      if (cor) novo.set(uploadId, cor);
+      else novo.delete(uploadId);
+      return novo;
+    });
+  }, []);
+  const coresPorDisciplina = useCallback(() => {
+    setCores(new Map(modelos.map((m) => [m.uploadId, corDaDisciplina(m.disciplinaNome)] as const)));
+  }, [modelos]);
+  const coresDoIfc = useCallback(() => setCores(new Map()), []);
+  // O motor esquece a cor do modelo que sai da cena: ao abrir de novo, ela volta daqui.
+  useEffect(() => {
+    if (!engineDaQualidade) return;
+    for (const id of carregados) engineDaQualidade.definirCorModelo(id, hexDaCor(cores.get(id)));
+  }, [engineDaQualidade, cores, carregados]);
   const alternarGiro = useCallback(() => {
     const engine = engineRef.current;
     if (engine) engine.definirGiro(!engine.girando);
@@ -1033,6 +1053,10 @@ export function CoordenacaoView({
           ultimaGeracao={ultimaGeracao}
           opacidades={opacidades}
           onOpacidade={mudarOpacidade}
+          cores={cores}
+          onCor={mudarCor}
+          onCoresPorDisciplina={coresPorDisciplina}
+          onCoresDoIfc={coresDoIfc}
         />
       )}
       {painelAtivo === "elementos" && (

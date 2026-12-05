@@ -13,6 +13,7 @@ import { ExportarFederadoDialog } from "@/components/coordenacao/exportar-federa
 import { ModeloFederadoBloco, type GeracaoResumo } from "@/components/coordenacao/modelo-federado-bloco";
 import { Switch } from "@/components/ui/switch";
 import { cn, rotuloRevisao } from "@/lib/utils";
+import { CORES_DO_MODELO, cssDaCor, type CorDoModelo } from "@/modules/coordenacao/viewer/cores-modelo";
 
 /**
  * Painel de disciplinas da maquete: liga/desliga cada modelo convertido
@@ -34,6 +35,10 @@ export function PainelDisciplinas({
   ultimaGeracao,
   opacidades,
   onOpacidade,
+  cores,
+  onCor,
+  onCoresPorDisciplina,
+  onCoresDoIfc,
 }: {
   modelos: ModeloRow[];
   carregados: Set<string>;
@@ -47,6 +52,11 @@ export function PainelDisciplinas({
   /** Transparência de cada modelo aberto (fora do mapa = opaco) e a troca. */
   opacidades?: ReadonlyMap<string, number>;
   onOpacidade?: (uploadId: string, opacidade: number) => void;
+  /** Cor única de cada modelo (fora do mapa = cores do IFC), a troca e os atalhos para todos. */
+  cores?: ReadonlyMap<string, CorDoModelo>;
+  onCor?: (uploadId: string, cor: CorDoModelo | null) => void;
+  onCoresPorDisciplina?: () => void;
+  onCoresDoIfc?: () => void;
 }) {
   const [aberto, setAberto] = useState(true);
   const [exportarAberto, setExportarAberto] = useState(false);
@@ -126,6 +136,18 @@ export function PainelDisciplinas({
         </button>
       </CardHeader>
       <CardContent className={cn("space-y-3", !aberto && "hidden")}>
+        {onCoresPorDisciplina && carregados.size > 0 && (
+          <div className="flex flex-wrap gap-1.5">
+            <Button size="sm" variant="outline" className="h-7 text-xs" onClick={onCoresPorDisciplina}>
+              Cores por disciplina
+            </Button>
+            {cores && cores.size > 0 && (
+              <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={onCoresDoIfc}>
+                Cores do IFC
+              </Button>
+            )}
+          </div>
+        )}
         {naLista.map((m) => {
           const convertido = m.conversao?.status === "concluido";
           const estaCarregando = carregando.has(m.uploadId);
@@ -155,6 +177,42 @@ export function PainelDisciplinas({
                       {Math.round((opacidades?.get(m.uploadId) ?? 1) * 100)}%
                     </span>
                   </label>
+                )}
+                {onCor && carregados.has(m.uploadId) && (
+                  <div className="mt-1 flex items-center gap-1" role="group" aria-label={`Cor de ${m.disciplinaNome}`}>
+                    <span className="mr-1 shrink-0 text-xs text-muted-foreground">Cor</span>
+                    <button
+                      type="button"
+                      onClick={() => onCor(m.uploadId, null)}
+                      aria-pressed={!cores?.get(m.uploadId)}
+                      aria-label={`${m.disciplinaNome} nas cores do IFC`}
+                      title="Cores do IFC"
+                      className={cn(
+                        "h-5 rounded border px-1 text-[10px] leading-none text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                        !cores?.get(m.uploadId) && "border-primary text-foreground",
+                      )}
+                    >
+                      IFC
+                    </button>
+                    {CORES_DO_MODELO.map((c) => {
+                      const ativa = cores?.get(m.uploadId) === c.id;
+                      return (
+                        <button
+                          key={c.id}
+                          type="button"
+                          onClick={() => onCor(m.uploadId, c.id)}
+                          aria-pressed={ativa}
+                          aria-label={`Pintar ${m.disciplinaNome} de ${c.rotulo.toLowerCase()}`}
+                          title={c.rotulo}
+                          className={cn(
+                            "size-4 rounded-full border border-black/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                            ativa && "ring-2 ring-primary ring-offset-1 ring-offset-background",
+                          )}
+                          style={{ backgroundColor: cssDaCor(c.hex) }}
+                        />
+                      );
+                    })}
+                  </div>
                 )}
               </div>
               <div className="flex shrink-0 items-center gap-1.5">

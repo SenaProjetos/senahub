@@ -26,6 +26,12 @@ export const CHAVE_FUNDO_VIEWER = "senahub:viewer3d:fundo";
 /** `customId` do material do fantasma (destaque de modelo) — o engine marca, a regra do vidro respeita. */
 export const MARCA_FANTASMA = "senahub:fantasma";
 
+/**
+ * `customId` dos materiais de realce (seleção, mouse, conflito, diff): o engine marca, e a cor única do modelo não os
+ * pinta — senão a seleção sumiria na cor da disciplina.
+ */
+export const MARCA_REALCE = "senahub:realce";
+
 /** Opacidade abaixo da qual o material conta como vidro (o IFC dá ao vidro uma cor translúcida). */
 export const OPACIDADE_DE_VIDRO = 0.95;
 

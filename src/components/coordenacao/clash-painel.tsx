@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { AlertTriangle, ChevronDown, FileText, Search, X } from "lucide-react";
 import { toast } from "sonner";
 import type { ViewerEngine, ConflitoView } from "@/modules/coordenacao/viewer/engine";
@@ -38,6 +38,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/checkbox";
+import { useConfirm } from "@/components/ui/confirm-dialog";
+import { ProgressoCentral } from "@/components/coordenacao/progresso-central";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
@@ -49,6 +51,8 @@ type Linha = ConflitoListavel & { chave: string; view: ConflitoView };
 
 /** Grupos desenhados por vez — um modelo real chega a centenas de elementos com conflito. */
 const GRUPOS_POR_PAGINA = 100;
+/** Acima disto o relatório pede confirmação: cada conflito é uma imagem feita no navegador (minutos). */
+const MUITOS_NO_RELATORIO = 150;
 
 const numero = new Intl.NumberFormat("pt-BR");
 
@@ -114,6 +118,12 @@ export function ClashPainel({
   const [ativo, setAtivo] = useState<string | null>(null);
   const [selecionados, setSelecionados] = useState<Set<string>>(new Set());
   const [gerandoRelatorio, setGerandoRelatorio] = useState(false);
+  /** Progresso no centro da tela: detectar e gerar o relatório levam minutos em modelo grande. */
+  const [andamento, setAndamento] = useState<{ tipo: "detectar" | "relatorio"; feitos: number; total: number; inicio: number } | null>(
+    null,
+  );
+  const cancelarRelatorio = useRef(false);
+  const confirm = useConfirm();
   const [toleranciaMm, setToleranciaMm] = useState("1");
   const [refinarPorMalha, setRefinarPorMalha] = useState(true);
   const [ignorados, setIgnorados] = useState<Set<string>>(new Set());
@@ -162,6 +172,7 @@ export function ClashPainel({
     }
     setDetectando(true);
     setProgresso(null);
+    setAndamento({ tipo: "detectar", feitos: 0, total: 0, inicio: performance.now() });
     setAtivo(null);
     setSelecionados(new Set());
     setAbertos(new Set());
@@ -171,7 +182,10 @@ export function ClashPainel({
       const r = await engine.detectarConflitos(modeloAId, modeloBId, {
         tolerancia: tolerancia / 1000,
         refinarPorMalha,
-        onProgresso: (feitos, total) => setProgresso({ feitos, total }),
+        onProgresso: (feitos, total) => {
+          setProgresso({ feitos, total });
+          setAndamento((a) => (a ? { ...a, feitos, total } : a));
+        },
       });
       setConflitos(r);
       if (r.length === 0) toast.success("Nenhum conflito encontrado entre as disciplinas escolhidas.");
@@ -188,6 +202,7 @@ export function ClashPainel({
     } finally {
       setDetectando(false);
       setProgresso(null);
+      setAndamento(null);
     }
   }
 
@@ -253,10 +268,32 @@ export function ClashPainel({
   async function gerarRelatorio() {
     if (!engine || visiveis.length === 0) return;
     const alvo = selecionados.size > 0 ? visiveis.filter((l) => selecionados.has(l.chave)) : visiveis;
+    if (
+      alvo.length > MUITOS_NO_RELATORIO &&
+      !(await confirm({
+        title: `Gerar o relatório com ${numero.format(alvo.length)} conflitos?`,
+        description:
+          "Cada conflito vira uma imagem do modelo, feita aqui no navegador — com muitos, leva vários minutos e a aba precisa " +
+          "ficar aberta até o fim. Para um relatório menor, marque só os conflitos que interessam na lista.",
+        confirmLabel: "Gerar mesmo assim",
+      }))
+    )
+      return;
+    // A aba abre já (no clique, senão o navegador bloqueia) e recebe o relatório no fim.
+    const aba = window.open("", "_blank");
+    if (!aba) {
+      toast.error("O navegador bloqueou a aba do relatório — permita pop-ups para este site.");
+      return;
+    }
+    aba.document.write("<p style=\"font-family:sans-serif;padding:24px\">Gerando o relatório de conflitos… pode voltar à aba do SenaHub.</p>");
+    cancelarRelatorio.current = false;
     setGerandoRelatorio(true);
+    setAndamento({ tipo: "relatorio", feitos: 0, total: alvo.length, inicio: performance.now() });
     try {
       const itens: ItemRelatorioClash[] = [];
       for (const [indice, linha] of alvo.entries()) {
+        if (cancelarRelatorio.current) break;
+        setAndamento((a) => (a ? { ...a, feitos: indice } : a));
         const c = linha.view;
         await engine.focarConflito(c);
         await engine.realcarConflito(c);
@@ -273,22 +310,25 @@ export function ClashPainel({
           imagemDataUrl,
         });
       }
+      if (cancelarRelatorio.current) {
+        aba.close();
+        toast.info("Relatório cancelado.");
+        return;
+      }
       const html = montarRelatorioClashHtml(itens, {
         projetoCodigo,
         projetoNome,
         geradoEm: formatarDataHora(new Date()),
       });
-      const aba = window.open("", "_blank");
-      if (aba) {
-        aba.document.write(html);
-        aba.document.close();
-      } else {
-        toast.error("O navegador bloqueou a aba do relatório — permita pop-ups para este site.");
-      }
+      aba.document.open();
+      aba.document.write(html);
+      aba.document.close();
     } catch (err) {
+      aba.close();
       toast.error(err instanceof Error ? err.message : "Falha ao gerar o relatório.");
     } finally {
       setGerandoRelatorio(false);
+      setAndamento(null);
     }
   }
 
@@ -309,6 +349,20 @@ export function ClashPainel({
 
   return (
     <Card>
+      {andamento && (
+        <ProgressoCentral
+          titulo={andamento.tipo === "detectar" ? "Detectando conflitos…" : "Gerando o relatório de conflitos…"}
+          feitos={andamento.feitos}
+          total={andamento.total}
+          inicio={andamento.inicio}
+          aviso={
+            andamento.tipo === "relatorio"
+              ? "Feito aqui no navegador: deixe esta aba aberta até o fim (o modelo vai pulando de conflito em conflito)."
+              : "Feito aqui no navegador: deixe esta aba aberta até o fim."
+          }
+          onCancelar={andamento.tipo === "relatorio" ? () => (cancelarRelatorio.current = true) : undefined}
+        />
+      )}
       <CardHeader className="pb-3">
         <CardTitle className="flex items-center gap-1.5 text-sm">
           <AlertTriangle className="size-4" /> Detecção de conflitos

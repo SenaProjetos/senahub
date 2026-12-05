@@ -15,11 +15,13 @@ export type UniformsDoMapa = {
   /** Pisos móveis: nível do pavimento de cada item (1 byte por item; 0 = não sobe) — mesmo índice do mapa acima. */
   pisos: { value: THREE.Texture | null };
   tamanhoPisos: { value: THREE.Vector2 };
+  /** Cor única do modelo (rgb linear; w = 1 liga). Material de realce nunca recebe. */
+  cor: { value: THREE.Vector4 };
 };
 /** Pisos móveis: quanto cada nível sobe, no mundo (o mesmo objeto para todos os materiais). */
 export type UniformVetor = { value: THREE.Vector3 };
 
-const CHAVE_PROGRAMA = "senahub-textura-procedural-4";
+const CHAVE_PROGRAMA = "senahub-textura-procedural-5";
 
 const DECLARACOES_VERTICE = /* glsl */ `
 attribute vec4 id;
@@ -67,6 +69,7 @@ const CALCULO_VERTICE = /* glsl */ `
 
 const DECLARACOES_FRAGMENTO = /* glsl */ `
 uniform float estiloTx;
+uniform vec4 corModeloTx;
 varying vec3 vPosMundoTx;
 varying vec3 vNormalMundoTx;
 varying float vFamiliaTx;
@@ -159,13 +162,14 @@ export function aplicarTexturaProcedural(
     shader.uniforms.mapaPisosTx = mapa.pisos;
     shader.uniforms.tamanhoPisosTx = mapa.tamanhoPisos;
     shader.uniforms.deslocamentoPisosTx = deslocamentoPisos;
+    shader.uniforms.corModeloTx = mapa.cor;
     shader.vertexShader = DECLARACOES_VERTICE + shader.vertexShader.replace(
       "#include <project_vertex>",
       `#include <project_vertex>\n${CALCULO_VERTICE}`,
     );
     shader.fragmentShader = DECLARACOES_FRAGMENTO + shader.fragmentShader.replace(
       "#include <color_fragment>",
-      "#include <color_fragment>\n  diffuseColor.rgb = texturaTx(diffuseColor.rgb);",
+      "#include <color_fragment>\n  diffuseColor.rgb = texturaTx(diffuseColor.rgb);\n  if (corModeloTx.w > 0.5) diffuseColor.rgb = corModeloTx.rgb;",
     ).replace(
       "#include <roughnessmap_fragment>",
       "#include <roughnessmap_fragment>\n  roughnessFactor = rugosidadeTx(roughnessFactor);",

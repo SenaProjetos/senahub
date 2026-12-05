@@ -47,6 +47,7 @@ import { cameraDaVistaParaCaixa, vistaDoEixo, type VistaPadrao } from "@/modules
 import {
   ALTURA_OLHO_M,
   CLASSES_FORA_DA_PLANTA,
+  elementosDoPiso,
   alvoDoOlhar,
   pisoPelaCotaMaisFrequente,
   entradaDoAndar,
@@ -110,9 +111,16 @@ import {
   type FotoVisibilidade,
   type Retangulo,
 } from "@/modules/coordenacao/viewer/interacao";
-import { MARCA_FANTASMA, type FundoViewer } from "@/modules/coordenacao/viewer/aparencia";
+import { MARCA_FANTASMA, MARCA_REALCE, type FundoViewer } from "@/modules/coordenacao/viewer/aparencia";
 import { planoDoSolo } from "@/modules/coordenacao/viewer/solo";
-import { idsPorNivel, niveisDosPavimentos, passoValido } from "@/modules/coordenacao/viewer/pisos-moveis";
+import {
+  idsPorNivel,
+  niveisPorAltura,
+  passoValido,
+  type ElementoSolto,
+  type PavimentoMedido,
+} from "@/modules/coordenacao/viewer/pisos-moveis";
+import { chavePavimento } from "@/modules/coordenacao/filtros";
 import {
   alcasDaCaixa,
   caixaNoThree,
@@ -471,6 +479,7 @@ export class ViewerEngine {
         tamanho: { value: new THREE.Vector2(1, 0) },
         pisos: { value: null },
         tamanhoPisos: { value: new THREE.Vector2(1, 0) },
+        cor: { value: new THREE.Vector4(0, 0, 0, 0) },
       };
       aplicarTexturaProcedural(fisico, mapa, this.estiloTx, this.deslocamentoPisos);
       this.mapaDoMaterial.set(fisico, mapa);
@@ -563,6 +572,7 @@ export class ViewerEngine {
     this.mapaDePisos.delete(modeloId);
     this.materiaisDoPick.get(modeloId)?.material.dispose();
     this.materiaisDoPick.delete(modeloId);
+    this.corDoModelo.delete(modeloId);
     this.aoMudarModelosDosPisos();
     this.desligarMalhas.get(modeloId)?.();
     this.desligarMalhas.delete(modeloId);
@@ -625,6 +635,34 @@ export class ViewerEngine {
     for (const material of this.materiaisDoModelo.get(modeloId) ?? []) this.ligarMapaNoMaterial(material, textura);
   }
 
+  // ── Cor única por modelo ───────────────────────────────────
+
+  /** Cor única de cada modelo (hex); fora do mapa = as cores do IFC. */
+  private corDoModelo = new Map<string, number>();
+
+  /**
+   * Pinta o modelo inteiro de uma cor (vermelho na estrutura, amarelo na elétrica…) para reconhecer a disciplina e as
+   * interferências de relance; null volta às cores do IFC. Seleção, realce, conflito, diff e fantasma ficam nas cores
+   * deles (são materiais marcados). O vidro continua translúcido, só que na cor do modelo.
+   */
+  definirCorModelo(modeloId: string, cor: number | null): void {
+    if (cor === null) this.corDoModelo.delete(modeloId);
+    else this.corDoModelo.set(modeloId, cor);
+    for (const material of this.materiaisDoModelo.get(modeloId) ?? []) this.ligarCorNoMaterial(material, cor);
+  }
+
+  private ligarCorNoMaterial(material: THREE.Material, cor: number | null): void {
+    const uniforms = this.mapaDoMaterial.get(material);
+    if (!uniforms) return;
+    const marca = (material.userData as { customId?: string } | undefined)?.customId;
+    if (cor === null || marca) {
+      uniforms.cor.value.set(0, 0, 0, 0);
+      return;
+    }
+    const c = new THREE.Color(cor);
+    uniforms.cor.value.set(c.r, c.g, c.b, 1);
+  }
+
   private ligarPisosNoMaterial(material: THREE.Material, textura: THREE.DataTexture | null): void {
     const uniforms = this.mapaDoMaterial.get(material);
     if (!uniforms) return;
@@ -658,6 +696,7 @@ export class ViewerEngine {
         materiais.add(material);
         this.ligarMapaNoMaterial(material, this.mapaDoModelo.get(modeloId) ?? null);
         this.ligarPisosNoMaterial(material, this.mapaDePisos.get(modeloId) ?? null);
+        this.ligarCorNoMaterial(material, this.corDoModelo.get(modeloId) ?? null);
         const op = this.opacidadeDoModelo.get(modeloId);
         if (op != null) this.aplicarOpacidade(material, op);
       }
@@ -715,6 +754,7 @@ export class ViewerEngine {
       renderedFaces: RenderedFaces.TWO,
       opacity: 1,
       transparent: false,
+      customId: MARCA_REALCE,
     });
     await this.fragments.update(true);
 
@@ -843,6 +883,7 @@ export class ViewerEngine {
         renderedFaces: RenderedFaces.TWO,
         opacity: 1,
         transparent: false,
+        customId: MARCA_REALCE,
       });
       if (!primeiraInfo) primeiraInfo = await this.montarInfo(modeloId, localIds[0]);
     }
@@ -989,6 +1030,7 @@ export class ViewerEngine {
         renderedFaces: RenderedFaces.TWO,
         opacity: 1,
         transparent: false,
+        customId: MARCA_REALCE,
       });
       total += dentro.length;
       primeiro ??= { modeloId, localId: dentro[0] };
@@ -1099,6 +1141,7 @@ export class ViewerEngine {
         renderedFaces: RenderedFaces.TWO,
         opacity: 1,
         transparent: false,
+        customId: MARCA_REALCE,
       });
     }
     await this.fragments.update(true);
@@ -1209,6 +1252,7 @@ export class ViewerEngine {
           renderedFaces: RenderedFaces.TWO,
           opacity: 1,
           transparent: false,
+          customId: MARCA_REALCE,
         });
       }
     }
@@ -1443,14 +1487,47 @@ export class ViewerEngine {
     }
   }
 
-  /** O nível de cada elemento, em todos os modelos abertos, e o mapa por item que o shader lê. */
+  /**
+   * O nível de cada elemento, em todos os modelos abertos, e o mapa por item que o shader lê. O andar vem do piso medido
+   * de cada pavimento (as caixas dos elementos, sem fundação — a mesma regra do andar), não do nome nem do Elevation; o
+   * elemento sem pavimento entra pela base da caixa dele.
+   */
   private async calcularPisos(): Promise<void> {
-    const porModelo = new Map<string, Awaited<ReturnType<ViewerEngine["indiceDoModelo"]>>>();
+    const pavimentos: PavimentoMedido[] = [];
+    const soltos: ElementoSolto[] = [];
     for (const modeloId of this.modelos.keys()) {
-      porModelo.set(modeloId, await this.indiceDoModelo(modeloId).catch(() => []));
+      const indice = await this.indiceDoModelo(modeloId).catch(() => []);
       if (this.destruido) return;
+      const grupos = new Map<string, { localId: number; category: string | null }[]>();
+      const semPavimento: number[] = [];
+      for (const e of indice) {
+        if (!e.pavimentoNome?.trim()) {
+          semPavimento.push(e.localId);
+          continue;
+        }
+        const chave = chavePavimento(e.pavimentoNome);
+        const lista = grupos.get(chave) ?? [];
+        lista.push({ localId: e.localId, category: e.category ?? null });
+        grupos.set(chave, lista);
+      }
+      for (const elementos of grupos.values()) {
+        const doPiso = elementosDoPiso(elementos).elementos.map((e) => e.localId);
+        const pisoY = await this.pisoDoPavimento(modeloId, doPiso).catch(() => Number.POSITIVE_INFINITY);
+        if (this.destruido) return;
+        pavimentos.push({ modeloId, ids: elementos.map((e) => e.localId), pisoY });
+      }
+      if (semPavimento.length > 0) {
+        const caixas = await this.bboxesDoModelo(modeloId, semPavimento).catch(() => [] as THREE.Box3[]);
+        if (this.destruido) return;
+        // Uma caixa por elemento, na ordem pedida; se não vier assim, o solto fica parado.
+        if (caixas.length === semPavimento.length) {
+          caixas.forEach((c, i) => {
+            if (!c.isEmpty()) soltos.push({ modeloId, localId: semPavimento[i], baseY: c.min.y });
+          });
+        }
+      }
     }
-    const { niveis: qtd, porModelo: niveis } = niveisDosPavimentos(porModelo);
+    const { andares: qtd, porModelo: niveis } = niveisPorAltura(pavimentos, soltos);
     const novos = new Map<string, THREE.DataTexture | null>();
     for (const [modeloId, mapaNiveis] of niveis) {
       const model = this.modelos.get(modeloId);
@@ -2982,6 +3059,7 @@ flat varying float vIdPk;`,
       renderedFaces: RenderedFaces.TWO,
       opacity: 1,
       transparent: false,
+      customId: MARCA_REALCE,
     };
     if (modelA) await modelA.highlight([c.localIdA], material);
     if (modelB) await modelB.highlight([c.localIdB], material);
@@ -3053,6 +3131,7 @@ flat varying float vIdPk;`,
           renderedFaces: RenderedFaces.TWO,
           opacity: 1,
           transparent: false,
+          customId: MARCA_REALCE,
         });
       }
       if (idsMovidos.length > 0) {
@@ -3061,6 +3140,7 @@ flat varying float vIdPk;`,
           renderedFaces: RenderedFaces.TWO,
           opacity: 1,
           transparent: false,
+          customId: MARCA_REALCE,
         });
       }
     }
@@ -3080,6 +3160,7 @@ flat varying float vIdPk;`,
           renderedFaces: RenderedFaces.TWO,
           opacity: 1,
           transparent: false,
+          customId: MARCA_REALCE,
         });
       }
     }

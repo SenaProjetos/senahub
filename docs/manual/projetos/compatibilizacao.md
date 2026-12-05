@@ -41,8 +41,9 @@ sinonimos: [maquete federada, federação de modelos, coordenação bim, juntar 
   que fica "solto no vazio" ganhar chão. Acima do solo é o que fica exposto; para ver o que fica enterrado, gire a câmera
   por baixo. Ligar e o nível ficam guardados neste navegador, por projeto; o cliente tem o mesmo botão no portal.
 - **Pisos móveis** (ícone de setas para cima e para baixo, ao lado do solo): afasta os pavimentos na vertical, de 0 a
-  12 m, para ver cada um por inteiro — o mais baixo fica parado e cada pavimento de cima sobe conforme a ordem dele
-  (pavimentos com o mesmo nome são o mesmo andar em todos os modelos). Só o desenho se afasta: clicar continua
+  12 m, para ver cada um por inteiro — o mais baixo fica parado e cada andar de cima sobe conforme a ordem dele. O
+  andar vem da altura do piso de cada pavimento, não do nome: "PAV. SUP." da arquitetura e "Nível 2" da estrutura na
+  mesma altura sobem juntos; elemento sem pavimento entra pela base dele. Só o desenho se afasta: clicar continua
   selecionando o elemento que aparece na tela. Enquanto afastados, ficam desligados a sombra, o preenchimento do corte,
   o realce ao passar o mouse e os marcadores de apontamento; medir, andar e realinhar juntam os pavimentos de volta.
   Modelos sem pavimento (IfcBuildingStorey) não se movem.
@@ -62,6 +63,14 @@ sinonimos: [maquete federada, federação de modelos, coordenação bim, juntar 
   aparece no modelo com uma bolinha no meio de cada face (vermelha no X, verde no Y, azul no Z): arraste a bolinha para
   mover aquele lado direto na tela — os controles do botão acompanham.
 
+## Detecção de conflitos: progresso e relatório
+
+A detecção e o relatório são feitos **no navegador**, com o modelo que está na tela: enquanto rodam, um quadro no
+centro mostra a porcentagem, quantos de quantos e quanto falta. A aba precisa ficar aberta até o fim — fechar ou
+recarregar perde o trabalho. O relatório vira uma imagem do modelo por conflito, então com muitos conflitos leva
+minutos: acima de 150 o sistema pede confirmação, e dá para **Cancelar** no meio. Para um relatório menor, marque na
+lista só os conflitos que interessam antes de clicar em **Relatório**. O relatório abre numa aba nova (permita pop-ups).
+
 ## Navegar e selecionar
 
 - **Girar em volta do que você está olhando:** o giro é em volta do ponto sob o cursor (como no Revit e no
@@ -74,6 +83,10 @@ sinonimos: [maquete federada, federação de modelos, coordenação bim, juntar 
   continua movendo a vista.
 - **Desfazer visibilidade** (seta de voltar na barra, ou Ctrl+Z): volta o último isolar, ocultar, mostrar tudo ou filtro,
   até 20 passos.
+- **Cor única por disciplina:** no painel Disciplinas, **Cores por disciplina** pinta cada modelo aberto de uma cor só
+  (estrutura em vermelho, elétrica em amarelo, hidráulica em azul, incêndio em laranja, climatização em verde,
+  arquitetura em cinza) para achar as interferências de relance; cada modelo também tem a sua escolha de cor, e
+  **IFC** (ou **Cores do IFC**, para todos) volta às cores do arquivo. A seleção e os conflitos continuam nas cores deles.
 - **Opacidade por disciplina:** no painel Disciplinas, cada modelo aberto tem o controle de opacidade — deixe a
   arquitetura translúcida para ver as instalações por dentro.
 - **Atalhos:** I isola, H oculta, Shift+H mostra tudo, F enquadra, Ctrl+Z desfaz, Esc limpa a seleção, 1 a 7 as vistas.

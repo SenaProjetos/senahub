@@ -142,3 +142,13 @@ vitrine, então ele abre no modo mais bonito que o aparelho aguenta.
   marcadores escondidos; andar, medir e realinhar juntam. Clique = pick na GPU (`elementoSobPixel`: alvo 1×1 com
   `setViewOffset`, id do item em RGB e índice do modelo em A) — o raycast do fragments vê o lugar de verdade e o
   pavimento de cima, parado lá, tapa o de baixo. Sem ponto do clique (o pedido de revisão desliga o controle).
+- Pisos móveis, correção (pedido de 05/12): o andar vem da ALTURA, não do nome — cada pavimento de cada modelo tem o
+  piso medido (`pisoDoPavimento` sobre `elementosDoPiso`, sem fundação); pisos a menos de 0,8 m formam o mesmo andar
+  (`andaresDosPisos`, encadeado); elemento sem pavimento entra pela base da caixa (`niveisPorAltura`).
+- Cor única por modelo (`cores-modelo.ts`, puro): uniform `corModeloTx` no shader dos materiais do fragments; os
+  materiais de realce levam `customId` `MARCA_REALCE` (seleção, mouse, conflito, diff) e o fantasma a dele, e nenhum
+  marcado recebe a cor. "Cores por disciplina" pela chave de `lib/disciplinas-core`. Estado na tela, reaplicado quando o
+  modelo volta à cena.
+- Conflitos: `ProgressoCentral` (portal no body, `progresso.ts` puro com porcentagem e quanto falta) na detecção e no
+  relatório; o relatório abre a aba no clique (senão o bloqueio de pop-up), pede confirmação acima de 150 conflitos e
+  cancela entre um conflito e outro. Tudo no navegador — fechar a aba perde o trabalho.
