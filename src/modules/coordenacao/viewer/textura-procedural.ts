@@ -9,14 +9,25 @@ import type * as THREE from "three";
 
 export type UniformNumero = { value: number };
 /** Mapa de famílias do modelo do material (o material do fragments é sempre de um modelo só). */
-export type UniformsDoMapa = { mapa: { value: THREE.Texture | null }; tamanho: { value: THREE.Vector2 } };
+export type UniformsDoMapa = {
+  mapa: { value: THREE.Texture | null };
+  tamanho: { value: THREE.Vector2 };
+  /** Pisos móveis: nível do pavimento de cada item (1 byte por item; 0 = não sobe) — mesmo índice do mapa acima. */
+  pisos: { value: THREE.Texture | null };
+  tamanhoPisos: { value: THREE.Vector2 };
+};
+/** Pisos móveis: quanto cada nível sobe, no mundo (o mesmo objeto para todos os materiais). */
+export type UniformVetor = { value: THREE.Vector3 };
 
-const CHAVE_PROGRAMA = "senahub-textura-procedural-3";
+const CHAVE_PROGRAMA = "senahub-textura-procedural-4";
 
 const DECLARACOES_VERTICE = /* glsl */ `
 attribute vec4 id;
 uniform sampler2D mapaFamiliasTx;
 uniform vec2 tamanhoMapaTx;
+uniform sampler2D mapaPisosTx;
+uniform vec2 tamanhoPisosTx;
+uniform vec3 deslocamentoPisosTx;
 varying vec3 vPosMundoTx;
 varying vec3 vNormalMundoTx;
 varying float vFamiliaTx;
@@ -39,6 +50,18 @@ const CALCULO_VERTICE = /* glsl */ `
   #endif
   vPosMundoTx = (modelMatrix * posTx).xyz;
   vNormalMundoTx = normalize(mat3(modelMatrix) * nrmTx);
+  // Pisos móveis: o item sobe o nível do pavimento dele × o passo (depois da projeção, no espaço da câmera — a textura
+  // e a luz do sol seguem o lugar de verdade do elemento).
+  if (tamanhoPisosTx.y > 0.0 && dot(deslocamentoPisosTx, deslocamentoPisosTx) > 0.0) {
+    float linhaPx = floor(idTx / tamanhoPisosTx.x);
+    if (linhaPx < tamanhoPisosTx.y) {
+      float nivelPx = floor(texelFetch(mapaPisosTx, ivec2(int(idTx - linhaPx * tamanhoPisosTx.x), int(linhaPx)), 0).r * 255.0 + 0.5);
+      if (nivelPx > 0.5) {
+        mvPosition.xyz += (viewMatrix * vec4(deslocamentoPisosTx * nivelPx, 0.0)).xyz;
+        gl_Position = projectionMatrix * mvPosition;
+      }
+    }
+  }
 }
 `;
 
@@ -127,11 +150,15 @@ export function aplicarTexturaProcedural(
   material: THREE.MeshStandardMaterial,
   mapa: UniformsDoMapa,
   estilo: UniformNumero,
+  deslocamentoPisos: UniformVetor,
 ): void {
   material.onBeforeCompile = (shader) => {
     shader.uniforms.mapaFamiliasTx = mapa.mapa;
     shader.uniforms.tamanhoMapaTx = mapa.tamanho;
     shader.uniforms.estiloTx = estilo;
+    shader.uniforms.mapaPisosTx = mapa.pisos;
+    shader.uniforms.tamanhoPisosTx = mapa.tamanhoPisos;
+    shader.uniforms.deslocamentoPisosTx = deslocamentoPisos;
     shader.vertexShader = DECLARACOES_VERTICE + shader.vertexShader.replace(
       "#include <project_vertex>",
       `#include <project_vertex>\n${CALCULO_VERTICE}`,

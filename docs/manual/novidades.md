@@ -27,6 +27,8 @@ funcionalidade, veja a seção correspondente no [manual](README.md).
 - O **modo andar** começa no ponto para onde você está olhando, não mais num ponto fixo do pavimento.
 - O **mini-mapa** do andar virou planta de arquitetura: paredes e pilares cortados em cinza escuro, mais perto (16 m).
 - Ao girar rápido, a borda da tela já chega carregada (o 3D carrega uma margem além do que aparece).
+- **Pisos móveis:** afaste os pavimentos na vertical para ver cada andar por inteiro — clicar continua selecionando
+  o que aparece na tela. Na Compatibilização e no portal do cliente.
 - **Solo:** um terreno no nível 0,00 (ou no nível digitado) para ver o que fica exposto e o que fica enterrado —
   na Compatibilização e no portal do cliente.
 - Painéis de **propriedades** e **filtros** com barra de rolagem; nomes compridos de grupo quebram a linha.

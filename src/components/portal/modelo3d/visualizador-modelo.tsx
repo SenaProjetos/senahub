@@ -40,6 +40,7 @@ import { cameraNaCena, esperarReferencia, VISTAS_PADRAO } from "@/modules/coorde
 import type { VistaDoPortal } from "@/modules/portal/modelo3d/regras";
 import { ControleSol } from "@/components/coordenacao/controle-sol";
 import { ControleSolo } from "@/components/coordenacao/controle-solo";
+import { ControlePisos } from "@/components/coordenacao/controle-pisos";
 import { elementosDoPiso, maisBaixoParaAndar, pisoDeEntrada } from "@/modules/coordenacao/viewer/andar";
 import { CamadaAndar } from "@/components/coordenacao/controle-andar";
 import {
@@ -719,6 +720,13 @@ export function VisualizadorModelo({
           )}
           {engine && !leitura && <ControleSol engine={engine} localizacao={localizacao} variante="texto" />}
           {engine && !leitura && <ControleSolo engine={engine} projetoId={projetoId} variante="texto" />}
+          {engine && !leitura && (
+            <ControlePisos
+              engine={engine}
+              variante="texto"
+              desabilitado={pedindo ? "Termine o pedido de revisão para afastar os pavimentos." : undefined}
+            />
+          )}
           {passeio.length > 0 && (
             <Button
               size="sm"

@@ -62,7 +62,8 @@ export function ApontamentoPins({
         const el = refs.current.get(id);
         if (!el) continue;
         const proj = engine.projetar(pos3d);
-        if (!proj || !proj.dentro) {
+        // Pisos afastados: o pin está no lugar de verdade, longe do pavimento desenhado.
+        if (!proj || !proj.dentro || engine.pisosSeparados) {
           el.style.display = "none";
           continue;
         }

@@ -40,6 +40,12 @@ sinonimos: [maquete federada, federação de modelos, coordenação bim, juntar 
 - **Solo** (ícone de montanha, ao lado do sol): um terreno no nível escolhido — 0,00 do IFC por padrão — para o modelo
   que fica "solto no vazio" ganhar chão. Acima do solo é o que fica exposto; para ver o que fica enterrado, gire a câmera
   por baixo. Ligar e o nível ficam guardados neste navegador, por projeto; o cliente tem o mesmo botão no portal.
+- **Pisos móveis** (ícone de setas para cima e para baixo, ao lado do solo): afasta os pavimentos na vertical, de 0 a
+  12 m, para ver cada um por inteiro — o mais baixo fica parado e cada pavimento de cima sobe conforme a ordem dele
+  (pavimentos com o mesmo nome são o mesmo andar em todos os modelos). Só o desenho se afasta: clicar continua
+  selecionando o elemento que aparece na tela. Enquanto afastados, ficam desligados a sombra, o preenchimento do corte,
+  o realce ao passar o mouse e os marcadores de apontamento; medir, andar e realinhar juntam os pavimentos de volta.
+  Modelos sem pavimento (IfcBuildingStorey) não se movem.
 - **Passeio do portal:** no painel **Vistas salvas**, quem gerencia a coordenação marca uma vista com o ícone de quadro
   de apresentação, e ela entra no **Passeio** do modelo 3D no portal do cliente (só o ponto de vista vai; modelos e
   corte, não). A lista mostra "no portal" ao lado de quem salvou. Clique de novo para tirar.

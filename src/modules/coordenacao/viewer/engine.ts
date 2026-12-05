@@ -17,6 +17,7 @@ import * as THREE from "three";
 import CameraControls from "camera-controls";
 import {
   FragmentsModels,
+  LodMode,
   RenderedFaces,
   SnappingClass,
   type FragmentsModel,
@@ -111,6 +112,7 @@ import {
 } from "@/modules/coordenacao/viewer/interacao";
 import { MARCA_FANTASMA, type FundoViewer } from "@/modules/coordenacao/viewer/aparencia";
 import { planoDoSolo } from "@/modules/coordenacao/viewer/solo";
+import { idsPorNivel, niveisDosPavimentos, passoValido } from "@/modules/coordenacao/viewer/pisos-moveis";
 import {
   alcasDaCaixa,
   caixaNoThree,
@@ -129,6 +131,7 @@ import {
   aplicarTexturaProcedural,
   type UniformNumero,
   type UniformsDoMapa,
+  type UniformVetor,
 } from "@/modules/coordenacao/viewer/textura-procedural";
 import {
   criarLuzDoCeu,
@@ -347,6 +350,8 @@ export class ViewerEngine {
   private giro = 0;
   /** Estilo da cena inteira para o shader (1 = Apresentação), o mesmo objeto em todo material. */
   private estiloTx: UniformNumero = { value: 0 };
+  /** Pisos móveis: quanto cada nível de pavimento sobe (mundo); zero = pisos juntos. */
+  private deslocamentoPisos: UniformVetor = { value: new THREE.Vector3() };
   /** Uniforms do mapa de famílias de cada material físico (o material é sempre de um modelo só). */
   private mapaDoMaterial = new Map<THREE.Material, UniformsDoMapa>();
   /** Mapa de famílias de cada modelo já classificado (textura de 1 byte por id local) e os materiais que o usam. */
@@ -461,8 +466,13 @@ export class ViewerEngine {
     this.fragments.models.materials.list.onItemSet.add(({ key, value }) => {
       if (!(value instanceof THREE.MeshLambertMaterial)) return;
       const fisico = materialFisico(value);
-      const mapa: UniformsDoMapa = { mapa: { value: null }, tamanho: { value: new THREE.Vector2(1, 0) } };
-      aplicarTexturaProcedural(fisico, mapa, this.estiloTx);
+      const mapa: UniformsDoMapa = {
+        mapa: { value: null },
+        tamanho: { value: new THREE.Vector2(1, 0) },
+        pisos: { value: null },
+        tamanhoPisos: { value: new THREE.Vector2(1, 0) },
+      };
+      aplicarTexturaProcedural(fisico, mapa, this.estiloTx, this.deslocamentoPisos);
       this.mapaDoMaterial.set(fisico, mapa);
       Map.prototype.set.call(materiais, key, fisico);
       value.dispose();
@@ -531,6 +541,7 @@ export class ViewerEngine {
     this.ligarMalhasDoModelo(modeloId, model.object);
     await this.fragments.update(true);
     this.aoMudarCaixaDosModelos();
+    this.aoMudarModelosDosPisos();
     if (this.estiloTx.value === 1) void this.classificarModelo(modeloId);
     this.agendarFacesDoCorte();
     // Andando, o modelo que entra não mexe na câmera.
@@ -548,6 +559,11 @@ export class ViewerEngine {
     this.removerFacesDoModelo(modeloId);
     await this.fragments.disposeModel(modeloId);
     this.aoMudarCaixaDosModelos();
+    this.mapaDePisos.get(modeloId)?.dispose();
+    this.mapaDePisos.delete(modeloId);
+    this.materiaisDoPick.get(modeloId)?.material.dispose();
+    this.materiaisDoPick.delete(modeloId);
+    this.aoMudarModelosDosPisos();
     this.desligarMalhas.get(modeloId)?.();
     this.desligarMalhas.delete(modeloId);
     // O fragments descartou os materiais do modelo; o mapa e a referência deles saem daqui.
@@ -609,6 +625,13 @@ export class ViewerEngine {
     for (const material of this.materiaisDoModelo.get(modeloId) ?? []) this.ligarMapaNoMaterial(material, textura);
   }
 
+  private ligarPisosNoMaterial(material: THREE.Material, textura: THREE.DataTexture | null): void {
+    const uniforms = this.mapaDoMaterial.get(material);
+    if (!uniforms) return;
+    uniforms.pisos.value = textura;
+    uniforms.tamanhoPisos.value.set(textura?.image.width ?? 1, textura ? textura.image.height : 0);
+  }
+
   private ligarMapaNoMaterial(material: THREE.Material, textura: THREE.DataTexture | null): void {
     const uniforms = this.mapaDoMaterial.get(material);
     if (!uniforms) return;
@@ -627,12 +650,14 @@ export class ViewerEngine {
       if (!malha.isMesh || malha.geometry?.isLODGeometry) return;
       malha.castShadow = fazSombra(malha.material);
       malha.receiveShadow = true;
+      if (this.pisosAplicados) malha.frustumCulled = false;
       let materiais = this.materiaisDoModelo.get(modeloId);
       if (!materiais) this.materiaisDoModelo.set(modeloId, (materiais = new Set()));
       for (const material of Array.isArray(malha.material) ? malha.material : [malha.material]) {
         if (materiais.has(material)) continue;
         materiais.add(material);
         this.ligarMapaNoMaterial(material, this.mapaDoModelo.get(modeloId) ?? null);
+        this.ligarPisosNoMaterial(material, this.mapaDePisos.get(modeloId) ?? null);
         const op = this.opacidadeDoModelo.get(modeloId);
         if (op != null) this.aplicarOpacidade(material, op);
       }
@@ -660,11 +685,17 @@ export class ViewerEngine {
     const dom = this.renderer.domElement;
 
     let melhor: { modeloId: string; localId: number; distancia: number; ponto: Vec3 | null } | null = null;
-    for (const [modeloId, model] of this.modelos) {
-      const hit = await model.raycast({ camera: this.camera, mouse, dom });
-      if (hit && (melhor === null || hit.distance < melhor.distancia)) {
-        const p = hit.point;
-        melhor = { modeloId, localId: hit.localId, distancia: hit.distance, ponto: p ? threeParaIfc([p.x, p.y, p.z]) : null };
+    if (this.pisosSeparados) {
+      // Pisos afastados: o elemento desenhado sob o mouse (sem ponto — o lugar de verdade não é o da tela).
+      const sob = await this.elementoSobPixel(clientX, clientY);
+      if (sob) melhor = { ...sob, distancia: 0, ponto: null };
+    } else {
+      for (const [modeloId, model] of this.modelos) {
+        const hit = await model.raycast({ camera: this.camera, mouse, dom });
+        if (hit && (melhor === null || hit.distance < melhor.distancia)) {
+          const p = hit.point;
+          melhor = { modeloId, localId: hit.localId, distancia: hit.distance, ponto: p ? threeParaIfc([p.x, p.y, p.z]) : null };
+        }
       }
     }
 
@@ -1000,6 +1031,7 @@ export class ViewerEngine {
    */
   aoMoverCursor(clientX: number, clientY: number): void {
     const agora = performance.now();
+    if (this.pisosSeparados) return;
     if (this.consultandoCursor || agora - this.ultimaConsultaCursor < 80 || this.destruido) return;
     this.consultandoCursor = true;
     this.ultimaConsultaCursor = agora;
@@ -1077,7 +1109,7 @@ export class ViewerEngine {
    * passa a ser em volta desse ponto (como no Revit e no Navisworks), não do alvo antigo, que costuma ficar longe.
    */
   aoApertarParaGirar(clientX: number, clientY: number): void {
-    if (this.andar || this.realinhar) return;
+    if (this.andar || this.realinhar || this.pisosSeparados) return;
     // Com algo selecionado, o giro é em volta da seleção (examinar o elemento por todos os lados).
     if (this.centroDaSelecao) {
       const p = this.centroDaSelecao;
@@ -1325,6 +1357,288 @@ export class ViewerEngine {
     this.solo.position.set(...p.centro);
     this.solo.scale.set(p.lado, 1, p.lado);
     this.solo.updateMatrixWorld();
+  }
+
+  // ── Pisos móveis ───────────────────────────────────────────
+
+  private passoPisos = 0;
+  /** Mapa por item de geometria do nível do pavimento (1 byte), por modelo. Vazio = ainda não calculado. */
+  private mapaDePisos = new Map<string, THREE.DataTexture | null>();
+  /** Nível de cada elemento (id local) por modelo; o que não está aqui fica no nível 0. */
+  private niveisDosItens = new Map<string, Map<number, number>>();
+  private pisosCalculados = false;
+  private sombraAntesDosPisos: boolean | null = null;
+
+  get pisosSeparados(): boolean {
+    return this.passoPisos > 0;
+  }
+
+  get passoDosPisos(): number {
+    return this.passoPisos;
+  }
+
+  /**
+   * Afasta os pavimentos na vertical: cada elemento sobe o nível do pavimento dele × `passo` (m); 0 junta de novo.
+   * Só o desenho se afasta. Enquanto separados: sem LOD nem corte de tiles fora da vista (o fragments decidiria pelo
+   * lugar de verdade) e sem o corte de malhas fora da câmera do three, sem sombra do sol, sem pós-processamento, sem face
+   * no corte, sem realce ao passar o mouse; andar, medir e realinhar juntam. O clique seleciona o que está desenhado
+   * (pick na GPU). Os pedidos entram numa fila: o último vale, mesmo com o cálculo dos níveis no meio.
+   * Devolve quantos pavimentos foram achados (0 ou 1 = nada a afastar).
+   */
+  separarPisos(passo: number): Promise<number> {
+    const p = passoValido(passo);
+    // O passo vale já (a tela e quem pergunta `pisosSeparados` não esperam a fila); o resto vem em ordem.
+    if (p === 0) {
+      this.passoPisos = 0;
+      this.deslocamentoPisos.value.set(0, 0, 0);
+    }
+    const tarefa = this.filaPisos.catch(() => undefined).then(() => this.aplicarPisos(p));
+    this.filaPisos = tarefa.catch(() => undefined);
+    return tarefa.catch(() => this.qtdPavimentos);
+  }
+
+  private filaPisos: Promise<unknown> = Promise.resolve();
+  private qtdPavimentos = 0;
+  /** O que está de fato aplicado (LOD, sombra, culling): muda só pela fila. */
+  private pisosAplicados = false;
+
+  private async aplicarPisos(p: number): Promise<number> {
+    if (this.destruido) return 0;
+    if (p > 0 && !this.pisosCalculados) await this.calcularPisos();
+    if (this.destruido) return 0;
+    this.passoPisos = p;
+    this.deslocamentoPisos.value.set(0, p, 0);
+    const separar = p > 0;
+    if (separar !== this.pisosAplicados) {
+      this.pisosAplicados = separar;
+      if (separar) {
+        if (this.andar) await this.sairAndar();
+        if (this.medicao) this.sairMedicao();
+        this.sombraAntesDosPisos = this.sol.luz.castShadow;
+        this.sol.luz.castShadow = false;
+        this.aoSairCursor();
+      } else if (this.sombraAntesDosPisos !== null) {
+        this.sol.luz.castShadow = this.sombraAntesDosPisos;
+        this.sombraAntesDosPisos = null;
+      }
+      this.aplicarCullingDosPisos();
+      for (const model of this.modelos.values()) {
+        await model.setLodMode(separar ? LodMode.ALL_VISIBLE : LodMode.DEFAULT).catch(() => undefined);
+      }
+      this.agendarFacesDoCorte();
+      await this.fragments.update(true).catch(() => undefined);
+    }
+    return this.qtdPavimentos;
+  }
+
+  /**
+   * O three deixa de desenhar a malha cuja caixa saiu da câmera — a caixa do lugar de verdade. Afastado, o pavimento de
+   * cima sumiria olhando só para ele: todas as malhas dos modelos são desenhadas enquanto os pisos estão afastados.
+   */
+  private aplicarCullingDosPisos(): void {
+    for (const model of this.modelos.values()) {
+      model.object.traverse((o) => {
+        if ((o as THREE.Mesh).isMesh) o.frustumCulled = !this.pisosAplicados;
+      });
+    }
+  }
+
+  /** O nível de cada elemento, em todos os modelos abertos, e o mapa por item que o shader lê. */
+  private async calcularPisos(): Promise<void> {
+    const porModelo = new Map<string, Awaited<ReturnType<ViewerEngine["indiceDoModelo"]>>>();
+    for (const modeloId of this.modelos.keys()) {
+      porModelo.set(modeloId, await this.indiceDoModelo(modeloId).catch(() => []));
+      if (this.destruido) return;
+    }
+    const { niveis: qtd, porModelo: niveis } = niveisDosPavimentos(porModelo);
+    const novos = new Map<string, THREE.DataTexture | null>();
+    for (const [modeloId, mapaNiveis] of niveis) {
+      const model = this.modelos.get(modeloId);
+      if (!model) continue;
+      let textura: THREE.DataTexture | null = null;
+      try {
+        const itensPorNivel = new Map<number, number[]>();
+        for (const [nivel, ids] of idsPorNivel(mapaNiveis)) {
+          const itens = (await model.threads.invoke(model.modelId, "getItemIdsByLocalIds", [ids])) as number[];
+          itensPorNivel.set(nivel, Array.isArray(itens) ? itens : []);
+        }
+        const mapa = mapaDeFamilias(itensPorNivel);
+        if (mapa) {
+          textura = new THREE.DataTexture(mapa.dados, mapa.largura, mapa.altura, THREE.RedFormat, THREE.UnsignedByteType);
+          textura.needsUpdate = true;
+        }
+      } catch {
+        // Sem o mapa, o modelo fica parado (os outros se afastam).
+      }
+      if (this.destruido || this.modelos.get(modeloId) !== model) {
+        textura?.dispose();
+        if (this.destruido) {
+          for (const t of novos.values()) t?.dispose();
+          return;
+        }
+        continue;
+      }
+      novos.set(modeloId, textura);
+    }
+    // Troca tudo de uma vez: liga os mapas novos nos materiais e só então descarta os antigos.
+    const antigos = this.mapaDePisos;
+    this.mapaDePisos = novos;
+    this.niveisDosItens = niveis;
+    this.qtdPavimentos = qtd;
+    for (const [modeloId, textura] of novos) {
+      for (const material of this.materiaisDoModelo.get(modeloId) ?? []) this.ligarPisosNoMaterial(material, textura);
+    }
+    for (const t of antigos.values()) t?.dispose();
+    this.pisosCalculados = true;
+  }
+
+  /** Abriu ou saiu um modelo: os níveis valem de novo para todos (o mesmo nome é o mesmo andar). */
+  private aoMudarModelosDosPisos(): void {
+    this.pisosCalculados = false;
+    if (this.passoPisos <= 0) return;
+    const tarefa = this.filaPisos
+      .catch(() => undefined)
+      .then(async () => {
+        if (this.destruido || this.passoPisos <= 0) return;
+        await this.calcularPisos();
+        // O modelo novo entra com LOD e culling como os outros.
+        this.aplicarCullingDosPisos();
+        for (const model of this.modelos.values()) {
+          await model.setLodMode(this.pisosAplicados ? LodMode.ALL_VISIBLE : LodMode.DEFAULT).catch(() => undefined);
+        }
+      });
+    this.filaPisos = tarefa.catch(() => undefined);
+  }
+
+  /** Alvo de 1 pixel e um material por modelo para saber o elemento sob o mouse com os pisos afastados. */
+  private alvoDoPick: THREE.WebGLRenderTarget | null = null;
+  private materiaisDoPick = new Map<
+    string,
+    {
+      material: THREE.MeshBasicMaterial;
+      u: { pisos: { value: THREE.Texture | null }; tamanhoPisos: { value: THREE.Vector2 }; modelo: { value: number } };
+    }
+  >();
+
+  /** O material do pick do modelo: grava o id do item (RGB) e o índice do modelo (A), já subido como na tela. */
+  private materialDoPick(modeloId: string, indice: number): THREE.MeshBasicMaterial {
+    let pk = this.materiaisDoPick.get(modeloId);
+    if (!pk) {
+      const u = { pisos: { value: null as THREE.Texture | null }, tamanhoPisos: { value: new THREE.Vector2(1, 0) }, modelo: { value: 0 } };
+      const material = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, toneMapped: false });
+      const deslocamento = this.deslocamentoPisos;
+      material.onBeforeCompile = (shader) => {
+        shader.uniforms.pisosPk = u.pisos;
+        shader.uniforms.tamanhoPisosPk = u.tamanhoPisos;
+        shader.uniforms.modeloPk = u.modelo;
+        shader.uniforms.deslocamentoPk = deslocamento;
+        shader.vertexShader = shader.vertexShader
+          .replace(
+            "#include <common>",
+            `#include <common>
+attribute vec4 id;
+uniform sampler2D pisosPk;
+uniform vec2 tamanhoPisosPk;
+uniform vec3 deslocamentoPk;
+flat varying float vIdPk;`,
+          )
+          .replace(
+            "#include <project_vertex>",
+            `#include <project_vertex>
+{
+  float idPk = id.w + id.z * 256.0 + id.y * 65536.0 + id.x * 16777216.0;
+  vIdPk = idPk;
+  float linhaPk = floor(idPk / tamanhoPisosPk.x);
+  if (tamanhoPisosPk.y > 0.0 && linhaPk < tamanhoPisosPk.y) {
+    float nivelPk = floor(texelFetch(pisosPk, ivec2(int(idPk - linhaPk * tamanhoPisosPk.x), int(linhaPk)), 0).r * 255.0 + 0.5);
+    mvPosition.xyz += (viewMatrix * vec4(deslocamentoPk * nivelPk, 0.0)).xyz;
+    gl_Position = projectionMatrix * mvPosition;
+  }
+}`,
+          );
+        shader.fragmentShader = shader.fragmentShader
+          .replace("#include <common>", "#include <common>\nuniform float modeloPk;\nflat varying float vIdPk;")
+          .replace(
+            "#include <opaque_fragment>",
+            `float rPk = mod(vIdPk, 256.0);
+  float gPk = mod(floor(vIdPk / 256.0), 256.0);
+  float bPk = floor(vIdPk / 65536.0);
+  gl_FragColor = vec4(rPk / 255.0, gPk / 255.0, bPk / 255.0, modeloPk / 255.0);`,
+          );
+      };
+      material.customProgramCacheKey = () => "senahub-pick-pisos";
+      pk = { material, u };
+      this.materiaisDoPick.set(modeloId, pk);
+    }
+    const textura = this.mapaDePisos.get(modeloId) ?? null;
+    pk.u.pisos.value = textura;
+    pk.u.tamanhoPisos.value.set(textura?.image.width ?? 1, textura ? textura.image.height : 0);
+    pk.u.modelo.value = indice;
+    return pk.material;
+  }
+
+  /**
+   * O elemento sob o mouse com os pisos afastados: desenha os modelos num alvo de 1 pixel (a câmera recortada naquele
+   * pixel), cada vértice com o id do item e o índice do modelo, já subido como na tela. O raycast do fragments não
+   * serve aqui: ele vê os elementos no lugar de verdade, e o pavimento de cima (parado lá) tapa o de baixo.
+   */
+  private async elementoSobPixel(clientX: number, clientY: number): Promise<{ modeloId: string; localId: number } | null> {
+    const dom = this.renderer.domElement;
+    const r = dom.getBoundingClientRect();
+    const x = Math.floor(clientX - r.left);
+    const y = Math.floor(clientY - r.top);
+    if (x < 0 || y < 0 || x >= r.width || y >= r.height) return null;
+    this.alvoDoPick ??= new THREE.WebGLRenderTarget(1, 1, { type: THREE.UnsignedByteType });
+    const camera = this.camera.clone();
+    camera.setViewOffset(Math.max(1, Math.round(r.width)), Math.max(1, Math.round(r.height)), x, y, 1, 1);
+    camera.updateProjectionMatrix();
+    camera.updateMatrixWorld();
+    const ids = [...this.modelos.keys()];
+    const trocas: { malha: THREE.Mesh; antes: THREE.Material | THREE.Material[] }[] = [];
+    const escondidas: THREE.Object3D[] = [];
+    const alvoAntes = this.renderer.getRenderTarget();
+    const corAntes = this.renderer.getClearColor(new THREE.Color());
+    const alfaAntes = this.renderer.getClearAlpha();
+    const autoClear = this.renderer.autoClear;
+    const pixel = new Uint8Array(4);
+    try {
+      ids.forEach((modeloId, i) => {
+        const model = this.modelos.get(modeloId)!;
+        const material = this.materialDoPick(modeloId, i + 1);
+        model.object.traverseVisible((o) => {
+          const malha = o as THREE.Mesh & { geometry?: { isLODGeometry?: boolean } };
+          if (!malha.isMesh) return;
+          if (malha.geometry?.isLODGeometry) {
+            escondidas.push(malha);
+            return;
+          }
+          trocas.push({ malha, antes: malha.material });
+          malha.material = material;
+        });
+      });
+      for (const o of escondidas) o.visible = false;
+      this.renderer.setRenderTarget(this.alvoDoPick);
+      this.renderer.setClearColor(0x000000, 0);
+      this.renderer.autoClear = false;
+      this.renderer.clear(true, true, false);
+      for (const modeloId of ids) this.renderer.render(this.modelos.get(modeloId)!.object, camera);
+      this.renderer.readRenderTargetPixels(this.alvoDoPick, 0, 0, 1, 1, pixel);
+    } finally {
+      for (const t of trocas) t.malha.material = t.antes;
+      for (const o of escondidas) o.visible = true;
+      this.renderer.setRenderTarget(alvoAntes);
+      this.renderer.setClearColor(corAntes, alfaAntes);
+      this.renderer.autoClear = autoClear;
+    }
+    const indice = pixel[3];
+    if (indice === 0) return null;
+    const modeloId = ids[indice - 1];
+    const model = modeloId ? this.modelos.get(modeloId) : undefined;
+    if (!model) return null;
+    const itemId = pixel[0] + pixel[1] * 256 + pixel[2] * 65536;
+    const locais = (await model.getLocalIdsFromItemIds([itemId]).catch(() => [])) as (number | null | undefined)[];
+    const localId = locais[0];
+    return typeof localId === "number" ? { modeloId, localId } : null;
   }
 
   private descartarSolo(): void {
@@ -1670,6 +1984,11 @@ export class ViewerEngine {
   }
 
   private async atualizarFacesDoCorte(): Promise<void> {
+    // Pisos afastados: a face sairia no lugar de verdade, longe do pavimento desenhado.
+    if (this.pisosSeparados) {
+      for (const face of this.faces.values()) face.grupo.visible = false;
+      return;
+    }
     const revisao = this.revisaoFace;
     const planos = [...this.planosCorte];
     if (planos.length === 0) return;
@@ -1802,6 +2121,11 @@ export class ViewerEngine {
     this.renderer.setPixelRatio(this.pixelRatioBase);
     this.ultimoMovimento = performance.now();
     this.sol.definirSombra(perfil.sombra);
+    // Pisos afastados: a sombra fica desligada; a escolha nova vale quando juntarem.
+    if (this.pisosAplicados) {
+      this.sombraAntesDosPisos = this.sol.luz.castShadow;
+      this.sol.luz.castShadow = false;
+    }
     if (perfil.posProcessamento && !this.pos) this.ligarPosProcessamento();
     if (!perfil.posProcessamento && this.pos) {
       this.pos.dispose();
@@ -1931,7 +2255,9 @@ export class ViewerEngine {
   }
 
   private desenharQuadro(delta: number): void {
-    if (this.pos) {
+    // Pisos afastados: o AO e as arestas do pós-processamento desenham a geometria no lugar de verdade (não sabem do
+    // afastamento) — fica o desenho direto.
+    if (this.pos && !this.pisosSeparados) {
       if (this.camera === this.ortogonal) {
         this.pos.distanciaOrtogonal = distanciaEquivalente(this.ortogonal.top, this.ortogonal.zoom, this.perspectiva.fov);
       }
@@ -3012,6 +3338,8 @@ export class ViewerEngine {
   /** Entra em modo medição (`tipo`). `onAtualizar` é chamado a cada ponto capturado. */
   iniciarMedicao(tipo: TipoMedicao, onAtualizar: (r: ResultadoMedicaoView) => void): void {
     this.encerrarArrasteDaCaixa();
+    // Medir é no lugar de verdade: os pisos voltam a ficar juntos.
+    if (this.pisosSeparados) void this.separarPisos(0);
     if (this.medicao) this.sairMedicao();
     const grupo = new THREE.Group();
     this.scene.add(grupo);
@@ -3320,6 +3648,7 @@ export class ViewerEngine {
   ): void {
     if (this.realinhar) this.sairRealinhamento();
     this.encerrarArrasteDaCaixa();
+    if (this.pisosSeparados) void this.separarPisos(0);
     // O realinhamento troca os botões do mouse: nunca junto com o andar.
     this.encerrarAndar();
     const box = this.bboxGlobal();
@@ -3557,6 +3886,8 @@ export class ViewerEngine {
       return;
     }
     this.encerrarArrasteDaCaixa();
+    // Andar é no lugar de verdade: os pisos voltam a ficar juntos.
+    if (this.pisosSeparados) void this.separarPisos(0);
     if (this.realinhar) this.sairRealinhamento();
     this.definirGiro(false);
     // Medindo, o clique curto marcaria ponto em vez de selecionar e o cartão da medição cobriria a ajuda do andar.
@@ -4031,6 +4362,12 @@ export class ViewerEngine {
     this.descartarGizmo();
     this.descartarGuiaCaixa();
     this.descartarSolo();
+    for (const textura of this.mapaDePisos.values()) textura?.dispose();
+    this.mapaDePisos.clear();
+    for (const m of this.materiaisDoPick.values()) m.material.dispose();
+    this.materiaisDoPick.clear();
+    this.alvoDoPick?.dispose();
+    this.alvoDoPick = null;
     await this.fragments.dispose().catch(() => {});
     this.renderer.dispose();
     this.renderer.domElement.remove();

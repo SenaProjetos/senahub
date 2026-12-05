@@ -133,3 +133,12 @@ vitrine, então ele abre no modo mais bonito que o aparelho aguenta.
   abaixo e com polygonOffset para a laje na mesma cota ganhar; recebe sombra; lado = 3× o maior lado da caixa dos modelos
   (mín. 60 m), reposicionado quando ela muda. Escolha de quem olha (localStorage por projeto), nos dois visualizadores.
   Não é modelo do fragments: o clique atravessa (seleciona o enterrado) e o mini-mapa não o desenha.
+- Pisos móveis (`pisos-moveis.ts`, puro; `ControlePisos`): só o desenho se afasta. Nível do pavimento por elemento
+  (`niveisDosPavimentos`: mesmo nome = mesmo andar em todos os modelos, ordem pela menor Elevation, o mais baixo fica)
+  num mapa por item de geometria por modelo; o shader dos materiais do fragments soma `nível × passo` no espaço da
+  câmera depois do `project_vertex` (textura e luz seguem o lugar de verdade). Enquanto afastados: `LodMode.ALL_VISIBLE`
+  (o fragments decidiria LOD e corte de tiles pelo lugar de verdade), sem sombra, sem pós-processamento (o AO e as
+  arestas desenham com materiais próprios, sem o afastamento), sem face do corte, sem realce/ponto de giro, pins e
+  marcadores escondidos; andar, medir e realinhar juntam. Clique = pick na GPU (`elementoSobPixel`: alvo 1×1 com
+  `setViewOffset`, id do item em RGB e índice do modelo em A) — o raycast do fragments vê o lugar de verdade e o
+  pavimento de cima, parado lá, tapa o de baixo. Sem ponto do clique (o pedido de revisão desliga o controle).

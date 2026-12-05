@@ -48,7 +48,8 @@ export function MarcadoresModelo({
         const el = refs.current.get(id);
         if (!el) continue;
         const proj = engine.projetar({ x: pos[0], y: pos[1], z: pos[2] });
-        if (!proj || !proj.dentro) {
+        // Pisos afastados: o marcador está no lugar de verdade, longe do pavimento desenhado.
+        if (!proj || !proj.dentro || engine.pisosSeparados) {
           el.style.display = "none";
           continue;
         }
