@@ -4,7 +4,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState, useTransition
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Axis3d, Box, Crosshair, Footprints, Info, ListChecks, Maximize, MessageSquarePlus, Palette, RotateCw, SlidersHorizontal } from "lucide-react";
+import { Axis3d, Box, Crosshair, Footprints, Info, ListChecks, Maximize, MessageSquarePlus, Palette, Rotate3d, RotateCw, SlidersHorizontal } from "lucide-react";
 import type { ModeloDoPortal } from "@/modules/portal/modelo3d/queries";
 import { MSG_ABRIR_FALHOU, mensagemDaFalhaAoAbrir } from "@/modules/portal/modelo3d/mensagens";
 import {
@@ -23,8 +23,10 @@ import { VISTAS_PADRAO } from "@/modules/coordenacao/viewer/vistas";
 import { elementosDoPiso, maisBaixoParaAndar, pisoDeEntrada } from "@/modules/coordenacao/viewer/andar";
 import { CamadaAndar } from "@/components/coordenacao/controle-andar";
 import {
+  baixarImagemDoViewer,
   ItensEstilo,
   ItensFundo,
+  ItensImagem,
   ItensQualidade,
   useEstiloDoViewer,
   useFundoDoViewer,
@@ -150,6 +152,7 @@ export function VisualizadorModelo({
   const [qualidade, mudarQualidade] = useQualidadeDoViewer(engine);
   const [fundo, mudarFundo] = useFundoDoViewer(engine);
   const [estilo, mudarEstilo] = useEstiloDoViewer(engine, "portal");
+  const [girando, setGirando] = useState(false);
   const [estados, setEstados] = useState<Map<string, EstadoNaCena>>(new Map());
   const [dados, setDados] = useState<Map<string, DadosDoModelo>>(new Map());
   const [desligados, setDesligados] = useState<Set<string>>(new Set());
@@ -653,6 +656,19 @@ export function VisualizadorModelo({
               <Axis3d className="size-4" /> <span className="hidden sm:inline">Ortogonal</span>
             </Button>
           )}
+          {engine && (
+            <Button
+              size="sm"
+              variant={girando ? "default" : "outline"}
+              // Rótulo fixo; girando ou não vem do `aria-pressed`. Mexer na câmera para o giro.
+              aria-label="Girar o modelo"
+              aria-pressed={girando}
+              onClick={() => engine.definirGiro(!engine.girando)}
+              disabled={andando || nenhumNaCena}
+            >
+              <Rotate3d className="size-4" /> <span className="hidden sm:inline">Girar</span>
+            </Button>
+          )}
           {qualidade && (
             <DropdownMenu>
               <DropdownMenuTrigger render={<Button size="sm" variant="outline" aria-label="Aparência do 3D" />}>
@@ -670,6 +686,18 @@ export function VisualizadorModelo({
                   <>
                     <DropdownMenuSeparator />
                     <ItensEstilo estilo={estilo} onEstilo={mudarEstilo} />
+                  </>
+                )}
+                {engine && (
+                  <>
+                    <DropdownMenuSeparator />
+                    <ItensImagem
+                      onBaixar={(largura) =>
+                        void baixarImagemDoViewer(engine, largura).then((ok) => {
+                          if (!ok) toast.error("Não foi possível gerar a imagem. Tente a resolução menor.");
+                        })
+                      }
+                    />
                   </>
                 )}
               </DropdownMenuContent>
@@ -736,6 +764,7 @@ export function VisualizadorModelo({
             onReady={setEngine}
             onSelecionar={onSelecionar}
             onAndar={setAndando}
+            onGiro={setGirando}
             contexto="portal"
             rotulo="Modelo 3D do projeto. Arraste para girar e use a roda do mouse ou dois dedos para aproximar."
           />

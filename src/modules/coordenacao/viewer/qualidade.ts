@@ -25,14 +25,16 @@ export type PerfilQualidade = {
   posProcessamento: boolean;
   /** Lado (px) do mapa de sombra do sol; 0 = sem sombra projetada. */
   sombra: number;
+  /** Com a câmera parada, a resolução sobe por este fator (1 = não refina). */
+  fatorAoParar: number;
 };
 
 const PERFIS: Record<QualidadeViewer, PerfilQualidade> = {
   // O mesmo detalhe de antes desta opção existir (graphicsQuality 0, o padrão da biblioteca), sem a tela retina.
-  leve: { pixelRatioMaximo: 1, qualidadeGrafica: 0, esperaDaFaceDoCorte: 450, posProcessamento: false, sombra: 0 },
-  normal: { pixelRatioMaximo: 2, qualidadeGrafica: 0.5, esperaDaFaceDoCorte: 120, posProcessamento: false, sombra: 2048 },
+  leve: { pixelRatioMaximo: 1, qualidadeGrafica: 0, esperaDaFaceDoCorte: 450, posProcessamento: false, sombra: 0, fatorAoParar: 1 },
+  normal: { pixelRatioMaximo: 2, qualidadeGrafica: 0.5, esperaDaFaceDoCorte: 120, posProcessamento: false, sombra: 2048, fatorAoParar: 1.5 },
   // Mesmo teto de resolução do Normal: o pós-processamento já multiplica o custo de cada pixel.
-  alta: { pixelRatioMaximo: 2, qualidadeGrafica: 1, esperaDaFaceDoCorte: 120, posProcessamento: true, sombra: 4096 },
+  alta: { pixelRatioMaximo: 2, qualidadeGrafica: 1, esperaDaFaceDoCorte: 120, posProcessamento: true, sombra: 4096, fatorAoParar: 2 },
 };
 
 export function perfilDaQualidade(qualidade: QualidadeViewer): PerfilQualidade {
@@ -61,3 +63,27 @@ export function qualidadeInicial(salva: unknown, aparelho: Aparelho): QualidadeV
 
 /** Chave no localStorage — a escolha é por navegador, não por pessoa. */
 export const CHAVE_QUALIDADE_VIEWER = "senahub:viewer3d:qualidade";
+
+/** Quanto tempo (ms) a câmera fica parada antes do quadro refinado. */
+export const ESPERA_PARA_REFINAR_MS = 400;
+/** Teto absoluto do pixel ratio refinado (4K num monitor comum já passa disso). */
+const PIXEL_RATIO_REFINADO_MAXIMO = 3;
+
+/**
+ * Pixel ratio do quadro: o do nível; parado, multiplicado pelo fator do nível — sem passar do teto nem do maior lado
+ * que a placa aceita num buffer.
+ */
+export function pixelRatioDoQuadro(args: {
+  base: number;
+  fator: number;
+  parado: boolean;
+  larguraCss: number;
+  alturaCss: number;
+  maiorLadoDaPlaca: number;
+}): number {
+  const { base, fator, parado, larguraCss, alturaCss, maiorLadoDaPlaca } = args;
+  if (!parado || fator <= 1) return base;
+  const lado = Math.max(larguraCss, alturaCss, 1);
+  const pelaPlaca = maiorLadoDaPlaca > 0 ? maiorLadoDaPlaca / lado : Infinity;
+  return Math.max(base, Math.min(base * fator, PIXEL_RATIO_REFINADO_MAXIMO, pelaPlaca));
+}

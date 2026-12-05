@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   ehQualidadeViewer,
+  pixelRatioDoQuadro,
   perfilDaQualidade,
   qualidadeDoAparelho,
   qualidadeInicial,
@@ -59,5 +60,23 @@ describe("perfis", () => {
     expect(perfilDaQualidade("leve").sombra).toBe(0);
     expect(perfilDaQualidade("normal").sombra).toBeGreaterThan(0);
     expect(perfilDaQualidade("alta").sombra).toBeGreaterThanOrEqual(perfilDaQualidade("normal").sombra);
+  });
+});
+
+describe("pixelRatioDoQuadro", () => {
+  const tela = { larguraCss: 1200, alturaCss: 700, maiorLadoDaPlaca: 16384 };
+  it("andando, o do nível; parado, multiplicado pelo fator", () => {
+    expect(pixelRatioDoQuadro({ base: 1, fator: 2, parado: false, ...tela })).toBe(1);
+    expect(pixelRatioDoQuadro({ base: 1, fator: 2, parado: true, ...tela })).toBe(2);
+    expect(pixelRatioDoQuadro({ base: 2, fator: 1.5, parado: true, ...tela })).toBe(3);
+  });
+  it("nunca passa do teto nem do que a placa aceita, e nunca cai abaixo do nível", () => {
+    expect(pixelRatioDoQuadro({ base: 2, fator: 2, parado: true, ...tela })).toBe(3);
+    expect(pixelRatioDoQuadro({ base: 1, fator: 2, parado: true, larguraCss: 3000, alturaCss: 1000, maiorLadoDaPlaca: 4096 })).toBeCloseTo(4096 / 3000);
+    expect(pixelRatioDoQuadro({ base: 2, fator: 2, parado: true, larguraCss: 3000, alturaCss: 1000, maiorLadoDaPlaca: 4096 })).toBe(2);
+  });
+  it("o Leve não refina", () => {
+    expect(perfilDaQualidade("leve").fatorAoParar).toBe(1);
+    expect(pixelRatioDoQuadro({ base: 1, fator: perfilDaQualidade("leve").fatorAoParar, parado: true, ...tela })).toBe(1);
   });
 });

@@ -26,6 +26,7 @@ import {
 import type { ViewerEngine } from "@/modules/coordenacao/viewer/engine";
 import {
   DropdownMenuGroup,
+  DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
@@ -177,6 +178,41 @@ export function useQualidadeDoViewer(engine: ViewerEngine | null) {
     [engine],
   );
   return [qualidade, mudar] as const;
+}
+
+/** Larguras da imagem baixada (px): Full HD e 4K. */
+export const LARGURAS_IMAGEM = [
+  { largura: 1920, rotulo: "Baixar imagem Full HD (1920 px)" },
+  { largura: 3840, rotulo: "Baixar imagem 4K (3840 px)" },
+] as const;
+
+/** Desenha o quadro na largura pedida e baixa como PNG. Devolve false se a placa não conseguiu. */
+export async function baixarImagemDoViewer(engine: ViewerEngine, largura: number): Promise<boolean> {
+  const blob = await engine.imagemEmAlta(largura);
+  if (!blob) return false;
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  const hoje = new Date();
+  const dia = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, "0")}-${String(hoje.getDate()).padStart(2, "0")}`;
+  a.download = `modelo-3d-${dia}-${largura}px.png`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  return true;
+}
+
+/** Itens "Baixar imagem" (Full HD e 4K), para dentro de um `DropdownMenuContent`. */
+export function ItensImagem({ onBaixar }: { onBaixar: (largura: number) => void }) {
+  return (
+    <DropdownMenuGroup>
+      <DropdownMenuLabel>Imagem</DropdownMenuLabel>
+      {LARGURAS_IMAGEM.map((l) => (
+        <DropdownMenuItem key={l.largura} onClick={() => onBaixar(l.largura)}>
+          {l.rotulo}
+        </DropdownMenuItem>
+      ))}
+    </DropdownMenuGroup>
+  );
 }
 
 /** Os níveis como opções de rádio, para dentro de um `DropdownMenuContent`. */

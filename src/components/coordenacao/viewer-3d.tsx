@@ -21,6 +21,7 @@ export default function Viewer3D({
   onReady,
   onSelecionar,
   onAndar,
+  onGiro,
   rotulo = "Visualizador 3D dos modelos",
   contexto = "coordenacao",
 }: {
@@ -28,6 +29,8 @@ export default function Viewer3D({
   onSelecionar: (info: SelecaoInfo | null) => void;
   /** Entrou/saiu do modo andar (inclusive pelo Esc ou quando o motor sai sozinho). */
   onAndar?: (andando: boolean) => void;
+  /** O giro automático começou ou parou (também quando a pessoa mexe na câmera). */
+  onGiro?: (girando: boolean) => void;
   /** Nome acessível da área 3D (o canvas não tem texto; o foco não entra nele, então é uma imagem). */
   rotulo?: string;
   /** Tela onde o visualizador está: decide o estilo inicial (o portal abre na apresentação). Lido só ao montar. */
@@ -35,8 +38,8 @@ export default function Viewer3D({
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const engineRef = useRef<ViewerEngine | null>(null);
-  const callbacksRef = useRef({ onReady, onSelecionar, onAndar });
-  callbacksRef.current = { onReady, onSelecionar, onAndar };
+  const callbacksRef = useRef({ onReady, onSelecionar, onAndar, onGiro });
+  callbacksRef.current = { onReady, onSelecionar, onAndar, onGiro };
   const contextoRef = useRef(contexto);
 
   useEffect(() => {
@@ -46,6 +49,7 @@ export default function Viewer3D({
     const engine = new ViewerEngine(container, {
       onSelecionar: (info) => callbacksRef.current.onSelecionar(info),
       onAndar: (andando) => callbacksRef.current.onAndar?.(andando),
+      onGiro: (girando) => callbacksRef.current.onGiro?.(girando),
       qualidade: lerQualidadeDoNavegador(),
       fundo: lerFundoDoNavegador(),
       estilo: lerEstiloDoNavegador(contextoRef.current),

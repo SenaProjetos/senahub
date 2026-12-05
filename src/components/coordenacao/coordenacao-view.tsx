@@ -56,6 +56,7 @@ import { gerarDxfDoCorte, nomeDoArquivoDeCorte } from "@/modules/coordenacao/cor
 import { avisosDeOrigem, formatarDistancia, modelosDistantes, type ModeloDistante } from "@/modules/coordenacao/origem";
 import { ViewerToolbar, type PainelId } from "@/components/coordenacao/viewer-toolbar";
 import {
+  baixarImagemDoViewer,
   useEstiloDoViewer,
   useFundoDoViewer,
   useQualidadeDoViewer,
@@ -292,6 +293,18 @@ export function CoordenacaoView({
   const [qualidade, mudarQualidade] = useQualidadeDoViewer(engineDaQualidade);
   const [fundo, mudarFundo] = useFundoDoViewer(engineDaQualidade);
   const [estilo, mudarEstilo] = useEstiloDoViewer(engineDaQualidade, "coordenacao");
+  const [girando, setGirando] = useState(false);
+  const alternarGiro = useCallback(() => {
+    const engine = engineRef.current;
+    if (engine) engine.definirGiro(!engine.girando);
+  }, []);
+  const baixarImagem = useCallback(async (largura: number) => {
+    const engine = engineRef.current;
+    if (!engine) return;
+    if (!(await baixarImagemDoViewer(engine, largura))) {
+      toast.error("Não foi possível gerar a imagem. Tente a resolução menor.");
+    }
+  }, []);
   const [projecao, alternarProjecao] = useProjecaoDoViewer(engineDaQualidade, andando);
   const onReady = useCallback((engine: ViewerEngine) => {
     engineRef.current = engine;
@@ -1025,6 +1038,9 @@ export function CoordenacaoView({
               onFundo={mudarFundo}
               estilo={estilo}
               onEstilo={mudarEstilo}
+              girando={girando}
+              onGiro={alternarGiro}
+              onBaixarImagem={(largura) => void baixarImagem(largura)}
             />
             </div>
             <div
@@ -1074,7 +1090,12 @@ export function CoordenacaoView({
         </div>
         {/* No celular o ⋯ da barra liga o modo foco por evento: este é quem escuta. */}
         <ModoFocoBotao semBotao />
-        <Viewer3D onReady={onEngineReadyEfeito} onSelecionar={onSelecionarViewer} onAndar={setAndando} />
+        <Viewer3D
+          onReady={onEngineReadyEfeito}
+          onSelecionar={onSelecionarViewer}
+          onAndar={setAndando}
+          onGiro={setGirando}
+        />
         {andando && (
           <CamadaAndar
             onSair={() => void engineRef.current?.sairAndar()}

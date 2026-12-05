@@ -87,7 +87,12 @@ import {
   type TrianguloClash,
 } from "@/modules/coordenacao/clash-malha";
 import { diffVersoes, type CentroPorGuid, type ResultadoDiff } from "@/modules/coordenacao/diff";
-import { perfilDaQualidade, type QualidadeViewer } from "@/modules/coordenacao/viewer/qualidade";
+import {
+  ESPERA_PARA_REFINAR_MS,
+  perfilDaQualidade,
+  pixelRatioDoQuadro,
+  type QualidadeViewer,
+} from "@/modules/coordenacao/viewer/qualidade";
 import { faceDosDoisLados, geometriaDaFace } from "@/modules/coordenacao/viewer/face-corte";
 import { PosProcessamento } from "@/modules/coordenacao/viewer/pos-processamento";
 import { MARCA_FANTASMA, type FundoViewer } from "@/modules/coordenacao/viewer/aparencia";
@@ -199,6 +204,8 @@ export type EngineOpts = {
   onSelecionar?: (info: SelecaoInfo | null) => void;
   /** Entrou ou saiu do modo andar — também quando o motor sai sozinho (Esc, vista padrão, realinhamento). */
   onAndar?: (andando: boolean) => void;
+  /** O giro automático parou sozinho (a pessoa mexeu na câmera, entrou no andar). */
+  onGiro?: (girando: boolean) => void;
   /** Nível de qualidade inicial (a tela lê a escolha guardada; muda depois com `definirQualidade`). */
   qualidade?: QualidadeViewer;
   /** Fundo inicial (a tela lê a escolha guardada; muda depois com `definirFundo`). */
@@ -294,6 +301,11 @@ export class ViewerEngine {
   private luzDoCeu: THREE.Texture;
   private sol: Sol;
   private _fundo: FundoViewer = "ceu";
+  /** Refinar ao parar: quando a câmera mexeu por último, o pixel ratio do nível e o último quadro desenhado parado. */
+  private ultimoMovimento = 0;
+  private pixelRatioBase = 1;
+  /** Giro automático em volta do alvo (rad/s); 0 = parado. */
+  private giro = 0;
   /** Estilo da cena inteira para o shader (1 = Apresentação), o mesmo objeto em todo material. */
   private estiloTx: UniformNumero = { value: 0 };
   /** Uniforms do mapa de famílias de cada material físico (o material é sempre de um modelo só). */
@@ -366,7 +378,8 @@ export class ViewerEngine {
     this._qualidade = opts.qualidade ?? "normal";
     const perfil = perfilDaQualidade(this._qualidade);
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, perfil.pixelRatioMaximo));
+    this.pixelRatioBase = Math.min(window.devicePixelRatio, perfil.pixelRatioMaximo);
+    this.renderer.setPixelRatio(this.pixelRatioBase);
     this.renderer.setSize(container.clientWidth, container.clientHeight);
     this.renderer.localClippingEnabled = true;
     // Tons como os de uma câmera: o branco do reboco não estoura sob o sol e o céu.
@@ -394,6 +407,8 @@ export class ViewerEngine {
     this.camera = this.perspectiva;
     this.ortogonal = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 5000);
     this.controls = new CameraControls(this.camera, this.renderer.domElement);
+    // A pessoa pegou a câmera: o giro automático para.
+    this.controls.addEventListener("controlstart", () => this.definirGiro(false));
     this.controls.dollyToCursor = true;
 
     this.fragments = new FragmentsModels("/fragments-worker.mjs");
@@ -423,9 +438,14 @@ export class ViewerEngine {
       this.raf = requestAnimationFrame(loop);
       const delta = this.clock.getDelta();
       if (this.andar) this.quadroDoAndar(Math.min(delta, DT_MAXIMO_ANDAR));
-      this.controls.update(delta);
+      if (this.giro) void this.controls.rotate(this.giro * Math.min(delta, 0.1), 0, false);
+      const mexeu = this.controls.update(delta);
       if (this.camera === this.ortogonal) this.sincronizarCameraDoFragments();
       void this.fragments.update(); // a lib limita a taxa internamente (maxUpdateRate)
+      const agora = performance.now();
+      // Ferramentas que mexem na tela sem mexer na câmera (andar, realinhar, medir) contam como movimento.
+      if (mexeu || this.andar || this.realinhar || this.medicao) this.ultimoMovimento = agora;
+      this.refinarAoParar(agora - this.ultimoMovimento > ESPERA_PARA_REFINAR_MS);
       this.desenharQuadro(delta);
       this.renderGizmo();
       this.conferirFacesDoCorte();
@@ -1007,7 +1027,9 @@ export class ViewerEngine {
     if (this.destruido || qualidade === this._qualidade) return;
     this._qualidade = qualidade;
     const perfil = perfilDaQualidade(qualidade);
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, perfil.pixelRatioMaximo));
+    this.pixelRatioBase = Math.min(window.devicePixelRatio, perfil.pixelRatioMaximo);
+    this.renderer.setPixelRatio(this.pixelRatioBase);
+    this.ultimoMovimento = performance.now();
     this.sol.definirSombra(perfil.sombra);
     if (perfil.posProcessamento && !this.pos) this.ligarPosProcessamento();
     if (!perfil.posProcessamento && this.pos) {
@@ -1018,6 +1040,66 @@ export class ViewerEngine {
     this.fragments.settings.graphicsQuality = perfil.qualidadeGrafica;
     for (const model of this.modelos.values()) model.graphicsQuality = perfil.qualidadeGrafica;
     void this.fragments.update(true);
+  }
+
+  /**
+   * Com a câmera parada, sobe a resolução pelo fator do nível (Normal 1,5×, Alta 2×); ao mexer, volta.
+   */
+  private refinarAoParar(parado: boolean): void {
+    const w = this.container.clientWidth;
+    const h = Math.max(this.container.clientHeight, 1);
+    const alvo = pixelRatioDoQuadro({
+      base: this.pixelRatioBase,
+      fator: perfilDaQualidade(this._qualidade).fatorAoParar,
+      parado,
+      larguraCss: w,
+      alturaCss: h,
+      maiorLadoDaPlaca: this.renderer.capabilities.maxTextureSize,
+    });
+    if (Math.abs(alvo - this.renderer.getPixelRatio()) < 1e-3) return;
+    this.renderer.setPixelRatio(alvo);
+    this.renderer.setSize(w, h);
+    this.pos?.redimensionar(w, h, alvo);
+  }
+
+  // ── Giro automático e imagem em alta resolução ───────────────
+
+  get girando(): boolean {
+    return this.giro !== 0;
+  }
+
+  /** Gira devagar em volta do alvo (uma volta a cada ~40 s). Qualquer mexida na câmera para o giro. */
+  definirGiro(girar: boolean): void {
+    if (this.destruido) return;
+    if (girar && this.andar) return;
+    const antes = this.girando;
+    this.giro = girar ? (2 * Math.PI) / 40 : 0;
+    if (antes !== this.girando) this.opts.onGiro?.(this.girando);
+  }
+
+  /**
+   * Desenha um quadro com `largura` px (a altura segue a proporção da tela), com o fundo, o nível e a câmera de
+   * agora, e devolve o PNG. A tela volta ao tamanho dela em seguida.
+   */
+  async imagemEmAlta(largura: number): Promise<Blob | null> {
+    if (this.destruido) return null;
+    const w = this.container.clientWidth;
+    const h = Math.max(this.container.clientHeight, 1);
+    const limite = this.renderer.capabilities.maxTextureSize;
+    const larg = Math.max(1, Math.min(Math.round(largura), limite));
+    const alt = Math.max(1, Math.min(Math.round((larg * h) / w), limite));
+    const prAntes = this.renderer.getPixelRatio();
+    this.renderer.setPixelRatio(1);
+    this.renderer.setSize(larg, alt, false);
+    this.pos?.redimensionar(larg, alt, 1);
+    let imagem: HTMLCanvasElement;
+    try {
+      imagem = this.quadroComFundo();
+    } finally {
+      this.renderer.setPixelRatio(prAntes);
+      this.redimensionar();
+    }
+    return new Promise((resolve) => imagem.toBlob((b) => resolve(b), "image/png"));
   }
 
   get fundo(): FundoViewer {
@@ -2631,6 +2713,7 @@ export class ViewerEngine {
       return;
     }
     if (this.realinhar) this.sairRealinhamento();
+    this.definirGiro(false);
     // Medindo, o clique curto marcaria ponto em vez de selecionar e o cartão da medição cobriria a ajuda do andar.
     if (this.medicao) this.sairMedicao();
     // Andar é olhar de pessoa: só na perspectiva (a tela volta o botão da vista ortogonal ao entrar).

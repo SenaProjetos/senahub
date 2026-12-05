@@ -24,12 +24,13 @@ import {
   Footprints,
   Palette,
   Axis3d,
+  Rotate3d,
   type LucideIcon,
 } from "lucide-react";
 import type { CorteConfig, EixoCorte } from "@/modules/coordenacao/viewer/engine";
 import { VISTAS_PADRAO, type VistaPadrao } from "@/modules/coordenacao/viewer/vistas";
 import type { QualidadeViewer } from "@/modules/coordenacao/viewer/qualidade";
-import { ItensEstilo, ItensFundo, ItensQualidade } from "@/components/coordenacao/qualidade-viewer";
+import { ItensEstilo, ItensFundo, ItensImagem, ItensQualidade } from "@/components/coordenacao/qualidade-viewer";
 import type { EstiloViewer } from "@/modules/coordenacao/viewer/estilo";
 import type { FundoViewer } from "@/modules/coordenacao/viewer/aparencia";
 import type { ProjecaoViewer } from "@/modules/coordenacao/viewer/projecao";
@@ -170,6 +171,9 @@ export function ViewerToolbar({
   onFundo,
   estilo = null,
   onEstilo,
+  girando = false,
+  onGiro,
+  onBaixarImagem,
 }: {
   temSelecao: boolean;
   corte: CorteConfig;
@@ -209,6 +213,11 @@ export function ViewerToolbar({
   /** Cores do projeto × apresentação, no mesmo menu; null = sem a opção. */
   estilo?: EstiloViewer | null;
   onEstilo?: (estilo: EstiloViewer) => void;
+  /** Giro automático em volta do modelo (para ao mexer na câmera). */
+  girando?: boolean;
+  onGiro?: () => void;
+  /** Baixa o quadro atual em alta resolução (largura em px). */
+  onBaixarImagem?: (largura: number) => void;
 }) {
   const ortogonal = projecao === "ortogonal";
   const [aberto, setAberto] = useState(false);
@@ -356,6 +365,11 @@ export function ViewerToolbar({
       )}
 
       <span className="hidden sm:contents">
+      {onGiro && (
+        <BotaoTool label="Girar o modelo" ativo={girando} disabled={andando} onClick={onGiro}>
+          <Rotate3d className="size-4" />
+        </BotaoTool>
+      )}
       <div className="mx-1 h-5 w-px bg-border" />
 
       <BotaoTool label="Isolar seleção" onClick={onIsolar} disabled={!temSelecao}>
@@ -450,6 +464,12 @@ export function ViewerToolbar({
                 <ItensEstilo estilo={estilo} onEstilo={onEstilo} />
               </>
             )}
+            {onBaixarImagem && (
+              <>
+                <DropdownMenuSeparator />
+                <ItensImagem onBaixar={onBaixarImagem} />
+              </>
+            )}
           </DropdownMenuContent>
         </DropdownMenu>
       )}
@@ -513,6 +533,11 @@ export function ViewerToolbar({
             <DropdownMenuItem onClick={() => window.dispatchEvent(new Event(EVENTO_MODO_FOCO))}>
               <Maximize2 aria-hidden /> Modo foco
             </DropdownMenuItem>
+            {onGiro && (
+              <DropdownMenuCheckboxItem closeOnClick checked={girando} disabled={andando} onCheckedChange={() => onGiro()}>
+                <Rotate3d aria-hidden /> Girar o modelo
+              </DropdownMenuCheckboxItem>
+            )}
             {projecao && onAlternarProjecao && (
               <DropdownMenuCheckboxItem
                 // Trocou, fecha: a vista muda na hora e o menu cobriria o modelo.
@@ -541,6 +566,12 @@ export function ViewerToolbar({
               <>
                 <DropdownMenuSeparator />
                 <ItensEstilo estilo={estilo} onEstilo={onEstilo} />
+              </>
+            )}
+            {onBaixarImagem && (
+              <>
+                <DropdownMenuSeparator />
+                <ItensImagem onBaixar={onBaixarImagem} />
               </>
             )}
             {acoesModelo.length > 0 && onAcaoModelo && (
