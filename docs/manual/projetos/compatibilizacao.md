@@ -37,6 +37,9 @@ sinonimos: [maquete federada, federação de modelos, coordenação bim, juntar 
   IFC** preenche latitude e longitude quando o arquivo traz a localização do terreno (IfcSite), e o **mapa** do mesmo
   quadro marca o ponto com um clique no lote (arraste para mover, + e − para aproximar). A localização vale para todos,
   inclusive o portal do cliente.
+- **Solo** (ícone de montanha, ao lado do sol): um terreno no nível escolhido — 0,00 do IFC por padrão — para o modelo
+  que fica "solto no vazio" ganhar chão. Acima do solo é o que fica exposto; para ver o que fica enterrado, gire a câmera
+  por baixo. Ligar e o nível ficam guardados neste navegador, por projeto; o cliente tem o mesmo botão no portal.
 - **Passeio do portal:** no painel **Vistas salvas**, quem gerencia a coordenação marca uma vista com o ícone de quadro
   de apresentação, e ela entra no **Passeio** do modelo 3D no portal do cliente (só o ponto de vista vai; modelos e
   corte, não). A lista mostra "no portal" ao lado de quem salvou. Clique de novo para tirar.

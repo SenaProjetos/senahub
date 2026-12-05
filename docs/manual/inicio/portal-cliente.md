@@ -143,6 +143,8 @@ Quando a equipe compartilha modelos IFC nas Entregas, o projeto ganha o botão *
   **próxima**.
 - **Sol:** com a localização do projeto informada pela equipe, põe o sol na posição real num dia e hora — veja a
   sombra da fachada no inverno e no verão.
+- **Solo:** mostra um terreno no nível do projeto (0,00, ou o nível que você digitar): o que está acima dele fica
+  exposto e o que está abaixo fica enterrado — gire a câmera por baixo para ver. A escolha fica guardada neste navegador.
 - **Girar:** o modelo gira devagar sozinho (para quando você mexe). Em **Aparência → Baixar imagem**, salve a vista
   atual em Full HD ou 4K.
 - **Andar:** começa no ponto para onde você está olhando (o centro da tela); com um pavimento escolhido, ou sem

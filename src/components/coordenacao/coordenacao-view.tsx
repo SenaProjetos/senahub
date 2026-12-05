@@ -65,6 +65,7 @@ import {
 import { useProjecaoDoViewer } from "@/components/coordenacao/projecao-viewer";
 import { VistasPanel } from "@/components/coordenacao/vistas-painel";
 import { ControleSol } from "@/components/coordenacao/controle-sol";
+import { ControleSolo } from "@/components/coordenacao/controle-solo";
 import { MenuDoViewer } from "@/components/coordenacao/menu-do-viewer";
 import { AtalhosViewerDialog, atalhosDeUmaTeclaDesligados } from "@/components/coordenacao/atalhos-viewer-dialog";
 import { atalhoDoViewer, type AcaoDoViewer } from "@/modules/coordenacao/viewer/interacao";
@@ -1161,11 +1162,14 @@ export function CoordenacaoView({
               onGiro={alternarGiro}
               onBaixarImagem={(largura) => void baixarImagem(largura)}
               controleSol={
-                <ControleSol
-                  engine={engineDaQualidade}
-                  localizacao={localizacao}
-                  editar={podeGerir ? { projetoId, onSalva: setLocalizacao } : undefined}
-                />
+                <>
+                  <ControleSol
+                    engine={engineDaQualidade}
+                    localizacao={localizacao}
+                    editar={podeGerir ? { projetoId, onSalva: setLocalizacao } : undefined}
+                  />
+                  <ControleSolo engine={engineDaQualidade} projetoId={projetoId} />
+                </>
               }
             />
             </div>

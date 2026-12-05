@@ -39,6 +39,7 @@ import type { SelecaoInfo, ViewerEngine } from "@/modules/coordenacao/viewer/eng
 import { cameraNaCena, esperarReferencia, VISTAS_PADRAO } from "@/modules/coordenacao/viewer/vistas";
 import type { VistaDoPortal } from "@/modules/portal/modelo3d/regras";
 import { ControleSol } from "@/components/coordenacao/controle-sol";
+import { ControleSolo } from "@/components/coordenacao/controle-solo";
 import { elementosDoPiso, maisBaixoParaAndar, pisoDeEntrada } from "@/modules/coordenacao/viewer/andar";
 import { CamadaAndar } from "@/components/coordenacao/controle-andar";
 import {
@@ -717,6 +718,7 @@ export function VisualizadorModelo({
             </Button>
           )}
           {engine && !leitura && <ControleSol engine={engine} localizacao={localizacao} variante="texto" />}
+          {engine && !leitura && <ControleSolo engine={engine} projetoId={projetoId} variante="texto" />}
           {passeio.length > 0 && (
             <Button
               size="sm"

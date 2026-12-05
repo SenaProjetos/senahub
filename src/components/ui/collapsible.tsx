@@ -79,7 +79,7 @@ function CollapsibleSection({
           className="size-4 shrink-0 text-muted-foreground transition-transform duration-150 group-data-[panel-open]/sec:rotate-180"
         />
         <span className="min-w-0 flex-1">
-          <span className="block text-sm font-medium">{titulo}</span>
+          <span className="block text-sm font-medium break-words">{titulo}</span>
           {descricao && (
             <span className="block text-xs text-muted-foreground">{descricao}</span>
           )}

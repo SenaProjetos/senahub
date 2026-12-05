@@ -110,6 +110,7 @@ import {
   type Retangulo,
 } from "@/modules/coordenacao/viewer/interacao";
 import { MARCA_FANTASMA, type FundoViewer } from "@/modules/coordenacao/viewer/aparencia";
+import { planoDoSolo } from "@/modules/coordenacao/viewer/solo";
 import {
   alcasDaCaixa,
   caixaNoThree,
@@ -1265,6 +1266,73 @@ export class ViewerEngine {
   private aoMudarCaixaDosModelos(): void {
     this.sol.ajustarA(this.bboxGlobal());
     if (this.caixaDeCorte) this.definirCaixaDeCorte(this.caixaDeCorte);
+    this.posicionarSolo();
+  }
+
+  // ── Solo ───────────────────────────────────────────────────
+
+  /** Cota do solo (IFC, m) ou null (desligado). */
+  private cotaDoSolo: number | null = null;
+  private solo: THREE.Mesh | null = null;
+
+  get soloLigado(): boolean {
+    return this.cotaDoSolo !== null;
+  }
+
+  /**
+   * Liga o solo na cota do IFC (m) — um plano de terreno em volta dos modelos, que recebe a sombra do sol — ou desliga
+   * (null). O que está acima dele fica exposto; o enterrado aparece girando a câmera por baixo.
+   */
+  definirSolo(cota: number | null): void {
+    if (this.destruido) return;
+    this.cotaDoSolo = cota !== null && Number.isFinite(cota) ? cota : null;
+    if (this.cotaDoSolo === null) {
+      if (this.solo) this.solo.visible = false;
+      return;
+    }
+    if (!this.solo) {
+      const geometria = new THREE.PlaneGeometry(1, 1);
+      geometria.rotateX(-Math.PI / 2);
+      this.solo = new THREE.Mesh(
+        geometria,
+        new THREE.MeshStandardMaterial({
+          color: 0x8f8170,
+          roughness: 1,
+          metalness: 0,
+          side: THREE.DoubleSide,
+          // Uma laje na mesma cota ganha da face do solo.
+          polygonOffset: true,
+          polygonOffsetFactor: 1,
+          polygonOffsetUnits: 1,
+        }),
+      );
+      this.solo.receiveShadow = true;
+      this.solo.name = "senahub:solo";
+      this.scene.add(this.solo);
+    }
+    this.solo.visible = true;
+    this.posicionarSolo();
+  }
+
+  private posicionarSolo(): void {
+    if (!this.solo || this.cotaDoSolo === null) return;
+    const box = this.bboxGlobal();
+    const p = planoDoSolo(
+      this.cotaDoSolo,
+      box ? { min: [box.min.x, box.min.y, box.min.z], max: [box.max.x, box.max.y, box.max.z] } : null,
+      this.fragments.baseCoordinates,
+    );
+    this.solo.position.set(...p.centro);
+    this.solo.scale.set(p.lado, 1, p.lado);
+    this.solo.updateMatrixWorld();
+  }
+
+  private descartarSolo(): void {
+    if (!this.solo) return;
+    this.scene.remove(this.solo);
+    this.solo.geometry.dispose();
+    (this.solo.material as THREE.Material).dispose();
+    this.solo = null;
   }
 
   // ── Caixa de corte na tela ─────────────────────────────────
@@ -3962,6 +4030,7 @@ export class ViewerEngine {
     this.controls.dispose();
     this.descartarGizmo();
     this.descartarGuiaCaixa();
+    this.descartarSolo();
     await this.fragments.dispose().catch(() => {});
     this.renderer.dispose();
     this.renderer.domElement.remove();

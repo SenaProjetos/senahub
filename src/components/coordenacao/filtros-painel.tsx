@@ -20,7 +20,6 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { Input } from "@/components/ui/input";
 import { CollapsibleSection } from "@/components/ui/collapsible";
 
@@ -220,8 +219,8 @@ export function FiltrosPanel({
               </Button>
             )}
           </div>
-          <ScrollArea className="max-h-[45vh]">
-            <div className="relative space-y-2 pr-3">
+          <div className="max-h-[45vh] overflow-y-auto overscroll-contain rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" tabIndex={0} role="region" aria-label="Filtros">
+            <div className="relative space-y-2 pr-1">
               {/* Pavimentos */}
               <CollapsibleSection
                 titulo="Pavimentos"
@@ -358,7 +357,7 @@ export function FiltrosPanel({
                 </div>
               </CollapsibleSection>
             </div>
-          </ScrollArea>
+          </div>
           </>
         )}
       </CardContent>

@@ -129,3 +129,7 @@ vitrine, então ele abre no modo mais bonito que o aparelho aguenta.
   desenhada depois da principal; arrastar a alça leva aquele lado ao ponto do eixo mais perto do raio do mouse
   (ouvintes na captura do canvas param o evento: câmera, seleção e realce não veem o arraste); a tela acompanha por
   `onCaixaDeCorte`.
+- Solo (`solo.ts`, puro; `ControleSolo`): plano de terreno na cota do IFC (Y do three = cota + `baseCoordinates[1]`), 5 mm
+  abaixo e com polygonOffset para a laje na mesma cota ganhar; recebe sombra; lado = 3× o maior lado da caixa dos modelos
+  (mín. 60 m), reposicionado quando ela muda. Escolha de quem olha (localStorage por projeto), nos dois visualizadores.
+  Não é modelo do fragments: o clique atravessa (seleciona o enterrado) e o mini-mapa não o desenha.

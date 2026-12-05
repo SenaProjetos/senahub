@@ -16,7 +16,6 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { CollapsibleSection } from "@/components/ui/collapsible";
 import { Input } from "@/components/ui/input";
-import { ScrollArea } from "@/components/ui/scroll-area";
 
 /** Acima de tantas propriedades aparece a busca. */
 const BUSCA_A_PARTIR_DE = 8;
@@ -113,8 +112,8 @@ export function PainelPropriedades({ selecao }: { selecao: SelecaoInfo }) {
             />
           </div>
         )}
-        <ScrollArea className="max-h-[45vh]">
-          <div className="space-y-2 pr-3">
+        <div className="max-h-[45vh] overflow-y-auto overscroll-contain rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" tabIndex={0} role="region" aria-label="Propriedades do elemento">
+          <div className="space-y-2 pr-1">
             {visiveis.map((g) => (
               <CollapsibleSection
                 key={g.nome}
@@ -148,7 +147,7 @@ export function PainelPropriedades({ selecao }: { selecao: SelecaoInfo }) {
               </CollapsibleSection>
             )}
           </div>
-        </ScrollArea>
+        </div>
       </CardContent>
     </Card>
   );
