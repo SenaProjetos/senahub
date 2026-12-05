@@ -49,7 +49,9 @@ sinonimos: [maquete federada, federação de modelos, coordenação bim, juntar 
   contorno, como num corte de desenho. O preenchimento aparece logo depois de soltar o controle (no Leve, demora um
   pouco mais). Só os elementos à mostra ganham preenchimento: o que está oculto ou fora do isolamento fica de fora.
 - **Caixa de corte** (no mesmo botão da tesoura): seis planos, dois por eixo, para isolar um cômodo ou um trecho — cada
-  eixo tem o início e o fim do que fica à mostra. As faces cortadas aparecem em todos os lados da caixa.
+  eixo tem o início e o fim do que fica à mostra. As faces cortadas aparecem em todos os lados da caixa. Ligada, a caixa
+  aparece no modelo com uma bolinha no meio de cada face (vermelha no X, verde no Y, azul no Z): arraste a bolinha para
+  mover aquele lado direto na tela — os controles do botão acompanham.
 
 ## Navegar e selecionar
 

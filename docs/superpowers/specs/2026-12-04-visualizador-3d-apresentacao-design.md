@@ -120,3 +120,12 @@ vitrine, então ele abre no modo mais bonito que o aparelho aguenta.
 - Painel de propriedades (`propriedades-elemento.ts`, puro): título, categoria e marca no topo, grupos que fecham,
   busca sem acento, Sim/Não e número longo com 3 casas (original na dica e na cópia), "Identificação" com os técnicos.
   Painel Elementos: resumo no topo, busca de categorias e seções com contagem.
+- Correção do andar: o `setOrbitPoint` do camera-controls guarda o giro como deslocamento focal; a câmera real ficava ao
+  lado do olho do andar (e da medida do piso). Parada a câmera (`sleep`), o deslocamento vira pose comum
+  (`assentarDeslocamentoFocal`); o andar zera ao entrar.
+- Mini-mapa: o que não é construção (`CLASSES_FORA_DA_PLANTA`: ambiente, abertura, anotação, eixo) sai pela classe, num
+  mapa por item de geometria lido no shader dos materiais da planta (um trio por modelo); LOD fora; só os modelos entram.
+- Caixa de corte na tela (`caixa-corte.ts`, puro): arestas e seis alças numa cena própria, sem profundidade nem corte,
+  desenhada depois da principal; arrastar a alça leva aquele lado ao ponto do eixo mais perto do raio do mouse
+  (ouvintes na captura do canvas param o evento: câmera, seleção e realce não veem o arraste); a tela acompanha por
+  `onCaixaDeCorte`.

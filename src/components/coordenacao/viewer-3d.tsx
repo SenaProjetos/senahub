@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { ViewerEngine, type SelecaoInfo } from "@/modules/coordenacao/viewer/engine";
+import { ViewerEngine, type CaixaDeCorte, type SelecaoInfo } from "@/modules/coordenacao/viewer/engine";
 import { atalhoDeVistaPermitido } from "@/modules/coordenacao/viewer/vistas";
 import { comandoDeHistorico } from "@/modules/coordenacao/historico-realinhamento";
 import { TECLAS_DO_ANDAR } from "@/modules/coordenacao/viewer/andar";
@@ -28,6 +28,7 @@ export default function Viewer3D({
   onGiro,
   onHistoricoVisibilidade,
   onQualidadeAutomatica,
+  onCaixaDeCorte,
   duploCliqueEnquadra = true,
   rotulo = "Visualizador 3D dos modelos",
   contexto = "coordenacao",
@@ -42,6 +43,8 @@ export default function Viewer3D({
   onHistoricoVisibilidade?: (podeDesfazer: boolean) => void;
   /** O giro travava e o motor baixou a qualidade sozinho. */
   onQualidadeAutomatica?: (qualidade: QualidadeViewer) => void;
+  /** A pessoa arrastou um lado da caixa de corte na tela. */
+  onCaixaDeCorte?: (caixa: CaixaDeCorte) => void;
   /** Duplo clique enquadra o elemento (desligue onde cada clique já é uma ação, como marcar um pedido). */
   duploCliqueEnquadra?: boolean;
   /** Nome acessível da área 3D (o canvas não tem texto; o foco não entra nele, então é uma imagem). */
@@ -51,8 +54,24 @@ export default function Viewer3D({
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const engineRef = useRef<ViewerEngine | null>(null);
-  const callbacksRef = useRef({ onReady, onSelecionar, onAndar, onGiro, onHistoricoVisibilidade, onQualidadeAutomatica });
-  callbacksRef.current = { onReady, onSelecionar, onAndar, onGiro, onHistoricoVisibilidade, onQualidadeAutomatica };
+  const callbacksRef = useRef({
+    onReady,
+    onSelecionar,
+    onAndar,
+    onGiro,
+    onHistoricoVisibilidade,
+    onQualidadeAutomatica,
+    onCaixaDeCorte,
+  });
+  callbacksRef.current = {
+    onReady,
+    onSelecionar,
+    onAndar,
+    onGiro,
+    onHistoricoVisibilidade,
+    onQualidadeAutomatica,
+    onCaixaDeCorte,
+  };
   const contextoRef = useRef(contexto);
   const duploRef = useRef(duploCliqueEnquadra);
   duploRef.current = duploCliqueEnquadra;
@@ -67,6 +86,7 @@ export default function Viewer3D({
       onGiro: (girando) => callbacksRef.current.onGiro?.(girando),
       onHistoricoVisibilidade: (pode) => callbacksRef.current.onHistoricoVisibilidade?.(pode),
       onQualidadeAutomatica: (q) => callbacksRef.current.onQualidadeAutomatica?.(q),
+      onCaixaDeCorte: (c) => callbacksRef.current.onCaixaDeCorte?.(c),
       qualidade: lerQualidadeDoNavegador(),
       fundo: lerFundoDoNavegador(),
       estilo: lerEstiloDoNavegador(contextoRef.current),

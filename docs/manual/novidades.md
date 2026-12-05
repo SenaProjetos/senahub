@@ -27,6 +27,9 @@ funcionalidade, veja a seção correspondente no [manual](README.md).
 - O **modo andar** começa no ponto para onde você está olhando, não mais num ponto fixo do pavimento.
 - O **mini-mapa** do andar virou planta de arquitetura: paredes e pilares cortados em cinza escuro, mais perto (16 m).
 - Ao girar rápido, a borda da tela já chega carregada (o 3D carrega uma margem além do que aparece).
+- **Caixa de corte na tela:** a caixa aparece no modelo com uma bolinha em cada face; arraste para mover aquele lado.
+- Correções no **modo andar**: depois de girar em volta de um ponto, a câmera ficava ao lado do olho — o olhar girava
+  estranho e parecia cair com piso embaixo. No mini-mapa, os ambientes (IfcSpace) não enchem mais as salas de mancha.
 - **Propriedades** com nome, categoria e marca no topo, grupos que abrem e fecham, busca, Sim/Não e números legíveis, e
   copiar valor ou GUID. **Elementos** com resumo do filtro no topo, busca nas categorias e seções que fecham.
 

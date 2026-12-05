@@ -434,6 +434,11 @@ export function CoordenacaoView({
     setCorte(null);
     engineRef.current?.definirCaixaDeCorte(nova);
   }, []);
+  // Arrastada na tela, o motor já aplicou: a tela só acompanha (e o plano de corte, se houvesse, saiu).
+  const caixaArrastada = useCallback((nova: CaixaDeCorte) => {
+    setCaixa(nova);
+    setCorte(null);
+  }, []);
 
   // ── Aviso de origem incompatível: modelo carregado longe dos demais ──
   const [distantes, setDistantes] = useState<ModeloDistante[]>([]);
@@ -1224,6 +1229,7 @@ export function CoordenacaoView({
             onGiro={setGirando}
             onHistoricoVisibilidade={setPodeDesfazerVisibilidade}
             onQualidadeAutomatica={qualidadeBaixouSozinha}
+            onCaixaDeCorte={caixaArrastada}
           />
         </MenuDoViewer>
         <AtalhosViewerDialog aberto={atalhosAbertos} onAberto={setAtalhosAbertos} />

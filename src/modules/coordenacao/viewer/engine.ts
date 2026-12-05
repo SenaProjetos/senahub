@@ -111,6 +111,14 @@ import {
 } from "@/modules/coordenacao/viewer/interacao";
 import { MARCA_FANTASMA, type FundoViewer } from "@/modules/coordenacao/viewer/aparencia";
 import {
+  alcasDaCaixa,
+  caixaNoThree,
+  fracaoDoPonto,
+  moverLadoDaCaixa,
+  parametroMaisPerto,
+  type AlcaDaCaixa,
+} from "@/modules/coordenacao/viewer/caixa-corte";
+import {
   CLASSES_POR_FAMILIA,
   localIdsPorFamilia,
   mapaDeFamilias,
@@ -228,6 +236,8 @@ export type EngineOpts = {
   onHistoricoVisibilidade?: (podeDesfazer: boolean) => void;
   /** O giro travava e o motor baixou a qualidade sozinho (a tela avisa e acompanha). */
   onQualidadeAutomatica?: (qualidade: QualidadeViewer) => void;
+  /** A pessoa arrastou um lado da caixa de corte na tela (o motor já aplicou; a tela só acompanha). */
+  onCaixaDeCorte?: (caixa: CaixaDeCorte) => void;
   /** Nível de qualidade inicial (a tela lê a escolha guardada; muda depois com `definirQualidade`). */
   qualidade?: QualidadeViewer;
   /** Fundo inicial (a tela lê a escolha guardada; muda depois com `definirFundo`). */
@@ -462,6 +472,7 @@ export class ViewerEngine {
     this.resizeObs.observe(container);
 
     this.criarGizmoEixos();
+    this.ligarArrasteDaCaixa();
     if (perfil.posProcessamento) this.ligarPosProcessamento();
 
     const loop = () => {
@@ -479,6 +490,7 @@ export class ViewerEngine {
       if (mexeu || this.andar || this.realinhar || this.medicao) this.ultimoMovimento = agora;
       this.refinarAoParar(agora - this.ultimoMovimento > ESPERA_PARA_REFINAR_MS);
       this.desenharQuadro(delta);
+      this.renderGuiaCaixa();
       this.renderGizmo();
       if (this.andar && this.miniMapa) {
         this.miniMapa.desenhar(this.renderer, this.modelosDaPlanta, this.planosCorte, this.andar.estado.pos, this.andar.estado.yaw);
@@ -517,7 +529,7 @@ export class ViewerEngine {
     this.modelos.set(modeloId, model);
     this.ligarMalhasDoModelo(modeloId, model.object);
     await this.fragments.update(true);
-    this.sol.ajustarA(this.bboxGlobal());
+    this.aoMudarCaixaDosModelos();
     if (this.estiloTx.value === 1) void this.classificarModelo(modeloId);
     this.agendarFacesDoCorte();
     // Andando, o modelo que entra não mexe na câmera.
@@ -534,7 +546,7 @@ export class ViewerEngine {
     this.scene.remove(model.object);
     this.removerFacesDoModelo(modeloId);
     await this.fragments.disposeModel(modeloId);
-    this.sol.ajustarA(this.bboxGlobal());
+    this.aoMudarCaixaDosModelos();
     this.desligarMalhas.get(modeloId)?.();
     this.desligarMalhas.delete(modeloId);
     // O fragments descartou os materiais do modelo; o mapa e a referência deles saem daqui.
@@ -1209,6 +1221,7 @@ export class ViewerEngine {
     this.caixaDeCorte = null;
     this.renderer.clippingPlanes = this.planosCorte;
     this.agendarFacesDoCorte();
+    this.atualizarGuiaCaixa();
   }
 
   private caixaDeCorte: CaixaDeCorte | null = null;
@@ -1218,6 +1231,7 @@ export class ViewerEngine {
    * dos modelos). Null desliga. Substitui o plano de corte (e vice-versa).
    */
   definirCaixaDeCorte(caixa: CaixaDeCorte | null): void {
+    if (this.destruido) return;
     this.planosCorte.length = 0;
     this.caixaDeCorte = caixa;
     const box = caixa ? this.bboxGlobal() : null;
@@ -1241,6 +1255,269 @@ export class ViewerEngine {
     }
     this.renderer.clippingPlanes = this.planosCorte;
     this.agendarFacesDoCorte();
+    this.atualizarGuiaCaixa();
+  }
+
+  /**
+   * A caixa dos modelos mudou (abriu, saiu ou andou um modelo): a sombra acompanha e a caixa de corte, que é fração
+   * dessa caixa, volta a ser aplicada (planos e desenho).
+   */
+  private aoMudarCaixaDosModelos(): void {
+    this.sol.ajustarA(this.bboxGlobal());
+    if (this.caixaDeCorte) this.definirCaixaDeCorte(this.caixaDeCorte);
+  }
+
+  // ── Caixa de corte na tela ─────────────────────────────────
+
+  /**
+   * A caixa desenhada por cima do modelo (sem profundidade nem corte: as arestas ficam sempre à vista) e uma alça
+   * redonda no meio de cada face, na cor do eixo (X vermelho, Y verde, Z azul, como o indicador). Cena própria,
+   * desenhada depois da principal — não entra na imagem baixada nem no mini-mapa.
+   */
+  private guiaCaixa: { cena: THREE.Scene; borda: THREE.LineSegments; alcas: THREE.Mesh[]; info: AlcaDaCaixa[] } | null =
+    null;
+  private arrasteCaixa: {
+    alca: AlcaDaCaixa;
+    inicio: THREE.Vector3;
+    pointerId: number;
+    /** A câmera estava solta antes do arraste (volta assim no fim). */
+    cameraAntes: boolean;
+    /** Caixa nova que espera o próximo quadro (um arraste aplica no máximo uma por quadro). */
+    pendente: CaixaDeCorte | null;
+    quadro: number | null;
+  } | null = null;
+  private alcaSobCursor: THREE.Mesh | null = null;
+
+  private atualizarGuiaCaixa(): void {
+    const caixa = this.caixaDeCorte;
+    const box = caixa ? this.bboxGlobal() : null;
+    if (!caixa || !box) {
+      if (this.guiaCaixa) this.guiaCaixa.cena.visible = false;
+      if (this.alcaSobCursor) this.renderer.domElement.style.cursor = "";
+      this.alcaSobCursor = null;
+      return;
+    }
+    if (!this.guiaCaixa) {
+      const cena = new THREE.Scene();
+      const borda = new THREE.LineSegments(
+        new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1)),
+        new THREE.LineBasicMaterial({ color: 0x0ea5e9, transparent: true, opacity: 0.9, depthTest: false, toneMapped: false }),
+      );
+      cena.add(borda);
+      const geometria = new THREE.SphereGeometry(1, 20, 12);
+      const cores = [0xef4444, 0x22c55e, 0x3b82f6];
+      const alcas = [0, 1, 2].flatMap((eixo) =>
+        [0, 1].map(() => {
+          const m = new THREE.Mesh(
+            geometria,
+            new THREE.MeshBasicMaterial({ color: cores[eixo], depthTest: false, transparent: true, toneMapped: false }),
+          );
+          m.renderOrder = 1;
+          cena.add(m);
+          return m;
+        }),
+      );
+      this.guiaCaixa = { cena, borda, alcas, info: [] };
+    }
+    const g = this.guiaCaixa;
+    const min: Vec3 = [box.min.x, box.min.y, box.min.z];
+    const max: Vec3 = [box.max.x, box.max.y, box.max.z];
+    const c = caixaNoThree(caixa, min, max);
+    g.borda.position.set((c.min[0] + c.max[0]) / 2, (c.min[1] + c.max[1]) / 2, (c.min[2] + c.max[2]) / 2);
+    g.borda.scale.set(
+      Math.max(c.max[0] - c.min[0], 1e-3),
+      Math.max(c.max[1] - c.min[1], 1e-3),
+      Math.max(c.max[2] - c.min[2], 1e-3),
+    );
+    g.info = alcasDaCaixa(caixa, min, max);
+    g.info.forEach((alca, i) => {
+      g.alcas[i].position.set(...alca.posicao);
+      g.alcas[i].userData.indice = i;
+    });
+    g.cena.visible = true;
+  }
+
+  /** Metros por pixel da tela à distância `d` da câmera (perspectiva) ou no zoom atual (ortogonal). */
+  private metrosPorPixel(ponto: THREE.Vector3): number {
+    const altura = Math.max(this.renderer.domElement.clientHeight, 1);
+    if (this.camera === this.ortogonal) return (this.ortogonal.top - this.ortogonal.bottom) / this.ortogonal.zoom / altura;
+    const d = this.camera.position.distanceTo(ponto);
+    return (2 * d * Math.tan(THREE.MathUtils.degToRad(this.perspectiva.fov) / 2)) / altura;
+  }
+
+  private renderGuiaCaixa(): void {
+    const g = this.guiaCaixa;
+    if (!g?.cena.visible || this.andar) return;
+    for (const m of g.alcas) {
+      const realce = m === this.alcaSobCursor || m.userData.indice === this.indiceArrastado();
+      m.scale.setScalar(this.metrosPorPixel(m.position) * (realce ? 9 : 7));
+      (m.material as THREE.MeshBasicMaterial).opacity = realce ? 1 : 0.85;
+    }
+    const planos = this.renderer.clippingPlanes;
+    const autoClear = this.renderer.autoClear;
+    this.renderer.clippingPlanes = [];
+    this.renderer.autoClear = false;
+    this.renderer.render(g.cena, this.camera);
+    this.renderer.autoClear = autoClear;
+    this.renderer.clippingPlanes = planos;
+  }
+
+  private indiceArrastado(): number {
+    const a = this.arrasteCaixa;
+    return a && this.guiaCaixa ? this.guiaCaixa.info.indexOf(a.alca) : -1;
+  }
+
+  /** A alça sob o ponteiro (coordenadas de client), ou null. */
+  private alcaEm(clientX: number, clientY: number): THREE.Mesh | null {
+    const g = this.guiaCaixa;
+    if (!g?.cena.visible || this.andar) return null;
+    const r = this.renderer.domElement.getBoundingClientRect();
+    const ndc = new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
+    const raio = new THREE.Raycaster();
+    raio.setFromCamera(ndc, this.camera);
+    g.cena.updateMatrixWorld();
+    return (raio.intersectObjects(g.alcas, false)[0]?.object as THREE.Mesh | undefined) ?? null;
+  }
+
+  /**
+   * Arrastar uma alça move aquele lado da caixa ao longo do eixo dela (o ponto da reta do eixo mais perto do raio do
+   * mouse). Ouve na captura do canvas e para o evento ali: a câmera, a seleção e o realce não veem o arraste da alça.
+   */
+  private ligarArrasteDaCaixa(): void {
+    const dom = this.renderer.domElement;
+    const livre = () => !this.andar && !this.realinhar && !this.medicao;
+    const down = (e: PointerEvent) => {
+      // Câmera presa (seleção por área em curso) ou outra ferramenta: a alça não pega.
+      if (e.button !== 0 || !livre() || !this.controls.enabled) return;
+      const m = this.alcaEm(e.clientX, e.clientY);
+      const g = this.guiaCaixa;
+      if (!m || !g) return;
+      const alca = g.info[m.userData.indice as number];
+      if (!alca) return;
+      e.stopImmediatePropagation();
+      e.preventDefault();
+      this.arrasteCaixa = {
+        alca,
+        inicio: new THREE.Vector3(...alca.posicao),
+        pointerId: e.pointerId,
+        cameraAntes: this.controls.enabled,
+        pendente: null,
+        quadro: null,
+      };
+      this.controls.enabled = false;
+      dom.style.cursor = "grabbing";
+      try {
+        dom.setPointerCapture(e.pointerId);
+      } catch {
+        /* ponteiro já solto */
+      }
+    };
+    const move = (e: PointerEvent) => {
+      const a = this.arrasteCaixa;
+      if (!a) {
+        if (!livre()) {
+          if (this.alcaSobCursor) dom.style.cursor = "";
+          this.alcaSobCursor = null;
+          return;
+        }
+        if (e.buttons !== 0) return;
+        const m = this.alcaEm(e.clientX, e.clientY);
+        if (m !== this.alcaSobCursor) {
+          this.alcaSobCursor = m;
+          dom.style.cursor = m ? "grab" : "";
+        }
+        return;
+      }
+      if (e.pointerId !== a.pointerId) return;
+      e.stopImmediatePropagation();
+      const caixa = this.caixaDeCorte;
+      const box = this.bboxGlobal();
+      if (!caixa || !box) return;
+      const r = dom.getBoundingClientRect();
+      const raio = new THREE.Raycaster();
+      raio.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), this.camera);
+      const o = raio.ray.origin;
+      const d = raio.ray.direction;
+      const t = parametroMaisPerto([a.inicio.x, a.inicio.y, a.inicio.z], a.alca.direcao, [o.x, o.y, o.z], [d.x, d.y, d.z]);
+      if (t === null) return;
+      const p: Vec3 = [
+        a.inicio.x + a.alca.direcao[0] * t,
+        a.inicio.y + a.alca.direcao[1] * t,
+        a.inicio.z + a.alca.direcao[2] * t,
+      ];
+      const f = fracaoDoPonto(a.alca.eixo, p, [box.min.x, box.min.y, box.min.z], [box.max.x, box.max.y, box.max.z]);
+      // Um movimento do mouse pode vir várias vezes por quadro: os planos, as faces e a tela mudam uma vez só.
+      a.pendente = moverLadoDaCaixa(caixa, a.alca.eixo, a.alca.lado, f);
+      a.quadro ??= requestAnimationFrame(() => this.aplicarArrasteDaCaixa());
+    };
+    const up = (e: PointerEvent) => {
+      const a = this.arrasteCaixa;
+      if (!a || e.pointerId !== a.pointerId) return;
+      e.stopImmediatePropagation();
+      this.encerrarArrasteDaCaixa();
+    };
+    dom.addEventListener("pointerdown", down, { capture: true });
+    dom.addEventListener("pointermove", move, { capture: true });
+    dom.addEventListener("pointerup", up, { capture: true });
+    dom.addEventListener("pointercancel", up, { capture: true });
+    dom.addEventListener("lostpointercapture", up, { capture: true });
+    this.desligarArrasteDaCaixa = () => {
+      dom.removeEventListener("lostpointercapture", up, { capture: true });
+      dom.removeEventListener("pointerdown", down, { capture: true });
+      dom.removeEventListener("pointermove", move, { capture: true });
+      dom.removeEventListener("pointerup", up, { capture: true });
+      dom.removeEventListener("pointercancel", up, { capture: true });
+    };
+  }
+
+  private desligarArrasteDaCaixa: (() => void) | null = null;
+
+  /** Aplica a caixa que o arraste deixou esperando (uma vez por quadro). */
+  private aplicarArrasteDaCaixa(): void {
+    const a = this.arrasteCaixa;
+    if (!a) return;
+    a.quadro = null;
+    const nova = a.pendente;
+    a.pendente = null;
+    if (!nova) return;
+    this.definirCaixaDeCorte(nova);
+    // A alça é recriada por `atualizarGuiaCaixa`: o arraste segue a mesma (eixo e lado), na posição nova.
+    const mesma = this.guiaCaixa?.info.find((x) => x.eixo === a.alca.eixo && x.lado === a.alca.lado);
+    if (mesma) a.alca = mesma;
+    this.opts.onCaixaDeCorte?.(nova);
+  }
+
+  /** Fim do arraste da alça (soltou, cancelou, outra ferramenta entrou): aplica o que faltou e solta a câmera. */
+  private encerrarArrasteDaCaixa(): void {
+    const a = this.arrasteCaixa;
+    if (!a) return;
+    if (a.quadro !== null) cancelAnimationFrame(a.quadro);
+    a.quadro = null;
+    this.aplicarArrasteDaCaixa();
+    this.arrasteCaixa = null;
+    this.controls.enabled = a.cameraAntes;
+    const dom = this.renderer.domElement;
+    dom.style.cursor = this.alcaSobCursor ? "grab" : "";
+    try {
+      if (dom.hasPointerCapture(a.pointerId)) dom.releasePointerCapture(a.pointerId);
+    } catch {
+      /* ponteiro já solto */
+    }
+  }
+
+  private descartarGuiaCaixa(): void {
+    const a = this.arrasteCaixa;
+    if (a?.quadro != null) cancelAnimationFrame(a.quadro);
+    this.arrasteCaixa = null;
+    this.desligarArrasteDaCaixa?.();
+    this.desligarArrasteDaCaixa = null;
+    const g = this.guiaCaixa;
+    if (!g) return;
+    g.borda.geometry.dispose();
+    (g.borda.material as THREE.Material).dispose();
+    g.alcas[0]?.geometry.dispose();
+    for (const m of g.alcas) (m.material as THREE.Material).dispose();
+    this.guiaCaixa = null;
   }
 
   /**
@@ -2666,6 +2943,7 @@ export class ViewerEngine {
 
   /** Entra em modo medição (`tipo`). `onAtualizar` é chamado a cada ponto capturado. */
   iniciarMedicao(tipo: TipoMedicao, onAtualizar: (r: ResultadoMedicaoView) => void): void {
+    this.encerrarArrasteDaCaixa();
     if (this.medicao) this.sairMedicao();
     const grupo = new THREE.Group();
     this.scene.add(grupo);
@@ -2948,7 +3226,7 @@ export class ViewerEngine {
     m.object.rotation.set(0, rad, 0);
     m.object.updateWorldMatrix(true, false);
     // A sombra acompanha o modelo que andou.
-    this.sol.ajustarA(this.bboxGlobal());
+    this.aoMudarCaixaDosModelos();
   }
 
   /** Pivô do giro em espaço IFC do ARQUIVO (metros) — vai junto na action ao aplicar. */
@@ -2973,6 +3251,7 @@ export class ViewerEngine {
     } = {},
   ): void {
     if (this.realinhar) this.sairRealinhamento();
+    this.encerrarArrasteDaCaixa();
     // O realinhamento troca os botões do mouse: nunca junto com o andar.
     this.encerrarAndar();
     const box = this.bboxGlobal();
@@ -3148,7 +3427,7 @@ export class ViewerEngine {
       m.object.position.copy(r.posicaoBase);
       m.object.rotation.set(0, 0, 0);
       m.object.updateWorldMatrix(true, false);
-      this.sol.ajustarA(this.bboxGlobal());
+      this.aoMudarCaixaDosModelos();
     }
     this.realinhar = null;
     this.ocultarSnapHover();
@@ -3209,6 +3488,7 @@ export class ViewerEngine {
       this.trocarPisoDoAndar(opts.pisoY);
       return;
     }
+    this.encerrarArrasteDaCaixa();
     if (this.realinhar) this.sairRealinhamento();
     this.definirGiro(false);
     // Medindo, o clique curto marcaria ponto em vez de selecionar e o cartão da medição cobriria a ajuda do andar.
@@ -3681,6 +3961,7 @@ export class ViewerEngine {
     this.resizeObs.disconnect();
     this.controls.dispose();
     this.descartarGizmo();
+    this.descartarGuiaCaixa();
     await this.fragments.dispose().catch(() => {});
     this.renderer.dispose();
     this.renderer.domElement.remove();
