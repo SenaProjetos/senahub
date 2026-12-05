@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { requirePermission } from "@/lib/session";
-import { podeVerFinanceiro } from "@/lib/permissions";
+import { can, podeVerFinanceiro } from "@/lib/permissions";
 import { projetoVisivel } from "@/modules/planejamento/queries";
 import { podeVerDatasDoPlanejamento } from "@/modules/planejamento/acesso";
 import { resultadosDoProjeto } from "@/modules/projetos/resultados/queries";
@@ -20,5 +20,9 @@ export default async function ResultadosProjetoPage({ params }: { params: Promis
 
   // R$ só para quem vê o financeiro: o custo/hora é a remuneração das pessoas.
   const dados = await resultadosDoProjeto(id, { verCusto: await podeVerFinanceiro(user) });
-  return <ResultadosView projetoId={id} dados={dados} />;
+  // Mesmo piso de sócio do `requirePermission` da página de relatórios.
+  const linkRelatorios = user.ehSocio || (await can(user, "planejamento", "relatorios"))
+    ? `/planejamento/relatorios?visao=tabela&agrupar=tarefa&projeto=${encodeURIComponent(id)}`
+    : null;
+  return <ResultadosView projetoId={id} dados={dados} linkRelatorios={linkRelatorios} />;
 }

@@ -12,11 +12,12 @@ import { ehPerfilCoordenador } from "@/modules/projetos/coordenacao";
 import { escopoProjeto } from "@/modules/projetos/queries";
 import { alcanceDoRelatorio } from "./alcance";
 import { tabelaDeCustoHora } from "./custo-hora";
+import { faixasDosLimites, rotuloDaFaixa } from "./faixas-area";
 import { lerFaixasArea } from "./faixas-service";
 import { montarFatos, type ItemBruto, type LinhaBruta, type SessaoBruta } from "./fatos";
 import { relatorioConcluidas } from "./motor-concluidas";
 import { relatorioHoras, type ResultadoHoras } from "./motor-horas";
-import { compararEfetivo, criterioEfetivo, type ParametrosRelatorio } from "./parametros";
+import { compararEfetivo, criterioEfetivo, type ChaveFiltro, type ParametrosRelatorio } from "./parametros";
 import type { Alcance, BaseRelatorio, Nomes } from "./tipos";
 
 /**
@@ -296,4 +297,66 @@ export async function relatorioDaTela(viewer: SessionUser, p: ParametrosRelatori
   const { base, nomes, cal, hoje } = await carregarRelatorio(viewer, p);
   const concluidas = criterioEfetivo(p) === "concluidas" ? relatorioConcluidas(base, p, nomes, hoje, cal) : { linhas: [], periodos: [] };
   return { alcance: base.alcance, horas: relatorioHoras(base, p, nomes), concluidas, nomes: nomesParaDTO(nomes) };
+}
+
+export type Opcao = { id: string; rotulo: string; detalhe?: string | null };
+export type OpcoesDosFiltros = Record<ChaveFiltro, Opcao[]>;
+
+const ROTULO_SITUACAO: Record<SituacaoProjeto, string> = {
+  em_andamento: "Em andamento",
+  concluido: "Concluído",
+  arquivado: "Arquivado",
+  cancelado: "Cancelado",
+};
+
+/**
+ * As opções de cada filtro, independentes do filtro escolhido (senão a opção sumiria ao ser marcada). Projetos pelo
+ * alcance; pessoas só para quem vê as horas de todos (os demais têm "Só as minhas horas").
+ */
+export async function opcoesDosFiltros(viewer: SessionUser, alcance: Alcance): Promise<OpcoesDosFiltros> {
+  const projetos = await prisma.projeto.findMany({
+    where: alcance.projetos === "todos" ? {} : escopoProjeto(viewer),
+    select: { id: true, codigo: true, nome: true, clienteId: true },
+    orderBy: { codigo: "desc" },
+  });
+  const clientes = await prisma.cliente.findMany({
+    where: { id: { in: [...new Set(projetos.map((x) => x.clienteId))] } },
+    select: { id: true, nome: true },
+    orderBy: { nome: "asc" },
+  });
+  const tipos = await prisma.tipoEmpreendimento.findMany({ select: { id: true, nome: true }, orderBy: [{ ordem: "asc" }, { nome: "asc" }] });
+  const disciplinas = await prisma.disciplinaCatalogo.findMany({ select: { id: true, nome: true }, orderBy: { nome: "asc" } });
+  const fases = await prisma.pranchaCatalogo.findMany({
+    where: { categoria: "fase", projetoId: null },
+    select: { id: true, sigla: true, nome: true },
+    orderBy: [{ ordem: "asc" }, { nome: "asc" }],
+  });
+  const catalogo = await prisma.eapCatalogo.findMany({
+    where: { categoria: { in: ["sistema", "tipo_atividade"] }, projetoId: null },
+    select: { id: true, categoria: true, sigla: true, nome: true },
+    orderBy: [{ ordem: "asc" }, { nome: "asc" }],
+  });
+  const tarefas = await prisma.tarefaDicionario.findMany({
+    select: { id: true, codigo: true, nome: true, ativo: true },
+    orderBy: [{ ordem: "asc" }, { nome: "asc" }],
+  });
+  const pessoas =
+    alcance.pessoas === "todas"
+      ? await prisma.user.findMany({ where: { tipo: "interno" }, select: { id: true, name: true, ativo: true }, orderBy: { name: "asc" } })
+      : [];
+  const faixas = faixasDosLimites(await lerFaixasArea());
+
+  return {
+    projeto: projetos.map((x) => ({ id: x.id, rotulo: `${x.codigo} · ${x.nome}` })),
+    cliente: clientes.map((c) => ({ id: c.id, rotulo: c.nome })),
+    tipoEmpreendimento: tipos.map((t) => ({ id: t.id, rotulo: t.nome })),
+    disciplina: disciplinas.map((d) => ({ id: d.id, rotulo: d.nome })),
+    fase: fases.map((f) => ({ id: f.id, rotulo: f.nome, detalhe: f.sigla })),
+    sistema: catalogo.filter((c) => c.categoria === "sistema").map((c) => ({ id: c.id, rotulo: c.nome, detalhe: c.sigla })),
+    tipoAtividade: catalogo.filter((c) => c.categoria === "tipo_atividade").map((c) => ({ id: c.sigla, rotulo: c.nome, detalhe: c.sigla })),
+    tarefa: tarefas.map((t) => ({ id: t.id, rotulo: t.nome, detalhe: t.ativo ? t.codigo : `${t.codigo} · inativa` })),
+    pessoa: pessoas.map((u) => ({ id: u.id, rotulo: u.name, detalhe: u.ativo ? null : "inativa" })),
+    faixaArea: faixas.map((f) => ({ id: f, rotulo: rotuloDaFaixa(f) })),
+    situacao: SITUACOES.map((s) => ({ id: s, rotulo: ROTULO_SITUACAO[s] })),
+  };
 }

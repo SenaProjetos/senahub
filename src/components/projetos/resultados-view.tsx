@@ -67,7 +67,16 @@ function celulasNumeros(n: Numeros, comCusto: boolean) {
  * Aba Resultados do projeto: horas previstas no cronograma × apontadas no ponto, por disciplina e por tarefa. A conta
  * é de `resultados.ts` (pura); os filtros a refazem aqui mesmo, sem ir ao servidor.
  */
-export function ResultadosView({ projetoId, dados }: { projetoId: string; dados: DadosResultados }) {
+export function ResultadosView({
+  projetoId,
+  dados,
+  linkRelatorios = null,
+}: {
+  projetoId: string;
+  dados: DadosResultados;
+  /** Atalho para os relatórios por tarefa já filtrados neste projeto; nulo sem `planejamento:relatorios`. */
+  linkRelatorios?: string | null;
+}) {
   const [disciplina, setDisciplina] = useState(TODAS);
   const [pessoa, setPessoa] = useState(TODAS);
   const [abertas, setAbertas] = useState<ReadonlySet<string>>(new Set());
@@ -125,6 +134,14 @@ export function ResultadosView({ projetoId, dados }: { projetoId: string; dados:
     <div className="space-y-4">
       <p className="text-sm text-muted-foreground">
         Horas previstas no cronograma × horas apontadas no ponto{comCusto ? ", com o custo pelo custo/hora de cada pessoa" : ""}.
+        {linkRelatorios && (
+          <>
+            {" "}
+            <Link href={linkRelatorios} className="font-medium text-primary underline-offset-4 hover:underline">
+              Relatórios por tarefa
+            </Link>
+          </>
+        )}
       </p>
       <div className="flex flex-wrap items-center gap-2">
         <Select value={disciplina} onValueChange={(v) => setDisciplina(v ?? TODAS)}>
