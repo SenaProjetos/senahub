@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { arcosDaRosca, cortarTop, escalaLinear, faixaHorizontal, ticksBonitos } from "./geometria";
+import { arcosDaRosca, cortarTop, escalaLinear, faixaHorizontal, larguraEstimada, rotuloQueCabe, ticksBonitos } from "./geometria";
 
 describe("geometria dos gráficos", () => {
   it("escala linear", () => {
@@ -46,5 +46,18 @@ describe("faixaHorizontal — onde as barras horizontais podem crescer", () => {
 
   it("com negativo: reserva o espaço do valor também à esquerda, para o número não cobrir o rótulo", () => {
     expect(faixaHorizontal(-5, { largura: 640, rotulo: 220, valor: 130 })).toEqual([350, 510]);
+  });
+});
+
+describe("rotuloQueCabe — o nome da barra nunca passa da margem esquerda", () => {
+  it("nome em maiúsculas comprido é cortado com reticências e cabe na largura", () => {
+    const r = rotuloQueCabe("ELABORAÇÃO DE PRANCHAS DA SUPERESTRUTURA", 204);
+    expect(r.endsWith("…")).toBe(true);
+    expect(r.startsWith("ELABORAÇÃO")).toBe(true);
+    expect(larguraEstimada(r)).toBeLessThanOrEqual(204);
+  });
+
+  it("nome que cabe fica inteiro", () => {
+    expect(rotuloQueCabe("Modelagem da superestrutura", 204)).toBe("Modelagem da superestrutura");
   });
 });

@@ -1,7 +1,7 @@
 "use client";
 
-import { escalaLinear, faixaHorizontal } from "./geometria";
-import { aoTeclar, CLASSE_FOCO, comMarca, CORES_SERIE, COR_ALERTA, curto, papelDoGrafico, type PropsGrafico } from "./tipos";
+import { escalaLinear, faixaHorizontal, rotuloQueCabe } from "./geometria";
+import { aoTeclar, CLASSE_FOCO, comMarca, CORES_SERIE, COR_ALERTA, papelDoGrafico, type PropsGrafico } from "./tipos";
 
 const LARG = 640;
 const ROTULO = 220;
@@ -41,7 +41,7 @@ export function BarrasHorizontais({ dados, formato, aoClicar, descricao, alerta 
             <title>{d.dica ?? `${d.rotulo}: ${formato(d.valor)}${d.marca ? ` (${d.marca})` : ""}`}</title>
             <rect className="foco" x={0} y={y - 4} width={LARG} height={ALT_LINHA} fill="transparent" />
             <text x={ROTULO - 8} y={y + BARRA - 3} textAnchor="end" className="fill-foreground text-[12px]">
-              {curto(d.rotulo, 30)}
+              {rotuloQueCabe(d.rotulo, ROTULO - 16)}
             </text>
             <rect className="marca" x={x0} y={y} width={w} height={BARRA} rx={4} fill={alerta?.(d.chave) ? COR_ALERTA : CORES_SERIE[0]} />
             <text x={fora} y={y + BARRA - 3} textAnchor={d.valor < 0 ? "end" : "start"} className="fill-muted-foreground text-[11px] tabular-nums">

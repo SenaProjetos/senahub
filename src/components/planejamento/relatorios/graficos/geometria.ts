@@ -66,3 +66,24 @@ export function cortarTop<T>(itens: T[], n: number, valor: (t: T) => number): { 
 export function faixaHorizontal(min: number, medidas: { largura: number; rotulo: number; valor: number }): [number, number] {
   return [medidas.rotulo + (min < 0 ? medidas.valor : 0), medidas.largura - medidas.valor];
 }
+
+/** Largura aproximada de um texto (px) na fonte da tela, sem medir o DOM: maiúscula larga, minúscula média, i/l/espaço estreitos. */
+export function larguraEstimada(texto: string, fonte = 12): number {
+  let em = 0;
+  for (const c of texto) {
+    if (/[MWÇ@%]/.test(c)) em += 0.9;
+    else if (/[ilIjtf.,:;'|!() ]/.test(c)) em += 0.32;
+    else if (c === c.toUpperCase() && c !== c.toLowerCase()) em += 0.72;
+    else if (/\d/.test(c)) em += 0.6;
+    else em += 0.56;
+  }
+  return em * fonte;
+}
+
+/** O rótulo cortado com reticências até caber em `largura` px (nomes do dicionário vêm em maiúsculas e são largos). */
+export function rotuloQueCabe(texto: string, largura: number, fonte = 12): string {
+  if (larguraEstimada(texto, fonte) <= largura) return texto;
+  let corte = texto.length;
+  while (corte > 1 && larguraEstimada(`${texto.slice(0, corte).trimEnd()}…`, fonte) > largura) corte--;
+  return `${texto.slice(0, corte).trimEnd()}…`;
+}

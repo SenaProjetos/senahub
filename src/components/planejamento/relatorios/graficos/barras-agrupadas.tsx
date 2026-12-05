@@ -1,7 +1,7 @@
 "use client";
 
-import { escalaLinear } from "./geometria";
-import { aoTeclar, CLASSE_FOCO, comMarca, CORES_SERIE, curto, papelDoGrafico, type PropsGrafico } from "./tipos";
+import { escalaLinear, rotuloQueCabe } from "./geometria";
+import { aoTeclar, CLASSE_FOCO, comMarca, CORES_SERIE, papelDoGrafico, type PropsGrafico } from "./tipos";
 
 const LARG = 640;
 const ROTULO = 200;
@@ -42,7 +42,7 @@ export function BarrasAgrupadas({ dados, formato, aoClicar, descricao, series }:
             <title>{`${d.rotulo} — ${series[0]}: ${formato(valores[0])} · ${series[1]}: ${formato(valores[1])}`}</title>
             <rect className="foco" x={0} y={y} width={LARG} height={ALT_GRUPO} fill="transparent" />
             <text x={ROTULO - 8} y={y + 20} textAnchor="end" className="fill-foreground text-[12px]">
-              {curto(d.rotulo, 28)}
+              {rotuloQueCabe(d.rotulo, ROTULO - 16)}
             </text>
             {valores.map((v, j) => {
               const yy = y + 4 + j * (BARRA + 2);
