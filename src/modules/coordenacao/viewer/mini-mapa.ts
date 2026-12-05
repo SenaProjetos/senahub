@@ -5,8 +5,9 @@
  * que fica abaixo do corte sai cinza-claro e o que o corte atravessa (parede, pilar, caixilho) sai como mancha escura
  * cheia. A mancha vem do stencil: ao longo do olhar, cada face de trás soma 1 e cada face da frente tira 1 — saldo
  * positivo é ponto dentro de um sólido cortado, mesmo com a laje passando por baixo da parede (pressupõe sólido fechado;
- * uma face solta pode deixar uma mancha falsa ou faltar). Vidro e ambiente (translúcidos no IFC) ficam de fora. A planta
- * é desenhada num render target de tempos em tempos (desenhar a cena inteira de novo a cada quadro pesaria); a seta, a
+ * uma face solta pode deixar uma mancha falsa ou faltar). Ficam de fora o vidro (translúcido no IFC), o que não é
+ * construção — ambiente (IfcSpace), abertura, anotação: um mapa por item de geometria, como o do estilo, descarta esses
+ * itens no shader — e a geometria simplificada dos elementos distantes (LOD), que não é sólida. A planta é desenhada num render target de tempos em tempos (desenhar a cena inteira de novo a cada quadro pesaria); a seta, a
  * cada quadro.
  */
 import * as THREE from "three";
@@ -30,25 +31,88 @@ const COR_VAZIO = 0xf8fafc;
  */
 const BASE_STENCIL = 128;
 
-/** Material que só conta no stencil (sem cor nem profundidade): `+1` nas faces de trás, `−1` nas da frente. */
-function materialDeContagem(lado: THREE.Side, operacao: THREE.StencilOp): THREE.MeshBasicMaterial {
-  return new THREE.MeshBasicMaterial({
-    side: lado,
-    colorWrite: false,
-    depthWrite: false,
-    depthTest: false,
-    stencilWrite: true,
-    stencilFunc: THREE.AlwaysStencilFunc,
-    stencilZPass: operacao,
-  });
+/** Uniforms do mapa do que fica fora da planta, um conjunto por modelo (o fragments numera os itens por modelo). */
+type UniformsFora = { fora: { value: THREE.Texture | null }; tamanho: { value: THREE.Vector2 } };
+
+/**
+ * Lê o mapa do modelo pelo id do item de geometria (atributo `id`, 4 bytes, o primeiro é o mais significativo — o
+ * mesmo do estilo de apresentação) e descarta o pixel do que não é construção.
+ */
+function comFiltroDoModelo(material: THREE.MeshBasicMaterial, u: UniformsFora, chave: string): THREE.MeshBasicMaterial {
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.foraPlanta = u.fora;
+    shader.uniforms.tamanhoForaPlanta = u.tamanho;
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        "#include <common>",
+        `#include <common>
+attribute vec4 id;
+uniform sampler2D foraPlanta;
+uniform vec2 tamanhoForaPlanta;
+varying float vForaPlanta;`,
+      )
+      .replace(
+        "#include <begin_vertex>",
+        `#include <begin_vertex>
+{
+  float idP = id.w + id.z * 256.0 + id.y * 65536.0 + id.x * 16777216.0;
+  float linhaP = floor(idP / tamanhoForaPlanta.x);
+  vForaPlanta = 0.0;
+  if (tamanhoForaPlanta.y > 0.0 && linhaP < tamanhoForaPlanta.y) {
+    vForaPlanta = texelFetch(foraPlanta, ivec2(int(idP - linhaP * tamanhoForaPlanta.x), int(linhaP)), 0).r;
+  }
+}`,
+      );
+    shader.fragmentShader = shader.fragmentShader
+      .replace("#include <common>", "#include <common>\nvarying float vForaPlanta;")
+      .replace("#include <clipping_planes_fragment>", "#include <clipping_planes_fragment>\n  if (vForaPlanta > 0.5) discard;");
+  };
+  material.customProgramCacheKey = () => `senahub-mini-mapa-${chave}`;
+  return material;
 }
 
-/** Abaixo desta opacidade (a do IFC, não a do controle de opacidade) o material é vidro ou ambiente. */
+/** Os três materiais da planta de um modelo: o de baixo do corte e os dois que contam no stencil. */
+type MateriaisDaPlanta = {
+  u: UniformsFora;
+  abaixo: THREE.MeshBasicMaterial;
+  tras: THREE.MeshBasicMaterial;
+  frente: THREE.MeshBasicMaterial;
+};
+
+function materiaisDaPlanta(): MateriaisDaPlanta {
+  const u: UniformsFora = { fora: { value: null }, tamanho: { value: new THREE.Vector2(1, 0) } };
+  /** Só conta no stencil (sem cor nem profundidade): `+1` nas faces de trás, `−1` nas da frente. */
+  const contagem = (lado: THREE.Side, operacao: THREE.StencilOp) =>
+    new THREE.MeshBasicMaterial({
+      side: lado,
+      colorWrite: false,
+      depthWrite: false,
+      depthTest: false,
+      stencilWrite: true,
+      stencilFunc: THREE.AlwaysStencilFunc,
+      stencilZPass: operacao,
+    });
+  return {
+    u,
+    abaixo: comFiltroDoModelo(
+      new THREE.MeshBasicMaterial({ color: COR_ABAIXO, side: THREE.DoubleSide, toneMapped: false }),
+      u,
+      "abaixo",
+    ),
+    tras: comFiltroDoModelo(contagem(THREE.BackSide, THREE.IncrementWrapStencilOp), u, "tras"),
+    frente: comFiltroDoModelo(contagem(THREE.FrontSide, THREE.DecrementWrapStencilOp), u, "frente"),
+  };
+}
+
+/** Um modelo para a planta: o objeto dele na cena e o mapa do que fica fora (null = ainda sem mapa, nada sai). */
+export type ModeloDaPlanta = { objeto: THREE.Object3D; fora: THREE.Texture | null };
+
+/** Abaixo desta opacidade (a do IFC, não a do controle de opacidade) o material é vidro. */
 const OPACIDADE_TRANSLUCIDA = 0.6;
 
 /**
- * Vidro e ambiente (IfcSpace) vêm translúcidos do IFC: na planta, a face de baixo do ambiente cobriria a sala inteira
- * e esconderia as paredes. O fantasma é o elemento de verdade (só apagado) e fica.
+ * Vidro vem translúcido do IFC e não é parede: fica fora da planta (o ambiente sai pela classe, no mapa do modelo, e
+ * também por aqui quando vem translúcido). O fantasma é o elemento de verdade (só apagado) e fica.
  */
 function ehTranslucidoDoModelo(m: THREE.Material): boolean {
   const d = m.userData as { customId?: string; opacidadeOriginal?: { opacity: number; transparent: boolean } };
@@ -68,9 +132,7 @@ export class MiniMapa {
   private seta: THREE.Mesh;
   private quadro: THREE.Mesh;
   private ultimaPlanta = 0;
-  private materialAbaixo = new THREE.MeshBasicMaterial({ color: COR_ABAIXO, side: THREE.DoubleSide, toneMapped: false });
-  private contaTras = materialDeContagem(THREE.BackSide, THREE.IncrementWrapStencilOp);
-  private contaFrente = materialDeContagem(THREE.FrontSide, THREE.DecrementWrapStencilOp);
+  private materiais = new Map<THREE.Object3D, MateriaisDaPlanta>();
   /** Quadro do tamanho da planta que pinta o corte onde o stencil passou da base. */
   private cenaCorte = new THREE.Scene();
   /** Onde a planta foi desenhada da última vez (a seta anda em relação a ela até o próximo desenho). */
@@ -146,11 +208,12 @@ export class MiniMapa {
 
   /**
    * Desenha o mini-mapa no canto inferior direito, depois da cena: a planta (redesenhada se passou o intervalo) e a seta
-   * do olho (`pos` x/y/z do three, `yaw` do andar: 0 olha para −Z).
+   * do olho (`pos` x/y/z do three, `yaw` do andar: 0 olha para −Z). Só os modelos entram na planta (nada de corte,
+   * apontamento ou ajuda da cena), cada um com os seus materiais.
    */
   desenhar(
     renderer: THREE.WebGLRenderer,
-    cenaPrincipal: THREE.Scene,
+    modelos: readonly ModeloDaPlanta[],
     planosDeCorte: THREE.Plane[],
     pos: readonly [number, number, number],
     yaw: number,
@@ -167,48 +230,64 @@ export class MiniMapa {
         ...planosDeCorte,
         new THREE.Plane(new THREE.Vector3(0, -1, 0), pos[1] + CORTE_ACIMA_DO_OLHO_M),
       ];
-      const fundoAntes = cenaPrincipal.background;
-      const materialAntes = cenaPrincipal.overrideMaterial;
       // A planta não usa sombra: não redesenha o mapa de sombra do sol só para ela.
       const sombraAntes = renderer.shadowMap.autoUpdate;
+      const corAntes = renderer.getClearColor(new THREE.Color());
+      const alfaAntes = renderer.getClearAlpha();
       const stencil = renderer.state.buffers.stencil;
+      // Malhas que entram e o material delas antes (para devolver); as que ficam de fora, escondidas durante a planta.
+      const entram: { malha: THREE.Mesh; antes: THREE.Material | THREE.Material[]; m: MateriaisDaPlanta }[] = [];
       const escondidos: THREE.Object3D[] = [];
-      // Tudo o que a planta muda na cena e no renderer volta no finally: um erro no meio (contexto perdido, shader) não
-      // pode deixar a cena principal com a cor da planta ou com objetos escondidos.
+      const passo = (qual: "abaixo" | "tras" | "frente") => {
+        for (const e of entram) e.malha.material = e.m[qual];
+        for (const { objeto } of modelos) renderer.render(objeto, this.cameraPlanta);
+      };
+      // Tudo o que a planta muda nas malhas e no renderer volta no finally: um erro no meio (contexto perdido, shader)
+      // não pode deixar a cena com o material da planta ou com objetos escondidos.
       try {
         renderer.setRenderTarget(this.alvo);
         renderer.shadowMap.autoUpdate = false;
-        cenaPrincipal.traverseVisible((o) => {
-          const malha = o as THREE.Mesh;
-          if (!malha.isMesh) return;
-          const materiais = Array.isArray(malha.material) ? malha.material : [malha.material];
-          if (materiais.length > 0 && materiais.every(ehTranslucidoDoModelo)) escondidos.push(malha);
-        });
+        for (const { objeto, fora } of modelos) {
+          let m = this.materiais.get(objeto);
+          if (!m) this.materiais.set(objeto, (m = materiaisDaPlanta()));
+          if (m.u.fora.value !== fora) {
+            m.u.fora.value = fora;
+            const img = fora?.image as { width: number; height: number } | undefined;
+            m.u.tamanho.value.set(img?.width ?? 1, img ? img.height : 0);
+          }
+          objeto.traverseVisible((o) => {
+            const malha = o as THREE.Mesh & { geometry?: { isLODGeometry?: boolean } };
+            if (!malha.isMesh) return;
+            const materiais = Array.isArray(malha.material) ? malha.material : [malha.material];
+            // Longe (LOD) é geometria simplificada, não sólida; vidro é translúcido no IFC.
+            if (malha.geometry?.isLODGeometry || (materiais.length > 0 && materiais.every(ehTranslucidoDoModelo))) {
+              escondidos.push(malha);
+            } else {
+              entram.push({ malha, antes: malha.material, m: m! });
+            }
+          });
+        }
         for (const o of escondidos) o.visible = false;
         // 1. O que fica abaixo do corte, claro sobre o vazio (limpa cor, profundidade e o stencil na base; o clear do
         //    three abre a máscara do stencil inteira antes).
-        stencil.setClear(BASE_STENCIL);
-        cenaPrincipal.background = new THREE.Color(COR_VAZIO);
-        cenaPrincipal.overrideMaterial = this.materialAbaixo;
-        renderer.autoClear = true;
-        renderer.render(cenaPrincipal, this.cameraPlanta);
-        // 2. A contagem das faces no stencil.
-        cenaPrincipal.background = null;
         renderer.autoClear = false;
-        cenaPrincipal.overrideMaterial = this.contaTras;
-        renderer.render(cenaPrincipal, this.cameraPlanta);
-        cenaPrincipal.overrideMaterial = this.contaFrente;
-        renderer.render(cenaPrincipal, this.cameraPlanta);
+        stencil.setClear(BASE_STENCIL);
+        renderer.setClearColor(COR_VAZIO, 1);
+        renderer.clear(true, true, true);
+        passo("abaixo");
+        // 2. A contagem das faces no stencil.
+        passo("tras");
+        passo("frente");
         // 3. O corte, onde o saldo é positivo.
         renderer.clippingPlanes = [];
         renderer.render(this.cenaCorte, this.cameraTela);
       } finally {
         // O valor de limpeza do stencil do three é 0 e nada mais no visualizador o muda.
         stencil.setClear(0);
+        renderer.setClearColor(corAntes, alfaAntes);
+        for (const e of entram) e.malha.material = e.antes;
         for (const o of escondidos) o.visible = true;
         renderer.shadowMap.autoUpdate = sombraAntes;
-        cenaPrincipal.background = fundoAntes;
-        cenaPrincipal.overrideMaterial = materialAntes;
         renderer.autoClear = autoClearAntes;
         renderer.clippingPlanes = planosAntes;
         renderer.setRenderTarget(alvoAntes);
@@ -234,9 +313,12 @@ export class MiniMapa {
 
   dispose(): void {
     this.alvo.dispose();
-    this.materialAbaixo.dispose();
-    this.contaTras.dispose();
-    this.contaFrente.dispose();
+    for (const m of this.materiais.values()) {
+      m.abaixo.dispose();
+      m.tras.dispose();
+      m.frente.dispose();
+    }
+    this.materiais.clear();
     this.cenaCorte.traverse((o) => {
       const m = o as THREE.Mesh;
       if (m.isMesh) {

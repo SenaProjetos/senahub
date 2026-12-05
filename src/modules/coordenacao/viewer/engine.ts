@@ -45,6 +45,7 @@ import {
 import { cameraDaVistaParaCaixa, vistaDoEixo, type VistaPadrao } from "@/modules/coordenacao/viewer/vistas";
 import {
   ALTURA_OLHO_M,
+  CLASSES_FORA_DA_PLANTA,
   alvoDoOlhar,
   pisoPelaCotaMaisFrequente,
   entradaDoAndar,
@@ -436,6 +437,9 @@ export class ViewerEngine {
     this.controls = new CameraControls(this.camera, this.renderer.domElement);
     // A pessoa pegou a câmera: o giro automático para.
     this.controls.addEventListener("controlstart", () => this.definirGiro(false));
+    // O giro em volta de um ponto (`setOrbitPoint`) desloca a câmera do alvo (focal offset). Parada a câmera, o
+    // deslocamento vira pose comum — senão o andar, as vistas e o enquadrar partem de uma câmera fora do lugar.
+    this.controls.addEventListener("sleep", () => this.assentarDeslocamentoFocal());
     this.controls.dollyToCursor = true;
 
     this.fragments = new FragmentsModels("/fragments-worker.mjs");
@@ -477,7 +481,7 @@ export class ViewerEngine {
       this.desenharQuadro(delta);
       this.renderGizmo();
       if (this.andar && this.miniMapa) {
-        this.miniMapa.desenhar(this.renderer, this.scene, this.planosCorte, this.andar.estado.pos, this.andar.estado.yaw);
+        this.miniMapa.desenhar(this.renderer, this.modelosDaPlanta, this.planosCorte, this.andar.estado.pos, this.andar.estado.yaw);
       }
       this.conferirFacesDoCorte();
       for (const cb of this.frameCallbacks) cb();
@@ -536,6 +540,8 @@ export class ViewerEngine {
     // O fragments descartou os materiais do modelo; o mapa e a referência deles saem daqui.
     this.mapaDoModelo.get(modeloId)?.dispose();
     this.mapaDoModelo.delete(modeloId);
+    void this.foraDaPlantaCache.get(modeloId)?.then((f) => f.textura?.dispose());
+    this.foraDaPlantaCache.delete(modeloId);
     this.materiaisDoModelo.delete(modeloId);
     const vivos = new Set(materiaisDoFragments(this.fragments));
     for (const material of [...this.mapaDoMaterial.keys()]) {
@@ -1069,6 +1075,22 @@ export class ViewerEngine {
     if (!c.ponto) return;
     if (performance.now() - c.t > 600 || Math.hypot(clientX - c.x, clientY - c.y) > 12) return;
     this.controls.setOrbitPoint(c.ponto.x, c.ponto.y, c.ponto.z);
+  }
+
+  /**
+   * Troca o deslocamento focal deixado pelo `setOrbitPoint` pela mesma pose sem ele: mesma posição e direção, alvo à
+   * mesma distância, deslocamento zero. Nada muda na tela. Com o deslocamento, a câmera real fica ao lado de onde o
+   * camera-controls acha que ela está — o andar põe o olho num lugar e a tela mostra outro, e a gravidade mede o piso
+   * embaixo de um ponto que não é o da tela.
+   */
+  private assentarDeslocamentoFocal(): void {
+    if (this.destruido || this.andar) return;
+    if (this.controls.getFocalOffset(new THREE.Vector3(), true).lengthSq() < 1e-12) return;
+    this.camera.updateMatrixWorld();
+    const pos = this.camera.position.clone();
+    const alvo = pos.clone().addScaledVector(this.camera.getWorldDirection(new THREE.Vector3()), this.controls.distance);
+    void this.controls.setFocalOffset(0, 0, 0, false);
+    void this.controls.setLookAt(pos.x, pos.y, pos.z, alvo.x, alvo.y, alvo.z, false);
   }
 
   /** Liga/desliga a câmera (a seleção por área segura o arraste). */
@@ -3193,6 +3215,8 @@ export class ViewerEngine {
     if (this.medicao) this.sairMedicao();
     // Andar é olhar de pessoa: só na perspectiva (a tela volta o botão da vista ortogonal ao entrar).
     this.definirProjecao("perspectiva");
+    // O andar manda na câmera pela pose do olho: deslocamento focal de um giro anterior a tiraria do lugar.
+    void this.controls.setFocalOffset(0, 0, 0, false);
     const box = this.bboxGlobal();
     const cam = this.camera.position;
     const caixa =
@@ -3268,6 +3292,8 @@ export class ViewerEngine {
     // Mini-mapa do pavimento no canto, enquanto anda.
     this.miniMapa ??= new MiniMapa();
     this.miniMapa.ajustarA(this.bboxGlobal());
+    this.modelosDaPlanta = [...this.modelos.values()].map((m) => ({ objeto: m.object, fora: null }));
+    void this.prepararModelosDaPlanta();
     this.opts.onAndar?.(true);
   }
 
@@ -3282,8 +3308,10 @@ export class ViewerEngine {
     const r = dom.getBoundingClientRect();
     const mouse = new THREE.Vector2(r.left + r.width / 2, r.top + r.height / 2);
     let melhor: { distancia: number; ponto: THREE.Vector3 } | null = null;
-    for (const model of this.modelos.values()) {
+    for (const [modeloId, model] of this.modelos) {
       const hit = await model.raycast({ camera: this.camera, mouse, dom }).catch(() => null);
+      // Topo de um ambiente (IfcSpace) não é piso: aí entra pelo pavimento.
+      if (hit && (await this.foraDaPlanta(modeloId)).ids.has(hit.localId)) continue;
       if (hit && (melhor === null || hit.distance < melhor.distancia)) melhor = { distancia: hit.distance, ponto: hit.point.clone() };
     }
     if (!melhor || this.destruido || this.andar) return false;
@@ -3369,6 +3397,50 @@ export class ViewerEngine {
 
   private miniMapa: MiniMapa | null = null;
 
+  /**
+   * O que não é construção em cada modelo (`CLASSES_FORA_DA_PLANTA`: ambiente, abertura…): os ids locais (o andar não
+   * entra em cima de um ambiente) e o mapa por item de geometria que o mini-mapa lê para não desenhar esses itens.
+   * Uma vez por modelo; falhou, fica vazio (o mini-mapa só perde o filtro).
+   */
+  private foraDaPlantaCache = new Map<string, Promise<{ ids: Set<number>; textura: THREE.DataTexture | null }>>();
+
+  private foraDaPlanta(modeloId: string): Promise<{ ids: Set<number>; textura: THREE.DataTexture | null }> {
+    const existente = this.foraDaPlantaCache.get(modeloId);
+    if (existente) return existente;
+    const calculo = (async () => {
+      const model = this.modelos.get(modeloId);
+      if (!model) return { ids: new Set<number>(), textura: null };
+      try {
+        const porClasse = await model.getItemsOfCategories([CLASSES_FORA_DA_PLANTA]);
+        const ids = Object.values(porClasse).flat();
+        if (ids.length === 0) return { ids: new Set<number>(), textura: null };
+        const itens = (await model.threads.invoke(model.modelId, "getItemIdsByLocalIds", [ids])) as number[];
+        const mapa = mapaDeFamilias(new Map([[255, Array.isArray(itens) ? itens : []]]));
+        let textura: THREE.DataTexture | null = null;
+        if (mapa && this.modelos.get(modeloId) === model) {
+          textura = new THREE.DataTexture(mapa.dados, mapa.largura, mapa.altura, THREE.RedFormat, THREE.UnsignedByteType);
+          textura.needsUpdate = true;
+        }
+        return { ids: new Set(ids), textura };
+      } catch {
+        return { ids: new Set<number>(), textura: null };
+      }
+    })();
+    this.foraDaPlantaCache.set(modeloId, calculo);
+    return calculo;
+  }
+
+  /** Os modelos para o mini-mapa: o objeto de cada um e o mapa do que fica fora (null enquanto não calculado). */
+  private modelosDaPlanta: { objeto: THREE.Object3D; fora: THREE.Texture | null }[] = [];
+
+  private async prepararModelosDaPlanta(): Promise<void> {
+    const lista: { objeto: THREE.Object3D; fora: THREE.Texture | null }[] = [];
+    for (const [modeloId, model] of this.modelos) {
+      lista.push({ objeto: model.object, fora: (await this.foraDaPlanta(modeloId)).textura });
+    }
+    if (this.andar) this.modelosDaPlanta = lista;
+  }
+
   /** Câmera auxiliar que olha para baixo, do olho, para medir o piso (o raycast do fragments é por câmera e tela). */
   private cameraDoPiso = new THREE.PerspectiveCamera(20, 1, 0.05, 50);
 
@@ -3434,6 +3506,7 @@ export class ViewerEngine {
     this.andar = null;
     this.miniMapa?.dispose();
     this.miniMapa = null;
+    this.modelosDaPlanta = [];
     if (notificar) this.opts.onAndar?.(false);
   }
 
@@ -3599,6 +3672,8 @@ export class ViewerEngine {
     this.luzDoCeu.dispose();
     for (const textura of this.mapaDoModelo.values()) textura?.dispose();
     this.mapaDoModelo.clear();
+    for (const f of this.foraDaPlantaCache.values()) void f.then((x) => x.textura?.dispose());
+    this.foraDaPlantaCache.clear();
     for (const desligar of this.desligarMalhas.values()) desligar();
     this.desligarMalhas.clear();
     this.mapaDoMaterial.clear();

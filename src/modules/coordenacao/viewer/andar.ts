@@ -111,6 +111,13 @@ export function ehFundacao(categoria: string | null | undefined): boolean {
   return !!categoria && CATEGORIAS_FUNDACAO.has(categoria.toUpperCase());
 }
 
+/**
+ * Classes IFC que não são construção e ficam fora do mini-mapa e do piso do andar: o ambiente (IfcSpace) é um volume
+ * do chão ao forro — cortado, encheria a sala inteira de mancha, e o raio para baixo pararia no topo dele —, e
+ * abertura, elemento virtual, anotação e eixo não são nada que se pise ou que se corte.
+ */
+export const CLASSES_FORA_DA_PLANTA = /^IFC(SPACE|OPENINGELEMENT|VIRTUALELEMENT|ANNOTATION|GRID|GRIDAXIS)$/;
+
 /** Abaixo disto o pavimento não tem bases para votar: o piso é a menor base. */
 const MINIMO_DE_BASES_PARA_MODA = 3;
 

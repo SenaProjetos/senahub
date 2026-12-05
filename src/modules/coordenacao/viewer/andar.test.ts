@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   ALTURA_OLHO_M,
+  CLASSES_FORA_DA_PLANTA,
   FATOR_CORRER,
   PITCH_MAXIMO_RAD,
   VELOCIDADE_M_S,
@@ -285,5 +286,16 @@ describe("alturaComGravidade", () => {
     expect(subindoOuDescendo(new Set(["KeyQ"]))).toBe(true);
     expect(subindoOuDescendo(new Set(["PageDown"]))).toBe(true);
     expect(subindoOuDescendo(new Set(["KeyW"]))).toBe(false);
+  });
+});
+
+describe("CLASSES_FORA_DA_PLANTA", () => {
+  it("ambiente, abertura e anotação ficam fora; parede, laje e porta entram", () => {
+    for (const c of ["IFCSPACE", "IFCOPENINGELEMENT", "IFCVIRTUALELEMENT", "IFCANNOTATION", "IFCGRID"]) {
+      expect(CLASSES_FORA_DA_PLANTA.test(c)).toBe(true);
+    }
+    for (const c of ["IFCWALL", "IFCWALLSTANDARDCASE", "IFCSLAB", "IFCDOOR", "IFCSPACEHEATER"]) {
+      expect(CLASSES_FORA_DA_PLANTA.test(c)).toBe(false);
+    }
   });
 });
