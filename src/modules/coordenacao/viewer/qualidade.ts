@@ -6,8 +6,8 @@
 export type QualidadeViewer = "leve" | "normal" | "alta";
 
 export const QUALIDADES_VIEWER: readonly { id: QualidadeViewer; rotulo: string; descricao: string }[] = [
-  { id: "leve", rotulo: "Leve", descricao: "Para celular e computador mais simples: menos detalhe ao longe." },
-  { id: "normal", rotulo: "Normal", descricao: "Resolução da tela e mais detalhe nos elementos pequenos." },
+  { id: "leve", rotulo: "Leve", descricao: "Para celular e computador mais simples: sem sombra, menos detalhe ao longe." },
+  { id: "normal", rotulo: "Normal", descricao: "Resolução da tela, sombra do sol e mais detalhe nos elementos pequenos." },
   { id: "alta", rotulo: "Alta", descricao: "Contorno nas arestas e sombra nos cantos. Pede uma placa de vídeo boa." },
 ];
 
@@ -23,14 +23,16 @@ export type PerfilQualidade = {
   esperaDaFaceDoCorte: number;
   /** Contorno nas arestas e sombra nos cantos (pós-processamento a cada quadro). */
   posProcessamento: boolean;
+  /** Lado (px) do mapa de sombra do sol; 0 = sem sombra projetada. */
+  sombra: number;
 };
 
 const PERFIS: Record<QualidadeViewer, PerfilQualidade> = {
   // O mesmo detalhe de antes desta opção existir (graphicsQuality 0, o padrão da biblioteca), sem a tela retina.
-  leve: { pixelRatioMaximo: 1, qualidadeGrafica: 0, esperaDaFaceDoCorte: 450, posProcessamento: false },
-  normal: { pixelRatioMaximo: 2, qualidadeGrafica: 0.5, esperaDaFaceDoCorte: 120, posProcessamento: false },
+  leve: { pixelRatioMaximo: 1, qualidadeGrafica: 0, esperaDaFaceDoCorte: 450, posProcessamento: false, sombra: 0 },
+  normal: { pixelRatioMaximo: 2, qualidadeGrafica: 0.5, esperaDaFaceDoCorte: 120, posProcessamento: false, sombra: 2048 },
   // Mesmo teto de resolução do Normal: o pós-processamento já multiplica o custo de cada pixel.
-  alta: { pixelRatioMaximo: 2, qualidadeGrafica: 1, esperaDaFaceDoCorte: 120, posProcessamento: true },
+  alta: { pixelRatioMaximo: 2, qualidadeGrafica: 1, esperaDaFaceDoCorte: 120, posProcessamento: true, sombra: 4096 },
 };
 
 export function perfilDaQualidade(qualidade: QualidadeViewer): PerfilQualidade {

@@ -11,9 +11,17 @@ sinonimos: [maquete federada, federação de modelos, coordenação bim, juntar 
 
 ## Qualidade da imagem e corte
 
-- **Qualidade da imagem** (ícone de velocímetro na barra do visualizador; no celular, no menu **⋯**): **Leve** para
-  celular e computador mais simples, com menos detalhe nos elementos distantes; **Normal** usa a resolução da tela e
-  mostra mais detalhe nos elementos pequenos; **Alta** desenha também o contorno das arestas (como no Revit) e uma
+- **Aparência** (ícone de paleta na barra do visualizador; no celular, no menu **⋯**) reúne qualidade, fundo e estilo.
+- **Luz:** o modelo é iluminado por um céu e por um sol com **sombra projetada** (Normal e Alta). As fachadas viradas
+  para o sol e as do lado oposto saem em tons diferentes, e o vidro fica translúcido, com reflexo do céu.
+- **Fundo:** **Céu** (padrão), **Escuro** (o azul do sistema) ou **Claro** (bom para imprimir). A imagem do
+  apontamento sai com o fundo escolhido, menos no Escuro, que sai transparente.
+- **Estilo:** **Cores do projeto** (padrão aqui, a cor de cada elemento no IFC, boa para ler as disciplinas) ou
+  **Apresentação**: paredes, pisos, concreto, portas, metal e terreno ganham uma textura leve conforme o tipo do
+  elemento, e o piso reflete um pouco o céu. Janelas e móveis ficam na cor do projeto.
+- **Qualidade da imagem:** **Leve** para
+  celular e computador mais simples, sem sombra e com menos detalhe nos elementos distantes; **Normal** usa a resolução
+  da tela, tem sombra do sol e mostra mais detalhe nos elementos pequenos; **Alta** desenha também o contorno das arestas (como no Revit) e uma
   sombra suave nos cantos, entre parede e piso. A Alta pede uma placa de vídeo boa: se o giro ficar travando, volte
   ao Normal. A escolha fica guardada neste navegador. Na primeira vez, aparelho com pouca memória ou poucos núcleos
   começa no Leve e os demais no Normal — a Alta só por escolha. A imagem salva no apontamento sai como está na tela.

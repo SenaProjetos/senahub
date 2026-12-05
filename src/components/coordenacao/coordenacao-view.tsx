@@ -55,7 +55,11 @@ import { RealinharIfcDialog } from "@/components/coordenacao/realinhar-ifc-dialo
 import { gerarDxfDoCorte, nomeDoArquivoDeCorte } from "@/modules/coordenacao/corte-dxf";
 import { avisosDeOrigem, formatarDistancia, modelosDistantes, type ModeloDistante } from "@/modules/coordenacao/origem";
 import { ViewerToolbar, type PainelId } from "@/components/coordenacao/viewer-toolbar";
-import { useQualidadeDoViewer } from "@/components/coordenacao/qualidade-viewer";
+import {
+  useEstiloDoViewer,
+  useFundoDoViewer,
+  useQualidadeDoViewer,
+} from "@/components/coordenacao/qualidade-viewer";
 import { useProjecaoDoViewer } from "@/components/coordenacao/projecao-viewer";
 import { VistasPanel } from "@/components/coordenacao/vistas-painel";
 import { ApontamentoPins } from "@/components/coordenacao/apontamento-pins";
@@ -286,6 +290,8 @@ export function CoordenacaoView({
   // O motor também como estado só para a qualidade da imagem e a projeção (o resto da tela fala com ele pelo ref).
   const [engineDaQualidade, setEngineDaQualidade] = useState<ViewerEngine | null>(null);
   const [qualidade, mudarQualidade] = useQualidadeDoViewer(engineDaQualidade);
+  const [fundo, mudarFundo] = useFundoDoViewer(engineDaQualidade);
+  const [estilo, mudarEstilo] = useEstiloDoViewer(engineDaQualidade, "coordenacao");
   const [projecao, alternarProjecao] = useProjecaoDoViewer(engineDaQualidade, andando);
   const onReady = useCallback((engine: ViewerEngine) => {
     engineRef.current = engine;
@@ -1015,6 +1021,10 @@ export function CoordenacaoView({
               onQualidade={mudarQualidade}
               projecao={engineDaQualidade ? projecao : null}
               onAlternarProjecao={alternarProjecao}
+              fundo={fundo}
+              onFundo={mudarFundo}
+              estilo={estilo}
+              onEstilo={mudarEstilo}
             />
             </div>
             <div

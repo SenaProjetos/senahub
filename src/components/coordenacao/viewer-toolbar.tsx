@@ -22,14 +22,16 @@ import {
   Box,
   FileDown,
   Footprints,
-  Gauge,
+  Palette,
   Axis3d,
   type LucideIcon,
 } from "lucide-react";
 import type { CorteConfig, EixoCorte } from "@/modules/coordenacao/viewer/engine";
 import { VISTAS_PADRAO, type VistaPadrao } from "@/modules/coordenacao/viewer/vistas";
 import type { QualidadeViewer } from "@/modules/coordenacao/viewer/qualidade";
-import { ItensQualidade } from "@/components/coordenacao/qualidade-viewer";
+import { ItensEstilo, ItensFundo, ItensQualidade } from "@/components/coordenacao/qualidade-viewer";
+import type { EstiloViewer } from "@/modules/coordenacao/viewer/estilo";
+import type { FundoViewer } from "@/modules/coordenacao/viewer/aparencia";
 import type { ProjecaoViewer } from "@/modules/coordenacao/viewer/projecao";
 import { MOTIVO_ORTOGONAL_ANDANDO } from "@/components/coordenacao/projecao-viewer";
 import type { AcaoItem, AcaoItemAcao } from "@/components/ui/acoes";
@@ -164,6 +166,10 @@ export function ViewerToolbar({
   onQualidade,
   projecao = null,
   onAlternarProjecao,
+  fundo = null,
+  onFundo,
+  estilo = null,
+  onEstilo,
 }: {
   temSelecao: boolean;
   corte: CorteConfig;
@@ -191,12 +197,18 @@ export function ViewerToolbar({
   andando?: boolean;
   onAndar?: () => void;
   andarDesabilitado?: boolean;
-  /** Qualidade da imagem (Leve/Normal); null até o visualizador abrir. */
+  /** Qualidade da imagem (Leve/Normal/Alta); null até o visualizador abrir. */
   qualidade?: QualidadeViewer | null;
   onQualidade?: (qualidade: QualidadeViewer) => void;
   /** Perspectiva × vista ortogonal; null = sem o botão. */
   projecao?: ProjecaoViewer | null;
   onAlternarProjecao?: () => void;
+  /** Fundo da cena (Céu/Escuro/Claro), no mesmo menu da qualidade; null = sem a opção. */
+  fundo?: FundoViewer | null;
+  onFundo?: (fundo: FundoViewer) => void;
+  /** Cores do projeto × apresentação, no mesmo menu; null = sem a opção. */
+  estilo?: EstiloViewer | null;
+  onEstilo?: (estilo: EstiloViewer) => void;
 }) {
   const ortogonal = projecao === "ortogonal";
   const [aberto, setAberto] = useState(false);
@@ -419,11 +431,25 @@ export function ViewerToolbar({
       </BotaoTool>
       {qualidade && onQualidade && (
         <DropdownMenu>
-          <DropdownMenuTrigger render={<Button variant="secondary" size="icon" aria-label="Qualidade da imagem" />}>
-            <Gauge className="size-4" />
+          <DropdownMenuTrigger
+            render={<Button variant="secondary" size="icon" aria-label="Aparência: qualidade, fundo e estilo" />}
+          >
+            <Palette className="size-4" />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start" className="w-72">
             <ItensQualidade qualidade={qualidade} onQualidade={onQualidade} />
+            {fundo && onFundo && (
+              <>
+                <DropdownMenuSeparator />
+                <ItensFundo fundo={fundo} onFundo={onFundo} />
+              </>
+            )}
+            {estilo && onEstilo && (
+              <>
+                <DropdownMenuSeparator />
+                <ItensEstilo estilo={estilo} onEstilo={onEstilo} />
+              </>
+            )}
           </DropdownMenuContent>
         </DropdownMenu>
       )}
@@ -503,6 +529,18 @@ export function ViewerToolbar({
               <>
                 <DropdownMenuSeparator />
                 <ItensQualidade qualidade={qualidade} onQualidade={onQualidade} />
+              </>
+            )}
+            {fundo && onFundo && (
+              <>
+                <DropdownMenuSeparator />
+                <ItensFundo fundo={fundo} onFundo={onFundo} />
+              </>
+            )}
+            {estilo && onEstilo && (
+              <>
+                <DropdownMenuSeparator />
+                <ItensEstilo estilo={estilo} onEstilo={onEstilo} />
               </>
             )}
             {acoesModelo.length > 0 && onAcaoModelo && (

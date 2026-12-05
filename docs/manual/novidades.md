@@ -20,6 +20,14 @@ funcionalidade, veja a seção correspondente no [manual](README.md).
 > automaticamente a partir dos commits a cada publicação e lista *todas* as mudanças —
 > inclusive as internas. Esta aqui é a leitura em linguagem do dia a dia.
 
+## Visualizador 3D: luz, sombra e estilo de apresentação (dezembro/2026)
+
+- O modelo 3D ganhou céu e sol: **sombra projetada** (Normal e Alta), fachadas em tons diferentes conforme o sol e
+  vidro translúcido com reflexo.
+- Menu **Aparência** (antes "Qualidade"): escolha o **fundo** (Céu, Escuro ou Claro) e o **estilo** — **Cores do
+  projeto** ou **Apresentação**, com textura leve em paredes, pisos, concreto, portas, metal e terreno. O portal do
+  cliente abre em Apresentação; a Compatibilização, em Cores do projeto.
+
 ## Relatórios por tarefa (dezembro/2026)
 
 - Nova tela **Planejamento → Relatórios**: horas, custo, estouro e atraso por tarefa do dicionário, fase, disciplina,

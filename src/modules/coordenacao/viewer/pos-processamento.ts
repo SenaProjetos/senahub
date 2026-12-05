@@ -15,8 +15,10 @@ import { GTAOPass } from "three/examples/jsm/postprocessing/GTAOPass.js";
 import { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 
-/** Raio da oclusão em metros: o canto entre parede e piso escurece até ~50 cm. */
-const RAIO_OCLUSAO_M = 0.5;
+/** Raio da oclusão em metros: o canto entre parede e piso escurece até ~60 cm. */
+const RAIO_OCLUSAO_M = 0.6;
+/** Força da oclusão (escala do GTAO): sobre a luz do céu, 1 quase não se via. */
+const FORCA_OCLUSAO = 1.2;
 /** Contorno: quase preto, a 85% (linear — a saída converte para sRGB). */
 const COR_ARESTA = new THREE.Color(0x101216);
 const FORCA_ARESTA = 0.85;
@@ -208,7 +210,13 @@ export class PosProcessamento {
       this.composer.addPass(new RenderPass(scene, camera));
 
       this.gtao = new GtaoSoSolidos(scene, camera, largura, altura);
-      this.gtao.updateGtaoMaterial({ radius: RAIO_OCLUSAO_M, distanceExponent: 1, thickness: 1, scale: 1, samples: 16 });
+      this.gtao.updateGtaoMaterial({
+        radius: RAIO_OCLUSAO_M,
+        distanceExponent: 1,
+        thickness: 1,
+        scale: FORCA_OCLUSAO,
+        samples: 16,
+      });
       this.gtao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 4, rings: 2, samples: 16 });
       this.gtao.blendIntensity = 1;
       this.composer.addPass(this.gtao);

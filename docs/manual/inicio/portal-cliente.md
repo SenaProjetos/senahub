@@ -132,8 +132,10 @@ Quando a equipe compartilha modelos IFC nas Entregas, o projeto ganha o botão *
   aparece preenchida em cinza escuro, com o contorno.
 - **Ortogonal:** tira a perspectiva (linhas paralelas continuam paralelas, como numa planta). Clique de novo para
   voltar. Indisponível enquanto você anda pela obra.
-- **Qualidade:** **Leve** para celular e computador mais simples; **Normal** com mais detalhe; **Alta** com o contorno
-  das arestas e sombra nos cantos (pede uma placa de vídeo boa). A escolha fica guardada neste navegador.
+- **Aparência:** **Qualidade** (**Leve** para celular e computador mais simples, sem sombra; **Normal** com sombra do
+  sol e mais detalhe; **Alta** com contorno nas arestas e sombra nos cantos, para placa de vídeo boa), **Fundo** (Céu,
+  Escuro ou Claro) e **Estilo** (**Apresentação**, o padrão aqui, com textura leve em paredes, pisos e concreto, ou
+  **Cores do projeto**). As escolhas ficam guardadas neste navegador.
 - **Propriedades:** clique (ou toque) num elemento para ver o nome, o tipo, o pavimento e as propriedades dele.
 - **Enquadrar** e **Vistas** (topo, frente, lados, isométrica) mudam o ponto de vista. No celular, **Modelos e corte**
   abre o painel.

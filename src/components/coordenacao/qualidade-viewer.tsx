@@ -8,6 +8,21 @@ import {
   QUALIDADES_VIEWER,
   type QualidadeViewer,
 } from "@/modules/coordenacao/viewer/qualidade";
+import {
+  CHAVE_FUNDO_VIEWER,
+  ehFundoViewer,
+  fundoInicial,
+  FUNDOS_VIEWER,
+  type FundoViewer,
+} from "@/modules/coordenacao/viewer/aparencia";
+import {
+  chaveDoEstilo,
+  ehEstiloViewer,
+  ESTILOS_VIEWER,
+  estiloInicial,
+  type ContextoViewer,
+  type EstiloViewer,
+} from "@/modules/coordenacao/viewer/estilo";
 import type { ViewerEngine } from "@/modules/coordenacao/viewer/engine";
 import {
   DropdownMenuGroup,
@@ -34,6 +49,116 @@ function guardarQualidade(qualidade: QualidadeViewer): void {
   } catch {
     // Sem armazenamento a escolha vale só até fechar a tela.
   }
+}
+
+/** O fundo guardado neste navegador ou, sem ele, o céu. Só no navegador. */
+export function lerFundoDoNavegador(): FundoViewer {
+  try {
+    return fundoInicial(window.localStorage.getItem(CHAVE_FUNDO_VIEWER));
+  } catch {
+    return fundoInicial(null);
+  }
+}
+
+/** Fundo atual da cena e a troca (aplica no motor e guarda neste navegador). Null até o motor existir. */
+export function useFundoDoViewer(engine: ViewerEngine | null) {
+  const [fundo, setFundo] = useState<FundoViewer | null>(null);
+  useEffect(() => {
+    setFundo(engine?.fundo ?? null);
+  }, [engine]);
+  const mudar = useCallback(
+    (novo: FundoViewer) => {
+      if (!engine) return;
+      engine.definirFundo(novo);
+      try {
+        window.localStorage.setItem(CHAVE_FUNDO_VIEWER, novo);
+      } catch {
+        // Sem armazenamento a escolha vale só até fechar a tela.
+      }
+      setFundo(novo);
+    },
+    [engine],
+  );
+  return [fundo, mudar] as const;
+}
+
+/** Os fundos como opções de rádio, para dentro de um `DropdownMenuContent`. */
+export function ItensFundo({ fundo, onFundo }: { fundo: FundoViewer; onFundo: (fundo: FundoViewer) => void }) {
+  return (
+    <DropdownMenuGroup>
+      <DropdownMenuLabel>Fundo</DropdownMenuLabel>
+      <DropdownMenuRadioGroup
+        value={fundo}
+        onValueChange={(valor: unknown) => {
+          if (ehFundoViewer(valor)) onFundo(valor);
+        }}
+      >
+        {FUNDOS_VIEWER.map((f) => (
+          <DropdownMenuRadioItem key={f.id} value={f.id} closeOnClick className="items-start">
+            <span className="flex flex-col">
+              <span>{f.rotulo}</span>
+              <span className="text-xs text-muted-foreground">{f.descricao}</span>
+            </span>
+          </DropdownMenuRadioItem>
+        ))}
+      </DropdownMenuRadioGroup>
+    </DropdownMenuGroup>
+  );
+}
+
+/** O estilo guardado neste navegador para esta tela ou, sem ele, o padrão da tela. Só no navegador. */
+export function lerEstiloDoNavegador(contexto: ContextoViewer): EstiloViewer {
+  try {
+    return estiloInicial(window.localStorage.getItem(chaveDoEstilo(contexto)), contexto);
+  } catch {
+    return estiloInicial(null, contexto);
+  }
+}
+
+/** Estilo atual (cores do projeto × apresentação) e a troca, guardada para esta tela. Null até o motor existir. */
+export function useEstiloDoViewer(engine: ViewerEngine | null, contexto: ContextoViewer) {
+  const [estilo, setEstilo] = useState<EstiloViewer | null>(null);
+  useEffect(() => {
+    setEstilo(engine?.estilo ?? null);
+  }, [engine]);
+  const mudar = useCallback(
+    (novo: EstiloViewer) => {
+      if (!engine) return;
+      engine.definirEstilo(novo);
+      try {
+        window.localStorage.setItem(chaveDoEstilo(contexto), novo);
+      } catch {
+        // Sem armazenamento a escolha vale só até fechar a tela.
+      }
+      setEstilo(novo);
+    },
+    [engine, contexto],
+  );
+  return [estilo, mudar] as const;
+}
+
+/** Os estilos como opções de rádio, para dentro de um `DropdownMenuContent`. */
+export function ItensEstilo({ estilo, onEstilo }: { estilo: EstiloViewer; onEstilo: (estilo: EstiloViewer) => void }) {
+  return (
+    <DropdownMenuGroup>
+      <DropdownMenuLabel>Estilo</DropdownMenuLabel>
+      <DropdownMenuRadioGroup
+        value={estilo}
+        onValueChange={(valor: unknown) => {
+          if (ehEstiloViewer(valor)) onEstilo(valor);
+        }}
+      >
+        {ESTILOS_VIEWER.map((e) => (
+          <DropdownMenuRadioItem key={e.id} value={e.id} closeOnClick className="items-start">
+            <span className="flex flex-col">
+              <span>{e.rotulo}</span>
+              <span className="text-xs text-muted-foreground">{e.descricao}</span>
+            </span>
+          </DropdownMenuRadioItem>
+        ))}
+      </DropdownMenuRadioGroup>
+    </DropdownMenuGroup>
+  );
 }
 
 /** Nível atual do visualizador e a troca (aplica no motor e guarda neste navegador). Null até o motor existir. */

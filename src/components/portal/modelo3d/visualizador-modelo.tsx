@@ -4,7 +4,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState, useTransition
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Axis3d, Box, Crosshair, Footprints, Gauge, Info, ListChecks, Maximize, MessageSquarePlus, RotateCw, SlidersHorizontal } from "lucide-react";
+import { Axis3d, Box, Crosshair, Footprints, Info, ListChecks, Maximize, MessageSquarePlus, Palette, RotateCw, SlidersHorizontal } from "lucide-react";
 import type { ModeloDoPortal } from "@/modules/portal/modelo3d/queries";
 import { MSG_ABRIR_FALHOU, mensagemDaFalhaAoAbrir } from "@/modules/portal/modelo3d/mensagens";
 import {
@@ -22,7 +22,14 @@ import type { SelecaoInfo, ViewerEngine } from "@/modules/coordenacao/viewer/eng
 import { VISTAS_PADRAO } from "@/modules/coordenacao/viewer/vistas";
 import { elementosDoPiso, maisBaixoParaAndar, pisoDeEntrada } from "@/modules/coordenacao/viewer/andar";
 import { CamadaAndar } from "@/components/coordenacao/controle-andar";
-import { ItensQualidade, useQualidadeDoViewer } from "@/components/coordenacao/qualidade-viewer";
+import {
+  ItensEstilo,
+  ItensFundo,
+  ItensQualidade,
+  useEstiloDoViewer,
+  useFundoDoViewer,
+  useQualidadeDoViewer,
+} from "@/components/coordenacao/qualidade-viewer";
 import { MOTIVO_ORTOGONAL_ANDANDO, useProjecaoDoViewer } from "@/components/coordenacao/projecao-viewer";
 import { cn } from "@/lib/utils";
 import { useAlturaRestante } from "@/lib/use-altura-restante";
@@ -56,6 +63,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuShortcut,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
@@ -140,6 +148,8 @@ export function VisualizadorModelo({
   const quadro = useAlturaRestante<HTMLDivElement>({ minimo: 480 });
   const [engine, setEngine] = useState<ViewerEngine | null>(null);
   const [qualidade, mudarQualidade] = useQualidadeDoViewer(engine);
+  const [fundo, mudarFundo] = useFundoDoViewer(engine);
+  const [estilo, mudarEstilo] = useEstiloDoViewer(engine, "portal");
   const [estados, setEstados] = useState<Map<string, EstadoNaCena>>(new Map());
   const [dados, setDados] = useState<Map<string, DadosDoModelo>>(new Map());
   const [desligados, setDesligados] = useState<Set<string>>(new Set());
@@ -645,11 +655,23 @@ export function VisualizadorModelo({
           )}
           {qualidade && (
             <DropdownMenu>
-              <DropdownMenuTrigger render={<Button size="sm" variant="outline" aria-label="Qualidade da imagem" />}>
-                <Gauge className="size-4" /> <span className="hidden sm:inline">Qualidade</span>
+              <DropdownMenuTrigger render={<Button size="sm" variant="outline" aria-label="Aparência do 3D" />}>
+                <Palette className="size-4" /> <span className="hidden sm:inline">Aparência</span>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="start" className="w-72">
                 <ItensQualidade qualidade={qualidade} onQualidade={mudarQualidade} />
+                {fundo && (
+                  <>
+                    <DropdownMenuSeparator />
+                    <ItensFundo fundo={fundo} onFundo={mudarFundo} />
+                  </>
+                )}
+                {estilo && (
+                  <>
+                    <DropdownMenuSeparator />
+                    <ItensEstilo estilo={estilo} onEstilo={mudarEstilo} />
+                  </>
+                )}
               </DropdownMenuContent>
             </DropdownMenu>
           )}
@@ -714,6 +736,7 @@ export function VisualizadorModelo({
             onReady={setEngine}
             onSelecionar={onSelecionar}
             onAndar={setAndando}
+            contexto="portal"
             rotulo="Modelo 3D do projeto. Arraste para girar e use a roda do mouse ou dois dedos para aproximar."
           />
           {/* A mira do "Marcar o que está no centro da vista". */}

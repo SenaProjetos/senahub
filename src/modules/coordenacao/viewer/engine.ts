@@ -90,6 +90,27 @@ import { diffVersoes, type CentroPorGuid, type ResultadoDiff } from "@/modules/c
 import { perfilDaQualidade, type QualidadeViewer } from "@/modules/coordenacao/viewer/qualidade";
 import { faceDosDoisLados, geometriaDaFace } from "@/modules/coordenacao/viewer/face-corte";
 import { PosProcessamento } from "@/modules/coordenacao/viewer/pos-processamento";
+import { MARCA_FANTASMA, type FundoViewer } from "@/modules/coordenacao/viewer/aparencia";
+import {
+  CLASSES_POR_FAMILIA,
+  familiasPorLocalId,
+  mapaDeFamilias,
+  type EstiloViewer,
+} from "@/modules/coordenacao/viewer/estilo";
+import {
+  aplicarTexturaProcedural,
+  type UniformNumero,
+  type UniformsDoMapa,
+} from "@/modules/coordenacao/viewer/textura-procedural";
+import {
+  criarLuzDoCeu,
+  cssDoFundo,
+  fazSombra,
+  INTENSIDADE_AMBIENTE,
+  materialFisico,
+  pintarFundo,
+  Sol,
+} from "@/modules/coordenacao/viewer/ambiente";
 import {
   distanciaDaOrtogonal,
   distanciaEquivalente,
@@ -102,6 +123,11 @@ import {
 } from "@/modules/coordenacao/viewer/projecao";
 
 CameraControls.install({ THREE });
+
+/** Os materiais vivos do fragments (a lista é dele; o tipo público não expõe o Map). */
+function materiaisDoFragments(fragments: FragmentsModels): Iterable<THREE.Material> {
+  return (fragments.models.materials.list as unknown as Map<number, THREE.Material>).values();
+}
 
 /**
  * A câmera que o fragments recebe na vista ortogonal. Ele só mede o tamanho na tela (detalhe e o que some de tão
@@ -175,6 +201,10 @@ export type EngineOpts = {
   onAndar?: (andando: boolean) => void;
   /** Nível de qualidade inicial (a tela lê a escolha guardada; muda depois com `definirQualidade`). */
   qualidade?: QualidadeViewer;
+  /** Fundo inicial (a tela lê a escolha guardada; muda depois com `definirFundo`). */
+  fundo?: FundoViewer;
+  /** Estilo inicial: cores do projeto ou apresentação (muda depois com `definirEstilo`). */
+  estilo?: EstiloViewer;
 };
 
 /** Face cortada de um modelo: preenchimento + contorno, num grupo com a matriz do modelo do cálculo. */
@@ -260,6 +290,17 @@ export class ViewerEngine {
   private perspectiva: THREE.PerspectiveCamera;
   private ortogonal: THREE.OrthographicCamera;
   private cameraDoFragments = new CameraDoFragments();
+  /** Céu que ilumina (IBL) e o sol com sombra (`ambiente.ts`). */
+  private luzDoCeu: THREE.Texture;
+  private sol: Sol;
+  private _fundo: FundoViewer = "ceu";
+  /** Estilo da cena inteira para o shader (1 = Apresentação), o mesmo objeto em todo material. */
+  private estiloTx: UniformNumero = { value: 0 };
+  /** Uniforms do mapa de famílias de cada material físico (o material é sempre de um modelo só). */
+  private mapaDoMaterial = new Map<THREE.Material, UniformsDoMapa>();
+  /** Mapa de famílias de cada modelo já classificado (textura de 1 byte por id local) e os materiais que o usam. */
+  private mapaDoModelo = new Map<string, THREE.DataTexture | null>();
+  private materiaisDoModelo = new Map<string, Set<THREE.Material>>();
   private controls: CameraControls;
   private clock = new THREE.Clock();
   private fragments: FragmentsModels;
@@ -328,10 +369,20 @@ export class ViewerEngine {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, perfil.pixelRatioMaximo));
     this.renderer.setSize(container.clientWidth, container.clientHeight);
     this.renderer.localClippingEnabled = true;
+    // Tons como os de uma câmera: o branco do reboco não estoura sob o sol e o céu.
+    this.renderer.toneMapping = THREE.NeutralToneMapping;
+    // O mapa de sombra fica sempre ligado; quem decide se há sombra é a luz (o Leve desliga nela).
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
     container.appendChild(this.renderer.domElement);
 
     this.scene = new THREE.Scene();
-    this.criarLuzes();
+    this.luzDoCeu = criarLuzDoCeu(this.renderer);
+    this.scene.environment = this.luzDoCeu;
+    this.scene.environmentIntensity = INTENSIDADE_AMBIENTE;
+    this.sol = new Sol(this.scene);
+    this.sol.definirSombra(perfil.sombra);
+    this.definirFundo(opts.fundo ?? "ceu");
 
     this.perspectiva = new THREE.PerspectiveCamera(
       55,
@@ -347,6 +398,19 @@ export class ViewerEngine {
 
     this.fragments = new FragmentsModels("/fragments-worker.mjs");
     this.fragments.settings.graphicsQuality = perfil.qualidadeGrafica;
+    // Todo material que o fragments cria (Lambert, com a cor do IFC) vira físico na própria lista, antes de qualquer
+    // malha usá-lo: a seleção, o fantasma e as cores do diff também passam por aqui.
+    const materiais = this.fragments.models.materials.list as unknown as Map<number, THREE.Material>;
+    this.fragments.models.materials.list.onItemSet.add(({ key, value }) => {
+      if (!(value instanceof THREE.MeshLambertMaterial)) return;
+      const fisico = materialFisico(value);
+      const mapa: UniformsDoMapa = { mapa: { value: null }, tamanho: { value: new THREE.Vector2(1, 0) } };
+      aplicarTexturaProcedural(fisico, mapa, this.estiloTx);
+      this.mapaDoMaterial.set(fisico, mapa);
+      Map.prototype.set.call(materiais, key, fisico);
+      value.dispose();
+    });
+    this.estiloTx.value = opts.estilo === "apresentacao" ? 1 : 0;
 
     this.resizeObs = new ResizeObserver(() => this.redimensionar());
     this.resizeObs.observe(container);
@@ -396,7 +460,10 @@ export class ViewerEngine {
     model.getClippingPlanesEvent = () => this.planosCorte;
     this.scene.add(model.object);
     this.modelos.set(modeloId, model);
+    this.ligarMalhasDoModelo(modeloId, model.object);
     await this.fragments.update(true);
+    this.sol.ajustarA(this.bboxGlobal());
+    if (this.estiloTx.value === 1) void this.classificarModelo(modeloId);
     this.agendarFacesDoCorte();
     // Andando, o modelo que entra não mexe na câmera.
     if (this.modelos.size === 1 && !this.andar) await this.enquadrar();
@@ -412,6 +479,89 @@ export class ViewerEngine {
     this.scene.remove(model.object);
     this.removerFace(modeloId);
     await this.fragments.disposeModel(modeloId);
+    this.sol.ajustarA(this.bboxGlobal());
+    // O fragments descartou os materiais do modelo; o mapa e a referência deles saem daqui.
+    this.mapaDoModelo.get(modeloId)?.dispose();
+    this.mapaDoModelo.delete(modeloId);
+    this.materiaisDoModelo.delete(modeloId);
+    const vivos = new Set(materiaisDoFragments(this.fragments));
+    for (const material of [...this.mapaDoMaterial.keys()]) {
+      if (!vivos.has(material)) this.mapaDoMaterial.delete(material);
+    }
+  }
+
+  // ── Estilo (cores do projeto × apresentação) ─────────────────
+
+  get estilo(): EstiloViewer {
+    return this.estiloTx.value === 1 ? "apresentacao" : "projeto";
+  }
+
+  /** Liga ou desliga a textura de apresentação (sem recompilar: é um uniform). Classifica o que falta na primeira vez. */
+  definirEstilo(estilo: EstiloViewer): void {
+    if (this.destruido) return;
+    this.estiloTx.value = estilo === "apresentacao" ? 1 : 0;
+    if (estilo === "apresentacao") {
+      for (const modeloId of this.modelos.keys()) {
+        if (!this.mapaDoModelo.has(modeloId)) void this.classificarModelo(modeloId);
+      }
+    }
+  }
+
+  /**
+   * Família de cada elemento do modelo (parede, laje, porta…), num mapa por id local que o shader lê. Roda uma vez por
+   * modelo, depois de abrir, e só quando a apresentação está (ou fica) ligada.
+   */
+  private async classificarModelo(modeloId: string): Promise<void> {
+    const model = this.modelos.get(modeloId);
+    if (!model || this.mapaDoModelo.has(modeloId)) return;
+    this.mapaDoModelo.set(modeloId, null);
+    let mapa: ReturnType<typeof mapaDeFamilias> = null;
+    try {
+      const familias = familiasPorLocalId(await model.getItemsOfCategories(CLASSES_POR_FAMILIA.map((c) => c.classes)));
+      // O vértice traz o id INTERNO do item (0, 1, 2…); o fragments traduz cada um para o id local.
+      const quantos = (await model.getLocalIds()).length;
+      const itens = Array.from({ length: quantos }, (_, i) => i);
+      mapa = mapaDeFamilias(await model.getLocalIdsFromItemIds(itens), familias);
+    } catch {
+      // Sem classificação o modelo fica sem textura (as cores continuam); não vale um erro na tela.
+    }
+    if (this.modelos.get(modeloId) !== model || !mapa) return;
+    const textura = new THREE.DataTexture(mapa.dados, mapa.largura, mapa.altura, THREE.RedFormat, THREE.UnsignedByteType);
+    textura.needsUpdate = true;
+    this.mapaDoModelo.set(modeloId, textura);
+    for (const material of this.materiaisDoModelo.get(modeloId) ?? []) this.ligarMapaNoMaterial(material, textura);
+  }
+
+  private ligarMapaNoMaterial(material: THREE.Material, textura: THREE.DataTexture | null): void {
+    const uniforms = this.mapaDoMaterial.get(material);
+    if (!uniforms) return;
+    uniforms.mapa.value = textura;
+    uniforms.tamanho.value.set(textura?.image.width ?? 1, textura ? textura.image.height : 0);
+  }
+
+
+  /**
+   * As malhas do modelo (o fragments vai criando conforme a vista): fazem e recebem sombra — a de longe (LOD, shader
+   * próprio) fica fora, o vidro recebe mas não faz — e os materiais delas passam a ler o mapa de famílias do modelo.
+   */
+  private ligarMalhasDoModelo(modeloId: string, objeto: THREE.Object3D): void {
+    const ligar = (o: THREE.Object3D) => {
+      const malha = o as THREE.Mesh & { geometry?: { isLODGeometry?: boolean } };
+      if (!malha.isMesh || malha.geometry?.isLODGeometry) return;
+      malha.castShadow = fazSombra(malha.material);
+      malha.receiveShadow = true;
+      let materiais = this.materiaisDoModelo.get(modeloId);
+      if (!materiais) this.materiaisDoModelo.set(modeloId, (materiais = new Set()));
+      for (const material of Array.isArray(malha.material) ? malha.material : [malha.material]) {
+        if (materiais.has(material)) continue;
+        materiais.add(material);
+        this.ligarMapaNoMaterial(material, this.mapaDoModelo.get(modeloId) ?? null);
+      }
+    };
+    objeto.traverse(ligar);
+    objeto.addEventListener("childadded", (e) => {
+      (e as unknown as { child: THREE.Object3D }).child.traverse(ligar);
+    });
   }
 
   // ── Seleção ────────────────────────────────────────────────
@@ -622,10 +772,12 @@ export class ViewerEngine {
           renderedFaces: RenderedFaces.TWO,
           opacity: 0.12,
           transparent: true,
+          // A marca tira o fantasma da regra do vidro (`materialFisicoDe`).
+          customId: MARCA_FANTASMA,
           preserveOriginalMaterial: true,
           // Sem isto, preserveOriginalMaterial ignora TODOS os campos abaixo (a lib só
           // aplica os listados aqui) e o ghost nunca aparece — mantém o material original.
-          _explicitProps: ["color", "opacity", "transparent", "renderedFaces"],
+          _explicitProps: ["color", "opacity", "transparent", "renderedFaces", "customId"],
         });
       }
     }
@@ -856,6 +1008,7 @@ export class ViewerEngine {
     this._qualidade = qualidade;
     const perfil = perfilDaQualidade(qualidade);
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, perfil.pixelRatioMaximo));
+    this.sol.definirSombra(perfil.sombra);
     if (perfil.posProcessamento && !this.pos) this.ligarPosProcessamento();
     if (!perfil.posProcessamento && this.pos) {
       this.pos.dispose();
@@ -865,6 +1018,17 @@ export class ViewerEngine {
     this.fragments.settings.graphicsQuality = perfil.qualidadeGrafica;
     for (const model of this.modelos.values()) model.graphicsQuality = perfil.qualidadeGrafica;
     void this.fragments.update(true);
+  }
+
+  get fundo(): FundoViewer {
+    return this._fundo;
+  }
+
+  /** Troca o fundo (o céu que ilumina não muda; a imagem do apontamento sai com o fundo). */
+  definirFundo(fundo: FundoViewer): void {
+    if (this.destruido) return;
+    this._fundo = fundo;
+    this.renderer.domElement.style.background = cssDoFundo(fundo);
   }
 
   private ligarPosProcessamento(): void {
@@ -888,22 +1052,6 @@ export class ViewerEngine {
     else this.renderer.render(this.scene, this.camera);
   }
 
-  /**
-   * Céu claro em cima e chão acinzentado embaixo (piso, parede e forro saem em tons diferentes) + uma luz principal
-   * vinda de um canto, que separa as duas direções de parede, e uma de preenchimento do lado oposto, para a face
-   * de costas para a principal não ficar chapada.
-   */
-  private criarLuzes(): void {
-    // Somadas, chegam a ~1,3 na face de cima e entre 0,5 e 0,8 nas paredes (conforme a direção): material branco
-    // ainda sai branco no piso sem as quatro direções de parede virarem o mesmo branco estourado.
-    this.scene.add(new THREE.HemisphereLight(0xffffff, 0x4a4e55, 0.8));
-    const principal = new THREE.DirectionalLight(0xffffff, 0.7);
-    principal.position.set(30, 38, 14);
-    this.scene.add(principal);
-    const preenchimento = new THREE.DirectionalLight(0xffffff, 0.3);
-    preenchimento.position.set(-10, 10, -30);
-    this.scene.add(preenchimento);
-  }
 
   /**
    * Deslocamento do modelo na cena (espaço IFC): o fragments põe cada modelo aberto depois do primeiro no referencial do
@@ -1113,9 +1261,26 @@ export class ViewerEngine {
    * task síncrona do render, antes do navegador limpar o back buffer.
    */
   capturarSnapshot(): Promise<Blob | null> {
-    // A imagem do apontamento sai como a tela mostra (com contorno e sombra, no nível Alta).
+    // A imagem do apontamento sai como a tela mostra (com contorno e sombra, no nível Alta, e com o fundo).
+    const imagem = this.quadroComFundo();
+    return new Promise((resolve) => imagem.toBlob((b) => resolve(b), "image/png"));
+  }
+
+  /**
+   * Desenha um quadro e o copia, com o fundo pintado atrás, num canvas 2D. A cópia acontece na mesma tarefa do
+   * desenho (sem `preserveDrawingBuffer`, o navegador limpa o canvas do WebGL depois).
+   */
+  private quadroComFundo(): HTMLCanvasElement {
     this.desenharQuadro(0);
-    return new Promise((resolve) => this.renderer.domElement.toBlob((b) => resolve(b), "image/png"));
+    const origem = this.renderer.domElement;
+    const imagem = document.createElement("canvas");
+    imagem.width = origem.width;
+    imagem.height = origem.height;
+    const ctx = imagem.getContext("2d");
+    if (!ctx) return origem;
+    pintarFundo(ctx, this._fundo, imagem.width, imagem.height);
+    ctx.drawImage(origem, 0, 0);
+    return imagem;
   }
 
   // ── Índice de elementos (Onda 0) ─────────────────────────────
@@ -2769,6 +2934,10 @@ export class ViewerEngine {
     this.materialContorno.dispose();
     this.pos?.dispose();
     this.pos = null;
+    this.sol.dispose();
+    this.luzDoCeu.dispose();
+    for (const textura of this.mapaDoModelo.values()) textura?.dispose();
+    this.mapaDoModelo.clear();
     this.resizeObs.disconnect();
     this.controls.dispose();
     this.descartarGizmo();

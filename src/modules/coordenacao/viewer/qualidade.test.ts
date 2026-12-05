@@ -55,4 +55,9 @@ describe("perfis", () => {
     expect(leve.qualidadeGrafica).toBeLessThanOrEqual(normal.qualidadeGrafica);
     expect(leve.esperaDaFaceDoCorte).toBeGreaterThanOrEqual(normal.esperaDaFaceDoCorte);
   });
+  it("sombra do sol: nenhuma no Leve, e a Alta nunca com mapa menor que o Normal", () => {
+    expect(perfilDaQualidade("leve").sombra).toBe(0);
+    expect(perfilDaQualidade("normal").sombra).toBeGreaterThan(0);
+    expect(perfilDaQualidade("alta").sombra).toBeGreaterThanOrEqual(perfilDaQualidade("normal").sombra);
+  });
 });

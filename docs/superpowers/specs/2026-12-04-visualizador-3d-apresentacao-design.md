@@ -1,0 +1,67 @@
+# Visualizador 3D: apresentação (luz, materiais, modo apresentação, insolação)
+
+Data: 2026-12-04. Pedido do dono: "vamos fazer todos" (A, B, C e D da conversa de 04/12, depois da qualidade Alta e da
+vista ortogonal). O visualizador é o mesmo na Compatibilização e no portal do cliente (`ViewerEngine`); o portal é a
+vitrine, então ele abre no modo mais bonito que o aparelho aguenta.
+
+## O que já existe
+
+- Níveis Leve/Normal/Alta (`viewer/qualidade.ts`), Alta com contorno e GTAO (`viewer/pos-processamento.ts`).
+- Vista ortogonal (`viewer/projecao.ts`), vistas padrão, vistas salvas (`VistaCoordenacao`), face cortada.
+- Materiais: o fragments cria um `MeshLambertMaterial` por definição de material (cor e opacidade do IFC), em
+  `fragments.models.materials.list` (um `DataMap` com `onItemSet`). Geometria de longe usa `LodMaterial` (shader dele).
+- Fundo: o canvas é transparente; o azul vem do CSS da página.
+
+## Fase A — luz e ambiente
+
+1. **Material físico.** No `onItemSet` da lista de materiais do fragments, cada `MeshLambertMaterial` vira um
+   `MeshStandardMaterial` equivalente (cor, opacidade, transparência, lados, profundidade, `userData`), trocado na
+   própria lista antes de qualquer malha usá-lo. Rugosidade alta e metal zero: o aspecto fosco continua, mas agora
+   recebe a luz do ambiente. Seleção, fantasma, diff e clash seguem pela API de `highlight` (ela também passa pela lista).
+2. **Luz do ambiente (IBL).** Um céu de degradê (zênite azul claro, horizonte quase branco, chão cinza quente)
+   desenhado numa cena pequena e passado pelo `PMREMGenerator` vira `scene.environment`. Tons com `AgXToneMapping`.
+   A hemisférica e as duas direcionais saem; fica o sol (direcional) e o ambiente.
+3. **Sombra do sol.** Uma direcional com sombra (PCF suave), câmera de sombra ajustada à caixa dos modelos carregados,
+   mapa de 2048 no Normal e 4096 na Alta; no Leve, sem sombra. Malhas do fragments ganham `castShadow/receiveShadow`
+   pelo evento `childadded` do `model.object`. A face cortada recebe sombra, não projeta.
+4. **Fundo.** Opção "Fundo": **Céu** (degradê, padrão), **Escuro** (o azul de hoje) e **Claro** (cinza muito claro),
+   guardada no navegador como a qualidade. A imagem do apontamento sai com o fundo.
+5. **Vidro.** Material translúcido (opacidade < 1) vira vidro: levemente azulado, rugosidade baixa, reflexo do céu.
+6. **Alta mais visível.** Sombra nos cantos mais forte e contorno com mais contraste, recalibrados sobre a luz nova.
+
+## Fase B — estilo de apresentação (materiais e texturas)
+
+- Seletor **Cores do projeto | Apresentação**. Compatibilização abre em Cores do projeto; portal abre em Apresentação.
+- Classificação: para cada modelo, `getItemsOfCategories` por família IFC (parede, laje/piso, cobertura, esquadria,
+  vidro, estrutura, metal, terreno, mobiliário) + `getItemsMaterialDefinition` dão a família de cada definição de
+  material; cada material do fragments é ligado à família pela definição (cor + opacidade) do mesmo modelo. Cor
+  repetida entre famílias = a família com mais elementos.
+- Textura procedural **no shader** (projeção pelos três eixos em coordenadas de mundo, sem UV, sem arquivo baixado,
+  sem licença): concreto (manchas), reboco (granulado fino), alvenaria aparente (fiadas), madeira (veio), cerâmica de
+  piso (rejunte), grama/terra no terreno, metal (escovado). Cor da família, intensidade baixa: apresentação, não render.
+- Regras puras (família por categoria, paleta) em arquivo puro com teste; o shader é cliente.
+- Seleção e diff continuam vencendo: o highlight do fragments cria outro material, sem textura.
+
+## Fase C — modo apresentação
+
+- **Refinar ao parar**: com a câmera parada há 400 ms, o quadro seguinte sai com resolução maior (até 2× a da tela,
+  limitada pela placa) e sombra mais macia; ao mexer, volta ao normal. Só Normal e Alta.
+- **Giro automático**: botão que gira devagar em volta do alvo; qualquer toque ou tecla para.
+- **Imagem em alta resolução**: "Baixar imagem" em 1920 ou 3840 px de largura, com fundo e o nível atual.
+- **Tour pelas vistas salvas**: no portal, as vistas salvas da coordenação viram um passeio com Anterior/Próxima.
+  Vista salva já guarda câmera, modelos visíveis e corte; o portal lê só as que a coordenação marcar como do cliente
+  (campo novo `VistaCoordenacao.noPortal`, padrão falso).
+
+## Fase D — insolação
+
+- Sol na posição real: latitude, longitude e norte do projeto + data e hora (fuso de Brasília).
+- Fonte da localização: `IfcSite.RefLatitude/RefLongitude` do modelo quando houver; a coordenação pode informar ou
+  corrigir (latitude, longitude, ângulo do norte) por projeto — campo novo no projeto, editado na Compatibilização.
+- Posição do sol por fórmula pura (NOAA simplificada) com teste. Controle de data (mês) e hora; atalhos
+  "solstício de verão / inverno".
+- Sem localização: a insolação fica desabilitada com o motivo.
+
+## Fora
+
+- Render fotorrealista (path tracing).
+- Texturas de imagem baixadas.

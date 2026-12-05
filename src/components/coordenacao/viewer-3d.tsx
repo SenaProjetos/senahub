@@ -5,7 +5,12 @@ import { ViewerEngine, type SelecaoInfo } from "@/modules/coordenacao/viewer/eng
 import { atalhoDeVistaPermitido } from "@/modules/coordenacao/viewer/vistas";
 import { comandoDeHistorico } from "@/modules/coordenacao/historico-realinhamento";
 import { TECLAS_DO_ANDAR } from "@/modules/coordenacao/viewer/andar";
-import { lerQualidadeDoNavegador } from "@/components/coordenacao/qualidade-viewer";
+import {
+  lerEstiloDoNavegador,
+  lerFundoDoNavegador,
+  lerQualidadeDoNavegador,
+} from "@/components/coordenacao/qualidade-viewer";
+import type { ContextoViewer } from "@/modules/coordenacao/viewer/estilo";
 
 /**
  * Wrapper React do ViewerEngine (three + fragments). SEMPRE importado via
@@ -17,6 +22,7 @@ export default function Viewer3D({
   onSelecionar,
   onAndar,
   rotulo = "Visualizador 3D dos modelos",
+  contexto = "coordenacao",
 }: {
   onReady: (engine: ViewerEngine) => void;
   onSelecionar: (info: SelecaoInfo | null) => void;
@@ -24,11 +30,14 @@ export default function Viewer3D({
   onAndar?: (andando: boolean) => void;
   /** Nome acessível da área 3D (o canvas não tem texto; o foco não entra nele, então é uma imagem). */
   rotulo?: string;
+  /** Tela onde o visualizador está: decide o estilo inicial (o portal abre na apresentação). Lido só ao montar. */
+  contexto?: ContextoViewer;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const engineRef = useRef<ViewerEngine | null>(null);
   const callbacksRef = useRef({ onReady, onSelecionar, onAndar });
   callbacksRef.current = { onReady, onSelecionar, onAndar };
+  const contextoRef = useRef(contexto);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -38,6 +47,8 @@ export default function Viewer3D({
       onSelecionar: (info) => callbacksRef.current.onSelecionar(info),
       onAndar: (andando) => callbacksRef.current.onAndar?.(andando),
       qualidade: lerQualidadeDoNavegador(),
+      fundo: lerFundoDoNavegador(),
+      estilo: lerEstiloDoNavegador(contextoRef.current),
     });
     engineRef.current = engine;
     callbacksRef.current.onReady(engine);
