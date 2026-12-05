@@ -45,3 +45,17 @@ export function visaoForaDoAlcance(p: ParametrosRelatorio, alcance: Alcance, pro
   if (!alcance.custo && p.ordem === "custo") return true;
   return p.filtros.projeto.some((id) => !projetosVisiveis.has(id));
 }
+
+/**
+ * A visão como ela sai para quem vê: sem ver as horas de todos, os ids de OUTRAS pessoas no filtro de pessoa ficam no
+ * servidor (o motor já os ignoraria) e `filtrosOcultos` faz a tela avisar ao abrir.
+ */
+export function parametrosParaQuemVe(
+  p: ParametrosRelatorio,
+  alcance: Alcance,
+  viewerId: string,
+): { parametros: ParametrosRelatorio; filtrosOcultos: boolean } {
+  if (alcance.pessoas === "todas" || p.filtros.pessoa.every((id) => id === viewerId)) return { parametros: p, filtrosOcultos: false };
+  const pessoa = p.filtros.pessoa.filter((id) => id === viewerId);
+  return { parametros: { ...p, filtros: { ...p.filtros, pessoa } }, filtrosOcultos: true };
+}

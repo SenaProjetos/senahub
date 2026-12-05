@@ -12,13 +12,12 @@ import { LinhaComMenu } from "@/components/ui/linha-com-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { paraBusca, type ParametrosRelatorio } from "@/modules/planejamento/relatorios/parametros";
 import type { Alcance } from "@/modules/planejamento/relatorios/tipos";
-import { ACAO_ABRIR, ACAO_ATUALIZAR, ACAO_COMPARTILHAR, ACAO_EXCLUIR, ACAO_RENOMEAR, itensDaVisao } from "@/modules/planejamento/relatorios/visoes/acoes";
+import { ACAO_ABRIR, ACAO_ATUALIZAR, ACAO_COMPARTILHAR, ACAO_EXCLUIR, ACAO_RENOMEAR, itensDaVisao, MOTIVO_FORMATO_ANTIGO } from "@/modules/planejamento/relatorios/visoes/acoes";
 import { atualizarVisaoAction, compartilharVisaoAction, excluirVisaoAction } from "@/modules/planejamento/relatorios/visoes/actions";
 import type { VisaoDTO } from "@/modules/planejamento/relatorios/visoes/queries";
 import { AVISO_VISAO_FORA_DO_ALCANCE, visaoForaDoAlcance } from "@/modules/planejamento/relatorios/visoes/regras";
 import { SalvarVisaoDialog, type ModoSalvarVisao } from "./salvar-visao-dialog";
 
-const MOTIVO_FORMATO_ANTIGO = "Esta visão foi salva num formato que não vale mais. Exclua e salve de novo.";
 
 /** Visões salvas (spec §5.12): as minhas e as compartilhadas pelos outros, com o menu de ações de cada uma (ADR-0002). */
 export function VisoesMenu({
@@ -48,7 +47,7 @@ export function VisoesMenu({
 
   function abrir(v: VisaoDTO) {
     if (!v.parametros) return toast.error(MOTIVO_FORMATO_ANTIGO);
-    if (visaoForaDoAlcance(v.parametros, alcance, projetosVisiveis, viewerId)) toast.info(AVISO_VISAO_FORA_DO_ALCANCE);
+    if (v.filtrosOcultos || visaoForaDoAlcance(v.parametros, alcance, projetosVisiveis, viewerId)) toast.info(AVISO_VISAO_FORA_DO_ALCANCE);
     setAberto(false);
     const qs = paraBusca(v.parametros, hoje);
     router.push(qs ? `${pathname}?${qs}` : pathname);
@@ -82,7 +81,7 @@ export function VisoesMenu({
   }
 
   const linha = (v: VisaoDTO) => {
-    const itens = itensDaVisao(v, quem);
+    const itens = itensDaVisao({ ...v, formatoAntigo: v.parametros === null }, quem);
     return (
       <LinhaComMenu key={v.id} itens={itens.length > 1 ? itens : []} onSelect={(a) => void executar(v, a)} render={<li className="group flex items-center gap-1 rounded-sm hover:bg-muted" />}>
         <button type="button" className="min-w-0 flex-1 truncate px-2 py-1.5 text-left text-sm" onClick={() => abrir(v)} title={v.nome}>

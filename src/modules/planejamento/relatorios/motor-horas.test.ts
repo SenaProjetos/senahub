@@ -69,6 +69,8 @@ describe("relatorioHoras — outras dimensões", () => {
     const e = ensaio({ alcance: soEu, viewerId: "caio" });
     const r = relatorioHoras(e.base, params({ agrupar: "pessoa" }), e.nomes);
     expect(minutosPorRotulo(r.linhas)).toEqual({ Caio: 180, "Outras pessoas": 1080 });
+    // "Outras pessoas" fica sempre por último, mesmo com mais horas que a própria linha.
+    expect(r.linhas.map((l) => l.rotulo)).toEqual(["Caio", "Outras pessoas"]);
     expect(r.linhas.every((l) => l.custoCent === null)).toBe(true);
     expect(JSON.stringify(r)).not.toMatch(/ana|beto|Ana|Beto/);
   });

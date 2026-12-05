@@ -91,6 +91,7 @@ export async function carregarRelatorio(
       nome: true,
       codigoEap: true,
     },
+    orderBy: [{ codigoEap: "asc" }, { id: "asc" }],
   });
   const disciplinasDb = await prisma.disciplina.findMany({ where: { projetoId: { in: projetoIds } }, select: { id: true, disciplinaId: true } });
   const catDaDisciplina = new Map(disciplinasDb.map((d) => [d.id, d.disciplinaId]));

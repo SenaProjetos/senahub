@@ -11,7 +11,9 @@ import { rotuloDoPeriodo } from "@/modules/planejamento/relatorios/periodo";
 import type { RelatorioDaTela } from "@/modules/planejamento/relatorios/dto";
 import { DIMENSOES_DO_ITEM, MOTIVOS_SEM_TAREFA, type Resumo } from "@/modules/planejamento/relatorios/tipos";
 import type { AlvoDetalhe } from "./detalhe-dialog";
+import type { Mudanca } from "./filtros-relatorio";
 import { comSinal, custo, dias, hm2, horas, pct } from "./formato";
+import { SemResultado } from "./sem-resultado";
 
 const resumo = (r: Resumo, f: (v: number) => string) =>
   r.n === 0 ? "—" : `${f(r.media as number)} / ${f(r.mediana as number)}`;
@@ -29,17 +31,19 @@ export function TabelaDimensao({
   p,
   dados,
   porPeriodo,
+  ir,
   onDetalhe,
 }: {
   p: ParametrosRelatorio;
   dados: RelatorioDaTela;
   porPeriodo: boolean;
+  ir: (m: Mudanca) => void;
   onDetalhe: (alvo: AlvoDetalhe) => void;
 }) {
   return p.criterio === "concluidas" || p.visao === "ranking" ? (
-    <TabelaConcluidas p={p} dados={dados} porPeriodo={porPeriodo} onDetalhe={onDetalhe} />
+    <TabelaConcluidas p={p} dados={dados} porPeriodo={porPeriodo} ir={ir} onDetalhe={onDetalhe} />
   ) : (
-    <TabelaHoras p={p} r={dados.horas} comCusto={dados.alcance.custo} porPeriodo={porPeriodo} onDetalhe={onDetalhe} />
+    <TabelaHoras p={p} r={dados.horas} comCusto={dados.alcance.custo} porPeriodo={porPeriodo} ir={ir} onDetalhe={onDetalhe} />
   );
 }
 
@@ -48,11 +52,13 @@ function TabelaHoras({
   r,
   comCusto,
   porPeriodo,
+  ir,
   onDetalhe,
 }: {
   p: ParametrosRelatorio;
   r: ResultadoHoras;
   comCusto: boolean;
+  ir: (m: Mudanca) => void;
   porPeriodo: boolean;
   onDetalhe: (alvo: AlvoDetalhe) => void;
 }) {
@@ -61,14 +67,14 @@ function TabelaHoras({
   const periodos = porPeriodo ? r.periodos : [];
   const abrir = (chave: string, rotulo: string) => onDetalhe({ chave, rotulo, criterio: "horas" });
 
-  if (r.totalMin === 0) return <p className="rounded-sm border border-dashed p-6 text-center text-sm text-muted-foreground">Nenhuma hora no período e nos filtros escolhidos.</p>;
+  if (r.totalMin === 0) return <SemResultado p={p} criterio="horas" ir={ir} titulo="Nenhuma hora no período e nos filtros escolhidos." />;
 
   const linha = (l: LinhaHoras, fixa = false) => (
     <TableRow key={l.chave} className={fixa ? "bg-muted/40" : undefined}>
       <TableCell>
         <BotaoGrupo rotulo={l.rotulo} inativo={l.inativo} onClick={() => abrir(l.chave, l.rotulo)} />
       </TableCell>
-      <TableCell className="text-right tabular-nums">{l.projetos}</TableCell>
+      <TableCell className="text-right tabular-nums">{l.chave === CHAVE_SEM_TAREFA ? "—" : l.projetos}</TableCell>
       <TableCell className="text-right tabular-nums">{horas(l.minutos)}</TableCell>
       <TableCell className="text-right tabular-nums">{pct(l.pct)}</TableCell>
       {revCor && <TableCell className="text-right tabular-nums">{pct(l.pctRevCor)}</TableCell>}
@@ -165,11 +171,13 @@ function TabelaConcluidas({
   p,
   dados,
   porPeriodo,
+  ir,
   onDetalhe,
 }: {
   p: ParametrosRelatorio;
   dados: RelatorioDaTela;
   porPeriodo: boolean;
+  ir: (m: Mudanca) => void;
   onDetalhe: (alvo: AlvoDetalhe) => void;
 }) {
   const linhas = dados.concluidas.linhas;
@@ -179,12 +187,7 @@ function TabelaConcluidas({
   const disc = p.agrupar === "disciplina";
   const abrir = (l: LinhaComparacao) => onDetalhe({ chave: l.chave, rotulo: l.rotulo, criterio: "concluidas" });
 
-  if (linhas.length === 0)
-    return (
-      <p className="rounded-sm border border-dashed p-6 text-center text-sm text-muted-foreground">
-        Nenhuma tarefa concluída no período e nos filtros escolhidos{p.incluirAndamento ? "" : " — experimente “Incluir em andamento”"}.
-      </p>
-    );
+  if (linhas.length === 0) return <SemResultado p={p} criterio="concluidas" ir={ir} titulo="Nenhuma tarefa concluída no período e nos filtros escolhidos." />;
 
   const colunas = 6 + (pessoa ? 0 : 4) + (comDatas ? 1 : 0) + (disc ? 2 : 0) + (comCusto ? 1 : 0);
 

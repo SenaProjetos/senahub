@@ -17,7 +17,7 @@ export default async function RelatoriosPage({ searchParams }: { searchParams: P
   const p = lerParametros(await searchParams, hoje);
   const dados = await relatorioDaTela(user, p);
   const opcoes = await opcoesDosFiltros(user, dados.alcance);
-  const visoes = await visoesDoUsuario(user);
+  const visoes = await visoesDoUsuario(user, dados.alcance);
   const faixas = await lerFaixasArea();
   return (
     <RelatoriosView p={p} hoje={hoje} dados={dados} opcoes={opcoes} viewerId={user.id} visoes={visoes} contaPrincipal={ehContaPrincipal(user)} faixas={faixas} />

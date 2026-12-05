@@ -88,7 +88,10 @@ export function CartaoGrafico({
           </Button>
         </div>
       </header>
-      <div ref={ref}>{children}</div>
+      {/* No celular o gráfico guarda uma largura legível e rola dentro do cartão, sem alargar a página. */}
+      <div ref={ref} className="overflow-x-auto [&_svg[data-grafico]]:min-w-[480px]">
+        {children}
+      </div>
     </section>
   );
 }

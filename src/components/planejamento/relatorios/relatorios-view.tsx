@@ -7,7 +7,7 @@ import { BotaoAcoes } from "@/components/ui/acoes-menu";
 import { CabecalhoPagina } from "@/components/shell/cabecalho-pagina";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
-import { compararEfetivo, criterioEfetivo, paraBusca, VISOES, type ParametrosRelatorio } from "@/modules/planejamento/relatorios/parametros";
+import { compararEfetivo, criterioEfetivo, mudancaDeVisao, paraBusca, VISOES, type ParametrosRelatorio } from "@/modules/planejamento/relatorios/parametros";
 import type { OpcoesDosFiltros, RelatorioDaTela } from "@/modules/planejamento/relatorios/dto";
 import { cn } from "@/lib/utils";
 import type { VisaoDTO } from "@/modules/planejamento/relatorios/visoes/queries";
@@ -87,7 +87,7 @@ export function RelatoriosView({
 
       <nav aria-label="Visões do relatório" className="flex flex-wrap gap-1">
         {VISOES.map((v) => (
-          <Button key={v} size="sm" variant={p.visao === v ? "secondary" : "ghost"} aria-current={p.visao === v ? "page" : undefined} onClick={() => p.visao !== v && ir(v === "ranking" ? { visao: v, agrupar: "tarefa", ordem: "atraso" } : { visao: v })}>
+          <Button key={v} size="sm" variant={p.visao === v ? "secondary" : "ghost"} aria-current={p.visao === v ? "page" : undefined} onClick={() => p.visao !== v && ir(mudancaDeVisao(p, v))}>
             {ROTULO_VISAO[v]}
           </Button>
         ))}
@@ -119,9 +119,9 @@ export function RelatoriosView({
           {p.visao === "painel" && dados.painel ? (
             <Painel p={p} dados={dados.painel} alcance={dados.alcance} ir={ir} onDetalhe={setAlvo} />
           ) : p.visao === "ranking" ? (
-            <RankingEstouros p={p} linhas={dados.concluidas.linhas} alcance={dados.alcance} onDetalhe={setAlvo} />
+            <RankingEstouros p={p} linhas={dados.concluidas.linhas} alcance={dados.alcance} ir={ir} onDetalhe={setAlvo} />
           ) : (
-            <TabelaDimensao p={p} dados={dados} porPeriodo={porPeriodo} onDetalhe={setAlvo} />
+            <TabelaDimensao p={p} dados={dados} porPeriodo={porPeriodo} ir={ir} onDetalhe={setAlvo} />
           )}
         </div>
         <DetalheDialog alvo={alvo} p={p} nomeDoProjeto={(id) => projetos.get(id) ?? id} comCusto={dados.alcance.custo} onClose={() => setAlvo(null)} />

@@ -14,6 +14,10 @@ import { cn } from "@/lib/utils";
 export function ModoApresentacao({ disponivel, titulo, children }: { disponivel: boolean; titulo: string; children: React.ReactNode }) {
   const raizRef = useRef<HTMLDivElement>(null);
   const [el, setEl] = useState<HTMLElement | null>(null);
+  // Navegador sem tela cheia (iPhone, iframe sem permissão): o botão não aparece. Lido depois de montar, para o HTML do
+  // servidor e o primeiro render do navegador baterem.
+  const [suportado, setSuportado] = useState(false);
+  useEffect(() => setSuportado(document.fullscreenEnabled === true), []);
 
   // `fullscreenchange` mantém o estado certo quando a pessoa sai pelo Esc do navegador.
   useEffect(() => {
@@ -35,7 +39,7 @@ export function ModoApresentacao({ disponivel, titulo, children }: { disponivel:
 
   return (
     <div ref={raizRef} className={cn("relative", emTelaCheia && "overflow-auto bg-background p-6")}>
-      {(disponivel || emTelaCheia) && (
+      {((disponivel && suportado) || emTelaCheia) && (
         <div className="mb-2 flex items-center justify-between gap-2">
           {emTelaCheia ? <h2 className="text-lg font-semibold">{titulo}</h2> : <span />}
           <Button size="sm" variant="outline" onClick={alternar}>

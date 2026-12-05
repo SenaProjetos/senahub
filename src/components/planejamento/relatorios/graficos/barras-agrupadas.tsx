@@ -1,7 +1,7 @@
 "use client";
 
 import { escalaLinear } from "./geometria";
-import { CORES_SERIE, curto, type PropsGrafico } from "./tipos";
+import { aoTeclar, CLASSE_FOCO, comMarca, CORES_SERIE, curto, papelDoGrafico, type PropsGrafico } from "./tipos";
 
 const LARG = 640;
 const ROTULO = 200;
@@ -17,7 +17,7 @@ export function BarrasAgrupadas({ dados, formato, aoClicar, descricao, series }:
   const alt = topo + Math.max(1, dados.length) * ALT_GRUPO;
 
   return (
-    <svg data-grafico viewBox={`0 0 ${LARG} ${alt}`} className="h-auto w-full" role="img" aria-label={descricao}>
+    <svg data-grafico viewBox={`0 0 ${LARG} ${alt}`} className="h-auto w-full" role={papelDoGrafico(Boolean(aoClicar))} aria-label={descricao}>
       {series.map((s, i) => (
         <g key={s}>
           <rect x={ROTULO + i * 140} y={4} width={12} height={12} rx={3} fill={CORES_SERIE[i]} />
@@ -32,15 +32,15 @@ export function BarrasAgrupadas({ dados, formato, aoClicar, descricao, series }:
         return (
           <g
             key={d.chave}
-            className={aoClicar ? "cursor-pointer" : undefined}
+            className={aoClicar ? `cursor-pointer ${CLASSE_FOCO}` : undefined}
             onClick={aoClicar ? () => aoClicar(d.chave) : undefined}
             role={aoClicar ? "button" : undefined}
             tabIndex={aoClicar ? 0 : undefined}
-            onKeyDown={aoClicar ? (e) => (e.key === "Enter" || e.key === " ") && aoClicar(d.chave) : undefined}
-            aria-label={`${d.rotulo}: ${series[0]} ${formato(valores[0])}, ${series[1]} ${formato(valores[1])}`}
+            onKeyDown={aoClicar ? aoTeclar(() => aoClicar(d.chave)) : undefined}
+            aria-label={comMarca(`${d.rotulo}: ${series[0]} ${formato(valores[0])}, ${series[1]} ${formato(valores[1])}`, d.marca)}
           >
             <title>{`${d.rotulo} — ${series[0]}: ${formato(valores[0])} · ${series[1]}: ${formato(valores[1])}`}</title>
-            <rect x={0} y={y} width={LARG} height={ALT_GRUPO} fill="transparent" />
+            <rect className="foco" x={0} y={y} width={LARG} height={ALT_GRUPO} fill="transparent" />
             <text x={ROTULO - 8} y={y + 20} textAnchor="end" className="fill-foreground text-[12px]">
               {curto(d.rotulo, 28)}
             </text>

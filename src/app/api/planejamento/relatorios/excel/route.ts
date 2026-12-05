@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { diaDeSaoPaulo } from "@/lib/data";
 import { can } from "@/lib/permissions";
 import { getSession } from "@/lib/session";
+import { podeAbrirRelatorios } from "@/modules/planejamento/relatorios/acesso";
 import { planilhaDoRelatorio } from "@/modules/planejamento/relatorios/excel";
 import { lerParametros } from "@/modules/planejamento/relatorios/parametros";
 import { relatorioDaTela } from "@/modules/planejamento/relatorios/queries";
@@ -14,8 +15,8 @@ export async function GET(req: Request) {
   const session = await getSession();
   if (!session) return NextResponse.json({ error: "Não autenticado." }, { status: 401 });
   const user = session.user;
-  // Mesmo portão da página: interno + planejamento:relatorios (com o piso de sócio do requirePermission).
-  if (!user.ativo || user.tipo !== "interno" || !(user.ehSocio || (await can(user, "planejamento", "relatorios")))) {
+  // Mesmo portão da página: interno, senha em dia e planejamento:relatorios (o piso de sócio não cobre esta permissão).
+  if (!podeAbrirRelatorios(user, await can(user, "planejamento", "relatorios"))) {
     return NextResponse.json({ error: "Sem permissão." }, { status: 403 });
   }
 

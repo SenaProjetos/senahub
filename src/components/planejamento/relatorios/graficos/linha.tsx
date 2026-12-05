@@ -1,7 +1,7 @@
 "use client";
 
 import { escalaLinear, ticksBonitos } from "./geometria";
-import { CORES_SERIE, curto, type PropsGrafico } from "./tipos";
+import { aoTeclar, CLASSE_FOCO, comMarca, CORES_SERIE, curto, papelDoGrafico, type PropsGrafico } from "./tipos";
 
 const LARG = 640;
 const ALT = 240;
@@ -19,7 +19,7 @@ export function Linha({ dados, formato, aoClicar, descricao }: PropsGrafico) {
   const escrever = dados.length <= 12;
 
   return (
-    <svg data-grafico viewBox={`0 0 ${LARG} ${ALT}`} className="h-auto w-full" role="img" aria-label={descricao}>
+    <svg data-grafico viewBox={`0 0 ${LARG} ${ALT}`} className="h-auto w-full" role={papelDoGrafico(Boolean(aoClicar))} aria-label={descricao}>
       {ticks.map((t) => (
         <g key={t}>
           <line x1={ESQ} x2={LARG - DIR} y1={y(t)} y2={y(t)} className="stroke-border" strokeWidth={1} />
@@ -34,14 +34,15 @@ export function Linha({ dados, formato, aoClicar, descricao }: PropsGrafico) {
       {pontos.map(({ d, px, py }, i) => (
         <g
           key={d.chave}
-          className={aoClicar ? "cursor-pointer" : undefined}
+          className={aoClicar ? `cursor-pointer ${CLASSE_FOCO}` : undefined}
           onClick={aoClicar ? () => aoClicar(d.chave) : undefined}
           role={aoClicar ? "button" : undefined}
           tabIndex={aoClicar ? 0 : undefined}
-          onKeyDown={aoClicar ? (e) => (e.key === "Enter" || e.key === " ") && aoClicar(d.chave) : undefined}
+          onKeyDown={aoClicar ? aoTeclar(() => aoClicar(d.chave)) : undefined}
+          aria-label={comMarca(`${d.rotulo}: ${formato(d.valor)}`, d.marca)}
         >
           <title>{d.dica ?? `${d.rotulo}: ${formato(d.valor)}`}</title>
-          <circle cx={px} cy={py} r={12} fill="transparent" />
+          <circle className="foco" cx={px} cy={py} r={12} fill="transparent" />
           <circle cx={px} cy={py} r={4} fill={CORES_SERIE[0]} className="stroke-card" strokeWidth={2} />
           {escrever && (
             <text x={px} y={py - 10} textAnchor="middle" className="fill-foreground text-[11px] tabular-nums">

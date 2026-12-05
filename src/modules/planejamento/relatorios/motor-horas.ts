@@ -4,6 +4,7 @@
  */
 import {
   CHAVE_GEN,
+  CHAVE_OUTRAS,
   CHAVE_SEM,
   CHAVE_SEM_TAREFA,
   ROTULO_GEN,
@@ -107,13 +108,13 @@ export function relatorioHoras(base: BaseRelatorio, p: ParametrosRelatorio, nome
     grupos.set(v.chave, a);
   }
 
+  const noFim = (chave: string) => (chave === CHAVE_SEM ? 2 : chave === CHAVE_OUTRAS ? 1 : 0);
   const chaveOrdem = (l: LinhaHoras) => (p.ordem === "custo" && l.custoCent !== null ? l.custoCent : l.minutos);
   const linhas = [...grupos.values()]
     .map((a) => fechar(a, total))
     .sort((x, y) => {
-      const semX = x.chave === CHAVE_SEM ? 1 : 0;
-      const semY = y.chave === CHAVE_SEM ? 1 : 0;
-      return semX - semY || chaveOrdem(y) - chaveOrdem(x) || x.rotulo.localeCompare(y.rotulo, "pt-BR");
+      // "Outras pessoas" e "Sem …" ficam no fim, nessa ordem, quaisquer que sejam as horas.
+      return noFim(x.chave) - noFim(y.chave) || chaveOrdem(y) - chaveOrdem(x) || x.rotulo.localeCompare(y.rotulo, "pt-BR");
     });
 
   return {

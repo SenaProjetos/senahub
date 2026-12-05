@@ -8,7 +8,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { SeletorMultiplo } from "@/components/ui/seletor-multiplo";
 import { Switch } from "@/components/ui/switch";
-import { CHAVES_FILTRO, DIMENSOES, ORDENS, UNIDADES, type ChaveFiltro, type ParametrosRelatorio } from "@/modules/planejamento/relatorios/parametros";
+import { CHAVES_FILTRO, DIMENSOES, ORDENS, UNIDADES, type ChaveFiltro, type MudancaParametros, type ParametrosRelatorio } from "@/modules/planejamento/relatorios/parametros";
 import type { OpcoesDosFiltros } from "@/modules/planejamento/relatorios/dto";
 import { ROTULO_DIMENSAO } from "@/modules/planejamento/relatorios/dimensoes";
 import type { Alcance, Dimensao, Unidade } from "@/modules/planejamento/relatorios/tipos";
@@ -18,7 +18,7 @@ const ROTULO_FILTRO: Record<ChaveFiltro, string> = { ...ROTULO_DIMENSAO, situaca
 const ROTULO_UNIDADE: Record<Unidade, string> = { semana: "Semana", mes: "Mês", trimestre: "Trimestre", semestre: "Semestre", ano: "Ano" };
 const ROTULO_ORDEM: Record<ParametrosRelatorio["ordem"], string> = { horas: "Mais horas", desvio: "Maior desvio", atraso: "Maior atraso", custo: "Maior custo" };
 
-export type Mudanca = Partial<Omit<ParametrosRelatorio, "filtros">> & { filtros?: Partial<Record<ChaveFiltro, string[]>> };
+export type Mudanca = MudancaParametros;
 
 export function FiltrosRelatorio({
   p,
@@ -141,7 +141,7 @@ function FiltroMultiplo({
   return (
     <Popover>
       <PopoverTrigger render={<Button variant={selecionados.length ? "secondary" : "outline"} size="sm" className="h-8" />}>
-        {selecionados.length === 0 ? `${rotulo}: todos` : `${rotulo}: ${selecionados.length}`}
+        {selecionados.length === 0 ? `${rotulo}: sem filtro` : `${rotulo}: ${selecionados.length}`}
         <ChevronDown className="size-3.5" aria-hidden />
       </PopoverTrigger>
       <PopoverContent className="w-80" align="start">

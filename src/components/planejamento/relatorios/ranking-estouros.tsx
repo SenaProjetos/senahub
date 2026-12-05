@@ -7,9 +7,11 @@ import type { LinhaComparacao } from "@/modules/planejamento/relatorios/motor-co
 import type { ParametrosRelatorio } from "@/modules/planejamento/relatorios/parametros";
 import type { Alcance } from "@/modules/planejamento/relatorios/tipos";
 import type { AlvoDetalhe } from "./detalhe-dialog";
+import type { Mudanca } from "./filtros-relatorio";
 import { comSinal, dias, horas, pct } from "./formato";
 import { BarrasHorizontais } from "./graficos/barras-horizontais";
 import { CartaoGrafico } from "./graficos/cartao-grafico";
+import { SemResultado } from "./sem-resultado";
 
 const estoura = (l: LinhaComparacao) => (l.desvioPct ?? 0) > 0 || (l.atraso.media ?? 0) > 0;
 
@@ -21,20 +23,17 @@ export function RankingEstouros({
   p,
   linhas,
   alcance,
+  ir,
   onDetalhe,
 }: {
   p: ParametrosRelatorio;
   linhas: LinhaComparacao[];
   alcance: Alcance;
+  ir: (m: Mudanca) => void;
   onDetalhe: (alvo: AlvoDetalhe) => void;
 }) {
   const topo = linhas.slice(0, p.top);
-  if (topo.length === 0)
-    return (
-      <p className="rounded-sm border border-dashed p-6 text-center text-sm text-muted-foreground">
-        Nenhuma tarefa concluída no período e nos filtros escolhidos{p.incluirAndamento ? "" : " — experimente “Incluir em andamento”"}.
-      </p>
-    );
+  if (topo.length === 0) return <SemResultado p={p} criterio="concluidas" ir={ir} titulo="Nenhuma tarefa concluída no período e nos filtros escolhidos." />;
   const porChave = new Map(topo.map((l) => [l.chave, l]));
   const abrir = (chave: string) => onDetalhe({ chave, rotulo: porChave.get(chave)?.rotulo ?? chave, criterio: "concluidas" });
 

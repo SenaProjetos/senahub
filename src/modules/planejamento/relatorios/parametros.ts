@@ -40,6 +40,9 @@ export const CHAVES_FILTRO = [
   "situacao",
 ] as const;
 
+/** Chaves dos cartões do Painel (em `graficos` e `agrupamentos`). Aqui, e não no painel, para a tela não puxar o motor. */
+export const CARTOES = { rosca: "rosca", top: "top", comparacao: "comparacao", serie: "serie" } as const;
+
 export type ChaveFiltro = (typeof CHAVES_FILTRO)[number];
 export type TipoGrafico = (typeof TIPOS_GRAFICO)[number];
 
@@ -64,13 +67,25 @@ export type ParametrosRelatorio = {
 };
 
 const DIA = /^\d{4}-\d{2}-\d{2}$/;
-const diaValido = (s: unknown): s is string =>
-  typeof s === "string" && DIA.test(s) && new Date(`${s}T00:00:00Z`).toISOString().slice(0, 10) === s;
+/** Dia que existe no calendário (2026-13-01 e 2026-02-30 não). Nunca lança. */
+const diaValido = (s: unknown): s is string => {
+  if (typeof s !== "string" || !DIA.test(s)) return false;
+  const t = Date.parse(`${s}T00:00:00Z`);
+  return !Number.isNaN(t) && new Date(t).toISOString().slice(0, 10) === s;
+};
+
+/**
+ * Período máximo: 120 meses contando o do "ate" (como o padrão conta 12). Um "de" mais antigo sobe para o 1º dia do
+ * primeiro desses meses.
+ */
+export const MESES_MAX_PERIODO = 120;
+const inicioMinimo = (ate: string) => primeiroDiaDoMes(somarMeses(ate, -(MESES_MAX_PERIODO - 1)));
 
 const ID = z.string().min(1).max(64);
 
-/** Valida o objeto inteiro (visão salva). Os dias do período são conferidos à parte, em `lerParametros`. */
-export const parametrosSchema = z.object({
+/** Valida o objeto inteiro (visão salva): dias que existem, início até o fim e no máximo 10 anos. */
+export const parametrosSchema = z
+  .object({
   visao: z.enum(VISOES),
   de: z.string().regex(DIA),
   ate: z.string().regex(DIA),
@@ -85,7 +100,14 @@ export const parametrosSchema = z.object({
   graficos: z.record(z.string().max(32), z.enum(TIPOS_GRAFICO)),
   agrupamentos: z.record(z.string().max(32), z.enum(DIMENSOES)).default({}),
   serie: ID.nullable().default(null),
-});
+  })
+  .superRefine((v, ctx) => {
+    if (!diaValido(v.de)) ctx.addIssue({ code: "custom", path: ["de"], message: "Dia inválido." });
+    if (!diaValido(v.ate)) ctx.addIssue({ code: "custom", path: ["ate"], message: "Dia inválido." });
+    if (!diaValido(v.de) || !diaValido(v.ate)) return;
+    if (v.de > v.ate) ctx.addIssue({ code: "custom", path: ["de"], message: "O início vem depois do fim." });
+    else if (v.de < inicioMinimo(v.ate)) ctx.addIssue({ code: "custom", path: ["de"], message: "O período passa de 10 anos." });
+  });
 
 type Busca = Record<string, string | string[] | undefined>;
 
@@ -109,6 +131,7 @@ export function lerParametros(busca: Busca, hoje: string): ParametrosRelatorio {
   let de = diaValido(um(busca.de)) ? (um(busca.de) as string) : pad.de;
   let ate = diaValido(um(busca.ate)) ? (um(busca.ate) as string) : pad.ate;
   if (de > ate) [de, ate] = [ate, de];
+  if (de < inicioMinimo(ate)) de = inicioMinimo(ate);
 
   const topNum = Number(um(busca.top));
   const graficos: Record<string, TipoGrafico> = {};
@@ -171,6 +194,38 @@ export function compararEfetivo(p: ParametrosRelatorio): "atual" | "original" {
 }
 
 /** O Ranking de estouros é sempre por tarefas concluídas; Painel e Tabela seguem o escolhido. */
+/**
+ * O que muda no endereço ao trocar de visão. O Ranking entra agrupado por tarefa e ordenado por atraso; ao sair dele no
+ * critério de horas, atraso e desvio não existem e a ordem volta para horas.
+ */
+export function mudancaDeVisao(p: ParametrosRelatorio, visao: ParametrosRelatorio["visao"]): Partial<ParametrosRelatorio> {
+  if (visao === "ranking") return { visao, agrupar: "tarefa", ordem: "atraso" };
+  if (p.criterio === "horas" && (p.ordem === "atraso" || p.ordem === "desvio")) return { visao, ordem: "horas" };
+  return { visao };
+}
+
+/** Uma mudança nos parâmetros como a tela pede (`filtros` parcial: só as chaves que mudam). */
+export type MudancaParametros = Partial<Omit<ParametrosRelatorio, "filtros">> & { filtros?: Partial<Record<ChaveFiltro, string[]>> };
+
+export type SaidaDoVazio = { id: "ampliar" | "limpar" | "andamento"; rotulo: string; mudanca: MudancaParametros };
+
+/**
+ * O que a tela sem resultado oferece: recuar o início 12 meses (sem passar dos 10 anos), limpar os filtros (quando há
+ * algum) e, nas concluídas, incluir as em andamento.
+ */
+export function saidasDoVazio(p: ParametrosRelatorio, criterio: "horas" | "concluidas"): SaidaDoVazio[] {
+  const r: SaidaDoVazio[] = [];
+  const minimo = inicioMinimo(p.ate);
+  if (p.de > minimo) {
+    const recuado = primeiroDiaDoMes(somarMeses(p.de, -12));
+    r.push({ id: "ampliar", rotulo: "Ampliar o período", mudanca: { de: recuado < minimo ? minimo : recuado } });
+  }
+  if (CHAVES_FILTRO.some((k) => p.filtros[k].length > 0))
+    r.push({ id: "limpar", rotulo: "Limpar os filtros", mudanca: { filtros: Object.fromEntries(CHAVES_FILTRO.map((k) => [k, []])) } });
+  if (criterio === "concluidas" && !p.incluirAndamento) r.push({ id: "andamento", rotulo: "Incluir em andamento", mudanca: { incluirAndamento: true } });
+  return r;
+}
+
 export function criterioEfetivo(p: ParametrosRelatorio): "horas" | "concluidas" {
   return p.visao === "ranking" ? "concluidas" : p.criterio;
 }

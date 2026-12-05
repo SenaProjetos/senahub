@@ -11,9 +11,14 @@ export const ACAO_ATUALIZAR = "atualizar";
 export const ACAO_COMPARTILHAR = "compartilhar";
 export const ACAO_EXCLUIR = "excluir";
 
-export function itensDaVisao(v: VisaoDona, u: QuemAltera): AcaoItem[] {
+export const MOTIVO_FORMATO_ANTIGO = "Esta visão foi salva num formato que não vale mais. Exclua e salve de novo.";
+
+/** `formatoAntigo` = os parâmetros gravados não valem mais: a visão não abre, só se exclui. */
+export function itensDaVisao(v: VisaoDona & { formatoAntigo?: boolean }, u: QuemAltera): AcaoItem[] {
   const pode = (op: Parameters<typeof motivoParaAlterarVisao>[2]) => motivoParaAlterarVisao(v, u, op) === null;
-  const itens: AcaoItem[] = [{ tipo: "acao", id: ACAO_ABRIR, rotulo: "Abrir", icone: FolderOpen }];
+  const itens: AcaoItem[] = [
+    { tipo: "acao", id: ACAO_ABRIR, rotulo: "Abrir", icone: FolderOpen, desabilitado: v.formatoAntigo ? MOTIVO_FORMATO_ANTIGO : undefined },
+  ];
   if (pode("renomear")) itens.push({ tipo: "acao", id: ACAO_RENOMEAR, rotulo: "Renomear", icone: Pencil });
   if (pode("atualizar"))
     itens.push({ tipo: "acao", id: ACAO_ATUALIZAR, rotulo: "Atualizar com a tela atual", icone: RefreshCw, dica: "Grava os filtros e a visão que estão na tela agora." });

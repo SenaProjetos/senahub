@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compararEfetivo, criterioEfetivo, lerParametros, paraBusca, parametrosSchema } from "./parametros";
+import { compararEfetivo, criterioEfetivo, lerParametros, mudancaDeVisao, paraBusca, parametrosSchema, saidasDoVazio } from "./parametros";
 
 const HOJE = "2026-12-04";
 
@@ -42,6 +42,18 @@ describe("lerParametros", () => {
 
   it("data inexistente cai no padrão", () => {
     expect(lerParametros({ ate: "2026-02-31" }, HOJE).ate).toBe(HOJE);
+  });
+
+  it("mês 13, mês 0 e dia 32 caem no padrão, sem lançar", () => {
+    expect(lerParametros({ de: "2026-13-01" }, HOJE).de).toBe("2026-01-01");
+    expect(lerParametros({ de: "2026-00-10" }, HOJE).de).toBe("2026-01-01");
+    expect(lerParametros({ ate: "2026-12-32" }, HOJE).ate).toBe(HOJE);
+  });
+
+  it("período de mais de 10 anos: o início sobe para 10 anos antes do fim", () => {
+    const p = lerParametros({ de: "0202-01-01", ate: "2026-11-30", unidade: "semana" }, HOJE);
+    expect(p.de).toBe("2016-12-01");
+    expect(p.ate).toBe("2026-11-30");
   });
 
   it("de depois de ate: troca os dois", () => {
@@ -118,5 +130,56 @@ describe("agrupamento por cartão e tarefa da série (Painel)", () => {
     delete antigo.agrupamentos;
     delete antigo.serie;
     expect(parametrosSchema.parse(antigo)).toMatchObject({ agrupamentos: {}, serie: null });
+  });
+});
+
+describe("parametrosSchema — dias", () => {
+  const base = lerParametros({}, HOJE);
+  it("recusa dia inexistente, início depois do fim e período acima de 10 anos", () => {
+    expect(parametrosSchema.safeParse({ ...base, de: "2026-13-45" }).success).toBe(false);
+    expect(parametrosSchema.safeParse({ ...base, de: "2026-12-01", ate: "2026-11-01" }).success).toBe(false);
+    expect(parametrosSchema.safeParse({ ...base, de: "0202-01-01" }).success).toBe(false);
+    expect(parametrosSchema.safeParse(base).success).toBe(true);
+  });
+});
+
+describe("mudancaDeVisao", () => {
+  it("entrar no Ranking agrupa por tarefa e ordena por atraso", () => {
+    expect(mudancaDeVisao(lerParametros({}, HOJE), "ranking")).toEqual({ visao: "ranking", agrupar: "tarefa", ordem: "atraso" });
+  });
+
+  it("sair do Ranking no critério de horas volta a ordem para horas (atraso e desvio não existem nele)", () => {
+    const ranking = lerParametros({ visao: "ranking", ordem: "atraso" }, HOJE);
+    expect(mudancaDeVisao(ranking, "tabela")).toEqual({ visao: "tabela", ordem: "horas" });
+    expect(mudancaDeVisao({ ...ranking, ordem: "desvio" }, "painel")).toEqual({ visao: "painel", ordem: "horas" });
+  });
+
+  it("no critério de concluídas, ou com ordem de horas/custo, a ordem fica", () => {
+    expect(mudancaDeVisao(lerParametros({ visao: "ranking", ordem: "atraso", criterio: "concluidas" }, HOJE), "tabela")).toEqual({ visao: "tabela" });
+    expect(mudancaDeVisao(lerParametros({ visao: "ranking", ordem: "custo" }, HOJE), "tabela")).toEqual({ visao: "tabela" });
+  });
+});
+
+describe("saidasDoVazio — o que a tela vazia oferece", () => {
+  it("período: recua 12 meses no início, sem passar de 10 anos", () => {
+    const p = lerParametros({ de: "2026-01-01", ate: "2026-11-30" }, HOJE);
+    expect(saidasDoVazio(p, "horas")).toEqual([{ id: "ampliar", rotulo: "Ampliar o período", mudanca: { de: "2025-01-01" } }]);
+    const noLimite = lerParametros({ de: "2016-12-01", ate: "2026-11-30" }, HOJE);
+    expect(saidasDoVazio(noLimite, "horas")).toEqual([]);
+    const quase = lerParametros({ de: "2017-06-01", ate: "2026-11-30" }, HOJE);
+    expect(saidasDoVazio(quase, "horas")[0].mudanca).toEqual({ de: "2016-12-01" });
+  });
+
+  it("filtros: limpa todos de uma vez, só quando há algum", () => {
+    const p = lerParametros({ de: "2016-12-01", ate: "2026-11-30", fase: "ex", pessoa: "u1" }, HOJE);
+    const [limpar] = saidasDoVazio(p, "horas");
+    expect(limpar.id).toBe("limpar");
+    expect(Object.values(limpar.mudanca.filtros ?? {}).every((v) => v.length === 0)).toBe(true);
+  });
+
+  it("concluídas sem as em andamento: oferece incluí-las", () => {
+    const p = lerParametros({ de: "2016-12-01", ate: "2026-11-30" }, HOJE);
+    expect(saidasDoVazio(p, "concluidas")).toEqual([{ id: "andamento", rotulo: "Incluir em andamento", mudanca: { incluirAndamento: true } }]);
+    expect(saidasDoVazio({ ...p, incluirAndamento: true }, "concluidas")).toEqual([]);
   });
 });

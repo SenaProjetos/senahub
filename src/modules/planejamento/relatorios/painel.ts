@@ -6,7 +6,7 @@ import type { Calendario } from "@/lib/calendario-trabalho";
 import { CHAVE_GEN, CHAVE_SEM_TAREFA, ROTULO_GEN, ROTULO_SEM_TAREFA } from "./dimensoes";
 import { relatorioConcluidas } from "./motor-concluidas";
 import { fatosDoFiltro, relatorioHoras } from "./motor-horas";
-import type { ParametrosRelatorio } from "./parametros";
+import { CARTOES, type ParametrosRelatorio } from "./parametros";
 import { rotuloDoPeriodo } from "./periodo";
 import { DIMENSOES_DO_ITEM, type BaseRelatorio, type Dimensao, type Nomes } from "./tipos";
 
@@ -37,7 +37,7 @@ export type PainelDados = {
   };
 };
 
-export const CARTOES = { rosca: "rosca", top: "top", comparacao: "comparacao", serie: "serie" } as const;
+export { CARTOES };
 
 function horasPor(base: BaseRelatorio, p: ParametrosRelatorio, nomes: Nomes, dim: Dimensao): ItemPainel[] {
   const r = relatorioHoras(base, { ...p, agrupar: dim, ordem: "horas" }, nomes);

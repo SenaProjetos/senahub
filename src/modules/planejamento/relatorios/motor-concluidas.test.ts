@@ -126,7 +126,9 @@ describe("paresDeDisciplina — duração em dias úteis (P12)", () => {
     entrada.linhas.map((l) =>
       l.id === "l6" ? { ...l, inicioReal: "2026-10-07", fimReal: "2026-10-30" } : l.id === "l7" ? { ...l, inicioReal: "2026-11-10", fimReal: fim } : l,
     );
-  const ano = lerParametros({ de: "2026-01-01", ate: "9999-12-31", criterio: "concluidas" }, "2026-12-01");
+  // O período vai até 10 anos: cada caso usa o ano do término que quer pôr dentro dele.
+  const ano = lerParametros({ de: "2026-01-01", ate: "2026-12-31", criterio: "concluidas" }, "2026-12-01");
+  const anoAbsurdo = lerParametros({ de: "9026-01-01", ate: "9026-12-31", criterio: "concluidas" }, "2026-12-01");
   const { nomes } = ensaio();
 
   it("do primeiro início real ao último término real, sem fins de semana e feriados", () => {
@@ -139,8 +141,25 @@ describe("paresDeDisciplina — duração em dias úteis (P12)", () => {
 
   it("fimReal absurdo vira nulo", () => {
     const base = montarFatos({ ...entrada, linhas: datas("9026-01-01") }, TODOS, "socio");
-    const p2 = paresDeDisciplina(base, ano, nomes, "2026-12-01", CAL).find((x) => x.projetoId === "p2");
+    const p2 = paresDeDisciplina(base, anoAbsurdo, nomes, "2026-12-01", CAL).find((x) => x.projetoId === "p2");
     expect(p2).toBeDefined();
     expect(p2?.duracaoDias).toBeNull();
+  });
+});
+
+describe("relatorioConcluidas — par com linhas em duas fases", () => {
+  it("com filtro de fase, o par aparece na fase do filtro, nunca na outra", () => {
+    const { base, nomes } = ensaio({ comparar: "original" });
+    const t = porChave(relatorioConcluidas(base, params({ agrupar: "fase", fase: "ex" }), nomes, HOJE, CAL).linhas);
+    expect(Object.keys(t)).toEqual(["ex"]);
+    expect(t.ex.realizadoMin).toBe(360);
+  });
+
+  it("o grupo não depende da ordem em que as linhas chegam do banco", () => {
+    const { base, nomes } = ensaio({ comparar: "original" });
+    const invertida = { ...base, linhas: new Map([...base.linhas.entries()].reverse()) };
+    const a = relatorioConcluidas(base, params({ agrupar: "fase" }), nomes, HOJE, CAL).linhas.map((l) => [l.chave, l.realizadoMin]);
+    const b = relatorioConcluidas(invertida, params({ agrupar: "fase" }), nomes, HOJE, CAL).linhas.map((l) => [l.chave, l.realizadoMin]);
+    expect(b).toEqual(a);
   });
 });

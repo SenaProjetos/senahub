@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { arcosDaRosca, cortarTop, escalaLinear, ticksBonitos } from "./geometria";
+import { arcosDaRosca, cortarTop, escalaLinear, faixaHorizontal, ticksBonitos } from "./geometria";
 
 describe("geometria dos gráficos", () => {
   it("escala linear", () => {
@@ -36,5 +36,15 @@ describe("geometria dos gráficos", () => {
     const r = cortarTop([5, 4, 3, 2, 1].map((v) => ({ v })), 3, (x) => x.v);
     expect(r.itens.map((x) => x.v)).toEqual([5, 4, 3]);
     expect(r.outros).toBe(3);
+  });
+});
+
+describe("faixaHorizontal — onde as barras horizontais podem crescer", () => {
+  it("só positivos: do fim dos rótulos até antes do espaço do valor", () => {
+    expect(faixaHorizontal(0, { largura: 640, rotulo: 220, valor: 130 })).toEqual([220, 510]);
+  });
+
+  it("com negativo: reserva o espaço do valor também à esquerda, para o número não cobrir o rótulo", () => {
+    expect(faixaHorizontal(-5, { largura: 640, rotulo: 220, valor: 130 })).toEqual([350, 510]);
   });
 });

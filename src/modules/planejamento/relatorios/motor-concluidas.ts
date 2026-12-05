@@ -155,6 +155,11 @@ function montarPar(
   };
 }
 
+/** Ordem fixa das linhas de um par: código da EAP (numérico: 1.2 antes de 1.10), depois o id. */
+function ordemDaLinha(a: LinhaFato, b: LinhaFato): number {
+  return (a.codigoEap ?? "").localeCompare(b.codigoEap ?? "", "pt-BR", { numeric: true }) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+}
+
 /** Pares projeto × tarefa (GEN e linha sem item nunca entram). */
 export function paresConcluidos(base: BaseRelatorio, p: ParametrosRelatorio, nomes: Nomes, hoje: string, cal: Calendario): Par[] {
   const grupos = new Map<string, LinhaFato[]>();
@@ -168,11 +173,15 @@ export function paresConcluidos(base: BaseRelatorio, p: ParametrosRelatorio, nom
   const filtros = FILTROS_DO_PAR(p.filtros);
   const porLinha = fatosPorLinha(base, p.filtros.pessoa);
   const r: Par[] = [];
-  for (const linhas of grupos.values()) {
-    const projeto = base.projetos.get(linhas[0].projetoId);
+  for (const doGrupo of grupos.values()) {
+    const projeto = base.projetos.get(doGrupo[0].projetoId);
     if (!projeto) continue;
-    // A tarefa vale para o par se qualquer linha passa (variante ou mãe); os outros filtros pela primeira linha.
-    if (!linhas.some((linha) => passaNosFiltros(filtros, { projeto, linha }, nomes))) continue;
+    // O par entra se qualquer linha passa nos filtros (variante ou mãe, uma fase ou outra). A linha que representa o par
+    // nos agrupamentos é a primeira que passa, numa ordem fixa (código da EAP, id) — nunca a ordem em que o banco devolve.
+    const ordenadas = [...doGrupo].sort(ordemDaLinha);
+    const passam = ordenadas.filter((linha) => passaNosFiltros(filtros, { projeto, linha }, nomes));
+    if (passam.length === 0) continue;
+    const linhas = [...passam, ...ordenadas.filter((l) => !passam.includes(l))];
     const fatos = linhas.flatMap((l) => porLinha.get(l.id) ?? []);
     if (p.filtros.pessoa.length > 0 && fatos.length === 0) continue;
     const par = montarPar(projeto.id, linhas[0].tarefaChave as string, linhas, fatos, base, p, hoje, cal);
@@ -196,7 +205,8 @@ export function paresDeDisciplina(base: BaseRelatorio, p: ParametrosRelatorio, n
     string[]
   >;
   const r: Par[] = [];
-  for (const linhas of grupos.values()) {
+  for (const doGrupo of grupos.values()) {
+    const linhas = [...doGrupo].sort(ordemDaLinha);
     const projeto = base.projetos.get(linhas[0].projetoId);
     const disciplinaId = linhas[0].disciplinaId as string;
     if (!projeto || !passaNosFiltros(filtros, { projeto, linha: linhas[0] }, nomes)) continue;

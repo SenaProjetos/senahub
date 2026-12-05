@@ -58,3 +58,11 @@ export function cortarTop<T>(itens: T[], n: number, valor: (t: T) => number): { 
   const ordenados = [...itens].sort((a, b) => valor(b) - valor(a));
   return { itens: ordenados.slice(0, n), outros: ordenados.slice(n).reduce((s, t) => s + valor(t), 0) };
 }
+
+/**
+ * Faixa em x onde as barras horizontais crescem: do fim dos rótulos até antes do espaço do número. Com valor negativo, o
+ * número da barra fica à esquerda dela — o mesmo espaço é reservado também desse lado, para não cobrir o rótulo.
+ */
+export function faixaHorizontal(min: number, medidas: { largura: number; rotulo: number; valor: number }): [number, number] {
+  return [medidas.rotulo + (min < 0 ? medidas.valor : 0), medidas.largura - medidas.valor];
+}

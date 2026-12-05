@@ -13,6 +13,8 @@ import type { ParametrosRelatorio } from "@/modules/planejamento/relatorios/para
 import type { Dimensao } from "@/modules/planejamento/relatorios/tipos";
 import { comSinal, custo, dias, horas } from "./formato";
 
+const ERRO_AO_CARREGAR = "Não foi possível carregar o detalhe. Tente de novo.";
+
 /** `agrupar` = o agrupamento do cartão do Painel, quando difere do da página. */
 export type AlvoDetalhe = { chave: string; rotulo: string; criterio: "horas" | "concluidas"; agrupar?: Dimensao };
 
@@ -34,19 +36,26 @@ export function DetalheDialog({
 }) {
   const [estado, setEstado] = useState<{ chave: string; dados: Resultado | null; erro: string | null } | null>(null);
 
+  // O resultado vale só para o alvo E os parâmetros pedidos: trocar um filtro com o diálogo aberto volta ao carregando.
+  const pedido = alvo ? JSON.stringify([alvo.chave, alvo.criterio, alvo.agrupar ?? p.agrupar, p]) : null;
+
   useEffect(() => {
-    if (!alvo) return;
+    if (!alvo || pedido === null) return;
     let vivo = true;
-    detalheRelatorioAction({ parametros: { ...p, agrupar: alvo.agrupar ?? p.agrupar }, chave: alvo.chave, criterio: alvo.criterio }).then((r) => {
-      if (!vivo) return;
-      setEstado(r.ok ? { chave: alvo.chave, dados: r.data, erro: null } : { chave: alvo.chave, dados: null, erro: r.error });
-    });
+    detalheRelatorioAction({ parametros: { ...p, agrupar: alvo.agrupar ?? p.agrupar }, chave: alvo.chave, criterio: alvo.criterio })
+      .then((r) => {
+        if (!vivo) return;
+        setEstado(r.ok ? { chave: pedido, dados: r.data, erro: null } : { chave: pedido, dados: null, erro: r.error });
+      })
+      .catch(() => {
+        if (vivo) setEstado({ chave: pedido, dados: null, erro: ERRO_AO_CARREGAR });
+      });
     return () => {
       vivo = false;
     };
-  }, [alvo, p]);
+  }, [alvo, p, pedido]);
 
-  const atual = alvo && estado?.chave === alvo.chave ? estado : null;
+  const atual = pedido !== null && estado?.chave === pedido ? estado : null;
 
   return (
     <Dialog open={alvo !== null} onOpenChange={(aberto) => !aberto && onClose()}>

@@ -24,7 +24,7 @@ import type { LinhaComparacao } from "../src/modules/planejamento/relatorios/mot
 import type { LinhaHoras } from "../src/modules/planejamento/relatorios/motor-horas";
 import { lerParametros } from "../src/modules/planejamento/relatorios/parametros";
 import { planilhaDosDados } from "../src/modules/planejamento/relatorios/planilha";
-import { relatorioDaTela } from "../src/modules/planejamento/relatorios/queries";
+import { alcanceDe, relatorioDaTela } from "../src/modules/planejamento/relatorios/queries";
 import { criarVisao } from "../src/modules/planejamento/relatorios/visoes/service";
 import { visoesDoUsuario } from "../src/modules/planejamento/relatorios/visoes/queries";
 
@@ -296,13 +296,17 @@ async function main() {
     console.log("\nVisão compartilhada");
     const pVisao = params({ agrupar: "pessoa" });
     const visao = await criarVisao({ nome: `${tag} pessoas`, compartilhada: true, parametros: pVisao }, socio.id);
-    const listaCaio = await visoesDoUsuario(vCaio);
+    const listaCaio = await visoesDoUsuario(vCaio, await alcanceDe(vCaio));
     const vista = listaCaio.compartilhadas.find((v) => v.id === visao.id);
     check("Caio vê a visão compartilhada do sócio, com o autor", !!vista && vista.autor === socio.name && !listaCaio.minhas.some((v) => v.id === visao.id), vista);
     if (vista?.parametros) {
       const aberta = await relatorioDaTela(vCaio, vista.parametros);
       check("aberta pelo Caio = os números do Caio", igual(aberta.horas, doCaio.horas) && !JSON.stringify(aberta).includes(ana.id), aberta.horas.linhas.map((l) => [l.rotulo, l.minutos]));
     } else check("a visão compartilhada volta com parâmetros válidos", false, vista);
+    // Filtro de pessoa de outra pessoa não sai do servidor para quem só vê as próprias horas.
+    const comAna = await criarVisao({ nome: `${tag} ana`, compartilhada: true, parametros: params({ pessoa: [ana.id] }) }, socio.id);
+    const vistaAna = (await visoesDoUsuario(vCaio, await alcanceDe(vCaio))).compartilhadas.find((v) => v.id === comAna.id);
+    check("Caio recebe a visão sem o id da Ana, com o aviso", !!vistaAna && vistaAna.filtrosOcultos && !JSON.stringify(vistaAna).includes(ana.id), vistaAna);
 
     // ── 4. Excel = tela ─────────────────────────────────────────────────────────────────────────────────────────────
     console.log("\nExcel");

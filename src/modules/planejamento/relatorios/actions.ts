@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { ehContaPrincipal } from "@/lib/conta-principal";
 import { ActionError, defineAction } from "@/lib/with-action";
 import { MOTIVO_FAIXAS_SO_CONTA_PRINCIPAL, validarLimites } from "./faixas-area";
-import { gravarFaixasArea } from "./faixas-service";
+import { gravarFaixasArea, lerFaixasArea } from "./faixas-service";
 import { detalheConcluidas } from "./motor-concluidas";
 import { detalheHoras } from "./motor-horas";
 import { CRITERIOS, parametrosSchema } from "./parametros";
@@ -32,7 +32,14 @@ const faixasSchema = z.object({ limites: z.array(z.number()).max(10) });
 
 /** Limites das faixas de área (P8) — só as contas principais. */
 export const salvarFaixasAreaAction = defineAction(
-  { ...base, acao: "salvar-faixas-area", entidade: "ConfigSistema", schema: faixasSchema, entidadeId: () => "planejamento.relatorios.faixasArea" },
+  {
+    ...base,
+    acao: "salvar-faixas-area",
+    entidade: "ConfigSistema",
+    schema: faixasSchema,
+    entidadeId: () => "planejamento.relatorios.faixasArea",
+    capturarAntes: async () => ({ limites: await lerFaixasArea() }),
+  },
   async (input, ctx) => {
     if (!ehContaPrincipal(ctx.user)) throw new ActionError(MOTIVO_FAIXAS_SO_CONTA_PRINCIPAL);
     const erro = validarLimites(input.limites);

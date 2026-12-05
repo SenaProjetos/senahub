@@ -2,8 +2,8 @@
 
 import { KpiCard } from "@/components/ui/kpi-card";
 import { ROTULO_DIMENSAO } from "@/modules/planejamento/relatorios/dimensoes";
-import { CARTOES, type ItemPainel, type PainelDados } from "@/modules/planejamento/relatorios/painel";
-import { DIMENSOES, TOPS, type ParametrosRelatorio, type TipoGrafico } from "@/modules/planejamento/relatorios/parametros";
+import type { ItemPainel, PainelDados } from "@/modules/planejamento/relatorios/painel";
+import { CARTOES, DIMENSOES, TOPS, type ParametrosRelatorio, type TipoGrafico } from "@/modules/planejamento/relatorios/parametros";
 import type { Alcance, Dimensao } from "@/modules/planejamento/relatorios/tipos";
 import type { AlvoDetalhe } from "./detalhe-dialog";
 import type { Mudanca } from "./filtros-relatorio";
@@ -15,6 +15,7 @@ import { cortarTop } from "./graficos/geometria";
 import { Linha } from "./graficos/linha";
 import { Rosca } from "./graficos/rosca";
 import type { DadoGrafico } from "./graficos/tipos";
+import { SemResultado } from "./sem-resultado";
 
 const MARCA_HORAS = "Horas trabalhadas no período";
 const MARCA_CONCLUIDAS = "Tarefas concluídas no período";
@@ -88,7 +89,7 @@ export function Painel({
           tipo={{ valor: tipoRosca, permitidos: ["rosca", "barras"], onChange: (v) => ir({ graficos: { ...p.graficos, [CARTOES.rosca]: v } }) }}
           top={tipoRosca === "barras" ? top : undefined}
         >
-          <Vazio vazio={dadosRosca.length === 0}>
+          <Vazio vazio={dadosRosca.length === 0} p={p} ir={ir}>
             {tipoRosca === "rosca" ? (
               <Rosca dados={dadosRosca} formato={formatoH} descricao="Distribuição das horas do período" aoClicar={abrirHoras(dados.distribuicao.dimensao, dadosRosca)} />
             ) : (
@@ -104,7 +105,7 @@ export function Painel({
           agrupamento={agrupamento(CARTOES.top, dados.top.dimensao)}
           top={top}
         >
-          <Vazio vazio={dadosTop.length === 0}>
+          <Vazio vazio={dadosTop.length === 0} p={p} ir={ir}>
             <BarrasHorizontais dados={paraDados(dadosTop)} formato={formatoH} descricao="Quem mais consome horas no período" aoClicar={abrirHoras(dados.top.dimensao, dadosTop)} />
           </Vazio>
         </CartaoGrafico>
@@ -115,7 +116,7 @@ export function Painel({
           nomeArquivo="orcado-realizado"
           agrupamento={agrupamento(CARTOES.comparacao, dados.comparacao.dimensao)}
         >
-          <Vazio vazio={dados.comparacao.itens.length === 0} texto="Nenhuma tarefa concluída no período.">
+          <Vazio vazio={dados.comparacao.itens.length === 0} p={p} ir={ir} concluidas texto="Nenhuma tarefa concluída no período.">
             <BarrasAgrupadas
               dados={paraDados(cortarTop(dados.comparacao.itens, p.top, (i) => i.valor2 ?? 0).itens)}
               formato={formatoH}
@@ -149,7 +150,7 @@ export function Painel({
           }
           tipo={{ valor: tipoSerie, permitidos: ["linha", "barras"], onChange: (v) => ir({ graficos: { ...p.graficos, [CARTOES.serie]: v } }) }}
         >
-          <Vazio vazio={dadosSerie.length === 0} texto="A tarefa não tem conclusões no período.">
+          <Vazio vazio={dadosSerie.length === 0} p={p} ir={ir} concluidas texto="A tarefa não tem conclusões no período.">
             {tipoSerie === "linha" ? (
               <Linha dados={dadosSerie} formato={formatoH} descricao="Horas médias da tarefa por período de conclusão" />
             ) : (
@@ -162,6 +163,20 @@ export function Painel({
   );
 }
 
-function Vazio({ vazio, texto = "Nenhuma hora no período e nos filtros escolhidos.", children }: { vazio: boolean; texto?: string; children: React.ReactNode }) {
-  return vazio ? <p className="py-10 text-center text-sm text-muted-foreground">{texto}</p> : <>{children}</>;
+function Vazio({
+  vazio,
+  p,
+  ir,
+  concluidas = false,
+  texto = "Nenhuma hora no período e nos filtros escolhidos.",
+  children,
+}: {
+  vazio: boolean;
+  p: ParametrosRelatorio;
+  ir: (m: Mudanca) => void;
+  concluidas?: boolean;
+  texto?: string;
+  children: React.ReactNode;
+}) {
+  return vazio ? <SemResultado p={p} criterio={concluidas ? "concluidas" : "horas"} ir={ir} titulo={texto} compacto /> : <>{children}</>;
 }
