@@ -7,6 +7,7 @@ import { resolverCaminho, separarPorExistencia } from "@/lib/storage";
 import { zipEmStream } from "@/lib/zip-stream";
 import { logAudit, getClientIp } from "@/lib/audit";
 import { registrarAcessoUploads } from "@/modules/uploads/historico/service";
+import { caminhosParaServir } from "@/modules/uploads/qr-prancha/servir";
 
 /**
  * Download público (.zip) dos arquivos de um link somente-leitura. Sem parâmetro empacota tudo
@@ -44,8 +45,10 @@ export async function GET(req: Request, ctx: { params: Promise<{ token: string }
   const ip = await getClientIp();
   const detalhe = { linkId: pacote.linkId, disciplinaId, fase, ext, situacao, ...(foraDoPacote.length > 0 ? { foraDoPacote } : {}) };
   // `entradas` já passou por `separarPorExistencia` (e por `resolverCaminho`).
+  // Prancha liberada para obra entra com o QR do carimbo (cópia em cache; o original nunca muda).
+  const servidas = await caminhosParaServir(entradas);
   const stream = zipEmStream(
-    entradas.map((e) => ({ caminho: resolverCaminho(e.caminho), nome: e.nome })),
+    servidas.map((e) => ({ caminho: resolverCaminho(e.caminho), nome: e.nome })),
     {
       aoFim: (fim) => {
         // Sem await: os serviços nunca rejeitam (engolem e logam), e o servidor é um processo longo.

@@ -6,6 +6,7 @@ import { arquivoParaStream } from "@/lib/storage";
 import { logAudit, getClientIp } from "@/lib/audit";
 import { prisma } from "@/lib/prisma";
 import { registrarAcessoUploads } from "@/modules/uploads/historico/service";
+import { pdfParaServir } from "@/modules/uploads/qr-prancha/servir";
 
 /**
  * Download público (sem login) de um arquivo do projeto, via link somente-leitura.
@@ -25,7 +26,8 @@ export async function GET(req: Request, ctx: { params: Promise<{ token: string; 
   // Stream: o arquivo pode ter centenas de MB — ler num Buffer (e copiar num Uint8Array) pesaria na memória.
   let arquivo: Awaited<ReturnType<typeof arquivoParaStream>>;
   try {
-    arquivo = await arquivoParaStream(upload.caminho);
+    // Prancha liberada para obra sai com o QR do carimbo quando a função está ligada (nunca falha por isso).
+    arquivo = await arquivoParaStream((await pdfParaServir(upload)).caminho);
   } catch {
     return NextResponse.json({ error: "Arquivo indisponível no disco." }, { status: 410 });
   }
