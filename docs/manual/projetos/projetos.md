@@ -625,6 +625,25 @@ continuam como eram até você ligar a opção neles.
 **Documento Obsoleto ou Arquivado não aparece em link nenhum** (de disciplinas ou do projeto inteiro): ele foi
 aposentado, e o cliente não pode seguir baixando como se valesse.
 
+### QR na prancha (Configurações → QR na prancha)
+
+Com a função ligada, toda prancha PDF **liberada para obra** que sai do sistema (portal do cliente, conta de obra, link
+público, página do QR e o item **Baixar com QR** do menu da prancha) leva um QR no carimbo. Quem está na obra lê o QR no
+celular e vê, **sem login**:
+
+- **Vigente** (verde): a folha na mão é a revisão liberada para obra, com a data da liberação.
+- **Substituída** (vermelho): existe revisão mais nova liberada; o botão abre o PDF vigente.
+- **Não liberada** (amarelo): a prancha saiu da obra; nenhum arquivo é entregue.
+- **Download suspenso**: a revisão tem bloqueio de download.
+
+O PDF aberto pela página também sai com o QR, então quem repassa a folha a um fornecedor repassa o QR junto. O modelo 3D
+não abre sem login: a página só leva ao portal. Desligar a função faz os QRs já impressos pararem de abrir.
+
+**Como preparar o carimbo:** um quadrado vazio do tamanho configurado (25 mm por padrão) com o texto `QR-SENAHUB` dentro,
+centrado, numa linha só, em fonte TrueType como Arial — **nunca SHX**, que vira traço no PDF e o sistema não acha o
+marcador. Prancha sem o marcador sai sem QR. O arquivo guardado no SenaHub nunca muda: o QR vai numa cópia. Antes de ligar,
+use **Testar com uma prancha** na mesma tela.
+
 ### E-mail de acompanhamento ao cliente (aba Arquivos)
 
 No **⋯** da barra de **Arquivos**, **E-mail de acompanhamento** monta e envia ao cliente um e-mail padrão
@@ -1005,8 +1024,9 @@ conjunto de arquivos. Quem vê e usa é a mesma coordenação que vê a conversa
   que o cliente vê hoje nas **Entregas** do portal (sem download bloqueado), por disciplina e fase; **Marcar a fase**
   marca todos de uma vez. Se houver contrato por entrega deste projeto, dá para ligar o pedido a uma **parcela**: em
   **Parcelas a faturar**, ela mostra se o cliente já aceitou. Nada trava nem fatura sozinho.
-- O pedido **não muda depois de enviado**: ele guarda a lista exata dos arquivos (com a impressão digital de cada um).
-  Para mudar algo, cancele e envie outro.
+- O pedido **não muda depois de enviado**: ele guarda a lista exata dos arquivos (com a impressão digital do arquivo
+  original de cada um). Com o **QR na prancha** ligado, a cópia que o cliente baixa tem o QR e por isso outra impressão
+  digital; vale a do original. Para mudar algo, cancele e envie outro.
 - **Situações:** Aguardando, Aprovado, Aprovado com ressalvas, Não aprovado, Cancelado e **Desatualizado** (um arquivo
   do pedido foi substituído, excluído ou saiu das Entregas antes da resposta: cancele e envie de novo). Uma resposta
   já dada nunca fica desatualizada.

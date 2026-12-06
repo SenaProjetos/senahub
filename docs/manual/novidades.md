@@ -20,6 +20,14 @@ funcionalidade, veja a seção correspondente no [manual](README.md).
 > automaticamente a partir dos commits a cada publicação e lista *todas* as mudanças —
 > inclusive as internas. Esta aqui é a leitura em linguagem do dia a dia.
 
+## QR na prancha (dezembro/2026)
+
+- **QR no carimbo** das pranchas liberadas para obra: lido no celular, diz se a folha impressa ainda vale e abre o PDF
+  vigente, sem login. Folha antiga aparece em vermelho, com a revisão que a substituiu.
+- **Fica desligado** até a equipe adotar o carimbo com o marcador `QR-SENAHUB`. Ligue e teste em **Configurações → QR na
+  prancha**.
+- **Baixar com QR** no menu da prancha liberada para obra.
+
 ## Relatório de conflitos novo, BCF e Excel (dezembro/2026)
 
 - **Pronto para a reunião**: folhas A4 deitadas, uma ficha por conflito, com capa (quantos, quão graves, onde e de quem),

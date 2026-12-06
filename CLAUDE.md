@@ -53,6 +53,7 @@ npm run smoke:portal-atas          # atas de reunião: importar (itens sugeridos
 npm run smoke:portal-agenda    # agenda do portal: marcos (Combinado = BL-00 × previsão atual, fora da BL-00, entregue, rascunho, só contrato por entrega vigente, allow-list), nota de motivo (audiência, 500, entregue, corrida), reuniões agendadas (validações, remarcar/cancelar, corrida, dia passado), ata ligada à reunião (antes do dia, corrida, retirada), conferência da previsão (1ª vez, mudança líquida, em revisão) e itens do resumo diário (escapado, uma vez por dia)
 npm run smoke:portal-mensagens    # conversa do cliente com a coordenação no portal: audiência (projetista, coordenador de outro projeto, perfil Coordenador sem ver o projeto, gestor global), outro cliente/inativo, 1 e-mail até ler, opt-out, decisão marca/desmarca com histórico, anexos (autor, janela, 5, outro cliente)
 npm run smoke:portal-obra           # conta de obra do portal: só Liberado para obra (página, URL direta, .zip, 3D sem recebidos, ART, bloqueio), toda área do cliente recusa, lista de obras (de fora × do cliente, cliente inativo, tirar da lista fecha), termo de obra 403, cliente/perfil/permissão recusados, trava otimista, "Acesso até" novo reativa a vencida, resumo de obra (liberada/substituída/retirada dentro e fora do ciclo, uma vez, opt-out, conta e obra novas no dia, fora do resumo do cliente)
+npm run smoke:qr-prancha            # QR na prancha: desligado não carimba, só a revisão liberada (original intacto), sem marcador = original, cache e troca ao mudar a config, corrida do código, página (vigente/substituída/não liberada/bloqueada/cliente inativo/absorvido), .zip
 npm run smoke:portal-modelo3d       # modelos 3D do portal: realinhamento grava a origem, lista (realinhado no lugar da origem, recebido do cliente sim, Geral e fora das Entregas não), rota só U ou descendente/recebido, sem conversão = preparando, bloqueio de download tira, ETag/304
 npm run smoke:vinculo-projeto-ficha # link projeto × ficha: recusas, só preenche vazio, anexos copiados (apagar o do funil não quebra), corrida sem arquivo órfão, dedupe por hash, desfazer, trava do projeto do aceite
 npm run smoke:recursos-eap    # EAP: herança, horas no motor, cards, carga/sobrecarga, custo previsto, Valor Agregado
@@ -615,6 +616,15 @@ dispensada"). Writes only in `pendencias-service.ts` (re-checks the signature in
 `pendencia_dispensada` / `pendencia_dispensa_desfeita`); `ciclo/service.ts` is untouched. Screen and actions gate on
 `notificacoes:gestao`, the audience of the notice (no new permission). The 06:20 notice is now a summary of OPEN items linking
 to the screen.
+
+**QR na prancha** (`modules/uploads/qr-prancha/`, spec `docs/superpowers/specs/2026-12-06-qr-prancha-design.md`): off by default
+(`ConfigSistema` `arquivos.qrPrancha`). The upload file is NEVER rewritten: `pdfParaServir` (every client download route, the `.zip` via
+`caminhosParaServir`, the public page and the internal `?qr=1`) stamps only the PDF of the revision that is `revisaoLiberadaObraId`, over
+the `QR-SENAHUB` text marker read with pdfjs, and caches the copy in `<upload folder>/QR/<uploadId>-<hash>.pdf` (key = code, revision,
+marker, size, `VERSAO_CARIMBO_QR`); any failure serves the original. `QrPrancha` = one permanent code per `DocumentoDisciplina`; the
+printed URL `/q/<code>/<DocumentoRevisao.numero>` is final. The public page (`/q`, `/api/q`, no login) resolves the CURRENT liberated
+revision through the conta de obra scope (`alcanceDaObra` + `uploadLiberadoNoAlcance`), refuses inactive client/off switch, never serves 3D.
+A new client download route must call `pdfParaServir`.
 
 **Accounting export (M5)** (`modules/financeiro/contabil/`, spec `docs/superpowers/specs/2026-10-07-integracao-contabil.md`):
 the SenaHub does NOT keep books — `gerarPartidas` (pure) DERIVES double-entry lines from the month's lançamentos at each
