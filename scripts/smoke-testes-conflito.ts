@@ -115,6 +115,11 @@ async function main() {
     const teste = await criarTeste(user, projeto.id, regra);
     const repetido = await erroDe(() => criarTeste(user, projeto.id, regra));
     check("1. cria o teste; nome repetido no projeto é recusado", !!teste.id && repetido !== null, repetido);
+    // A janela "Novo teste" só pede o nome: a regra nasce vazia e se completa na aba Regra (salvar exige A e B).
+    const soNome = await criarTeste(user, projeto.id, { ...regra, nome: "só o nome", selecaoA: [], selecaoB: [] });
+    const salvarVazio = await erroDe(() => salvarRegra(user, soNome.id, soNome.versao, { ...regra, nome: "só o nome", selecaoB: [] }));
+    check("1b. cria só com o nome; salvar a regra sem a Seleção B é recusado", !!soNome.id && salvarVazio !== null, salvarVazio);
+    await prisma.testeConflito.delete({ where: { id: soNome.id } });
 
     // ── 2. primeira execução: tudo Novo, numerado ──
     const r1 = await rodar(teste.id, 1, [achado("g1", "g2"), achado("g3", "g4")]);

@@ -72,9 +72,12 @@ function ehNomeRepetido(err: unknown): boolean {
   return typeof err === "object" && err !== null && (err as { code?: string }).code === "P2002";
 }
 
+/**
+ * Cria o teste. A regra pode nascer incompleta (a janela "Novo teste" só pede o nome; A e B se escolhem depois na aba
+ * Regra) — salvar a regra e rodar é que exigem a Seleção A e a Seleção B.
+ */
 export async function criarTeste(user: Usuario, projetoId: string, regra: Regra) {
   await exigirProjeto(user, projetoId);
-  exigirSelecoes(regra);
   try {
     return await prisma.testeConflito.create({
       data: {
