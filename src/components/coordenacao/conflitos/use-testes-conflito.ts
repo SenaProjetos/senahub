@@ -12,9 +12,11 @@ export type ResultadosDoTeste = { testeId: string; conflitos: ConflitoTesteView[
  * Estado dos testes de conflito na tela do 3D. Fica acima do painel (o painel some ao trocar de aba do trilho e a lista
  * do teste aberto não pode se perder). Os resultados do teste escolhido são lidos quando o painel está à vista.
  */
-export function useTestesConflito(testesIniciais: TesteView[], ativo: boolean) {
+export function useTestesConflito(testesIniciais: TesteView[], ativo: boolean, testeInicialId?: string) {
   const [testes, setTestes] = useState<TesteView[]>(testesIniciais);
-  const [testeId, setTesteId] = useState<string | null>(testesIniciais[0]?.id ?? null);
+  const [testeId, setTesteId] = useState<string | null>(
+    testesIniciais.find((t) => t.id === testeInicialId)?.id ?? testesIniciais[0]?.id ?? null,
+  );
   const [resultados, setResultados] = useState<ResultadosDoTeste | null>(null);
   const [lendo, setLendo] = useState(false);
   /** Falha ao ler os conflitos de um teste: some a espera e a tela oferece "Tentar de novo". */

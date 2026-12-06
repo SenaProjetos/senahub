@@ -4,6 +4,8 @@ import { revalidatePath } from "next/cache";
 import { defineAction } from "@/lib/with-action";
 import * as svc from "@/modules/coordenacao/conflitos/service";
 import { conflitosDoTeste, conjuntosDoProjeto, testesDoProjeto } from "@/modules/coordenacao/conflitos/queries";
+import { ajustesDoRelatorio, gravarAjustesDoRelatorio } from "@/modules/coordenacao/conflitos/relatorio-ajustes-service";
+import { ajustesSchema, CHAVE_AJUSTES_RELATORIO } from "@/modules/coordenacao/conflitos/relatorio/ajustes";
 import {
   atribuirSchema,
   comentarSchema,
@@ -226,5 +228,25 @@ export const excluirConjuntoSelecao = defineAction(
     const r = await svc.excluirConjunto(user, input.conjuntoId);
     revalidar(r.projetoId);
     return { conjuntos: await conjuntosDoProjeto(r.projetoId) };
+  },
+);
+
+/**
+ * Ajustes do relatório de conflitos (limites da gravidade e logo da faixa). Valem para todos os projetos; quem gerencia a
+ * coordenação muda. Não depende de projeto: a página de cada projeto lê de novo no próximo carregamento.
+ */
+export const salvarAjustesRelatorioConflitos = defineAction(
+  {
+    ...base,
+    permissao: "gerir",
+    acao: "salvar-ajustes-relatorio-conflitos",
+    entidade: "ConfigSistema",
+    schema: ajustesSchema,
+    entidadeId: () => CHAVE_AJUSTES_RELATORIO,
+    capturarAntes: async () => ajustesDoRelatorio(),
+  },
+  async (input) => {
+    await gravarAjustesDoRelatorio(input);
+    return ajustesDoRelatorio();
   },
 );

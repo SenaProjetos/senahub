@@ -24,6 +24,7 @@ import {
   disciplinasParaResponsavel,
   testesDoProjeto,
 } from "@/modules/coordenacao/conflitos/queries";
+import { ajustesDoRelatorio } from "@/modules/coordenacao/conflitos/relatorio-ajustes-service";
 import { opcoesTarefa } from "@/modules/tarefas/queries";
 import { formatarCodigo } from "@/modules/projetos/numbering";
 import { rotuloRevisao } from "@/lib/utils";
@@ -41,7 +42,7 @@ export default async function CoordenacaoPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ apontamento?: string; "3d"?: string }>;
+  searchParams: Promise<{ apontamento?: string; "3d"?: string; teste?: string; conflito?: string }>;
 }) {
   const user = await requirePermission("coordenacao", "ver");
   const { id } = await params;
@@ -62,6 +63,7 @@ export default async function CoordenacaoPage({
     testesConflito,
     conjuntosSelecao,
     disciplinasResponsavel,
+    ajustesRelatorio,
   ] = await Promise.all([
     modelosCoordenacao(id),
     can(user, "coordenacao", "gerir"),
@@ -78,6 +80,7 @@ export default async function CoordenacaoPage({
     testesDoProjeto(id),
     conjuntosDoProjeto(id),
     disciplinasParaResponsavel(id),
+    ajustesDoRelatorio(),
   ]);
 
   // Sem nenhum IFC (EP típico) a Coordenação abre na Sobreposição 2D. O param se chama
@@ -132,6 +135,12 @@ export default async function CoordenacaoPage({
       }
     : null;
   const temConvertido = rows.some((r) => r.conversao?.status === "concluido");
+  // Link do relatório de conflitos (`?teste=<id>&conflito=<n>`): só um teste deste projeto.
+  const numeroConflito = Number(sp.conflito);
+  const conflitoInicial =
+    sp.teste && testesConflito.some((t) => t.id === sp.teste) && Number.isInteger(numeroConflito) && numeroConflito > 0
+      ? { testeId: sp.teste, numero: numeroConflito }
+      : null;
 
   // Janela de confirmação da tarefa (só quem gerencia coordenação envia apontamentos).
   const [colunasTarefa, opcoes] = podeGerir
@@ -169,6 +178,9 @@ export default async function CoordenacaoPage({
           testesConflitoIniciais={testesConflito}
           conjuntosIniciais={conjuntosSelecao}
           disciplinasResponsavel={disciplinasResponsavel}
+          ajustesRelatorio={ajustesRelatorio}
+          conflitoInicial={conflitoInicial}
+          autorNome={user.name}
         />
       ) : (
         <EmptyState

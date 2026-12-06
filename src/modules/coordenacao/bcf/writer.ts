@@ -120,23 +120,38 @@ export type TopicBcf = {
   temViewpoint: boolean;
   temSnapshot: boolean;
   viewpointGuid: string;
+  /** TopicStatus já no vocabulário do BCF (vence o mapeamento de `status`). */
+  statusBcf?: string;
+  /** Prioridade ("Grave", "Média"…). */
+  priority?: string;
+  labels?: readonly string[];
+  /** A quem cabe (texto livre: o nome da disciplina responsável). */
+  assignedTo?: string;
+  /** Nome do arquivo da imagem (padrão `snapshot.png`; o BCF 2.1 aceita PNG ou JPEG). */
+  snapshot?: string;
 };
 
 export function markupXml(t: TopicBcf): string {
   const linhas: string[] = [
     `<?xml version="1.0" encoding="UTF-8"?>`,
     `<Markup>`,
-    `  <Topic Guid="${escaparXml(t.guid)}" TopicType="Issue" TopicStatus="${escaparXml(statusParaBcf(t.status))}">`,
+    `  <Topic Guid="${escaparXml(t.guid)}" TopicType="Issue" TopicStatus="${escaparXml(t.statusBcf ?? statusParaBcf(t.status))}">`,
     `    <Title>${escaparXml(t.title)}</Title>`,
+  ];
+  // Ordem do XSD do BCF 2.1: Title, Priority, Labels, CreationDate, CreationAuthor, …, AssignedTo, Description.
+  if (t.priority) linhas.push(`    <Priority>${escaparXml(t.priority)}</Priority>`);
+  for (const l of t.labels ?? []) linhas.push(`    <Labels>${escaparXml(l)}</Labels>`);
+  linhas.push(
     `    <CreationDate>${escaparXml(t.creationDate)}</CreationDate>`,
     `    <CreationAuthor>${escaparXml(t.creationAuthor)}</CreationAuthor>`,
-  ];
+  );
+  if (t.assignedTo) linhas.push(`    <AssignedTo>${escaparXml(t.assignedTo)}</AssignedTo>`);
   if (t.description.trim()) linhas.push(`    <Description>${escaparXml(t.description)}</Description>`);
   linhas.push(`  </Topic>`);
   if (t.temViewpoint) {
     linhas.push(`  <Viewpoints Guid="${escaparXml(t.viewpointGuid)}">`);
     linhas.push(`    <Viewpoint>viewpoint.bcfv</Viewpoint>`);
-    if (t.temSnapshot) linhas.push(`    <Snapshot>snapshot.png</Snapshot>`);
+    if (t.temSnapshot) linhas.push(`    <Snapshot>${escaparXml(t.snapshot ?? "snapshot.png")}</Snapshot>`);
     linhas.push(`  </Viewpoints>`);
   }
   linhas.push(`</Markup>`, ``);
@@ -149,6 +164,8 @@ export type ViewpointBcf = {
   camera: { position: Vec3; target: Vec3 };
   /** Planos de corte em espaço IFC (opcional). */
   clippingPlanes?: { location: Vec3; direction: Vec3 }[];
+  /** Cores por elemento: `cor` em ARGB hexadecimal ("FFDC2626"). */
+  coloring?: { cor: string; guids: readonly string[] }[];
 };
 
 export function viewpointXml(vp: ViewpointBcf): string {
@@ -163,6 +180,17 @@ export function viewpointXml(vp: ViewpointBcf): string {
   linhas.push(
     `    </Selection>`,
     `    <Visibility DefaultVisibility="true" />`,
+  );
+  if (vp.coloring && vp.coloring.length > 0) {
+    linhas.push(`    <Coloring>`);
+    for (const c of vp.coloring) {
+      linhas.push(`      <Color Color="${escaparXml(c.cor)}">`);
+      for (const g of c.guids) linhas.push(`        <Component IfcGuid="${escaparXml(g)}" />`);
+      linhas.push(`      </Color>`);
+    }
+    linhas.push(`    </Coloring>`);
+  }
+  linhas.push(
     `  </Components>`,
     `  <PerspectiveCamera>`,
     vetorXml("CameraViewPoint", viewpoint, "    "),

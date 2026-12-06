@@ -20,6 +20,18 @@ funcionalidade, veja a seção correspondente no [manual](README.md).
 > automaticamente a partir dos commits a cada publicação e lista *todas* as mudanças —
 > inclusive as internas. Esta aqui é a leitura em linguagem do dia a dia.
 
+## Relatório de conflitos novo, BCF e Excel (dezembro/2026)
+
+- **Pronto para a reunião**: folhas A4 deitadas, uma ficha por conflito, com capa (quantos, quão graves, onde e de quem),
+  índice clicável, campos para anotar a ação, o responsável e o prazo, e página no rodapé.
+- **ID do Revit** separado do nome do elemento, para achar no Revit em segundos.
+- **Gravidade** pela penetração (leve, média, grave), com cor e texto; os limites são ajustáveis.
+- **Planta** com o nome do pavimento e um quadro de zoom no ponto do conflito.
+- **Link e QR** em cada ficha: abre o SenaHub já no conflito.
+- **Agrupar**: o pilar que bate em 12 cobogós vira uma ficha só, com a lista.
+- **Arquivo dez vezes menor** (fotos em JPEG).
+- **BCF** (Revit, Navisworks, BIMcollab, Solibri) e **Excel** com os mesmos conflitos, ao lado do Gerar relatório.
+
 ## Conflitos no jeito do Navisworks (dezembro/2026)
 
 - **Painéis na lateral esquerda**, com abas verticais: fixe para empurrar o modelo ou solte para flutuar por cima (fecha

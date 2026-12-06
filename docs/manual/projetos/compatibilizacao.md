@@ -132,18 +132,48 @@ Pelo botão direito na linha, pelo **⋯** ou marcando várias linhas (barra de 
 
 Quem só tem acesso de leitura à coordenação vê os testes e os resultados e foca os conflitos, sem mudar nada.
 
-## Relatório de conflitos
+## Relatório de conflitos, BCF e Excel
 
 Na aba **Relatório** do teste escolha as **situações que entram** (de saída, as em aberto: Novos, Ativos e Revisados), se
 entram **só os marcados** na tabela e se sai **um arquivo por responsável** (cada disciplina recebe só os conflitos dela;
-os sem responsável vão num arquivo à parte). Os grupos viram seções com título.
+os sem responsável vão num arquivo à parte). As escolhas ficam guardadas no navegador para a próxima vez.
 
-Cada conflito vira uma imagem: o resto do modelo translúcido, o item 1 em **vermelho** e o item 2 em **azul**, olhando o
-ponto do conflito de cima, em diagonal; ao lado vão a situação, o pavimento, o comentário e a **locação em planta** — o
-pavimento inteiro cortado a 1,20 m do piso, com a marca vermelha no ponto do conflito. O conflito que não pôde ser
-conferido pela malha sai com o aviso "só pela caixa — confira se o conflito existe". Com muitos conflitos leva minutos
-(dá para **Cancelar**). Os arquivos `.html` são baixados no fim: abra no navegador e use **Imprimir → Salvar como PDF**.
-Pode trocar de aba enquanto gera; fechar ou recarregar o SenaHub perde o trabalho.
+**Como montar** (cada opção liga e desliga):
+
+- **Capa com resumo e índice**: a primeira folha mostra quantos conflitos, quantos graves, médios e leves, e as barras
+  por pavimento, por tipo de elemento (Parede × Viga) e por responsável — clicar numa barra leva à primeira ficha dela.
+  Depois vem o índice, uma linha por ficha, com a página.
+- **Agrupar conflitos do mesmo elemento**: quando o mesmo elemento bate em 3 ou mais do mesmo tipo (um pilar em 12
+  cobogós), sai uma ficha só, com a foto do primeiro e a lista de todos. A gravidade da ficha é a do pior. No teste, cada
+  conflito continua com a sua situação, responsável e comentário.
+- **Campos para a reunião**: Ação combinada, Responsável, Prazo e Resolvido em, em branco para preencher.
+- **Link e QR**: cada ficha leva um link e um QR que abrem o SenaHub já no conflito — o painel Conflitos abre no teste,
+  liga os modelos e foca o conflito (é preciso entrar com o seu usuário).
+
+Cada ficha ocupa uma folha A4 deitada: a foto do conflito (o resto do modelo translúcido, o elemento A em **vermelho** e
+o B em **azul**), os dois elementos com o **ID do Revit** separado do nome (cole em Gerenciar → IDs de seleção para achar
+o elemento no Revit), a **planta do pavimento** cortada a 1,20 m do piso com um quadro de **zoom** de 8 m em volta do
+ponto, a gravidade e o comentário da coordenação. **Gravidade** pela penetração: de saída, **leve** até 2 cm, **média**
+até 10 cm e **grave** acima disso. O conflito que não pôde ser conferido pela malha sai com o aviso "só pela caixa —
+confira se o conflito existe". As fotos saem em JPEG: o arquivo fica cerca de dez vezes menor que antes.
+
+O arquivo `.html` é baixado no fim: abra no navegador e use **Imprimir → Salvar como PDF** (paisagem, margens "Nenhuma",
+com gráficos de fundo) — cada folha vira uma página. Com muitos conflitos leva minutos (dá para **Cancelar**). Pode trocar
+de aba enquanto gera; fechar ou recarregar o SenaHub perde o trabalho.
+
+Ao lado do **Gerar relatório**, com os mesmos conflitos:
+
+- **BCF**: um arquivo `.bcfzip` com um tópico por conflito — a vista da foto, os dois elementos selecionados (A vermelho,
+  B azul), a foto, a situação, a gravidade (prioridade), o responsável e o comentário. Abre no Revit (BCF Manager),
+  Navisworks, BIMcollab e Solibri. Também tira as fotos, então os modelos do teste precisam estar ligados.
+- **Excel**: uma linha por conflito, com filtros — situação, gravidade, penetração em cm, pavimento, os dois elementos
+  com ID do Revit e arquivo, responsável, grupo, comentário, GUIDs e o link para abrir no SenaHub — e uma aba **Resumo**
+  com os mesmos totais da capa. Sai na hora (não tira fotos).
+
+No "um arquivo por responsável", o BCF e o Excel saem num arquivo só, com a coluna do responsável.
+
+**Ajustes do relatório** (quem gerencia a coordenação, no fim das opções): os limites da gravidade e o logo da faixa
+(SenaHub ou Sena Projetos). Valem para todos os projetos.
 
 ## Navegar e selecionar
 

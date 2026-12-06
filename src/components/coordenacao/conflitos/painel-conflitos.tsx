@@ -1,9 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { zipSync } from "fflate";
 import { MapPin, Play, Plus, Save } from "lucide-react";
 import { toast } from "sonner";
-import type { ConflitoView, ViewerEngine } from "@/modules/coordenacao/viewer/engine";
+import type { ConflitoView, FormatoImagem, ViewerEngine } from "@/modules/coordenacao/viewer/engine";
 import { criarApontamentoCoordenacao } from "@/modules/coordenacao/actions";
 import {
   atribuirConflitos,
@@ -20,6 +21,7 @@ import {
 import {
   montarArvore,
   resolverSelecao,
+  resumoDaSelecao,
   seriesDaSelecao,
   type CriterioSelecao,
 } from "@/modules/coordenacao/conflitos/arvore-selecao";
@@ -54,18 +56,22 @@ import {
   RESPONSAVEL_NENHUM,
 } from "@/modules/coordenacao/conflitos/acoes";
 import { MAXIMO_CONFLITOS_POR_EXECUCAO } from "@/modules/coordenacao/conflitos/schemas";
-import { emAberto, ROTULO_SITUACAO, ROTULO_SITUACAO_PLURAL, type Situacao } from "@/modules/coordenacao/conflitos/situacao";
+import { emAberto, ROTULO_SITUACAO, ROTULO_SITUACAO_PLURAL, SITUACOES, type Situacao } from "@/modules/coordenacao/conflitos/situacao";
+import { ARQUIVO_LOGO, ROTULO_LOGO, type AjustesRelatorio } from "@/modules/coordenacao/conflitos/relatorio/ajustes";
+import { arquivosBcfDosConflitos, type TopicoDoConflito } from "@/modules/coordenacao/conflitos/relatorio/bcf";
+import { montarRelatorioHtml } from "@/modules/coordenacao/conflitos/relatorio/html";
+import { arquivosDaPlanilha } from "@/modules/coordenacao/conflitos/relatorio/planilha";
+import type { ConflitoDoRelatorio, MetaRelatorio } from "@/modules/coordenacao/conflitos/relatorio/tipos";
 import type { ConflitoTesteView, ConjuntoView, GrupoConflitoView, TesteView } from "@/modules/coordenacao/conflitos/queries";
 import { rotuloCategoria } from "@/modules/coordenacao/conflitos-lista";
 import { formatarMetros } from "@/modules/coordenacao/medicao";
-import { montarRelatorioClashHtml, type ItemRelatorioClash } from "@/modules/coordenacao/relatorio-clash";
 import type { EstadoTestes } from "@/components/coordenacao/conflitos/use-testes-conflito";
 import { modeloDaArvore, useModelosDaArvore } from "@/components/coordenacao/conflitos/use-modelos-arvore";
 import { EditorRegra } from "@/components/coordenacao/conflitos/editor-regra";
 import { ItensDoConflito, ResultadosTeste } from "@/components/coordenacao/conflitos/resultados-teste";
-import { RelatorioTeste, type OpcoesRelatorio } from "@/components/coordenacao/conflitos/relatorio-teste";
+import { RelatorioTeste, type Formato, type OpcoesRelatorio } from "@/components/coordenacao/conflitos/relatorio-teste";
 import { EstadoTesteBadge, PONTO_SITUACAO } from "@/components/coordenacao/conflitos/situacao-badge";
-import { baixarHtml, blobParaDataUrl, nomeDoRelatorio } from "@/components/coordenacao/conflitos/baixar";
+import { baixarBytes, baixarHtml, blobParaDataUrl, nomeDoRelatorio } from "@/components/coordenacao/conflitos/baixar";
 import { ProgressoCentral } from "@/components/coordenacao/progresso-central";
 import type { AcaoItemAcao } from "@/components/ui/acoes";
 import { BotaoAcoes } from "@/components/ui/acoes-menu";
@@ -87,6 +93,10 @@ import { useSelecao } from "@/components/ui/use-selecao";
 import { cn, formatarDataHora } from "@/lib/utils";
 
 const numero = new Intl.NumberFormat("pt-BR");
+/** Foto do relatório e do BCF: JPEG de até 1400 px (≈ 35 KB; o PNG da tela passava de 600 KB). */
+const FORMATO_FOTO: FormatoImagem = { tipo: "image/jpeg", qualidade: 0.8, larguraMax: 1400 };
+const FORMATO_PLANTA: FormatoImagem = { tipo: "image/jpeg", qualidade: 0.85 };
+const TIPO_XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
 /** Erro com frase para a pessoa; qualquer outro (do 3D, da rede) vira uma mensagem fixa. */
 class ErroDoTeste extends Error {}
@@ -94,7 +104,16 @@ class ErroDoTeste extends Error {}
 /** Um arquivo do projeto, na revisão vigente (carregado ou não). */
 export type ModeloDoProjeto = { uploadId: string; serie: string; disciplinaId: string | null; rotulo: string };
 
-type Andamento = { titulo: string; feitos: number; total: number; inicio: number; aviso: string; cancelavel: boolean };
+type Andamento = {
+  titulo: string;
+  feitos: number;
+  total: number;
+  inicio: number;
+  aviso: string;
+  cancelavel: boolean;
+  /** Gerando o relatório ou o BCF (e não rodando o teste). */
+  exportando?: boolean;
+};
 
 function paraMotor(e: PreferenciasExibicao) {
   return { isolamento: e.isolamento, corA: corParaNumero(e.corA), corB: corParaNumero(e.corB) };
@@ -119,6 +138,11 @@ export function PainelConflitos({
   selecaoDaArvore,
   conjuntos,
   responsaveis,
+  ajustes,
+  onAjustes,
+  autorNome,
+  conflitoInicial,
+  onConflitoInicialAplicado,
 }: {
   engine: ViewerEngine | null;
   estado: EstadoTestes;
@@ -133,6 +157,13 @@ export function PainelConflitos({
   selecaoDaArvore: CriterioSelecao[];
   conjuntos: ConjuntoView[];
   responsaveis: { id: string; nome: string }[];
+  /** Limites da gravidade e logo do relatório (todos os projetos). */
+  ajustes: AjustesRelatorio;
+  onAjustes: (a: AjustesRelatorio) => void;
+  autorNome: string;
+  /** Link do relatório: o conflito a abrir quando o teste e o 3D ficam prontos. */
+  conflitoInicial: { testeId: string; numero: number } | null;
+  onConflitoInicialAplicado: () => void;
 }) {
   const { testes, teste, conflitos, grupos, exibicao } = estado;
   const [aba, setAba] = useState<"regra" | "resultados" | "relatorio">(
@@ -396,96 +427,179 @@ export function PainelConflitos({
     });
   }
 
-  // ── Relatório ────────────────────────────────────────────────
-  async function gerarRelatorio(o: OpcoesRelatorio) {
-    if (!engine || !teste || ocupado) return;
+  // ── Relatório, BCF e Excel ──────────────────────────────────
+  /** O conflito no formato do relatório (sem fotos), com os rótulos da tela e o link que abre ele aqui. */
+  function paraRelatorio(c: ConflitoTesteView, secao: string | null, nomeResp: Map<string, string>, comLink: boolean): ConflitoDoRelatorio {
+    return {
+      id: c.id,
+      numero: c.numero,
+      guidA: c.guidA,
+      guidB: c.guidB,
+      nomeA: c.nomeA,
+      nomeB: c.nomeB,
+      classeA: c.classeA,
+      classeB: c.classeB,
+      arquivoA: rotuloDoUpload(c.uploadIdA),
+      arquivoB: rotuloDoUpload(c.uploadIdB),
+      profundidade: c.profundidade,
+      soPelaCaixa: c.soPelaCaixa,
+      situacao: c.situacao,
+      responsavel: c.disciplinaId ? (nomeResp.get(c.disciplinaId) ?? "Responsável") : null,
+      secao,
+      comentario: c.comentario,
+      pavimento: c.pavimento,
+      link:
+        comLink && teste
+          ? `${window.location.origin}/projetos/${encodeURIComponent(projetoId)}/coordenacao?teste=${encodeURIComponent(teste.id)}&conflito=${c.numero}`
+          : null,
+      foto: null,
+      planta: null,
+      encontradoEm: c.encontradoEm,
+    };
+  }
+
+  async function logoDoRelatorio(): Promise<MetaRelatorio["logo"]> {
+    try {
+      const r = await fetch(ARQUIVO_LOGO[ajustes.logo]);
+      if (!r.ok) return null;
+      return { dataUrl: await blobParaDataUrl(await r.blob()), alt: ROTULO_LOGO[ajustes.logo] };
+    } catch {
+      return null; // sem o logo, a faixa escreve o nome
+    }
+  }
+
+  async function exportar(o: OpcoesRelatorio, formato: Formato) {
+    if (!teste || ocupado || (formato !== "xlsx" && !engine)) return;
     const arquivos = arquivosDoRelatorio(conflitos, grupos, {
       situacoes: o.situacoes,
       marcados: o.soMarcados ? selecao.ids : undefined,
-      porResponsavel: o.porResponsavel,
+      porResponsavel: formato === "html" && o.porResponsavel,
     });
     const total = arquivos.reduce((s, a) => s + a.total, 0);
     if (total === 0) return;
+    const nomeResp = new Map(responsaveis.map((r) => [r.id, r.nome]));
+    const comSecoes = grupos.length > 0;
+    const meta = (responsavel: string | null, logo: MetaRelatorio["logo"]): MetaRelatorio => ({
+      projetoCodigo,
+      projetoNome,
+      geradoEm: formatarDataHora(new Date()),
+      autor: autorNome,
+      teste: teste.nome,
+      selecaoA: resumoDaSelecao(teste.selecaoA, rotuloDaSerie),
+      selecaoB: resumoDaSelecao(teste.selecaoB, rotuloDaSerie),
+      regra: `tolerância ${numero.format(teste.toleranciaMm)} mm, ${teste.refinarPorMalha ? "conferido pela malha" : "só pelas caixas"}`,
+      ultimaExecucao: teste.ultimaExecucaoEm
+        ? `${formatarDataHora(teste.ultimaExecucaoEm)} · ${numero.format(teste.contagem.total)} conflitos no teste`
+        : null,
+      situacoes: SITUACOES.filter((s) => o.situacoes.has(s))
+        .map((s) => ROTULO_SITUACAO_PLURAL[s])
+        .join(", "),
+      soMarcados: o.soMarcados,
+      responsavel,
+      ajustes,
+      logo,
+      opcoes: o.montagem,
+    });
+
+    if (formato === "xlsx") {
+      try {
+        const lista = arquivos.flatMap((a) =>
+          a.secoes.flatMap((s) => s.conflitos.map((c) => paraRelatorio(c, comSecoes ? (s.grupo?.nome ?? "Sem grupo") : null, nomeResp, true))),
+        );
+        const zip = zipSync(arquivosDaPlanilha(lista, meta(null, null)));
+        baixarBytes(zip, nomeDoRelatorio(projetoCodigo, teste.nome, undefined, "xlsx"), TIPO_XLSX);
+        toast.success("Excel baixado.");
+      } catch (err) {
+        console.error(err);
+        toast.error("Não foi possível gerar o Excel. Tente de novo.");
+      }
+      return;
+    }
+
     cancelar.current = false;
     setAndamento({
-      titulo: "Gerando o relatório de conflitos…",
+      titulo: formato === "bcf" ? "Gerando o BCF dos conflitos…" : "Gerando o relatório de conflitos…",
       feitos: 0,
       total,
       inicio: performance.now(),
       aviso:
         "Feito aqui no navegador: deixe o SenaHub aberto até o fim (o modelo vai pulando de conflito em conflito); cada arquivo é baixado quando fica pronto.",
       cancelavel: true,
+      exportando: true,
     });
-    const nomeResp = new Map(responsaveis.map((r) => [r.id, r.nome]));
-    const situacoesTexto = [...o.situacoes].map((s) => ROTULO_SITUACAO_PLURAL[s]).join(", ");
     let desfazer: (() => Promise<void>) | null = null;
     let feitos = 0;
     let semModelo = 0;
+    let semFoto = 0;
     let baixados = 0;
     try {
+      const logo = formato === "html" ? await logoDoRelatorio() : null;
       await new Promise((r) => setTimeout(r, 350));
-      desfazer = await engine.iniciarFotosDeConflito();
+      desfazer = await engine!.iniciarFotosDeConflito();
       for (const arquivo of arquivos) {
-        const itens: ItemRelatorioClash[] = [];
-        const comSecoes = grupos.length > 0;
+        const itens: ConflitoDoRelatorio[] = [];
+        const topicos: TopicoDoConflito[] = [];
         for (const secao of arquivo.secoes) {
           for (const c of secao.conflitos) {
             if (cancelar.current) break;
             setAndamento((a) => (a ? { ...a, feitos } : a));
             feitos++;
-            const view = await engine.conflitoDosGuids(c);
+            const view = await engine!.conflitoDosGuids(c);
             if (!view) {
               semModelo++;
               continue;
             }
-            const blob = await engine.fotoDoConflito(view);
-            if (!blob) continue;
-            const planta = await engine.plantaDoConflito(view).catch(() => ({ pavimentos: [] as string[], imagem: null }));
+            const blob = await engine!.fotoDoConflito(view, FORMATO_FOTO);
+            if (!blob) {
+              semFoto++;
+              continue;
+            }
+            const item = paraRelatorio(c, comSecoes ? (secao.grupo?.nome ?? "Sem grupo") : null, nomeResp, formato === "bcf" || o.montagem.link);
+            if (formato === "bcf") {
+              topicos.push({ conflito: item, camera: engine!.capturarCamera(), foto: new Uint8Array(await blob.arrayBuffer()) });
+              continue;
+            }
+            const planta = await engine!.plantaDoConflito(view, FORMATO_PLANTA).catch(() => null);
             itens.push({
-              numero: c.numero,
-              disciplinaA: rotuloDoUpload(c.uploadIdA),
-              disciplinaB: rotuloDoUpload(c.uploadIdB),
-              elementoA: `${c.nomeA ?? "Elemento"} (${rotuloCategoria(c.classeA)})`,
-              elementoB: `${c.nomeB ?? "Elemento"} (${rotuloCategoria(c.classeB)})`,
-              profundidade: formatarMetros(c.profundidade),
-              soPelaCaixa: c.soPelaCaixa,
-              pavimento: planta.pavimentos.length > 0 ? planta.pavimentos.join(" / ") : (c.pavimento ?? undefined),
-              imagemDataUrl: await blobParaDataUrl(blob),
-              plantaDataUrl: planta.imagem ?? undefined,
-              situacao: ROTULO_SITUACAO[c.situacao],
-              secao: comSecoes ? (secao.grupo?.nome ?? "Sem grupo") : undefined,
-              comentario: c.comentario ?? undefined,
+              ...item,
+              pavimento: planta && planta.pavimentos.length > 0 ? planta.pavimentos.join(" / ") : c.pavimento,
+              foto: await blobParaDataUrl(blob),
+              planta: planta?.imagem ? { imagem: planta.imagem, zoom: planta.zoom, pavimento: planta.pavimentoDaPlanta } : null,
             });
           }
         }
         if (cancelar.current) break;
+        if (formato === "bcf") {
+          if (topicos.length === 0) continue;
+          const zip = zipSync(arquivosBcfDosConflitos(topicos, { teste: teste.nome, autor: autorNome, ajustes }), { level: 6 });
+          baixarBytes(zip, nomeDoRelatorio(projetoCodigo, teste.nome, undefined, "bcfzip"), "application/octet-stream");
+          baixados++;
+          continue;
+        }
         if (itens.length === 0) continue;
         const responsavel = o.porResponsavel
           ? arquivo.responsavelId
             ? (nomeResp.get(arquivo.responsavelId) ?? "Responsável")
             : "Sem responsável"
-          : undefined;
-        const html = montarRelatorioClashHtml(itens, {
-          projetoCodigo,
-          projetoNome,
-          geradoEm: formatarDataHora(new Date()),
-          teste: teste.nome,
-          responsavel,
-          situacoes: situacoesTexto,
-        });
-        baixarHtml(html, nomeDoRelatorio(projetoCodigo, teste.nome, responsavel));
+          : null;
+        const html = montarRelatorioHtml(itens, meta(responsavel, logo));
+        baixarHtml(html, nomeDoRelatorio(projetoCodigo, teste.nome, responsavel ?? undefined));
         baixados++;
       }
-      if (cancelar.current) toast.info("Relatório cancelado.");
+      const ehBcf = formato === "bcf";
+      if (cancelar.current) toast.info(ehBcf ? "BCF cancelado." : "Relatório cancelado.");
       else if (baixados === 0) toast.error("Nenhum conflito pôde ser fotografado: ligue em Disciplinas os modelos do teste.");
       else
         toast.success(
-          `${baixados > 1 ? `${baixados} relatórios baixados` : "Relatório baixado"}.` +
-            (semModelo > 0 ? ` ${numero.format(semModelo)} conflito(s) ficaram de fora: os modelos deles não estão ligados.` : ""),
+          `${baixados > 1 ? `${baixados} arquivos baixados` : ehBcf ? "BCF baixado" : "Relatório baixado"}.` +
+            (semModelo > 0 ? ` ${numero.format(semModelo)} conflito(s) ficaram de fora: os modelos deles não estão ligados.` : "") +
+            (semFoto > 0 ? ` ${numero.format(semFoto)} conflito(s) ficaram de fora: o 3D não conseguiu fotografá-los.` : ""),
         );
     } catch (err) {
       console.error(err);
-      toast.error("Não foi possível gerar o relatório. Confira os modelos ligados e tente de novo.");
+      toast.error(
+        `Não foi possível gerar ${formato === "bcf" ? "o BCF" : "o relatório"}. Tente de novo; se repetir, recarregue a página e ligue os modelos do teste.`,
+      );
     } finally {
       await desfazer?.().catch(() => undefined);
       viewAtiva.current = null;
@@ -493,6 +607,38 @@ export function PainelConflitos({
       setAndamento(null);
     }
   }
+
+  // ── Link do relatório (`?teste=&conflito=`): abre o conflito uma vez ──
+  const aplicandoLink = useRef(false);
+  useEffect(() => {
+    const alvo = conflitoInicial;
+    if (!alvo || !engine || aplicandoLink.current) return;
+    if (!teste || estado.lendo) return;
+    // A pessoa escolheu outro teste antes do 3D ficar pronto: o link não vale mais.
+    // Ou a leitura dos conflitos falhou (a tela já mostra o erro e o "Tentar de novo").
+    if (teste.id !== alvo.testeId || estado.erro) return void onConflitoInicialAplicado();
+    aplicandoLink.current = true;
+    void (async () => {
+      try {
+        const c = conflitos.find((x) => x.numero === alvo.numero);
+        if (!c) {
+          toast.info(`Não há conflito #${alvo.numero} no teste "${teste.nome}" (rode o teste de novo ou escolha na lista).`);
+          return;
+        }
+        setAba("resultados");
+        const falta = faltaParaRodar(teste.selecaoA, teste.selecaoB, vigentes, carregados);
+        if (falta?.tipo === "descarregados") await carregarModelos(falta.uploadIds);
+        await focar(c);
+      } catch (err) {
+        console.error(err);
+        toast.error("Não foi possível abrir o conflito do link. Ligue os modelos em Disciplinas e escolha o conflito na lista.");
+      } finally {
+        onConflitoInicialAplicado();
+      }
+    })();
+    // focar/carregados mudam a cada render; o link roda uma vez, quando o teste e o 3D estão prontos.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [conflitoInicial, engine, teste, estado.lendo, estado.erro, conflitos]);
 
   // ── Testes ───────────────────────────────────────────────────
   async function onAcaoTeste(item: AcaoItemAcao, t: TesteView) {
@@ -663,8 +809,12 @@ export function PainelConflitos({
                 conflitos={conflitos}
                 grupos={grupos}
                 marcados={selecao.ids}
-                gerando={andamento !== null}
-                onGerar={(o) => void gerarRelatorio(o)}
+                gerando={andamento?.exportando === true}
+                ocupado={ocupado}
+                ajustes={ajustes}
+                podeGerir={podeGerir}
+                onAjustes={onAjustes}
+                onGerar={(o, formato) => void exportar(o, formato)}
               />
             </TabsContent>
           </Tabs>

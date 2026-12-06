@@ -41,6 +41,7 @@ import { type ModeloRow } from "@/components/coordenacao/conversao-status-view";
 import { PainelArvoreSelecao } from "@/components/coordenacao/conflitos/painel-arvore-selecao";
 import { PainelConflitos, type ModeloDoProjeto } from "@/components/coordenacao/conflitos/painel-conflitos";
 import { useTestesConflito } from "@/components/coordenacao/conflitos/use-testes-conflito";
+import type { AjustesRelatorio } from "@/modules/coordenacao/conflitos/relatorio/ajustes";
 import type { CriterioSelecao } from "@/modules/coordenacao/conflitos/arvore-selecao";
 import type { ConjuntoView, TesteView } from "@/modules/coordenacao/conflitos/queries";
 import { CamadaAndar } from "@/components/coordenacao/controle-andar";
@@ -170,6 +171,9 @@ export function CoordenacaoView({
   testesConflitoIniciais,
   conjuntosIniciais,
   disciplinasResponsavel,
+  ajustesRelatorio,
+  conflitoInicial,
+  autorNome,
 }: {
   modelos: ModeloRow[];
   apontamentosIniciais: ApontamentoView[];
@@ -194,6 +198,12 @@ export function CoordenacaoView({
   conjuntosIniciais: ConjuntoView[];
   /** Disciplinas do projeto, para o responsável de um conflito. */
   disciplinasResponsavel: { id: string; nome: string }[];
+  /** Limites da gravidade e logo do relatório de conflitos. */
+  ajustesRelatorio: AjustesRelatorio;
+  /** Link do relatório (`?teste=&conflito=`): abre o painel Conflitos já no conflito. */
+  conflitoInicial: { testeId: string; numero: number } | null;
+  /** Quem está usando (vai no "gerado por" do relatório). */
+  autorNome: string;
 }) {
   const router = useRouter();
   const engineRef = useRef<ViewerEngine | null>(null);
@@ -217,8 +227,11 @@ export function CoordenacaoView({
   const minhasDisciplinasSet = useMemo(() => new Set(minhasDisciplinas), [minhasDisciplinas]);
 
   // ── Dock de painéis (menu do viewer) + medição + vistas salvas ──
-  const [painelAtivo, setPainelAtivo] = useState<PainelId | null>(null);
-  const testesConflito = useTestesConflito(testesConflitoIniciais, painelAtivo === "clash");
+  const [painelAtivo, setPainelAtivo] = useState<PainelId | null>(conflitoInicial ? "clash" : null);
+  const testesConflito = useTestesConflito(testesConflitoIniciais, painelAtivo === "clash", conflitoInicial?.testeId);
+  // O link do relatório vale uma vez por visita (fechar e abrir o painel não volta ao conflito).
+  const [conflitoDoLink, setConflitoDoLink] = useState(conflitoInicial);
+  const [ajustesDoRelatorio, setAjustesDoRelatorio] = useState(ajustesRelatorio);
   const [conjuntos, setConjuntos] = useState<ConjuntoView[]>(conjuntosIniciais);
   /** A marcação da Árvore de seleção: fica aqui para sobreviver a trocar de painel (e virar a Seleção A de um teste). */
   const [selecaoArvore, setSelecaoArvore] = useState<CriterioSelecao[]>([]);
@@ -1138,6 +1151,11 @@ export function CoordenacaoView({
           selecaoDaArvore={selecaoArvore}
           conjuntos={conjuntos}
           responsaveis={disciplinasResponsavel}
+          ajustes={ajustesDoRelatorio}
+          onAjustes={setAjustesDoRelatorio}
+          autorNome={autorNome}
+          conflitoInicial={conflitoDoLink}
+          onConflitoInicialAplicado={() => setConflitoDoLink(null)}
         />
       )}
       {painelAtivo === "diff" && <DiffPainel engine={engineRef.current} modelos={modelosDiff} />}

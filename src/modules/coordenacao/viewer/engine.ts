@@ -201,6 +201,36 @@ export const COR_CONFLITO_B = 0x2563eb;
  * com "Fragments: Memory overflow!" — o relatório de conflitos de um modelo grande parava na 1ª ou 2ª foto. Sem ele o
  * worker reaproveita o material igual (cor, opacidade e faces) e a tela fica a mesma: os campos vão todos explícitos.
  */
+/** Formato de uma imagem exportada (foto do relatório): tipo, qualidade do JPEG e largura máxima em pixels. */
+export type FormatoImagem = { tipo: "image/png" | "image/jpeg"; qualidade?: number; larguraMax?: number };
+
+/** O canvas reduzido para caber em `larguraMax` (mantém a proporção); sem limite ou já menor, o próprio. */
+function reduzirCanvas(origem: HTMLCanvasElement, larguraMax?: number): HTMLCanvasElement {
+  if (!larguraMax || origem.width <= larguraMax) return origem;
+  const escala = larguraMax / origem.width;
+  const destino = document.createElement("canvas");
+  destino.width = Math.round(origem.width * escala);
+  destino.height = Math.round(origem.height * escala);
+  const ctx = destino.getContext("2d");
+  if (!ctx) return origem;
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(origem, 0, 0, destino.width, destino.height);
+  return destino;
+}
+
+/** Cópia sobre fundo branco: o JPEG não tem transparência (o que é transparente sairia preto). */
+function comFundoBranco(origem: HTMLCanvasElement): HTMLCanvasElement {
+  const destino = document.createElement("canvas");
+  destino.width = origem.width;
+  destino.height = origem.height;
+  const ctx = destino.getContext("2d");
+  if (!ctx) return origem;
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, destino.width, destino.height);
+  ctx.drawImage(origem, 0, 0);
+  return destino;
+}
+
 function materialFantasma(opacidade: number) {
   return {
     color: new THREE.Color(0xffffff),
@@ -2806,10 +2836,10 @@ flat varying float vIdPk;`,
    * Funciona sem `preserveDrawingBuffer` porque o readback acontece na mesma
    * task síncrona do render, antes do navegador limpar o back buffer.
    */
-  capturarSnapshot(): Promise<Blob | null> {
+  capturarSnapshot(formato?: FormatoImagem): Promise<Blob | null> {
     // A imagem do apontamento sai como a tela mostra (com contorno e sombra, no nível Alta, e com o fundo).
-    const imagem = this.quadroComFundo();
-    return new Promise((resolve) => imagem.toBlob((b) => resolve(b), "image/png"));
+    const imagem = reduzirCanvas(this.quadroComFundo(), formato?.larguraMax);
+    return new Promise((resolve) => imagem.toBlob((b) => resolve(b), formato?.tipo ?? "image/png", formato?.qualidade));
   }
 
   /**
@@ -3404,7 +3434,7 @@ flat varying float vIdPk;`,
    * fica fantasma —, e a câmera em perspectiva de cima, em diagonal, centrada no ponto do conflito (não no elemento
    * inteiro: um pilar de 30 m com uma janela virava a fachada toda). Sem animação: a aba pode estar em segundo plano.
    */
-  async fotoDoConflito(c: ConflitoView): Promise<Blob | null> {
+  async fotoDoConflito(c: ConflitoView, formato?: FormatoImagem): Promise<Blob | null> {
     const [boxesA, boxesB] = [await this.bboxesDoModelo(c.modeloIdA, [c.localIdA]), await this.bboxesDoModelo(c.modeloIdB, [c.localIdB])];
     const diagonal = (b: THREE.Box3 | undefined) => (b && !b.isEmpty() ? b.getSize(new THREE.Vector3()).length() : Infinity);
     const menor = Math.min(diagonal(boxesA[0]), diagonal(boxesB[0]));
@@ -3441,7 +3471,7 @@ flat varying float vIdPk;`,
       await this.fragments.update(true);
       await new Promise((r) => setTimeout(r, 60));
     }
-    return this.capturarSnapshot();
+    return this.capturarSnapshot(formato);
   }
 
   /** Piso medido de cada pavimento durante o relatório (`modeloId|pavimentoLocalId`). */
@@ -3450,10 +3480,16 @@ flat varying float vIdPk;`,
   /**
    * O pavimento de cada lado do conflito (nome do IFC) e a planta de locação: o pavimento do elemento da 1ª
    * disciplina inteiro, cortado a 1,20 m do piso dele (como uma planta baixa), com a marca no ponto do conflito.
-   * Sem pavimento no IFC, o corte fica logo acima do conflito. Chamar entre `iniciarFotosDeConflito` e o desfazer.
+   * Sem pavimento no IFC, o corte fica logo acima do conflito. Com `formato`, sai também o `zoom` (8 m em volta do
+   * ponto, na mesma resolução) e as duas imagens no formato pedido, sobre fundo branco. `pavimentoDaPlanta` = o pavimento
+   * em que o corte foi feito. Chamar entre `iniciarFotosDeConflito` e o desfazer.
    */
-  async plantaDoConflito(c: ConflitoView): Promise<{ pavimentos: string[]; imagem: string | null }> {
+  async plantaDoConflito(
+    c: ConflitoView,
+    formato?: FormatoImagem,
+  ): Promise<{ pavimentos: string[]; pavimentoDaPlanta: string | null; imagem: string | null; zoom: string | null }> {
     const pavimentos: string[] = [];
+    let pavimentoDaPlanta: string | null = null;
     let corteY: number | null = null;
     for (const [modeloId, localId] of [
       [c.modeloIdA, c.localIdA],
@@ -3473,11 +3509,14 @@ flat varying float vIdPk;`,
           this.pisosDoRelatorio.set(chave, piso);
         }
         // Conflito acima do pé-direito (viga sob a laje de cima) ainda fica marcado: a planta é do pavimento.
-        if (Number.isFinite(piso)) corteY = piso + 1.2;
+        if (Number.isFinite(piso)) {
+          corteY = piso + 1.2;
+          pavimentoDaPlanta = nome ?? null;
+        }
       }
     }
     const caixa = this.bboxGlobal();
-    if (!caixa || this.destruido) return { pavimentos, imagem: null };
+    if (!caixa || this.destruido) return { pavimentos, pavimentoDaPlanta, imagem: null, zoom: null };
     const centro = caixa.getCenter(new THREE.Vector3());
     const tamanho = caixa.getSize(new THREE.Vector3());
     const modelos: ModeloDaPlanta[] = [];
@@ -3488,18 +3527,33 @@ flat varying float vIdPk;`,
     this.miniMapa ??= new MiniMapa();
     this.miniMapa.ajustarA(caixa);
     await this.fragments.update(true);
+    const corte = corteY ?? c.centro.y + 0.3;
+    const marca = [c.centro.x, c.centro.z] as const;
+    const paraTexto = (canvas: HTMLCanvasElement) =>
+      formato ? comFundoBranco(canvas).toDataURL(formato.tipo, formato.qualidade) : canvas.toDataURL("image/png");
+    let imagem: string | null = null;
     try {
       const canvas = this.miniMapa.imagemDaPlanta(this.renderer, modelos, {
         cx: centro.x,
         cz: centro.z,
         meio: (Math.max(tamanho.x, tamanho.z) / 2) * 1.06 + 1,
-        corteY: corteY ?? c.centro.y + 0.3,
-        marca: [c.centro.x, c.centro.z],
+        corteY: corte,
+        marca,
       });
-      return { pavimentos, imagem: canvas.toDataURL("image/png") };
+      imagem = paraTexto(canvas);
     } catch {
-      return { pavimentos, imagem: null };
+      return { pavimentos, pavimentoDaPlanta, imagem: null, zoom: null };
     }
+    let zoom: string | null = null;
+    if (formato) {
+      try {
+        const canvas = this.miniMapa.imagemDaPlanta(this.renderer, modelos, { cx: c.centro.x, cz: c.centro.z, meio: 4, corteY: corte, marca });
+        zoom = paraTexto(canvas);
+      } catch {
+        // Sem o zoom a planta inteira ainda serve.
+      }
+    }
+    return { pavimentos, pavimentoDaPlanta, imagem, zoom };
   }
 
   /**
