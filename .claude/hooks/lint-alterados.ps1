@@ -18,6 +18,10 @@ try {
 
 if ($payload.stop_hook_active -eq $true) { exit 0 }
 
+# O git devolve caminhos relativos a raiz do repo; se a sessao estiver numa subpasta,
+# o Test-Path abaixo descartaria tudo. Trabalhar sempre a partir da raiz do projeto.
+if ($env:CLAUDE_PROJECT_DIR) { Set-Location -LiteralPath $env:CLAUDE_PROJECT_DIR }
+
 $alterados = @()
 try {
     $alterados += (& git diff --name-only --diff-filter=ACMR HEAD -- '*.ts' '*.tsx' 2>$null)
