@@ -65,6 +65,28 @@ import {
 } from "@/components/ui/select";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
+/**
+ * Setas na barra (padrão "toolbar"): ← e → andam entre os botões à mostra, Home e End vão ao primeiro e ao último. O Tab
+ * continua passando por cada botão, como antes — as setas são um atalho a mais.
+ */
+function moverFocoNaBarra(e: React.KeyboardEvent<HTMLDivElement>) {
+  if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) return;
+  if (!(e.target instanceof HTMLButtonElement)) return;
+  const botoes = [...e.currentTarget.querySelectorAll<HTMLButtonElement>("button")].filter(
+    (b) => !b.disabled && b.offsetParent !== null,
+  );
+  const atual = botoes.indexOf(e.target);
+  if (atual < 0 || botoes.length === 0) return;
+  const proximo =
+    e.key === "Home"
+      ? 0
+      : e.key === "End"
+        ? botoes.length - 1
+        : (atual + (e.key === "ArrowRight" ? 1 : -1) + botoes.length) % botoes.length;
+  e.preventDefault();
+  botoes[proximo].focus();
+}
+
 const EIXO_LABEL: Record<EixoCorte, string> = {
   y: "Eixo Y",
   x: "Eixo X",
@@ -265,7 +287,12 @@ export function ViewerToolbar({
   }));
 
   return (
-    <div role="toolbar" aria-label="Ferramentas do visualizador" className="flex max-w-full flex-wrap items-center gap-1 rounded-lg border bg-background/90 p-1 shadow-sm backdrop-blur">
+    <div
+      role="toolbar"
+      aria-label="Ferramentas do visualizador"
+      // Andando, as setas são do passeio (o foco costuma ficar no botão "Andar pela obra").
+      onKeyDown={andando ? undefined : moverFocoNaBarra}
+      className="flex max-w-full flex-wrap items-center gap-1 rounded-lg border bg-background/90 p-1 shadow-sm backdrop-blur">
       <span className="contents sm:hidden">
         <BotaoTool
           label="Disciplinas"
