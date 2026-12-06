@@ -2,6 +2,96 @@
 
 Todas as mudanças relevantes do SenaHub. Formato baseado em Conventional Commits; versionamento SemVer.
 
+## [1.38.0](https://github.com/SenaProjetos/senahub/compare/v1.37.0...v1.38.0) (2026-12-06)
+
+
+### ✨ Funcionalidades
+
+* **arquivos:** carimbar o QR no PDF ([49bb043](https://github.com/SenaProjetos/senahub/commit/49bb04309e10bc7a4b0b2ca3314eaa5ff8271af1))
+* **arquivos:** configuração e código do QR da prancha ([6618a68](https://github.com/SenaProjetos/senahub/commit/6618a68b7e720f575b0d863329997a126c7e0871))
+* **arquivos:** página pública do QR da prancha ([9314373](https://github.com/SenaProjetos/senahub/commit/9314373d5433c88e8da4f4dde44a3d95b3aa3a2a))
+* **arquivos:** posição e módulos do QR da prancha ([aa22e64](https://github.com/SenaProjetos/senahub/commit/aa22e64adb312259a0bdf00723c2dcb1caa1f168))
+* **arquivos:** pranchas liberadas para obra saem com QR no portal e no link ([eeb02e3](https://github.com/SenaProjetos/senahub/commit/eeb02e312dcb13d5a73d1e0d65a9af6683f43b75))
+* **arquivos:** registro de documentos do projeto em Excel ([3c4ac98](https://github.com/SenaProjetos/senahub/commit/3c4ac98d5245aa5b939aeca33e010e9e76300fd4))
+* **arquivos:** servir prancha com QR a partir do cache ([e1d510b](https://github.com/SenaProjetos/senahub/commit/e1d510be436cc34a83ec75582679a0936c6e945e))
+* **certidoes:** site para emitir/renovar e Visualizar/Baixar na lista ([410775a](https://github.com/SenaProjetos/senahub/commit/410775a01e398ce108dbea3791b381725a997d61))
+* **configuracoes:** QR na prancha — ligar, testar e baixar com QR ([f6c8669](https://github.com/SenaProjetos/senahub/commit/f6c8669c548ad1a311f2ee41643c45d6bb5e5275))
+* **coordenacao:** caixa de corte desenhada na tela, com alças para arrastar ([edb0179](https://github.com/SenaProjetos/senahub/commit/edb0179cd81c4cf1dce4538d024ae8f47746c609))
+* **coordenacao:** conflitos no jeito do Navisworks — painel lateral, árvore de seleção e testes salvos ([49c97e2](https://github.com/SenaProjetos/senahub/commit/49c97e259a2dd8b2c63303aacac9c204ef1c8843))
+* **coordenacao:** cores por disciplina, progresso dos conflitos e pisos pela altura ([ef72159](https://github.com/SenaProjetos/senahub/commit/ef72159ac4321886bd9bec3bbd1f55b32bba79d9))
+* **coordenacao:** face cortada preenchida, luz nova e qualidade Leve/Normal no visualizador 3D ([f0d52a5](https://github.com/SenaProjetos/senahub/commit/f0d52a5105351488bf04059d1d424aa5f6cf4622))
+* **coordenacao:** insolação e passeio pelas vistas no portal do cliente ([218c1af](https://github.com/SenaProjetos/senahub/commit/218c1af02b3e4b9f2c27299db87d06b93cd56266))
+* **coordenacao:** luz de céu, sombra do sol, fundo e estilo de apresentação no 3D ([162b44c](https://github.com/SenaProjetos/senahub/commit/162b44c45ad6581fa5cf52967d6a599da0832f80))
+* **coordenacao:** mapa da localização, giro na seleção, andar da vista e painéis do 3D ([11a1e46](https://github.com/SenaProjetos/senahub/commit/11a1e46f507487ae444258597ce7e23b6fcbfbfd))
+* **coordenacao:** navegação, menu do botão direito e andar com gravidade no 3D ([2570da7](https://github.com/SenaProjetos/senahub/commit/2570da7a26626802ba5a4ec5ff7e7ea4e83f9dcc))
+* **coordenacao:** pilares em trechos nos pisos móveis e relatório de conflitos legível ([b33358d](https://github.com/SenaProjetos/senahub/commit/b33358dd1ac976232806c70212ff72fbbbe66f75))
+* **coordenacao:** pisos móveis no visualizador 3D ([5435d59](https://github.com/SenaProjetos/senahub/commit/5435d5961dd1ee90686fd441506b34f1f3344e8a))
+* **coordenacao:** qualidade Alta e vista ortogonal no visualizador 3D ([9bcb701](https://github.com/SenaProjetos/senahub/commit/9bcb7010446db338d1547c8462e876c5092ccbbe))
+* **coordenacao:** refinar ao parar, giro automático e imagem em alta resolução no 3D ([d0e6376](https://github.com/SenaProjetos/senahub/commit/d0e6376b45e10f5cf8cde50e55734120142ac86c))
+* **coordenacao:** relatório de conflitos novo, BCF e Excel ([4582bae](https://github.com/SenaProjetos/senahub/commit/4582baeedc1808bff98e06a37d58b8953df98db4))
+* **coordenacao:** snap com símbolo do CAD, filtro por tipo nos conflitos e planta de locação no relatório ([c20449a](https://github.com/SenaProjetos/senahub/commit/c20449a5a012209f31cb5f3478da48385f6a07b5))
+* **coordenacao:** solo no nível do projeto e rolagem nos painéis do 3D ([f974b54](https://github.com/SenaProjetos/senahub/commit/f974b544ae3158328698e8c17a563cc076cdc662))
+* **diario:** entrada da coordenação ligada a uma atividade da EAP ([5f77e7a](https://github.com/SenaProjetos/senahub/commit/5f77e7a3165b557cc06a9d4f7f29ff27271f1b66))
+* **docs:** catálogo do sistema para o Projeto do claude.ai ([309b92f](https://github.com/SenaProjetos/senahub/commit/309b92f43aabfbbd14df8b2302c9f04ed2da4f8c))
+* **planejamento:** alcance, custo da hora e fatos dos relatórios ([d29ee18](https://github.com/SenaProjetos/senahub/commit/d29ee188350e0bd82b261dbcce92c721428fc10b))
+* **planejamento:** campo de anotação na linha da EAP e ligação do diário com a atividade ([3294e25](https://github.com/SenaProjetos/senahub/commit/3294e25ae9871943c9f7a98c4c97f0ec07cf1305))
+* **planejamento:** carga inicial do dicionário de tarefas ([580d4b8](https://github.com/SenaProjetos/senahub/commit/580d4b8d5f888191387cdeb0bb2e00e1102206c3))
+* **planejamento:** classificação assistida das EAPs em andamento ([8fc6308](https://github.com/SenaProjetos/senahub/commit/8fc63081415ee82af7e09c842ffcc3a25c3fa622))
+* **planejamento:** conta principal e aviso do dicionário ([3f4d025](https://github.com/SenaProjetos/senahub/commit/3f4d025cc87fe6029b534346897bea2d62b55564))
+* **planejamento:** escolher tarefa do dicionário na EAP ([08038a8](https://github.com/SenaProjetos/senahub/commit/08038a838275d3b629a09ee0345a6d6c00dbbccd))
+* **planejamento:** Excel dos relatórios por tarefa ([52e041e](https://github.com/SenaProjetos/senahub/commit/52e041e98040117efd71281b30364ef5542edc83))
+* **planejamento:** gestão do dicionário e dos sistemas ([f77fd9c](https://github.com/SenaProjetos/senahub/commit/f77fd9ca1d52dce3640faab91e14b40a719e8d8a))
+* **planejamento:** gráficos SVG dos relatórios ([7e399e6](https://github.com/SenaProjetos/senahub/commit/7e399e68b5d448aae9bda9079635093dd9da4baa))
+* **planejamento:** ícone de anotação na EAP, atividade no diário e coluna no Excel ([74ea654](https://github.com/SenaProjetos/senahub/commit/74ea65477bf1cf0af314e4ab9a252ca059bac82a))
+* **planejamento:** largura das colunas ajustável no Planejamento geral ([1288fd2](https://github.com/SenaProjetos/senahub/commit/1288fd29c47a03a6b3ece5154a4d5329a2c9ef80))
+* **planejamento:** modelos de EAP guardam a tarefa do dicionário ([52b17fe](https://github.com/SenaProjetos/senahub/commit/52b17fe144914c4dd3dca162e1589607d10ad390))
+* **planejamento:** motor de horas por período dos relatórios ([65bcdf8](https://github.com/SenaProjetos/senahub/commit/65bcdf85dfe567961b31816a83fa9213382dcd41))
+* **planejamento:** motor de tarefas concluídas dos relatórios ([d03a998](https://github.com/SenaProjetos/senahub/commit/d03a99835f5942845b7a18ef4d2fe444c86ebf61))
+* **planejamento:** nome das tarefas do dicionário em maiúsculas ([dac7446](https://github.com/SenaProjetos/senahub/commit/dac7446578f5eee0ce5fe25cbc569e42440b9c7e))
+* **planejamento:** painel, ranking de estouros e modo apresentação nos relatórios ([fea5e1c](https://github.com/SenaProjetos/senahub/commit/fea5e1cf2f687a30cf1125b106c1cf0925bbf1bb))
+* **planejamento:** parâmetros dos relatórios por tarefa ([cfd3bf9](https://github.com/SenaProjetos/senahub/commit/cfd3bf9bc6a133d4c107ed5c3299b51980419e29))
+* **planejamento:** pedido de tarefa nova no dicionário ([7b31a37](https://github.com/SenaProjetos/senahub/commit/7b31a373cfc8e9066f7ef7c017676066b063aeef))
+* **planejamento:** permissão e leitura dos relatórios por tarefa, faixas de área ([4fc54b8](https://github.com/SenaProjetos/senahub/commit/4fc54b895ee2a6c3fdf721fa89ab59895443cb6b))
+* **planejamento:** regras do dicionário de tarefas ([96ceb10](https://github.com/SenaProjetos/senahub/commit/96ceb101a0f64fe3aa4e517966b85a2d5b02e7e4))
+* **planejamento:** salvar anotação da linha com trava pelo conteúdo ([46a89e3](https://github.com/SenaProjetos/senahub/commit/46a89e3ba1230c8eb4c774eecb2dd3fdf64b6303))
+* **planejamento:** script para apagar as EAPs de teste antigas ([b510271](https://github.com/SenaProjetos/senahub/commit/b510271d50a039f841ac4c18f7e0c68537aec2ac))
+* **planejamento:** script para apagar as EAPs de teste antigas ([887ef3b](https://github.com/SenaProjetos/senahub/commit/887ef3bdc0829a0995307e913071f46d493c4ed5))
+* **planejamento:** script para tirar as pessoas das EAPs de teste antigas ([444a3d6](https://github.com/SenaProjetos/senahub/commit/444a3d6298f88203a52b8111ff0cb385b52bbea4))
+* **planejamento:** seção Anotações no painel da linha e registro no diário ([083533a](https://github.com/SenaProjetos/senahub/commit/083533a7a617e818dbd9ffdd72713b005f105a01))
+* **planejamento:** sugestão de tarefa do dicionário na importação ([b6d3ae6](https://github.com/SenaProjetos/senahub/commit/b6d3ae6dc719199ff27e9738e1e276471621b89c))
+* **planejamento:** tabelas do dicionário de tarefas e GEN ([59ce17a](https://github.com/SenaProjetos/senahub/commit/59ce17a9a9dec6dc935393b7a471eb69a3b66962))
+* **planejamento:** tarefa do dicionário na linha da EAP ([54718d3](https://github.com/SenaProjetos/senahub/commit/54718d3f47e729ed1dd5be23bb444147c8f789bc))
+* **planejamento:** tela de relatórios por tarefa — tabela por dimensão ([39a8786](https://github.com/SenaProjetos/senahub/commit/39a8786b58a25bff6d08724c12c06928a501be42))
+* **planejamento:** tela do dicionário de tarefas ([277ebc7](https://github.com/SenaProjetos/senahub/commit/277ebc7576c7acbece47fa27bd183d6fbed22f7c))
+* **planejamento:** tipos, estatística e períodos dos relatórios por tarefa ([f664249](https://github.com/SenaProjetos/senahub/commit/f6642498baf067e8276745dd296dc8400f301a10))
+* **planejamento:** visões salvas dos relatórios por tarefa ([b60210f](https://github.com/SenaProjetos/senahub/commit/b60210f24e70e271e3512e8fee57eeea5782d3a6))
+
+
+### 🐛 Correções
+
+* **arquivos:** QR na prancha — freios do carimbo, .zip com orçamento, limpeza na purga e textos ([5062b6b](https://github.com/SenaProjetos/senahub/commit/5062b6b7021db377d590dc0a1bf098d26edf46f7))
+* **configuracoes:** trilha com "QR na prancha" ([026ac74](https://github.com/SenaProjetos/senahub/commit/026ac74543e49f620424c385ea8ef5c58ff10ef8))
+* **coordenacao:** achados da revisão do visualizador 3D (estilo, vazamentos, imagem) ([1e2a04f](https://github.com/SenaProjetos/senahub/commit/1e2a04fea2ed7ab653edc8bf962b8d5e4f8dbb33))
+* **coordenacao:** câmera fora do olho no modo andar e ambientes no mini-mapa ([0f6cfb9](https://github.com/SenaProjetos/senahub/commit/0f6cfb987102723a725b8638b93a41e773d0e906))
+* **coordenacao:** contagem de situação igual à lista e rótulo do eixo do corte ([57f1a2e](https://github.com/SenaProjetos/senahub/commit/57f1a2e13239fe12c11f34257c3885dafb107e76))
+* **coordenacao:** criar teste de conflito só com o nome ([5206671](https://github.com/SenaProjetos/senahub/commit/5206671b73f4505d0e051e4c34ef45430f3c99e2))
+* **coordenacao:** relatório de conflitos em modelo grande sem "Memory overflow" ([a290a1a](https://github.com/SenaProjetos/senahub/commit/a290a1a9e7d8d5aa506fdd1ce443cb4b5fee81cd))
+* **planejamento:** achados da revisão completa do dicionário de tarefas ([1e58673](https://github.com/SenaProjetos/senahub/commit/1e5867368670c61309bcff214522c62e5be299ee))
+* **planejamento:** achados da revisão do dicionário de tarefas ([b578290](https://github.com/SenaProjetos/senahub/commit/b578290f8cb4a681e72d04393e8f16d67ae60c07))
+* **planejamento:** achados da revisão dos relatórios por tarefa ([209cafd](https://github.com/SenaProjetos/senahub/commit/209cafd9bf6b4137ce439f3ff880523888bfaeba))
+* **planejamento:** achados menores dos relatórios por tarefa ([5ca3f64](https://github.com/SenaProjetos/senahub/commit/5ca3f6453c96aa190e25cf9da4ba6a0c064c4ff6))
+* **planejamento:** desfazer religa o diário, conflito da anotação com escolha, erro da lista do diário ([ef638fa](https://github.com/SenaProjetos/senahub/commit/ef638fa953d37cefd72761afadfbba869bccba04))
+* **planejamento:** nome da barra cortado na margem esquerda dos gráficos ([9bd7b69](https://github.com/SenaProjetos/senahub/commit/9bd7b69b2830d83807199f4182e855087d25d913))
+* **planejamento:** permissão dos relatórios só para sócio com usuário interno ativo ([a782e0a](https://github.com/SenaProjetos/senahub/commit/a782e0a3b6cfbcc4689cd24a2f15169d4fb6c782))
+* **planejamento:** trilha e texto do diálogo do dicionário ([c99fcf8](https://github.com/SenaProjetos/senahub/commit/c99fcf89e14e2c7f80f0fa68db667398b1eb5559))
+* **recursos:** tirar desligados do pool e marcar "Desligado" quem segue na EAP ([055d5f5](https://github.com/SenaProjetos/senahub/commit/055d5f5af410367cbdedf8c65f130fbe76374638))
+* **ui:** texto legível nos selos de situação e setas na barra do visualizador 3D ([be0e220](https://github.com/SenaProjetos/senahub/commit/be0e2200434b9a02a1b419e7872adc7bd4bb68f5))
+
+
+### ♻️ Refatorações
+
+* **arquivos:** leitura de texto do PDF por bytes e por página ([c37dbb0](https://github.com/SenaProjetos/senahub/commit/c37dbb0459cf9f1495bfcb38c5a48f42e004ae26))
+
 ## [1.37.0](https://github.com/SenaProjetos/senahub/compare/v1.36.0...v1.37.0) (2026-12-01)
 
 
