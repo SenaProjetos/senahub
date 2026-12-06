@@ -82,6 +82,26 @@ describe("montarRelatorioClashHtml — elementos", () => {
     expect(html).toContain("<strong>EST</strong> — Viga V5");
   });
 
+  it("pavimento e planta de locação, quando vierem", () => {
+    const html = montarRelatorioClashHtml(
+      [
+        {
+          numero: 1,
+          disciplinaA: "A",
+          disciplinaB: "B",
+          profundidade: "0,01 m",
+          pavimento: "Térreo / 1º <Pav>",
+          imagemDataUrl: "data:,a",
+          plantaDataUrl: "data:,p",
+        },
+      ],
+      meta,
+    );
+    expect(html).toContain("Pavimento: <strong>Térreo / 1º &lt;Pav&gt;</strong>");
+    expect(html).toContain('src="data:,p"');
+    expect(html).toContain("Locação em planta");
+  });
+
   it("conflito só pela caixa ganha o aviso", () => {
     const html = montarRelatorioClashHtml(
       [{ numero: 1, disciplinaA: "A", disciplinaB: "B", profundidade: "0,01 m", soPelaCaixa: true, imagemDataUrl: "data:," }],

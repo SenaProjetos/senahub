@@ -221,77 +221,11 @@ export class MiniMapa {
     const agora = performance.now();
     const planosAntes = renderer.clippingPlanes;
     const autoClearAntes = renderer.autoClear;
-    const alvoAntes = renderer.getRenderTarget();
     if (agora - this.ultimaPlanta > INTERVALO_PLANTA_MS) {
       this.ultimaPlanta = agora;
       this.centrarEm(pos[0], pos[2]);
       // Só o pavimento de quem anda: corta tudo acima do olho (mais os cortes que a pessoa já tinha).
-      renderer.clippingPlanes = [
-        ...planosDeCorte,
-        new THREE.Plane(new THREE.Vector3(0, -1, 0), pos[1] + CORTE_ACIMA_DO_OLHO_M),
-      ];
-      // A planta não usa sombra: não redesenha o mapa de sombra do sol só para ela.
-      const sombraAntes = renderer.shadowMap.autoUpdate;
-      const corAntes = renderer.getClearColor(new THREE.Color());
-      const alfaAntes = renderer.getClearAlpha();
-      const stencil = renderer.state.buffers.stencil;
-      // Malhas que entram e o material delas antes (para devolver); as que ficam de fora, escondidas durante a planta.
-      const entram: { malha: THREE.Mesh; antes: THREE.Material | THREE.Material[]; m: MateriaisDaPlanta }[] = [];
-      const escondidos: THREE.Object3D[] = [];
-      const passo = (qual: "abaixo" | "tras" | "frente") => {
-        for (const e of entram) e.malha.material = e.m[qual];
-        for (const { objeto } of modelos) renderer.render(objeto, this.cameraPlanta);
-      };
-      // Tudo o que a planta muda nas malhas e no renderer volta no finally: um erro no meio (contexto perdido, shader)
-      // não pode deixar a cena com o material da planta ou com objetos escondidos.
-      try {
-        renderer.setRenderTarget(this.alvo);
-        renderer.shadowMap.autoUpdate = false;
-        for (const { objeto, fora } of modelos) {
-          let m = this.materiais.get(objeto);
-          if (!m) this.materiais.set(objeto, (m = materiaisDaPlanta()));
-          if (m.u.fora.value !== fora) {
-            m.u.fora.value = fora;
-            const img = fora?.image as { width: number; height: number } | undefined;
-            m.u.tamanho.value.set(img?.width ?? 1, img ? img.height : 0);
-          }
-          objeto.traverseVisible((o) => {
-            const malha = o as THREE.Mesh & { geometry?: { isLODGeometry?: boolean } };
-            if (!malha.isMesh) return;
-            const materiais = Array.isArray(malha.material) ? malha.material : [malha.material];
-            // Longe (LOD) é geometria simplificada, não sólida; vidro é translúcido no IFC.
-            if (malha.geometry?.isLODGeometry || (materiais.length > 0 && materiais.every(ehTranslucidoDoModelo))) {
-              escondidos.push(malha);
-            } else {
-              entram.push({ malha, antes: malha.material, m: m! });
-            }
-          });
-        }
-        for (const o of escondidos) o.visible = false;
-        // 1. O que fica abaixo do corte, claro sobre o vazio (limpa cor, profundidade e o stencil na base; o clear do
-        //    three abre a máscara do stencil inteira antes).
-        renderer.autoClear = false;
-        stencil.setClear(BASE_STENCIL);
-        renderer.setClearColor(COR_VAZIO, 1);
-        renderer.clear(true, true, true);
-        passo("abaixo");
-        // 2. A contagem das faces no stencil.
-        passo("tras");
-        passo("frente");
-        // 3. O corte, onde o saldo é positivo.
-        renderer.clippingPlanes = [];
-        renderer.render(this.cenaCorte, this.cameraTela);
-      } finally {
-        // O valor de limpeza do stencil do three é 0 e nada mais no visualizador o muda.
-        stencil.setClear(0);
-        renderer.setClearColor(corAntes, alfaAntes);
-        for (const e of entram) e.malha.material = e.antes;
-        for (const o of escondidos) o.visible = true;
-        renderer.shadowMap.autoUpdate = sombraAntes;
-        renderer.autoClear = autoClearAntes;
-        renderer.clippingPlanes = planosAntes;
-        renderer.setRenderTarget(alvoAntes);
-      }
+      this.desenharPlanta(renderer, modelos, planosDeCorte, pos[1] + CORTE_ACIMA_DO_OLHO_M);
     }
     // Seta: posição na planta (−1 a 1) e direção (yaw 0 = para cima na tela, que é −Z).
     this.seta.position.x = (pos[0] - this.centro.x) / this.meio;
@@ -311,8 +245,174 @@ export class MiniMapa {
     renderer.clippingPlanes = planosAntes;
   }
 
+  /**
+   * A planta na textura `alvo`, com a câmera já centrada: o que fica abaixo de `corteY` em cinza claro, o corte
+   * (saldo do stencil) em cinza escuro. Tudo o que muda nas malhas e no renderer volta no fim.
+   */
+  private desenharPlanta(
+    renderer: THREE.WebGLRenderer,
+    modelos: readonly ModeloDaPlanta[],
+    planosDeCorte: readonly THREE.Plane[],
+    corteY: number,
+  ): void {
+    const planosAntes = renderer.clippingPlanes;
+    const autoClearAntes = renderer.autoClear;
+    const alvoAntes = renderer.getRenderTarget();
+    renderer.clippingPlanes = [...planosDeCorte, new THREE.Plane(new THREE.Vector3(0, -1, 0), corteY)];
+    // A planta não usa sombra: não redesenha o mapa de sombra do sol só para ela.
+    const sombraAntes = renderer.shadowMap.autoUpdate;
+    const corAntes = renderer.getClearColor(new THREE.Color());
+    const alfaAntes = renderer.getClearAlpha();
+    const stencil = renderer.state.buffers.stencil;
+    // Malhas que entram e o material delas antes (para devolver); as que ficam de fora, escondidas durante a planta.
+    const entram: { malha: THREE.Mesh; antes: THREE.Material | THREE.Material[]; m: MateriaisDaPlanta }[] = [];
+    const escondidos: THREE.Object3D[] = [];
+    const passo = (qual: "abaixo" | "tras" | "frente") => {
+      for (const e of entram) e.malha.material = e.m[qual];
+      for (const { objeto } of modelos) renderer.render(objeto, this.cameraPlanta);
+    };
+    // Tudo o que a planta muda nas malhas e no renderer volta no finally: um erro no meio (contexto perdido, shader)
+    // não pode deixar a cena com o material da planta ou com objetos escondidos.
+    try {
+      renderer.setRenderTarget(this.alvo);
+      renderer.shadowMap.autoUpdate = false;
+      for (const { objeto, fora } of modelos) {
+        let m = this.materiais.get(objeto);
+        if (!m) this.materiais.set(objeto, (m = materiaisDaPlanta()));
+        if (m.u.fora.value !== fora) {
+          m.u.fora.value = fora;
+          const img = fora?.image as { width: number; height: number } | undefined;
+          m.u.tamanho.value.set(img?.width ?? 1, img ? img.height : 0);
+        }
+        objeto.traverseVisible((o) => {
+          const malha = o as THREE.Mesh & { geometry?: { isLODGeometry?: boolean } };
+          if (!malha.isMesh) return;
+          const materiais = Array.isArray(malha.material) ? malha.material : [malha.material];
+          // Longe (LOD) é geometria simplificada, não sólida; vidro é translúcido no IFC.
+          if (malha.geometry?.isLODGeometry || (materiais.length > 0 && materiais.every(ehTranslucidoDoModelo))) {
+            escondidos.push(malha);
+          } else {
+            entram.push({ malha, antes: malha.material, m: m! });
+          }
+        });
+      }
+      for (const o of escondidos) o.visible = false;
+      // 1. O que fica abaixo do corte, claro sobre o vazio (limpa cor, profundidade e o stencil na base; o clear do
+      //    three abre a máscara do stencil inteira antes).
+      renderer.autoClear = false;
+      stencil.setClear(BASE_STENCIL);
+      renderer.setClearColor(COR_VAZIO, 1);
+      renderer.clear(true, true, true);
+      passo("abaixo");
+      // 2. A contagem das faces no stencil.
+      passo("tras");
+      passo("frente");
+      // 3. O corte, onde o saldo é positivo.
+      renderer.clippingPlanes = [];
+      renderer.render(this.cenaCorte, this.cameraTela);
+    } finally {
+      // O valor de limpeza do stencil do three é 0 e nada mais no visualizador o muda.
+      stencil.setClear(0);
+      renderer.setClearColor(corAntes, alfaAntes);
+      for (const e of entram) e.malha.material = e.antes;
+      for (const o of escondidos) o.visible = true;
+      renderer.shadowMap.autoUpdate = sombraAntes;
+      renderer.autoClear = autoClearAntes;
+      renderer.clippingPlanes = planosAntes;
+      renderer.setRenderTarget(alvoAntes);
+    }
+  }
+
+  /** Alvo comum (sem multiamostragem) e quadro para copiar a planta e ler os pixels dela. */
+  private copia: { alvo: THREE.WebGLRenderTarget; cena: THREE.Scene } | null = null;
+
+  /**
+   * A planta de um pavimento inteiro numa imagem (relatório de conflitos): janela quadrada de `meio` metros para cada
+   * lado em volta de (cx, cz), cortada em `corteY`, com a marca vermelha no ponto `marca` (x, z do three). O mini-mapa
+   * do andar redesenha a dele no próximo quadro.
+   */
+  imagemDaPlanta(
+    renderer: THREE.WebGLRenderer,
+    modelos: readonly ModeloDaPlanta[],
+    opcoes: { cx: number; cz: number; meio: number; corteY: number; marca: readonly [number, number] },
+  ): HTMLCanvasElement {
+    const meioAntes = this.meio;
+    const centroAntes = this.centro.clone();
+    const lado = this.alvo.width;
+    const pixels = new Uint8Array(lado * lado * 4);
+    const alvoAntes = renderer.getRenderTarget();
+    try {
+      this.meio = Math.max(1, opcoes.meio);
+      this.centrarEm(opcoes.cx, opcoes.cz);
+      this.desenharPlanta(renderer, modelos, [], opcoes.corteY);
+      if (!this.copia) {
+        const cena = new THREE.Scene();
+        cena.add(
+          new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.MeshBasicMaterial({ map: this.alvo.texture, toneMapped: false })),
+        );
+        this.copia = { alvo: new THREE.WebGLRenderTarget(lado, lado), cena };
+      }
+      renderer.setRenderTarget(this.copia.alvo);
+      renderer.render(this.copia.cena, this.cameraTela);
+      renderer.readRenderTargetPixels(this.copia.alvo, 0, 0, lado, lado, pixels);
+    } finally {
+      renderer.setRenderTarget(alvoAntes);
+      this.meio = meioAntes;
+      this.centro.copy(centroAntes);
+      this.ultimaPlanta = 0;
+    }
+    const canvas = document.createElement("canvas");
+    canvas.width = lado;
+    canvas.height = lado;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return canvas;
+    // Os pixels do WebGL vêm de baixo para cima.
+    const img = ctx.createImageData(lado, lado);
+    for (let y = 0; y < lado; y++) {
+      img.data.set(pixels.subarray((lado - 1 - y) * lado * 4, (lado - y) * lado * 4), y * lado * 4);
+    }
+    ctx.putImageData(img, 0, 0);
+    // A marca: +X para a direita, +Z para baixo (a planta olha de cima com −Z para o alto, como a seta do andar).
+    const mx = ((opcoes.marca[0] - opcoes.cx) / this.meioDe(opcoes.meio) + 1) * (lado / 2);
+    const my = ((opcoes.marca[1] - opcoes.cz) / this.meioDe(opcoes.meio) + 1) * (lado / 2);
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.arc(mx, my, 11, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = "#dc2626";
+    ctx.fillStyle = "rgba(220, 38, 38, 0.35)";
+    ctx.beginPath();
+    ctx.arc(mx, my, 11, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(mx - 18, my);
+    ctx.lineTo(mx + 18, my);
+    ctx.moveTo(mx, my - 18);
+    ctx.lineTo(mx, my + 18);
+    ctx.stroke();
+    return canvas;
+  }
+
+  private meioDe(meio: number): number {
+    return Math.max(1, meio);
+  }
+
   dispose(): void {
     this.alvo.dispose();
+    if (this.copia) {
+      this.copia.alvo.dispose();
+      this.copia.cena.traverse((o) => {
+        const m = o as THREE.Mesh;
+        if (m.isMesh) {
+          m.geometry.dispose();
+          (m.material as THREE.Material).dispose();
+        }
+      });
+      this.copia = null;
+    }
     for (const m of this.materiais.values()) {
       m.abaixo.dispose();
       m.tras.dispose();

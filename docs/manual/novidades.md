@@ -44,6 +44,12 @@ funcionalidade, veja a seção correspondente no [manual](README.md).
 - **Medição:** o valor aparece escrito na linha medida, e o quadro da medição fica legível com o tema escuro sobre o
   céu claro.
 - Cores por disciplina valem também para o que está longe (o desenho simplificado de longe ficava na cor do IFC).
+- **Snap** com o símbolo do CAD: quadrado no vértice, triângulo no meio da aresta e "X" sobre a aresta (com a aresta
+  realçada), e o nome ao lado — na medição e no realinhamento.
+- **Conflitos por tipo de elemento:** filtre só os que envolvem janelas, portas etc. (de qualquer disciplina) e use
+  **Marcar os N da lista** para levar todos ao relatório. Combinações com o mesmo nome (duas "Laje × Parede") viraram
+  uma só, e há **Todas**/**Nenhuma**.
+- O relatório de conflitos mostra o **pavimento** e a **locação em planta** (o pavimento inteiro com a marca no ponto).
 - **Pisos móveis:** afaste os pavimentos na vertical para ver cada andar por inteiro — clicar continua selecionando
   o que aparece na tela. Na Compatibilização e no portal do cliente.
 - **Solo:** um terreno no nível 0,00 (ou no nível digitado) para ver o que fica exposto e o que fica enterrado —

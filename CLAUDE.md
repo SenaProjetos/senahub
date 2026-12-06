@@ -840,7 +840,10 @@ corte usam `calcularRateioLegado`; todo leitor passa por `calcularRateioDoMes`. 
   slid) and is drawn by `trechos.ts` copies clipped per storey. A highlight is a NEW material on an existing mesh: the
   engine re-binds materials for some frames after each `onItemSet` (`conferirMateriaisNovos`); LOD materials get the
   model color via `lodColor`. Conflict report photos: `iniciarFotosDeConflito`/`fotoDoConflito` (ghost the rest by
-  listing ids — a highlight over a ghost on the same item does not win —, A red, B blue, no camera animation).
+  listing ids — a highlight over a ghost on the same item does not win —, A red, B blue, no camera animation) plus
+  `plantaDoConflito` (storey from the index + whole-storey plan through `MiniMapa.imagemDaPlanta`, LOD `ALL_VISIBLE`
+  during the session). Clash combinations and the type filter key on the type NAME (`rotuloCategoria`), not the IFC class.
+  Snap is drawn as a CAD symbol in HTML (`svgDoSnap`) + the edge line; `snapMarker` stays an invisible position anchor.
 - **Portal 3D, andar e pedido no modelo** (spec `docs/superpowers/specs/2026-11-20-portal-visualizador-3d-design.md`):
   `/portal/[projetoId]/modelo` is its OWN viewer (`components/portal/modelo3d/`) on the same `ViewerEngine` — never
   `coordenacao-view.tsx` (internal data would leak). `modelosDoPortal` (`modules/portal/modelo3d/queries.ts`) is the one rule

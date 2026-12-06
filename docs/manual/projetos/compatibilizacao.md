@@ -73,10 +73,15 @@ recarregar perde o trabalho. O relatório vira uma imagem do modelo por conflito
 minutos: acima de 150 o sistema pede confirmação, e dá para **Cancelar** no meio. Para um relatório menor, marque na
 lista só os conflitos que interessam antes de clicar em **Relatório**.
 
+**Tipo de elemento** (abaixo de Combinações) filtra a lista pelos conflitos que envolvem o tipo escolhido, de qualquer
+disciplina — por exemplo, todas as janelas. **Marcar os N da lista** marca o que a lista mostra para o relatório. Em
+**Combinações**, **Todas** e **Nenhuma** ligam ou ignoram tudo de uma vez.
+
 **Relatório…** pergunta o que entra: **os marcados** na lista (a caixa de cada conflito, dentro do elemento), **um por
 elemento** (o de maior penetração de cada elemento — a laje que bate em 40 vigas vira uma imagem) ou **todos**. Em cada
 imagem o resto do modelo fica translúcido, o elemento da 1ª disciplina em **vermelho** e o da 2ª em **azul**, olhando o
-ponto do conflito de cima, em diagonal. O conflito que não pôde ser conferido pela malha sai com o aviso "só pela caixa
+ponto do conflito de cima, em diagonal; ao lado vão o **pavimento** (o do IFC de cada elemento) e a **locação em
+planta** — o pavimento inteiro cortado a 1,20 m do piso, com a marca vermelha no ponto do conflito. O conflito que não pôde ser conferido pela malha sai com o aviso "só pela caixa
 — confira se o conflito existe" (ele nunca some da lista). O arquivo `.html` é baixado no fim: abra no navegador e use
 **Imprimir → Salvar como PDF**. Pode trocar de aba enquanto gera; fechar ou recarregar o SenaHub perde o trabalho.
 

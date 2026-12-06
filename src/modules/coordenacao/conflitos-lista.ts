@@ -71,13 +71,52 @@ export function rotuloCategoria(categoria: string | null | undefined): string {
   return ROTULOS[chave] ?? chave.replace(/^IFC/, "");
 }
 
-/** Chave estável da combinação de categorias (A do modelo A, B do modelo B). */
+/**
+ * Chave estável da combinação (A do modelo A, B do modelo B) pelo NOME do tipo, não pela classe: IfcWall e
+ * IfcWallStandardCase são as duas "Parede" — com a classe crua a lista mostrava "Laje × Parede" duas vezes.
+ */
 export function chaveParCategorias(c: ConflitoListavel): string {
-  return `${c.a.categoria ?? "?"}|${c.b.categoria ?? "?"}`;
+  return `${rotuloCategoria(c.a.categoria)}|${rotuloCategoria(c.b.categoria)}`;
+}
+
+/**
+ * Combinações ignoradas guardadas antes (chave pela classe crua, "IFCSLAB|IFCWALL") viram a chave de agora
+ * ("Laje|Parede"); as de agora passam como estão.
+ */
+export function chaveIgnoradaAtual(chave: string): string {
+  const partes = chave.split("|");
+  if (partes.length !== 2) return chave;
+  const converter = (p: string) => (p === "?" ? rotuloCategoria(null) : /^IFC/i.test(p) ? rotuloCategoria(p) : p);
+  return `${converter(partes[0])}|${converter(partes[1])}`;
+}
+
+/** O tipo de elemento ("Janela", "Porta"…) de cada lado — o que o filtro por tipo compara. */
+export function tiposDoConflito(c: ConflitoListavel): [string, string] {
+  return [rotuloCategoria(c.a.categoria), rotuloCategoria(c.b.categoria)];
+}
+
+export type TipoNosConflitos = { tipo: string; total: number };
+
+/** Os tipos de elemento presentes e em quantos conflitos cada um aparece (de qualquer lado), do mais frequente. */
+export function tiposNosConflitos(conflitos: readonly ConflitoListavel[]): TipoNosConflitos[] {
+  const totais = new Map<string, number>();
+  for (const c of conflitos) {
+    for (const tipo of new Set(tiposDoConflito(c))) totais.set(tipo, (totais.get(tipo) ?? 0) + 1);
+  }
+  return [...totais]
+    .map(([tipo, total]) => ({ tipo, total }))
+    .sort((x, y) => y.total - x.total || x.tipo.localeCompare(y.tipo, "pt-BR"));
+}
+
+/** Só os conflitos que envolvem algum dos tipos escolhidos (de qualquer lado); nenhum escolhido = todos. */
+export function filtrarPorTipo<T extends ConflitoListavel>(conflitos: readonly T[], tipos: ReadonlySet<string>): T[] {
+  if (tipos.size === 0) return [...conflitos];
+  return conflitos.filter((c) => tiposDoConflito(c).some((t) => tipos.has(t)));
 }
 
 export type ParCategorias = {
   chave: string;
+  /** Uma classe de cada lado (a primeira vista) — para o rótulo; a chave junta as classes do mesmo tipo. */
   categoriaA: string | null;
   categoriaB: string | null;
   total: number;

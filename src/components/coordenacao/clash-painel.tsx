@@ -9,12 +9,15 @@ import { formatarMetros } from "@/modules/coordenacao/medicao";
 import { montarRelatorioClashHtml, type ItemRelatorioClash } from "@/modules/coordenacao/relatorio-clash";
 import {
   agruparConflitos,
+  chaveIgnoradaAtual,
   chaveParCategorias,
   conflitosDoRelatorio,
   escopoInicialDoRelatorio,
+  filtrarPorTipo,
   nomeDoLado,
   paresDeCategorias,
   rotuloCategoria,
+  tiposNosConflitos,
   type ConflitoListavel,
   type EscopoRelatorio,
 } from "@/modules/coordenacao/conflitos-lista";
@@ -83,7 +86,10 @@ function lerIgnorados(projetoId: string): Set<string> {
   try {
     const bruto = localStorage.getItem(chaveIgnorados(projetoId));
     const lista = bruto ? (JSON.parse(bruto) as unknown) : [];
-    return new Set(Array.isArray(lista) ? lista.filter((x): x is string => typeof x === "string") : []);
+    // Guardadas antes pela classe crua ("IFCSLAB|IFCWALL"): passam para a chave pelo tipo ("Laje|Parede").
+    return new Set(
+      Array.isArray(lista) ? lista.filter((x): x is string => typeof x === "string").map(chaveIgnoradaAtual) : [],
+    );
   } catch {
     return new Set();
   }
@@ -138,6 +144,8 @@ export function ClashPainel({
   const [toleranciaMm, setToleranciaMm] = useState("1");
   const [refinarPorMalha, setRefinarPorMalha] = useState(true);
   const [ignorados, setIgnorados] = useState<Set<string>>(new Set());
+  /** Tipos de elemento escolhidos no filtro ("Janela", "Porta"); vazio = todos. */
+  const [tiposFiltro, setTiposFiltro] = useState<Set<string>>(new Set());
   const [abertos, setAbertos] = useState<Set<string>>(new Set());
   const [limiteGrupos, setLimiteGrupos] = useState(GRUPOS_POR_PAGINA);
   const [pending, start] = useTransition();
@@ -173,9 +181,42 @@ export function ClashPainel({
     [conflitos],
   );
   const pares = useMemo(() => paresDeCategorias(linhas), [linhas]);
-  const grupos = useMemo(() => agruparConflitos(linhas, ignorados), [linhas, ignorados]);
+  const naoIgnoradas = useMemo(() => linhas.filter((l) => !ignorados.has(chaveParCategorias(l))), [linhas, ignorados]);
+  const tipos = useMemo(() => tiposNosConflitos(naoIgnoradas), [naoIgnoradas]);
+  const grupos = useMemo(
+    () => agruparConflitos(filtrarPorTipo(naoIgnoradas, tiposFiltro), ignorados),
+    [naoIgnoradas, tiposFiltro, ignorados],
+  );
   const visiveis = useMemo(() => grupos.flatMap((g) => g.conflitos), [grupos]);
-  const ocultos = linhas.length - visiveis.length;
+  const ocultos = linhas.length - naoIgnoradas.length;
+  const foraDoTipo = naoIgnoradas.length - visiveis.length;
+
+  function alternarTipo(tipo: string) {
+    setTiposFiltro((atual) => {
+      const novo = new Set(atual);
+      if (novo.has(tipo)) novo.delete(tipo);
+      else novo.add(tipo);
+      return novo;
+    });
+  }
+
+  /** Marca (para o relatório) todos os conflitos que a lista mostra agora — com o filtro de tipo, só os daquele tipo. */
+  function marcarVisiveis(marcar: boolean) {
+    setSelecionados((atual) => {
+      const novo = new Set(atual);
+      for (const l of visiveis) {
+        if (marcar) novo.add(l.chave);
+        else novo.delete(l.chave);
+      }
+      return novo;
+    });
+  }
+
+  function ignorarTodas(ignorar: boolean) {
+    const novo = ignorar ? new Set(pares.map((p) => p.chave)) : new Set<string>();
+    setIgnorados(novo);
+    gravarIgnorados(projetoId, novo);
+  }
   const qtdMarcadosVisiveis = useMemo(() => visiveis.filter((l) => selecionados.has(l.chave)).length, [visiveis, selecionados]);
   const qtdNoRelatorio = useMemo(
     () => conflitosDoRelatorio(grupos, escopoRelatorio, (l) => selecionados.has(l.chave)).length,
@@ -204,6 +245,7 @@ export function ClashPainel({
     setAndamento({ tipo: "detectar", feitos: 0, total: 0, inicio: performance.now() });
     setAtivo(null);
     setSelecionados(new Set());
+    setTiposFiltro(new Set());
     setAbertos(new Set());
     setLimiteGrupos(GRUPOS_POR_PAGINA);
     await engine.limparRealceConflito();
@@ -314,6 +356,8 @@ export function ClashPainel({
     setAndamento({ tipo: "relatorio", feitos: 0, total: alvo.length, inicio: performance.now() });
     let desfazer: (() => Promise<void>) | null = null;
     try {
+      // Um respiro para o diálogo fechar (a animação precisa de quadros que as fotos ocupariam).
+      await new Promise((r) => setTimeout(r, 350));
       desfazer = await engine.iniciarFotosDeConflito();
       const itens: ItemRelatorioClash[] = [];
       for (const [indice, linha] of alvo.entries()) {
@@ -323,6 +367,7 @@ export function ClashPainel({
         const blob = await engine.fotoDoConflito(c);
         if (!blob) continue;
         const imagemDataUrl = await blobParaDataUrl(blob);
+        const planta = await engine.plantaDoConflito(c).catch(() => ({ pavimentos: [] as string[], imagem: null }));
         itens.push({
           numero: indice + 1,
           disciplinaA: nomeDe(c.modeloIdA),
@@ -331,7 +376,9 @@ export function ClashPainel({
           elementoB: `${nomeDoLado(linha.b)} (${rotuloCategoria(c.categoriaB)})`,
           profundidade: formatarMetros(c.profundidade),
           soPelaCaixa: c.metodo === "aabb",
+          pavimento: planta.pavimentos.length > 0 ? planta.pavimentos.join(" / ") : undefined,
           imagemDataUrl,
+          plantaDataUrl: planta.imagem ?? undefined,
         });
       }
       if (cancelarRelatorio.current) {
@@ -361,6 +408,7 @@ export function ClashPainel({
     setConflitos([]);
     setAtivo(null);
     setSelecionados(new Set());
+    setTiposFiltro(new Set());
     void engine?.limparRealceConflito();
   }
 
@@ -394,7 +442,8 @@ export function ClashPainel({
             <DialogTitle>Relatório de conflitos</DialogTitle>
             <DialogDescription>
               Cada conflito vira uma imagem: o resto do modelo fica translúcido, o elemento de {nomeDe(modeloAId ?? "")} em
-              vermelho e o de {nomeDe(modeloBId ?? "")} em azul. O arquivo é baixado quando terminar.
+              vermelho e o de {nomeDe(modeloBId ?? "")} em azul, com o pavimento e a locação em planta. O arquivo é baixado
+              quando terminar.
             </DialogDescription>
           </DialogHeader>
           <fieldset className="space-y-2">
@@ -416,7 +465,7 @@ export function ClashPainel({
                 {
                   id: "todos",
                   titulo: `Todos (${numero.format(visiveis.length)})`,
-                  ajuda: "Todos os conflitos da lista, fora as combinações ignoradas.",
+                  ajuda: "Todos os conflitos que a lista mostra agora (fora as combinações ignoradas e o que o filtro de tipo esconde).",
                   desabilitado: false,
                 },
               ] as const
@@ -431,7 +480,7 @@ export function ClashPainel({
                 <input
                   type="radio"
                   name="escopo-relatorio"
-                  className="mt-0.5"
+                  className="mt-0.5 size-4 shrink-0 accent-primary"
                   checked={escopoRelatorio === o.id}
                   disabled={o.desabilitado}
                   onChange={() => setEscopoRelatorio(o.id)}
@@ -540,6 +589,11 @@ export function ClashPainel({
                     {numero.format(ocultos)} oculto(s) por combinação ignorada
                   </p>
                 )}
+                {foraDoTipo > 0 && (
+                  <p className="text-[11px] text-muted-foreground">
+                    {numero.format(foraDoTipo)} fora do filtro de tipo
+                  </p>
+                )}
               </div>
               <div className="flex shrink-0 gap-1">
                 <Button size="sm" variant="outline" onClick={abrirRelatorio} disabled={gerandoRelatorio || visiveis.length === 0}>
@@ -556,6 +610,14 @@ export function ClashPainel({
               titulo={`Combinações (${pares.length})`}
               resumo={ignorados.size > 0 ? `${pares.filter((p) => ignorados.has(p.chave)).length} ignorada(s)` : undefined}
             >
+              <div className="mb-2 flex gap-1">
+                <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => ignorarTodas(false)}>
+                  Todas
+                </Button>
+                <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => ignorarTodas(true)}>
+                  Nenhuma
+                </Button>
+              </div>
               <div className="space-y-1">
                 {pares.map((par) => (
                   <label key={par.chave} className="flex cursor-pointer items-center gap-2 text-xs">
@@ -571,6 +633,46 @@ export function ClashPainel({
                 ))}
               </div>
             </CollapsibleSection>
+
+            <CollapsibleSection
+              titulo="Tipo de elemento"
+              resumo={tiposFiltro.size > 0 ? [...tiposFiltro].join(", ") : undefined}
+            >
+              <p className="mb-2 text-[11px] text-muted-foreground">
+                Mostra só os conflitos que envolvem o tipo escolhido, de qualquer disciplina (ex.: todas as janelas).
+              </p>
+              <div className="flex flex-wrap gap-1" role="group" aria-label="Filtrar conflitos por tipo de elemento">
+                {tipos.map((t) => (
+                  <Button
+                    key={t.tipo}
+                    size="sm"
+                    variant={tiposFiltro.has(t.tipo) ? "default" : "outline"}
+                    className="h-7 gap-1 px-2 text-xs"
+                    aria-pressed={tiposFiltro.has(t.tipo)}
+                    onClick={() => alternarTipo(t.tipo)}
+                  >
+                    {t.tipo}
+                    <span className="tabular-nums opacity-70">{numero.format(t.total)}</span>
+                  </Button>
+                ))}
+              </div>
+              {tiposFiltro.size > 0 && (
+                <Button size="sm" variant="ghost" className="mt-1 h-7 px-2 text-xs" onClick={() => setTiposFiltro(new Set())}>
+                  Limpar filtro
+                </Button>
+              )}
+            </CollapsibleSection>
+
+            <div className="flex flex-wrap items-center gap-1">
+              <Button size="sm" variant="outline" className="h-7 px-2 text-xs" onClick={() => marcarVisiveis(true)}>
+                Marcar os {numero.format(visiveis.length)} da lista
+              </Button>
+              {qtdMarcadosVisiveis > 0 && (
+                <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => marcarVisiveis(false)}>
+                  Desmarcar ({numero.format(qtdMarcadosVisiveis)})
+                </Button>
+              )}
+            </div>
 
             {/* Rolagem nativa: a área de rolagem do base-ui não rola com altura só máxima (a lista passava do fim). */}
             <div

@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
   agruparConflitos,
+  chaveIgnoradaAtual,
   chaveParCategorias,
   conflitosDoRelatorio,
+  filtrarPorTipo,
+  tiposNosConflitos,
   escopoInicialDoRelatorio,
   nomeDoLado,
   paresDeCategorias,
@@ -44,10 +47,43 @@ describe("rotuloCategoria", () => {
 describe("paresDeCategorias", () => {
   it("conta cada combinação, da mais frequente para a menos", () => {
     expect(paresDeCategorias(lista).map((p) => [p.chave, p.total])).toEqual([
-      ["IFCSLAB|IFCBEAM", 2],
-      ["IFCSLAB|IFCCOLUMN", 1],
-      ["IFCWALLSTANDARDCASE|IFCBEAM", 1],
+      ["Laje|Viga", 2],
+      ["Laje|Pilar", 1],
+      ["Parede|Viga", 1],
     ]);
+  });
+  it("classes do mesmo tipo (IfcWall e IfcWallStandardCase) são uma combinação só", () => {
+    const duas = [
+      conflito([1, "IFCWALL", null], [10, "IFCSLAB", null], 0.1),
+      conflito([2, "IFCWALLSTANDARDCASE", null], [11, "IFCSLAB", null], 0.1),
+    ];
+    expect(paresDeCategorias(duas).map((p) => [p.chave, p.total])).toEqual([["Parede|Laje", 2]]);
+  });
+});
+
+describe("chaveIgnoradaAtual", () => {
+  it("a chave antiga pela classe vira a chave pelo tipo; a nova passa igual", () => {
+    expect(chaveIgnoradaAtual("IFCSLAB|IFCWALLSTANDARDCASE")).toBe("Laje|Parede");
+    expect(chaveIgnoradaAtual("Laje|Parede")).toBe("Laje|Parede");
+    expect(chaveIgnoradaAtual("?|IFCBEAM")).toBe("Elemento|Viga");
+  });
+});
+
+describe("filtro por tipo de elemento", () => {
+  it("tipos presentes contam o conflito uma vez, de qualquer lado", () => {
+    expect(tiposNosConflitos(lista)).toEqual([
+      { tipo: "Laje", total: 3 },
+      { tipo: "Viga", total: 3 },
+      { tipo: "Parede", total: 1 },
+      { tipo: "Pilar", total: 1 },
+    ]);
+    const mesmoTipo = [conflito([1, "IFCSLAB", null], [2, "IFCSLAB", null], 0.1)];
+    expect(tiposNosConflitos(mesmoTipo)).toEqual([{ tipo: "Laje", total: 1 }]);
+  });
+  it("fica com quem envolve algum tipo escolhido; nenhum = todos", () => {
+    expect(filtrarPorTipo(lista, new Set(["Pilar"])).map((c) => c.b.localId)).toEqual([12]);
+    expect(filtrarPorTipo(lista, new Set(["Parede", "Pilar"]))).toHaveLength(2);
+    expect(filtrarPorTipo(lista, new Set())).toHaveLength(4);
   });
 });
 

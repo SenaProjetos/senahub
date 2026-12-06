@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { escolherSnap } from "@/modules/coordenacao/viewer/snap";
+import { COR_DO_SNAP, ROTULO_DO_SNAP, escolherSnap, svgDoSnap } from "@/modules/coordenacao/viewer/snap";
 import type { Vec3 } from "@/modules/coordenacao/viewer/coords";
 
 /** Projeção de brinquedo: 1 m = 100 px, olhando de cima (x, y). */
@@ -23,5 +23,18 @@ describe("escolherSnap", () => {
 
   it("aresta sem extremos (o fragments não informou) fica no ponto", () => {
     expect(escolherSnap({ ponto: [1, 1, 0], classe: 1 }, naTela, [100, 100]).tipo).toBe("aresta");
+  });
+});
+
+describe("svgDoSnap", () => {
+  it("um símbolo por tipo: quadrado, triângulo e X", () => {
+    expect(svgDoSnap("vertice")).toContain("<rect");
+    expect(svgDoSnap("meio")).toContain("<polygon");
+    expect(svgDoSnap("aresta")).toContain("<path");
+  });
+  it("cada tipo com nome e cor próprios", () => {
+    expect(new Set(Object.values(ROTULO_DO_SNAP)).size).toBe(3);
+    expect(new Set(Object.values(COR_DO_SNAP)).size).toBe(3);
+    expect(svgDoSnap("meio")).toContain(COR_DO_SNAP.meio);
   });
 });

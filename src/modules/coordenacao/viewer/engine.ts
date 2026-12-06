@@ -58,7 +58,7 @@ import {
   type EstadoAndar,
 } from "@/modules/coordenacao/viewer/andar";
 import { direcoesDeTela, passoDoTeclado } from "@/modules/coordenacao/teclado-realinhamento";
-import { escolherSnap, type TipoSnap } from "@/modules/coordenacao/viewer/snap";
+import { COR_DO_SNAP, ROTULO_DO_SNAP, escolherSnap, svgDoSnap, type TipoSnap } from "@/modules/coordenacao/viewer/snap";
 import {
   desfazer as desfazerPasso,
   historicoVazio,
@@ -101,7 +101,7 @@ import {
   pixelRatioDoQuadro,
   type QualidadeViewer,
 } from "@/modules/coordenacao/viewer/qualidade";
-import { MiniMapa } from "@/modules/coordenacao/viewer/mini-mapa";
+import { MiniMapa, type ModeloDaPlanta } from "@/modules/coordenacao/viewer/mini-mapa";
 import { faceDosDoisLados, geometriaDaFace } from "@/modules/coordenacao/viewer/face-corte";
 import { PosProcessamento } from "@/modules/coordenacao/viewer/pos-processamento";
 import { grausDoAnguloComposto } from "@/modules/coordenacao/viewer/sol";
@@ -159,7 +159,6 @@ import {
   fovEquivalente,
   frustumOrtogonal,
   meiaAlturaNaDistancia,
-  metrosPorPixel,
   zoomParaDistancia,
   type ProjecaoViewer,
 } from "@/modules/coordenacao/viewer/projecao";
@@ -524,6 +523,7 @@ export class ViewerEngine {
       this.renderGuiaCaixa();
       this.renderGizmo();
       if (this.medicao) this.posicionarRotuloMedicao();
+      if (this.snapMarker?.visible) this.posicionarEtiquetaSnap();
       if (this.andar && this.miniMapa) {
         this.miniMapa.desenhar(this.renderer, this.modelosDaPlanta, this.planosCorte, this.andar.estado.pos, this.andar.estado.yaw);
       }
@@ -3276,6 +3276,10 @@ flat varying float vIdPk;`,
     const alvo = this.controls.getTarget(new THREE.Vector3());
     const desfazer = async () => {
       if (this.destruido) return;
+      this.pisosDoRelatorio.clear();
+      if (!this.pisosAplicados) {
+        for (const model of this.modelos.values()) await model.setLodMode(LodMode.DEFAULT).catch(() => undefined);
+      }
       await this.limparRealceConflito();
       await this.destacarModelo(this.focoDestaque); // refaz o fantasma da disciplina destacada e a seleção
       await this.controls.setLookAt(posicao.x, posicao.y, posicao.z, alvo.x, alvo.y, alvo.z, false);
@@ -3287,6 +3291,8 @@ flat varying float vIdPk;`,
       if (passo > 0) await this.separarPisos(0); // a foto é no lugar de verdade
       // A foto é em perspectiva (a distância é que enquadra); a ortogonal volta no fim.
       if (ortogonal) this.definirProjecao("perspectiva");
+      // A planta de locação desenha o pavimento inteiro: sem o corte de tiles fora da vista da câmera da foto.
+      for (const model of this.modelos.values()) await model.setLodMode(LodMode.ALL_VISIBLE).catch(() => undefined);
     } catch (err) {
       await desfazer().catch(() => undefined);
       throw err;
@@ -3346,6 +3352,64 @@ flat varying float vIdPk;`,
       await new Promise((r) => setTimeout(r, 60));
     }
     return this.capturarSnapshot();
+  }
+
+  /** Piso medido de cada pavimento durante o relatório (`modeloId|pavimentoLocalId`). */
+  private pisosDoRelatorio = new Map<string, number>();
+
+  /**
+   * O pavimento de cada lado do conflito (nome do IFC) e a planta de locação: o pavimento do elemento da 1ª
+   * disciplina inteiro, cortado a 1,20 m do piso dele (como uma planta baixa), com a marca no ponto do conflito.
+   * Sem pavimento no IFC, o corte fica logo acima do conflito. Chamar entre `iniciarFotosDeConflito` e o desfazer.
+   */
+  async plantaDoConflito(c: ConflitoView): Promise<{ pavimentos: string[]; imagem: string | null }> {
+    const pavimentos: string[] = [];
+    let corteY: number | null = null;
+    for (const [modeloId, localId] of [
+      [c.modeloIdA, c.localIdA],
+      [c.modeloIdB, c.localIdB],
+    ] as const) {
+      const indice = await this.indiceDoModelo(modeloId).catch(() => [] as ElementoIndex[]);
+      const el = indice.find((e) => e.localId === localId);
+      const nome = el?.pavimentoNome?.trim();
+      if (nome && !pavimentos.includes(nome)) pavimentos.push(nome);
+      if (corteY === null && el?.pavimentoLocalId != null) {
+        const chave = `${modeloId}|${el.pavimentoLocalId}`;
+        let piso = this.pisosDoRelatorio.get(chave);
+        if (piso === undefined) {
+          const doPavimento = indice.filter((e) => e.pavimentoLocalId === el.pavimentoLocalId);
+          const ids = elementosDoPiso(doPavimento).elementos.map((e) => e.localId);
+          piso = await this.pisoDoPavimento(modeloId, ids).catch(() => Number.POSITIVE_INFINITY);
+          this.pisosDoRelatorio.set(chave, piso);
+        }
+        // Conflito acima do pé-direito (viga sob a laje de cima) ainda fica marcado: a planta é do pavimento.
+        if (Number.isFinite(piso)) corteY = piso + 1.2;
+      }
+    }
+    const caixa = this.bboxGlobal();
+    if (!caixa || this.destruido) return { pavimentos, imagem: null };
+    const centro = caixa.getCenter(new THREE.Vector3());
+    const tamanho = caixa.getSize(new THREE.Vector3());
+    const modelos: ModeloDaPlanta[] = [];
+    for (const [modeloId, model] of this.modelos) {
+      if (!model.object.visible) continue;
+      modelos.push({ objeto: model.object, fora: (await this.foraDaPlanta(modeloId)).textura });
+    }
+    this.miniMapa ??= new MiniMapa();
+    this.miniMapa.ajustarA(caixa);
+    await this.fragments.update(true);
+    try {
+      const canvas = this.miniMapa.imagemDaPlanta(this.renderer, modelos, {
+        cx: centro.x,
+        cz: centro.z,
+        meio: (Math.max(tamanho.x, tamanho.z) / 2) * 1.06 + 1,
+        corteY: corteY ?? c.centro.y + 0.3,
+        marca: [c.centro.x, c.centro.z],
+      });
+      return { pavimentos, imagem: canvas.toDataURL("image/png") };
+    } catch {
+      return { pavimentos, imagem: null };
+    }
   }
 
   /** Remove o realce de conflito — reset total é barato (1 par por vez, poucos modelos). */
@@ -3674,7 +3738,7 @@ flat varying float vIdPk;`,
   private async raycastSnap(
     clientX: number,
     clientY: number,
-  ): Promise<{ ponto: THREE.Vector3; tipo: TipoSnap } | null> {
+  ): Promise<{ ponto: THREE.Vector3; tipo: TipoSnap; aresta: [THREE.Vector3, THREE.Vector3] | null } | null> {
     const mouse = new THREE.Vector2(clientX, clientY);
     const dom = this.renderer.domElement;
     let melhor: {
@@ -3717,19 +3781,96 @@ flat varying float vIdPk;`,
       },
       [clientX, clientY],
     );
-    return { ponto: new THREE.Vector3(...escolhido.ponto), tipo: escolhido.tipo };
+    return {
+      ponto: new THREE.Vector3(...escolhido.ponto),
+      tipo: escolhido.tipo,
+      aresta: melhor.p1 && melhor.p2 && escolhido.tipo !== "vertice" ? [melhor.p1.clone(), melhor.p2.clone()] : null,
+    };
   }
 
+  /**
+   * O ponto do snap fica num objeto da cena (quem puxa a linha elástica do realinhamento lê a posição e o `visible`
+   * dele), mas o desenho é o símbolo HTML (`etiquetaSnap`) e a aresta realçada (`linhaSnap`).
+   */
   private garantirSnapMarker(): THREE.Mesh {
     if (!this.snapMarker) {
-      const geo = new THREE.SphereGeometry(0.06, 12, 12);
-      const mat = new THREE.MeshBasicMaterial({ color: 0x22d3ee, depthTest: false }); // ciano — distinto do laranja da medição
+      const geo = new THREE.SphereGeometry(0.06, 4, 4);
+      const mat = new THREE.MeshBasicMaterial({ visible: false });
       this.snapMarker = new THREE.Mesh(geo, mat);
-      this.snapMarker.renderOrder = 1000;
       this.snapMarker.visible = false;
       this.scene.add(this.snapMarker);
     }
     return this.snapMarker;
+  }
+
+  /** O símbolo do snap (quadrado no vértice, triângulo no meio, X na aresta) e o nome, sobre o 3D. */
+  private etiquetaSnap: HTMLDivElement | null = null;
+  private tipoDaEtiquetaSnap: TipoSnap | null = null;
+  /** A aresta onde o snap está grudando, realçada por cima do modelo. */
+  private linhaSnap: THREE.Line | null = null;
+
+  private desenharSnap(snap: { ponto: THREE.Vector3; tipo: TipoSnap; aresta: [THREE.Vector3, THREE.Vector3] | null } | null): void {
+    if (!snap) {
+      if (this.etiquetaSnap) this.etiquetaSnap.style.display = "none";
+      if (this.linhaSnap) this.linhaSnap.visible = false;
+      return;
+    }
+    if (!this.etiquetaSnap) {
+      const div = document.createElement("div");
+      div.setAttribute("aria-hidden", "true"); // ajuda visual do cursor; o resultado vai para o painel da medição
+      Object.assign(div.style, {
+        position: "absolute",
+        left: "0",
+        top: "0",
+        pointerEvents: "none",
+        display: "none",
+        alignItems: "center",
+        gap: "4px",
+        whiteSpace: "nowrap",
+        font: "600 11px system-ui, sans-serif",
+        color: "#fff",
+        textShadow: "0 0 2px #0b1220, 0 0 2px #0b1220, 0 0 3px #0b1220",
+        zIndex: "6",
+      } satisfies Partial<CSSStyleDeclaration>);
+      this.container.appendChild(div);
+      this.etiquetaSnap = div;
+    }
+    if (this.tipoDaEtiquetaSnap !== snap.tipo) {
+      this.tipoDaEtiquetaSnap = snap.tipo;
+      this.etiquetaSnap.innerHTML = `${svgDoSnap(snap.tipo)}<span></span>`;
+      (this.etiquetaSnap.lastChild as HTMLSpanElement).textContent = ROTULO_DO_SNAP[snap.tipo];
+    }
+    if (snap.aresta) {
+      if (!this.linhaSnap) {
+        const material = new THREE.LineBasicMaterial({ color: COR_DO_SNAP.aresta, depthTest: false, transparent: true });
+        this.linhaSnap = new THREE.Line(new THREE.BufferGeometry(), material);
+        this.linhaSnap.renderOrder = 1000;
+        this.scene.add(this.linhaSnap);
+      }
+      this.linhaSnap.geometry.setFromPoints(snap.aresta);
+      (this.linhaSnap.material as THREE.LineBasicMaterial).color.set(COR_DO_SNAP[snap.tipo]);
+      this.linhaSnap.visible = true;
+    } else if (this.linhaSnap) {
+      this.linhaSnap.visible = false;
+    }
+    this.posicionarEtiquetaSnap();
+  }
+
+  /** A cada quadro (a câmera anda): o símbolo no ponto do snap, o nome logo à direita. */
+  private posicionarEtiquetaSnap(): void {
+    const div = this.etiquetaSnap;
+    const marcador = this.snapMarker;
+    if (!div || !marcador?.visible) return;
+    const t = marcador.position.clone().project(this.camera);
+    if (t.z < -1 || t.z > 1) {
+      div.style.display = "none";
+      return;
+    }
+    const x = ((t.x + 1) / 2) * this.container.clientWidth;
+    const y = ((1 - t.y) / 2) * this.container.clientHeight;
+    div.style.display = "flex";
+    // O centro do símbolo (16 px) no ponto.
+    div.style.transform = `translate(${Math.round(x) - 8}px, ${Math.round(y) - 8}px)`;
   }
 
   /**
@@ -3743,21 +3884,11 @@ flat varying float vIdPk;`,
     this.snapHoverOcupado = true;
     try {
       const snap = await this.raycastSnap(clientX, clientY);
+      if (this.destruido) return;
       const marker = this.garantirSnapMarker();
       marker.visible = snap != null;
-      if (snap) {
-        marker.position.copy(snap.ponto);
-        // Tamanho fixo na TELA (~6 px de raio): com a esfera de 6 cm, o indicador sumia
-        // ao olhar o prédio inteiro de longe.
-        const meiaAltura =
-          this.camera === this.ortogonal
-            ? this.ortogonal.top / this.ortogonal.zoom
-            : meiaAlturaNaDistancia(this.camera.position.distanceTo(snap.ponto), this.perspectiva.fov);
-        const metrosPorPx = metrosPorPixel(meiaAltura, this.renderer.domElement.clientHeight || 1);
-        marker.scale.setScalar(Math.max(1, (6 * metrosPorPx) / 0.06));
-        // Meio da aresta em amarelo, para a pessoa saber que vai grudar no meio.
-        (marker.material as THREE.MeshBasicMaterial).color.setHex(snap.tipo === "meio" ? 0xfacc15 : 0x22d3ee);
-      }
+      if (snap) marker.position.copy(snap.ponto);
+      this.desenharSnap(snap);
     } finally {
       this.snapHoverOcupado = false;
     }
@@ -3766,6 +3897,7 @@ flat varying float vIdPk;`,
   /** Esconde o indicador de snap (saída de modo medição/realinhamento). */
   ocultarSnapHover(): void {
     if (this.snapMarker) this.snapMarker.visible = false;
+    this.desenharSnap(null);
   }
 
   /** Entra em modo medição (`tipo`). `onAtualizar` é chamado a cada ponto capturado. */
@@ -4772,6 +4904,12 @@ flat varying float vIdPk;`,
       this.snapMarker.geometry.dispose();
       (this.snapMarker.material as THREE.Material).dispose();
     }
+    if (this.linhaSnap) {
+      this.linhaSnap.geometry.dispose();
+      (this.linhaSnap.material as THREE.Material).dispose();
+    }
+    this.etiquetaSnap?.remove();
+    this.etiquetaSnap = null;
     this.destruido = true;
     cancelAnimationFrame(this.raf);
     this.etiquetaMedicao?.remove();
