@@ -19,31 +19,43 @@ function giroDe(transform: number[]): number {
   return ((graus % 360) + 360) % 360;
 }
 
-async function itensDaPrimeiraPagina(caminho: string): Promise<ItemTextoPdf[]> {
+/**
+ * Itens de texto do PDF (posição no espaço de usuário do PDF, sem `/Rotate`). Só a 1ª página, ou todas.
+ * Recebe os bytes: quem chama lê o arquivo. pdfjs pode desanexar o buffer recebido — passe uma cópia se
+ * for usar os mesmos bytes depois (o QR da prancha carimba com `pdf-lib` em seguida).
+ */
+export async function itensTextoDoPdf(dados: Uint8Array, opcoes: { todasAsPaginas: boolean }): Promise<ItemTextoPdf[]> {
   const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
-  const data = new Uint8Array(await fs.readFile(resolverCaminho(caminho)));
-  const tarefa = pdfjs.getDocument({ data, useSystemFonts: false });
+  const tarefa = pdfjs.getDocument({ data: dados, useSystemFonts: false });
   try {
     const doc = await tarefa.promise;
-    const pagina = await doc.getPage(1);
-    const conteudo = await pagina.getTextContent();
+    const total = opcoes.todasAsPaginas ? doc.numPages : Math.min(1, doc.numPages);
     const itens: ItemTextoPdf[] = [];
-    for (const it of conteudo.items) {
-      if (!("str" in it)) continue;
-      itens.push({
-        str: it.str,
-        x: it.transform[4],
-        y: it.transform[5],
-        w: it.width,
-        h: it.height,
-        pagina: 1,
-        giro: giroDe(it.transform),
-      });
+    for (let n = 1; n <= total; n++) {
+      const pagina = await doc.getPage(n);
+      const conteudo = await pagina.getTextContent();
+      for (const it of conteudo.items) {
+        if (!("str" in it)) continue;
+        itens.push({
+          str: it.str,
+          x: it.transform[4],
+          y: it.transform[5],
+          w: it.width,
+          h: it.height,
+          pagina: n,
+          giro: giroDe(it.transform),
+        });
+      }
     }
     return itens;
   } finally {
     await tarefa.destroy();
   }
+}
+
+async function itensDaPrimeiraPagina(caminho: string): Promise<ItemTextoPdf[]> {
+  const data = new Uint8Array(await fs.readFile(resolverCaminho(caminho)));
+  return itensTextoDoPdf(data, { todasAsPaginas: false });
 }
 
 export async function lerCarimboDoArquivo(caminho: string): Promise<LeituraCarimbo> {
