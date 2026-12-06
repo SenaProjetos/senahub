@@ -621,7 +621,9 @@ to the screen.
 (`ConfigSistema` `arquivos.qrPrancha`). The upload file is NEVER rewritten: `pdfParaServir` (every client download route, the `.zip` via
 `caminhosParaServir`, the public page and the internal `?qr=1`) stamps only the PDF of the revision that is `revisaoLiberadaObraId`, over
 the `QR-SENAHUB` text marker read with pdfjs, and caches the copy in `<upload folder>/QR/<uploadId>-<hash>.pdf` (key = code, revision,
-marker, size, `VERSAO_CARIMBO_QR`); any failure serves the original. `QrPrancha` = one permanent code per `DocumentoDisciplina`; the
+marker, size, APP_URL, `VERSAO_CARIMBO_QR`); any failure serves the original and leaves a `.erro` marker. One stamp at a
+time per process, 30 s each, PDFs ≤ 50 MB (`limite.ts`); the `.zip` stamps only for its first 20 s, then serves cached copies or the
+original. The trash purge deletes the copies (`qr-prancha/limpeza.ts` `apagarCopiasQr`). `QrPrancha` = one permanent code per `DocumentoDisciplina`; the
 printed URL `/q/<code>/<DocumentoRevisao.numero>` is final. The public page (`/q`, `/api/q`, no login) resolves the CURRENT liberated
 revision through the conta de obra scope (`alcanceDaObra` + `uploadLiberadoNoAlcance`), refuses inactive client/off switch, never serves 3D.
 A new client download route must call `pdfParaServir`.
