@@ -20,6 +20,7 @@ import { proximoCodigoProjeto } from "../src/modules/projetos/numbering";
 import { CHAVE_CONFIG_QR_PRANCHA } from "../src/modules/uploads/qr-prancha/config";
 import { garantirCodigoQr } from "../src/modules/uploads/qr-prancha/dados";
 import { caminhosParaServir, pdfParaServir } from "../src/modules/uploads/qr-prancha/servir";
+import { apagarCopiasQr } from "../src/modules/uploads/qr-prancha/limpeza";
 import { dadosDaPaginaQr } from "../src/modules/uploads/qr-prancha/pagina-queries";
 
 async function pdf(comMarcador: boolean): Promise<Buffer> {
@@ -119,6 +120,27 @@ async function main() {
     const outroTamanho = await pdfParaServir(upA);
     check("tamanho novo: cópia nova", outroTamanho.qr === "carimbado" && outroTamanho.caminho !== carimbado.caminho);
     check("tamanho novo: cópia velha apagada", !(await existeArquivo(carimbado.caminho)));
+
+    // 4b. Orçamento do .zip: com `soCache`, prancha sem cópia sai original na hora
+    const c0 = await documento("e", 1, true);
+    await liberar(c0.doc.id, c0.revs[0].id);
+    const upE = { id: c0.revs[0].uploadId, caminho: c0.revs[0].caminho, nomeArquivo: c0.revs[0].nome };
+    check("soCache: sem cópia pronta, original sem carimbar", (await pdfParaServir(upE, { soCache: true })).qr === "fora");
+    check("soCache: com a cópia pronta, usa a cópia", (await pdfParaServir(upE)).qr === "carimbado" && (await pdfParaServir(upE, { soCache: true })).qr === "carimbado");
+
+    // 4c. PDF ilegível: original, e a falha fica guardada (não relê a cada pedido)
+    const ruim = await documento("f", 1, true);
+    await liberar(ruim.doc.id, ruim.revs[0].id);
+    await salvarArquivo(ruim.revs[0].caminho, Buffer.from("isto não é um PDF"));
+    const upF = { id: ruim.revs[0].uploadId, caminho: ruim.revs[0].caminho, nomeArquivo: ruim.revs[0].nome };
+    const r1 = await pdfParaServir(upF);
+    const erroGuardado = (await fs.readdir(resolverCaminho(`smoke/${tag}/QR`))).some((n) => n.startsWith(`${upF.id}-`) && n.endsWith(".erro"));
+    check("PDF ilegível: original e a falha guardada", r1.qr === "erro" && r1.caminho === upF.caminho && erroGuardado);
+    check("PDF ilegível: segundo pedido devolve a falha guardada", (await pdfParaServir(upF)).qr === "erro");
+
+    // 4d. Purga: as cópias do upload saem do disco
+    await apagarCopiasQr({ id: upE.id, caminho: upE.caminho });
+    check("purga: nenhuma cópia do upload fica na pasta QR", !(await fs.readdir(resolverCaminho(`smoke/${tag}/QR`))).some((n) => n.startsWith(`${upE.id}-`)));
 
     // 5. Corrida do código
     const c = await documento("c", 1, true);

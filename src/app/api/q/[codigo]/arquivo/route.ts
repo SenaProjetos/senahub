@@ -13,22 +13,23 @@ import { pdfParaServir } from "@/modules/uploads/qr-prancha/servir";
  */
 export async function GET(req: Request, ctx: { params: Promise<{ codigo: string }> }) {
   const codigo = (await ctx.params).codigo.toUpperCase();
-  const d = await dadosDaPaginaQr(codigo, 0);
-  if (d.tipo === "indisponivel" || d.tipo === "nao_liberada" || d.bloqueada) {
-    return NextResponse.json({ error: "Arquivo indisponível." }, { status: 404 });
-  }
+  const d = await dadosDaPaginaQr(codigo, 0, { sem3d: true });
+  // Quem chega aqui por um botão da página (que já some nesses casos) caiu numa corrida: volta a uma página, nunca JSON.
+  // Base pública (APP_URL): atrás do túnel, `req.url` pode trazer o host interno.
+  const recusar = () => NextResponse.redirect(new URL(`/q/${encodeURIComponent(codigo)}/indisponivel`, process.env.APP_URL ?? req.url), 303);
+  if (d.tipo === "indisponivel" || d.tipo === "nao_liberada" || d.bloqueada) return recusar();
   const upload = await prisma.upload.findUnique({
     where: { id: d.uploadId },
     select: { id: true, nomeArquivo: true, caminho: true, mimeType: true },
   });
-  if (!upload) return NextResponse.json({ error: "Arquivo indisponível." }, { status: 404 });
+  if (!upload) return recusar();
 
   const servir = await pdfParaServir(upload);
   let arquivo: Awaited<ReturnType<typeof arquivoParaStream>>;
   try {
     arquivo = await arquivoParaStream(servir.caminho);
   } catch {
-    return NextResponse.json({ error: "Arquivo indisponível no disco." }, { status: 410 });
+    return recusar();
   }
 
   await logAudit({
@@ -53,6 +54,8 @@ export async function GET(req: Request, ctx: { params: Promise<{ codigo: string 
     "Content-Type": contentTypeDoDownload(upload.mimeType, inline),
     "Content-Disposition": contentDisposition(inline ? "inline" : "attachment", upload.nomeArquivo),
     "X-Content-Type-Options": "nosniff",
+    // A revisão vigente muda: nada de cópia guardada no navegador ou no túnel.
+    "Cache-Control": "no-store",
   });
   return new NextResponse(arquivo.abrir(), { headers });
 }

@@ -8,6 +8,7 @@ import { defineAction, ActionError } from "@/lib/with-action";
 import { prisma } from "@/lib/prisma";
 import { removerArquivo } from "@/lib/storage";
 import { removerArquivoDeUploadSemDono } from "@/modules/uploads/arquivo-fisico";
+import { apagarCopiasQr } from "@/modules/uploads/qr-prancha/limpeza";
 import { notificarMuitos } from "@/lib/notificar";
 import { formatarCodigo } from "@/modules/projetos/numbering";
 import { can, podeAtuarEmDisciplinaAlheia } from "@/lib/permissions";
@@ -1158,6 +1159,8 @@ export const excluirUploadDefinitivo = defineAction(
     }
     // Outra linha pode dividir o caminho (envio antigo sobre arquivo da lixeira): o arquivo fica.
     await removerArquivoDeUploadSemDono(upload.caminho);
+    // Cópias com o QR do carimbo (por uploadId).
+    await apagarCopiasQr(upload);
     if (upload.conversao?.caminhoFrag) await removerArquivo(upload.conversao.caminhoFrag);
 
     revalidarArquivos(upload.disciplina.projetoId);

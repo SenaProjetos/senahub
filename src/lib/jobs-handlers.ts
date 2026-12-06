@@ -58,6 +58,7 @@ import { executarConversaoDwg } from "@/modules/dwg/conversao";
 import { removerArquivo } from "@/lib/storage";
 import { limitePurga } from "@/modules/uploads/lixeira";
 import { removerArquivoDeUploadSemDono } from "@/modules/uploads/arquivo-fisico";
+import { apagarCopiasQr } from "@/modules/uploads/qr-prancha/limpeza";
 import { devolverRevisoesSemArquivo } from "@/modules/uploads/ciclo/service";
 import { executarImportacaoCusto } from "@/modules/custos/composicoes/service";
 import { dispatcharAviso } from "@/modules/notificacoes/avisos/service";
@@ -1708,6 +1709,8 @@ export async function purgarLixeiraArquivos(): Promise<number> {
       revisoesTocadas.push(u.revisaoId);
       // Outra linha pode dividir o caminho (envio antigo sobre arquivo da lixeira): o arquivo fica.
       await removerArquivoDeUploadSemDono(u.caminho);
+      // Cópias com o QR do carimbo (por uploadId): o desenho apagado de vez não fica no disco nem no backup.
+      await apagarCopiasQr(u);
       if (u.conversao?.caminhoFrag) await removerArquivo(u.conversao.caminhoFrag);
       if (u.conversaoDesenho?.caminhoDxf) await removerArquivo(u.conversaoDesenho.caminhoDxf);
       removidos++;

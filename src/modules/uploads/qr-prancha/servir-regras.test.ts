@@ -3,6 +3,7 @@ import {
   LIMITE_BYTES_CARIMBO_QR,
   caminhoDoCache,
   chaveDoCache,
+  deveServirOriginal,
   motivoParaNaoCarimbar,
   urlDoQr,
 } from "./servir-regras";
@@ -35,7 +36,7 @@ describe("motivoParaNaoCarimbar", () => {
 });
 
 describe("chaveDoCache", () => {
-  const base = { uploadId: "up1", codigo: "AB", numero: 3, marcador: "QR-SENAHUB", tamanhoMm: 25 };
+  const base = { uploadId: "up1", codigo: "AB", numero: 3, marcador: "QR-SENAHUB", tamanhoMm: 25, appUrl: "https://hub.exemplo.com" };
 
   it("começa pelo upload e muda com cada parte do desenho", () => {
     const k = chaveDoCache(base);
@@ -44,6 +45,9 @@ describe("chaveDoCache", () => {
     expect(chaveDoCache({ ...base, numero: 4 })).not.toBe(k);
     expect(chaveDoCache({ ...base, marcador: "QR-OBRA" })).not.toBe(k);
     expect(chaveDoCache({ ...base, tamanhoMm: 30 })).not.toBe(k);
+    // O endereço vai desenhado no QR: domínio novo = cópia nova.
+    expect(chaveDoCache({ ...base, appUrl: "https://novo.exemplo.com" })).not.toBe(k);
+    expect(chaveDoCache({ ...base, appUrl: "https://hub.exemplo.com/" })).toBe(k);
   });
 
   it("marcador igual em outra caixa/espaços é a mesma chave", () => {
@@ -62,5 +66,20 @@ describe("caminhos e URL", () => {
   it("URL sem barra dupla", () => {
     expect(urlDoQr("https://x.com/", "AB", 3)).toBe("https://x.com/q/AB/3");
     expect(urlDoQr("https://x.com", "AB", 1)).toBe("https://x.com/q/AB/1");
+  });
+});
+
+describe("deveServirOriginal", () => {
+  it("normal: qualquer motivo serve o original", () => {
+    expect(deveServirOriginal({ motivo: null, forcar: false, tamanho: 10 })).toBe(false);
+    expect(deveServirOriginal({ motivo: "nao_liberada", forcar: false, tamanho: 10 })).toBe(true);
+  });
+
+  it("Testar ignora desligado/não liberada/substituído, nunca não-PDF nem tamanho", () => {
+    expect(deveServirOriginal({ motivo: "nao_liberada", forcar: true, tamanho: 10 })).toBe(false);
+    expect(deveServirOriginal({ motivo: "desligado", forcar: true, tamanho: 10 })).toBe(false);
+    expect(deveServirOriginal({ motivo: "nao_pdf", forcar: true, tamanho: 10 })).toBe(true);
+    // Não liberada E grande: o motivo vem "nao_liberada", mas o limite de memória vale mesmo assim.
+    expect(deveServirOriginal({ motivo: "nao_liberada", forcar: true, tamanho: LIMITE_BYTES_CARIMBO_QR + 1 })).toBe(true);
   });
 });

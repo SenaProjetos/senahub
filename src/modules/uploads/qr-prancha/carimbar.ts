@@ -2,7 +2,7 @@ import "server-only";
 import { PDFDocument, rgb } from "pdf-lib";
 import { itensTextoDoPdf } from "@/modules/uploads/ciclo/carimbo-servidor";
 import { marcadoresNoPdf } from "./localizar";
-import { modulosDoQr, quadradoDoQr, retangulosDoQr } from "./desenho";
+import { caminhoDoQr, modulosDoQr, quadradoDoQr } from "./desenho";
 
 /**
  * Desenha o QR sobre cada marcador do PDF (spec §6.4): um quadrado branco que cobre o texto do marcador e os
@@ -26,9 +26,8 @@ export async function carimbarPdf(
     if (!pagina) continue;
     const quadrado = quadradoDoQr(m.centro, opcoes.tamanhoMm);
     pagina.drawRectangle({ x: quadrado.x, y: quadrado.y, width: quadrado.lado, height: quadrado.lado, color: rgb(1, 1, 1) });
-    for (const r of retangulosDoQr(modulos, quadrado)) {
-      pagina.drawRectangle({ x: r.x, y: r.y, width: r.w, height: r.h, color: rgb(0, 0, 0) });
-    }
+    // Caminho SVG: origem no canto SUPERIOR esquerdo do quadrado, y para baixo (o pdf-lib inverte).
+    pagina.drawSvgPath(caminhoDoQr(modulos, quadrado.lado), { x: quadrado.x, y: quadrado.y + quadrado.lado, color: rgb(0, 0, 0), borderWidth: 0 });
   }
   return { bytes: await doc.save(), paginas: [...new Set(marcadores.map((m) => m.pagina))] };
 }

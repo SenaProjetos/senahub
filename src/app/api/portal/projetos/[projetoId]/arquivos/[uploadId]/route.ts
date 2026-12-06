@@ -28,10 +28,11 @@ export async function GET(req: Request, ctx: { params: Promise<{ projetoId: stri
   }
 
   // Stream: o arquivo pode ter centenas de MB — ler num Buffer (e copiar num Uint8Array) pesaria na memória.
+  // Prancha liberada para obra sai com o QR do carimbo quando a função está ligada (nunca falha por isso).
+  const servir = await pdfParaServir(upload);
   let arquivo: Awaited<ReturnType<typeof arquivoParaStream>>;
   try {
-    // Prancha liberada para obra sai com o QR do carimbo quando a função está ligada (nunca falha por isso).
-    arquivo = await arquivoParaStream((await pdfParaServir(upload)).caminho);
+    arquivo = await arquivoParaStream(servir.caminho);
   } catch {
     return NextResponse.json({ error: "Arquivo indisponível no disco." }, { status: 410 });
   }
@@ -43,7 +44,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ projetoId: stri
     userId: acesso.userId,
     entidade: "Upload",
     entidadeId: upload.id,
-    detalhe: { projetoId },
+    detalhe: { projetoId, qr: servir.qr },
     ip: await getClientIp(),
   });
 

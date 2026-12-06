@@ -42,6 +42,13 @@ describe("middleware de sessão", () => {
     expect(pedir("/login").headers.get("location")).toBeNull();
     expect(pedir("/recuperar-senha").headers.get("location")).toBeNull();
   });
+
+  it("QR da prancha abre sem login, e só ele (prefixo exato)", () => {
+    expect(pedir("/q/7KX2M9PQRT/3").headers.get("location")).toBeNull();
+    expect(pedir("/api/q/7KX2M9PQRT/arquivo").headers.get("location")).toBeNull();
+    expect(pedir("/qualidade").headers.get("location")).toContain("/login");
+    expect(pedir("/api/qr-x").headers.get("location")).toContain("/login");
+  });
 });
 
 // Cookie de localhost não distingue porta: sem prefixo próprio, o cookie de um worktree valia como

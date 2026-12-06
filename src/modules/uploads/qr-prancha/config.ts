@@ -15,9 +15,9 @@ export const TAMANHO_QR_MAX_MM = 40;
 
 export const configQrSchema = z.object({
   // campo-ok: marcador do carimbo, texto livre (não é campo com formato)
-  marcador: z.string().trim().min(3, "Use de 3 a 40 caracteres.").max(40, "Use de 3 a 40 caracteres."),
+  marcador: z.string({ error: "Informe o texto do marcador." }).trim().min(3, "Use de 3 a 40 caracteres.").max(40, "Use de 3 a 40 caracteres."),
   tamanhoMm: z
-    .number()
+    .number({ error: "Use um número inteiro de milímetros." })
     .int("Use um número inteiro de milímetros.")
     .min(TAMANHO_QR_MIN_MM, `Use de ${TAMANHO_QR_MIN_MM} a ${TAMANHO_QR_MAX_MM} mm.`)
     .max(TAMANHO_QR_MAX_MM, `Use de ${TAMANHO_QR_MIN_MM} a ${TAMANHO_QR_MAX_MM} mm.`),

@@ -9,7 +9,6 @@ export const MM_EM_PT = 72 / 25.4;
 export const ZONA_BRANCA_MODULOS = 2;
 
 export type Quadrado = { x: number; y: number; lado: number };
-export type Retangulo = { x: number; y: number; w: number; h: number };
 
 /** Canto inferior esquerdo + lado (pontos) do quadrado do QR, centrado no marcador. */
 export function quadradoDoQr(centro: { x: number; y: number }, tamanhoMm: number): Quadrado {
@@ -26,22 +25,28 @@ export function modulosDoQr(url: string): boolean[][] {
   return Array.from({ length: n }, (_, l) => Array.from({ length: n }, (_, c) => qr.isDark(l, c)));
 }
 
-/** Um retângulo por módulo escuro, na ordem linha a linha; a zona branca fica dentro do quadrado. */
-export function retangulosDoQr(modulos: readonly (readonly boolean[])[], quadrado: Quadrado): Retangulo[] {
+/**
+ * Contorno do QR como UM caminho SVG (y para baixo, origem no canto superior esquerdo do quadrado): um subcaminho
+ * por trecho escuro de cada linha. Preenchido de uma vez, não sobra fresta clara entre módulos vizinhos — retângulos
+ * separados deixam linhas finas no antisserrilhado do leitor de PDF, que atrapalham a leitura do QR.
+ */
+export function caminhoDoQr(modulos: readonly (readonly boolean[])[], lado: number): string {
   const n = modulos.length;
-  const modulo = quadrado.lado / (n + 2 * ZONA_BRANCA_MODULOS);
-  const topo = quadrado.y + quadrado.lado;
-  const r: Retangulo[] = [];
+  const m = lado / (n + 2 * ZONA_BRANCA_MODULOS);
+  const num = (v: number) => String(Number(v.toFixed(4)));
+  const partes: string[] = [];
   for (let l = 0; l < n; l++) {
-    for (let c = 0; c < n; c++) {
-      if (!modulos[l][c]) continue;
-      r.push({
-        x: quadrado.x + (ZONA_BRANCA_MODULOS + c) * modulo,
-        y: topo - (ZONA_BRANCA_MODULOS + l + 1) * modulo,
-        w: modulo,
-        h: modulo,
-      });
+    let c = 0;
+    while (c < n) {
+      if (!modulos[l][c]) {
+        c++;
+        continue;
+      }
+      const inicio = c;
+      while (c < n && modulos[l][c]) c++;
+      const w = (c - inicio) * m;
+      partes.push(`M${num((ZONA_BRANCA_MODULOS + inicio) * m)} ${num((ZONA_BRANCA_MODULOS + l) * m)}h${num(w)}v${num(m)}h${num(-w)}Z`);
     }
   }
-  return r;
+  return partes.join(" ");
 }

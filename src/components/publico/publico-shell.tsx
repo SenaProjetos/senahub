@@ -12,7 +12,14 @@ const NOME_PADRAO = "Sena Projetos de Engenharia";
  *
  * Não impõe largura ao conteúdo: cada página mantém o próprio `max-w-*` no seu `<main>`.
  */
-export async function PublicoShell({ children }: { children: React.ReactNode }) {
+export async function PublicoShell({
+  children,
+  aviso = "Este link é pessoal e pode expirar ou ser revogado a qualquer momento. Não o compartilhe.",
+}: {
+  children: React.ReactNode;
+  /** Linha do rodapé. A página do QR da prancha é feita para ser repassada na obra: tem a sua. */
+  aviso?: string;
+}) {
   const empresa = await dadosEmpresa().catch(() => null);
   const nome = empresa?.razaoSocial ?? NOME_PADRAO;
 
@@ -50,9 +57,7 @@ export async function PublicoShell({ children }: { children: React.ReactNode }) 
               </p>
             )}
           </div>
-          <p className="max-w-sm sm:text-right">
-            Este link é pessoal e pode expirar ou ser revogado a qualquer momento. Não o compartilhe.
-          </p>
+          <p className="max-w-sm sm:text-right">{aviso}</p>
         </div>
       </footer>
     </div>

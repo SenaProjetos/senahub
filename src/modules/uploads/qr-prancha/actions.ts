@@ -10,14 +10,21 @@ import { lerConfigQrPrancha } from "./dados";
 import { pdfParaServir } from "./servir";
 
 /** Configurações → QR na prancha (spec 2026-12-06-qr-prancha §6.1). */
-const salvarSchema = configQrSchema.extend({ ativo: z.boolean() });
-const testarSchema = z.object({ uploadId: z.string().min(1) });
-const buscarSchema = z.object({ q: z.string().trim().min(2, "Digite ao menos 2 letras.").max(80) });
+const salvarSchema = configQrSchema.extend({ ativo: z.boolean({ error: "Informe ligado ou desligado." }) });
+const testarSchema = z.object({ uploadId: z.string({ error: "Escolha uma prancha." }).min(1, "Escolha uma prancha.") });
+const buscarSchema = z.object({ q: z.string({ error: "Digite o nome do PDF." }).trim().min(2, "Digite ao menos 2 letras.").max(80, "Use até 80 caracteres.") });
 
 const base = { modulo: "configuracoes", recurso: "configuracoes", permissao: "gerir", interno: true } as const;
 
 export const salvarConfigQrPrancha = defineAction(
-  { ...base, acao: "salvar-qr-prancha", entidade: "ConfigSistema", schema: salvarSchema, capturarAntes: () => lerConfigQrPrancha() },
+  {
+    ...base,
+    acao: "salvar-qr-prancha",
+    entidade: "ConfigSistema",
+    entidadeId: () => CHAVE_CONFIG_QR_PRANCHA,
+    schema: salvarSchema,
+    capturarAntes: () => lerConfigQrPrancha(),
+  },
   async (i) => {
     const valor = { ativo: i.ativo, marcador: i.marcador, tamanhoMm: i.tamanhoMm };
     await prisma.configSistema.upsert({

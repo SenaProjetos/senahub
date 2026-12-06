@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { modulosDoQr, quadradoDoQr, retangulosDoQr } from "./desenho";
+import { caminhoDoQr, modulosDoQr, quadradoDoQr } from "./desenho";
 
 describe("quadradoDoQr", () => {
   it("25 mm centrado no marcador, em pontos", () => {
@@ -29,22 +29,19 @@ describe("modulosDoQr", () => {
   });
 });
 
-describe("retangulosDoQr", () => {
-  it("tudo dentro do quadrado, com zona branca de 2 módulos", () => {
-    const quadrado = { x: 10, y: 20, lado: 100 };
-    const m = modulosDoQr("https://exemplo.com/q/7KX2M9PQRT/3");
-    const r = retangulosDoQr(m, quadrado);
-    const modulo = 100 / (m.length + 4);
-    expect(r.length).toBe(m.flat().filter(Boolean).length);
-    for (const ret of r) {
-      expect(ret.x).toBeGreaterThanOrEqual(10 + 2 * modulo - 1e-9);
-      expect(ret.y).toBeGreaterThanOrEqual(20 + 2 * modulo - 1e-9);
-      expect(ret.x + ret.w).toBeLessThanOrEqual(110 - 2 * modulo + 1e-9);
-      expect(ret.y + ret.h).toBeLessThanOrEqual(120 - 2 * modulo + 1e-9);
-    }
-    // módulo [0][0] = canto superior esquerdo (y do PDF cresce para cima)
-    const primeiro = r[0];
-    expect(primeiro.x).toBeCloseTo(10 + 2 * modulo, 9);
-    expect(primeiro.y + primeiro.h).toBeCloseTo(120 - 2 * modulo, 9);
+describe("caminhoDoQr", () => {
+  it("um subcaminho por trecho escuro da linha, com a zona branca, em coordenadas do topo", () => {
+    const m = [
+      [true, true, false],
+      [false, false, false],
+      [true, false, true],
+    ];
+    expect(caminhoDoQr(m, 7)).toBe("M2 2h2v1h-2Z M2 4h1v1h-1Z M4 4h1v1h-1Z");
+  });
+
+  it("QR real: só caminhos fechados, nenhum número inválido", () => {
+    const c = caminhoDoQr(modulosDoQr("https://exemplo.com/q/7KX2M9PQRT/3"), 70.866);
+    expect(c).toMatch(/^M/);
+    expect(c).not.toMatch(/NaN|Infinity/);
   });
 });

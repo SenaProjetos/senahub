@@ -15,13 +15,14 @@ import type { ConfigQrPrancha } from "@/modules/uploads/qr-prancha/config";
 import { buscarPranchasParaTesteQr, salvarConfigQrPrancha, testarQrPrancha } from "@/modules/uploads/qr-prancha/actions";
 
 type Prancha = { id: string; nome: string; projeto: string; revisao: string | null };
-type Teste = { id: string; qr: "carimbado" | "sem_marcador" | "fora" | "erro" };
+type ResultadoQr = "carimbado" | "sem_marcador" | "fora" | "erro";
+type Teste = { id: string; qr: ResultadoQr } | { id: string; falha: string };
 
-const RESULTADO: Record<Teste["qr"], string> = {
+const RESULTADO: Record<ResultadoQr, string> = {
   carimbado: "Marcador encontrado: a cópia saiu com o QR.",
   sem_marcador: "Marcador não encontrado: a prancha sai sem QR. Confira o texto e a fonte do carimbo.",
-  fora: "Este arquivo não leva QR (não é PDF ou passa de 80 MB).",
-  erro: "Não foi possível carimbar este PDF. Ele sai sem QR.",
+  fora: "Este arquivo não leva QR: não é PDF, passa de 50 MB ou não é revisão de um documento (fora do ciclo de revisões).",
+  erro: "Não foi possível carimbar este PDF (arquivo ilegível, protegido por senha ou lento demais). Ele sai sem QR.",
 };
 
 /** Configurações → QR na prancha: ligar, marcador, tamanho e teste com uma prancha real. */
@@ -36,6 +37,7 @@ export function QrPranchaView({ config }: { config: ConfigQrPrancha }) {
   const [busca, setBusca] = useState("");
   const [pranchas, setPranchas] = useState<Prancha[] | null>(null);
   const [teste, setTeste] = useState<Teste | null>(null);
+  const [erroBusca, setErroBusca] = useState<string | null>(null);
   const [testando, startTestar] = useTransition();
 
   function salvar() {
@@ -53,18 +55,22 @@ export function QrPranchaView({ config }: { config: ConfigQrPrancha }) {
   }
 
   function buscar() {
+    setTeste(null);
+    setErroBusca(null);
     startTestar(async () => {
       const r = await buscarPranchasParaTesteQr({ q: busca });
       if (r.ok) setPranchas(r.data);
-      else toast.error(r.error);
+      else {
+        setPranchas(null);
+        setErroBusca(r.error);
+      }
     });
   }
 
   function testar(id: string) {
     startTestar(async () => {
       const r = await testarQrPrancha({ uploadId: id });
-      if (r.ok) setTeste({ id, qr: r.data.qr });
-      else toast.error(r.error);
+      setTeste(r.ok ? { id, qr: r.data.qr } : { id, falha: r.error });
     });
   }
 
@@ -90,14 +96,38 @@ export function QrPranchaView({ config }: { config: ConfigQrPrancha }) {
             <div className="space-y-1.5">
               <Label htmlFor="qr-marcador">Texto do marcador</Label>
               {/* campo-ok: marcador do carimbo, texto livre */}
-              <Input id="qr-marcador" value={marcador} onChange={(e) => setMarcador(e.target.value)} aria-invalid={!!erros.marcador} />
-              {erros.marcador && <p className="text-sm text-destructive">{erros.marcador[0]}</p>}
+              <Input
+                id="qr-marcador"
+                value={marcador}
+                onChange={(e) => setMarcador(e.target.value)}
+                aria-invalid={!!erros.marcador}
+                aria-describedby={erros.marcador ? "qr-marcador-erro" : undefined}
+              />
+              {erros.marcador && (
+                <p id="qr-marcador-erro" className="text-sm text-destructive">
+                  {erros.marcador[0]}
+                </p>
+              )}
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="qr-tamanho">Lado do QR (mm, de 15 a 40)</Label>
               {/* campo-ok: número inteiro de milímetros */}
-              <Input id="qr-tamanho" type="number" min={15} max={40} step={1} value={tamanho} onChange={(e) => setTamanho(e.target.value)} aria-invalid={!!erros.tamanhoMm} />
-              {erros.tamanhoMm && <p className="text-sm text-destructive">{erros.tamanhoMm[0]}</p>}
+              <Input
+                id="qr-tamanho"
+                type="number"
+                min={15}
+                max={40}
+                step={1}
+                value={tamanho}
+                onChange={(e) => setTamanho(e.target.value)}
+                aria-invalid={!!erros.tamanhoMm}
+                aria-describedby={erros.tamanhoMm ? "qr-tamanho-erro" : undefined}
+              />
+              {erros.tamanhoMm && (
+                <p id="qr-tamanho-erro" className="text-sm text-destructive">
+                  {erros.tamanhoMm[0]}
+                </p>
+              )}
             </div>
           </div>
           <Button onClick={salvar} loading={salvando}>
@@ -140,12 +170,18 @@ export function QrPranchaView({ config }: { config: ConfigQrPrancha }) {
           >
             {/* campo-ok: busca por nome de arquivo */}
             <Input className="min-w-0 flex-1" placeholder="Nome do PDF (ex.: 260029-EST)" value={busca} onChange={(e) => setBusca(e.target.value)} aria-label="Buscar prancha" />
-            <Button type="submit" variant="outline" loading={testando && pranchas === null}>
+            <Button type="submit" variant="outline" loading={testando}>
               <Search aria-hidden />
               Buscar
             </Button>
           </form>
-          {pranchas?.length === 0 && <p className="text-sm text-muted-foreground">Nenhum PDF encontrado.</p>}
+          <div aria-live="polite" className="text-sm">
+            {pranchas === null && !erroBusca && <p className="text-muted-foreground">Digite parte do nome do PDF e clique em Buscar.</p>}
+            {erroBusca && <p className="text-destructive">{erroBusca}</p>}
+            {pranchas?.length === 0 && (
+              <p className="text-muted-foreground">Nenhum PDF com esse nome. Confira o código da prancha; a busca olha todos os PDFs enviados.</p>
+            )}
+          </div>
           {pranchas && pranchas.length > 0 && (
             <ul className="divide-y rounded-md border">
               {pranchas.map((p) => (
@@ -154,13 +190,15 @@ export function QrPranchaView({ config }: { config: ConfigQrPrancha }) {
                     <span className="text-muted-foreground">{p.projeto}</span> · {p.nome}
                     {p.revisao && <span className="text-muted-foreground"> · {p.revisao}</span>}
                   </span>
-                  <Button size="sm" variant="outline" disabled={testando} onClick={() => testar(p.id)}>
+                  <Button size="sm" variant="outline" disabled={testando} onClick={() => testar(p.id)} aria-label={`Testar ${p.nome}`}>
                     Testar
                   </Button>
                   {teste?.id === p.id && (
                     <div className="basis-full space-y-1">
-                      <p role="status" className="text-sm">{RESULTADO[teste.qr]}</p>
-                      {teste.qr === "carimbado" && (
+                      <p role="status" className={cn("text-sm", "falha" in teste && "text-destructive")}>
+                        {"falha" in teste ? teste.falha : RESULTADO[teste.qr]}
+                      </p>
+                      {"qr" in teste && teste.qr === "carimbado" && (
                         <a
                           href={`/api/uploads/${p.id}/download?qr=1&teste=1&disposition=inline`}
                           target="_blank"
@@ -168,7 +206,7 @@ export function QrPranchaView({ config }: { config: ConfigQrPrancha }) {
                           className={cn(buttonVariants({ variant: "link", size: "sm" }), "px-0")}
                         >
                           <ExternalLink aria-hidden />
-                          Abrir cópia de teste
+                          Abrir cópia de teste <span className="sr-only">(abre em nova aba)</span>
                         </a>
                       )}
                     </div>

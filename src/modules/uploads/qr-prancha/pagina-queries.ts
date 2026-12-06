@@ -16,7 +16,7 @@ const INDISPONIVEL: DadosPaginaQr = { tipo: "indisponivel" };
  * Dados da página pública do QR (spec §6.5). Leituras planas, uma por model. O PDF entregue é o da revisão
  * liberada para obra AGORA, pelo mesmo recorte da conta de obra (`alcanceDaObra` + `uploadLiberadoNoAlcance`).
  */
-export async function dadosDaPaginaQr(codigo: string, numeroUrl: number): Promise<DadosPaginaQr> {
+export async function dadosDaPaginaQr(codigo: string, numeroUrl: number, opcoes?: { sem3d?: boolean }): Promise<DadosPaginaQr> {
   const config = await lerConfigQrPrancha();
   if (!config.ativo) return INDISPONIVEL;
   const qr = await prisma.qrPrancha.findUnique({ where: { codigo }, select: { documentoId: true } });
@@ -50,7 +50,8 @@ export async function dadosDaPaginaQr(codigo: string, numeroUrl: number): Promis
     prancha: { codigo: documento.nomeArquivo.replace(/\.[^.]+$/, ""), titulo: documento.titulo },
   });
   if (estado.tipo === "indisponivel") return estado;
-  const tem3d = (await modelosDoAlcance(projeto.id, alcanceDoPortal(projeto), { incluirRecebidos: false })).length > 0;
+  // A rota do arquivo não mostra o link do 3D: não paga a consulta dos modelos.
+  const tem3d = opcoes?.sem3d ? false : (await modelosDoAlcance(projeto.id, alcanceDoPortal(projeto), { incluirRecebidos: false })).length > 0;
   return { ...estado, projetoId: projeto.id, tem3d };
 }
 
