@@ -7932,6 +7932,7 @@ model DocumentoDisciplina {
   eventos     DocumentoEvento[]
   sobreposicaoCamadas SobreposicaoCamada[]
   pedidosRevisaoCliente PedidoRevisaoCliente[]
+  qrPrancha             QrPrancha?
 
   @@unique([disciplinaId, chave])
   @@index([disciplinaId])
@@ -7944,6 +7945,19 @@ model DocumentoDisciplina {
   @@index([revisaoCompartilhadaId])
   @@index([revisaoLiberadaObraId])
   @@map("documento_disciplina")
+}
+
+/// QR do carimbo da prancha (spec docs/superpowers/specs/2026-12-06-qr-prancha-design.md §6.2): um código curto
+/// e permanente por documento — vai impresso na folha, então nunca muda nem é reaproveitado. Criado na
+/// primeira cópia carimbada (modules/uploads/qr-prancha/dados.ts `garantirCodigoQr`).
+model QrPrancha {
+  id          String              @id @default(cuid())
+  documentoId String              @unique
+  documento   DocumentoDisciplina @relation(fields: [documentoId], references: [id], onDelete: Cascade)
+  codigo      String              @unique
+  createdAt   DateTime            @default(now())
+
+  @@map("qr_prancha")
 }
 
 /// Coleção lógica compartilhada de documentos de um projeto (ex.: "Entrega 03").
