@@ -194,6 +194,23 @@ const COR_CONFLITO = 0xdc2626; // destrutivo (vermelho) — realce dos 2 element
 /** Na foto do relatório, um elemento de cada cor: o da 1ª disciplina vermelho, o da 2ª azul. */
 export const COR_CONFLITO_A = 0xdc2626;
 export const COR_CONFLITO_B = 0x2563eb;
+/**
+ * Fantasma (resto translúcido, branco): destaque de disciplina, "Esmaecer/Ocultar o resto" e a foto do relatório.
+ * NUNCA com `preserveOriginalMaterial`: com ele o fragments não reaproveita o material e grava um novo POR ELEMENTO a
+ * cada chamada, numa lista do modelo que só cresce (o `resetHighlight` não a limpa). Passados 65.536, o worker recusa
+ * com "Fragments: Memory overflow!" — o relatório de conflitos de um modelo grande parava na 1ª ou 2ª foto. Sem ele o
+ * worker reaproveita o material igual (cor, opacidade e faces) e a tela fica a mesma: os campos vão todos explícitos.
+ */
+function materialFantasma(opacidade: number) {
+  return {
+    color: new THREE.Color(0xffffff),
+    renderedFaces: RenderedFaces.TWO,
+    opacity: opacidade,
+    transparent: true,
+    // A marca tira o fantasma da regra do vidro (`materialFisicoDe`).
+    customId: MARCA_FANTASMA,
+  };
+}
 const COR_DIFF_ADICIONADO = 0x22c55e; // verde — elemento novo na versão atual
 const COR_DIFF_MOVIDO = 0xeab308; // âmbar — mesmo guid, centro deslocou > tolerância
 /** Face cortada: preenchimento escuro e contorno quase preto, como o corte de um desenho. */
@@ -1328,18 +1345,7 @@ export class ViewerEngine {
     for (const [id, model] of this.modelos) {
       await model.resetHighlight();
       if (focoId && id !== focoId) {
-        await model.highlight(undefined, {
-          color: new THREE.Color(0xffffff),
-          renderedFaces: RenderedFaces.TWO,
-          opacity: 0.12,
-          transparent: true,
-          // A marca tira o fantasma da regra do vidro (`materialFisicoDe`).
-          customId: MARCA_FANTASMA,
-          preserveOriginalMaterial: true,
-          // Sem isto, preserveOriginalMaterial ignora TODOS os campos abaixo (a lib só
-          // aplica os listados aqui) e o ghost nunca aparece — mantém o material original.
-          _explicitProps: ["color", "opacity", "transparent", "renderedFaces", "customId"],
-        });
+        await model.highlight(undefined, materialFantasma(0.12));
       }
     }
     // Reaplica a seleção por cima do ghost.
@@ -3339,15 +3345,7 @@ flat varying float vIdPk;`,
     });
     if (exibicao && exibicao.isolamento !== "nenhum") {
       // Como na foto do relatório: o resto num conjunto à parte (realce por cima do fantasma no mesmo item não vale).
-      const resto = {
-        color: new THREE.Color(0xffffff),
-        renderedFaces: RenderedFaces.TWO,
-        opacity: exibicao.isolamento === "ocultar" ? 0 : 0.1,
-        transparent: true,
-        customId: MARCA_FANTASMA,
-        preserveOriginalMaterial: true,
-        _explicitProps: ["color", "opacity", "transparent", "renderedFaces", "customId"],
-      };
+      const resto = materialFantasma(exibicao.isolamento === "ocultar" ? 0 : 0.1);
       for (const [modeloId, model] of this.modelos) {
         const alvos = new Set<number>();
         if (modeloId === c.modeloIdA) alvos.add(c.localIdA);
@@ -3413,15 +3411,7 @@ flat varying float vIdPk;`,
     const raio = Math.min(Math.max(Number.isFinite(menor) ? menor * 0.6 : 2, 1.2), 5);
     this.conflitoRealcado = true;
     this.destaqueDoMouse = null;
-    const fantasma = {
-      color: new THREE.Color(0xffffff),
-      renderedFaces: RenderedFaces.TWO,
-      opacity: 0.1,
-      transparent: true,
-      customId: MARCA_FANTASMA,
-      preserveOriginalMaterial: true,
-      _explicitProps: ["color", "opacity", "transparent", "renderedFaces", "customId"],
-    };
+    const fantasma = materialFantasma(0.1);
     const realce = (cor: number) => ({
       color: new THREE.Color(cor),
       renderedFaces: RenderedFaces.TWO,
