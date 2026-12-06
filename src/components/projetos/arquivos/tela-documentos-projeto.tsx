@@ -53,6 +53,8 @@ import { acompanhamentoParaTela } from "@/modules/projetos/acompanhamento/querie
 import { areaValida, type AreaDisponivel } from "@/modules/uploads/areas-projeto";
 import { versoesDoModeloFederado } from "@/modules/coordenacao/federado/service";
 import { listarListasDocumentos, podeGerirListasDocumentos } from "@/modules/uploads/listas-queries";
+import { lerConfigQrPrancha } from "@/modules/uploads/qr-prancha/dados";
+import { QrPranchaProvider } from "@/components/qr-prancha/qr-prancha-contexto";
 
 /** Linha do banco → formato que o gerenciador de links entende (datas em ISO). */
 export function paraLinkData(l: {
@@ -424,100 +426,103 @@ export async function TelaDocumentosProjeto({
   ];
   // I9: a equipe de obra só vê o que foi liberado — nenhuma outra área do projeto.
   const areas = restritoObra ? areasDoProjeto.map((a) => ({ ...a, visivel: false })) : areasDoProjeto;
+  const qrAtivo = (await lerConfigQrPrancha()).ativo;
 
   return (
-    <DocumentosShell
-      moldura={moldura}
-      projeto={projeto}
-      exclusoesPendentes={new Set(exclusoesPendentes)}
-      configCiclo={configCiclo}
-      envioAutomaticoAoCliente={valoresCiclo.enviarAoClienteAutomaticamente}
-      areas={areas}
-      areaSelecionada={areaSelecionada}
-      situacao={situacao}
-      pasta={sp?.pasta ?? null}
-      situacoes={situacoes}
-      dadosAreas={{
-        projetoId: id,
-        clienteId,
-        recebidos,
-        baseArquitetonica,
-        geral,
-        arts,
-        lixeira,
-        podeGerirRecebidos,
-        podeGerirGeral,
-        podeExcluirDocumento,
-        modeloFederado,
-        podeGerirFederado,
-      }}
-      nomenclatura={{
-        projeto: nomenclaturaProjeto,
-        global: nomenclaturaDoEscritorio,
-        siglasProjeto,
-        podeEditar: podeEditarNomenclatura,
-        versoes: versoesNomenclatura,
-        versaoAtualId: nomenclatura.versao?.id ?? null,
-        personalizado: nomenclatura.personalizado,
-      }}
-      acompanhamento={acompanhamento}
-      linkPublico={
-        podeGerirLink
-          ? {
-              disciplinas: arvore.disciplinas.map((d) => ({ id: d.id, nome: d.nome })),
-              baseUrl,
-              clienteEmail,
-              links: linksPublicos.map(paraLinkData),
-              fasesLink,
-            }
-          : null
-      }
-      disciplinas={disciplinasArvore}
-      linhas={pagina.linhas}
-      extensoes={opcoes.extensoes}
-      autores={opcoes.autores}
-      tipos={opcoesMetadados.tipos}
-      papeis={opcoesMetadados.papeis}
-      subs={opcoesMetadados.subs}
-      categoriasExtensao={opcoes.categoriasExtensao}
-      pacotes={opcoes.pacotes}
-      temFiltroAtivo={filtrosAtivos > 0}
-      nivel={nivel}
-      colunas={colunas}
-      colunasOcultas={colunasOcultas}
-      totalDocumentos={totalDocumentos}
-      totalFiltrado={pagina.total}
-      arvore={arvoreNavegacao}
-      selecao={{ disciplinaId: selecionadaId, fase: sp?.fase ?? null, ext: sp?.ext ?? null }}
-      listas={listas}
-      listaSelecionadaId={listaSelecionadaId}
-      podeGerirListas={podeGerirListas}
-      paginacao={{ page: pagina.pagina, pageCount: pageCount(pagina.total, lp.pageSize), pageSize: lp.pageSize }}
-      abrirEnvio={sp?.enviar === "1" && disciplinasEnviaveis.length > 0}
-      dadosUploader={
-        disciplinasEnviaveis.length > 0
-          ? {
-              disciplinas: disciplinasEnviaveis,
-              nomenclatura,
-              existentesPorDisciplina,
-              fases: catalogos.fase,
-              tipos: catalogos.tipo,
-              codigoProjeto: projeto.codigo,
-              projeto: { id: projeto.id, codigo: projeto.codigo, ano: projeto.ano, sequencial: projeto.sequencial },
-              catalogosNomenclatura,
-              extensoesNomenclatura,
-              documentosPorDisciplina,
-              podeEditarMetadados,
-            }
-          : null
-      }
-      fases={opcoesMetadados.fases}
-      documentosPorFase={documentosPorFase}
-      status={opcoesMetadados.status}
-      podeCoordenacao={podeCoordenacao}
-      podeValidar={podeValidar}
-      podeExcluir={podeExcluirArquivo}
-      podeSolicitarExclusao={!podeExcluirArquivo}
-    />
+    <QrPranchaProvider ativo={qrAtivo}>
+      <DocumentosShell
+        moldura={moldura}
+        projeto={projeto}
+        exclusoesPendentes={new Set(exclusoesPendentes)}
+        configCiclo={configCiclo}
+        envioAutomaticoAoCliente={valoresCiclo.enviarAoClienteAutomaticamente}
+        areas={areas}
+        areaSelecionada={areaSelecionada}
+        situacao={situacao}
+        pasta={sp?.pasta ?? null}
+        situacoes={situacoes}
+        dadosAreas={{
+          projetoId: id,
+          clienteId,
+          recebidos,
+          baseArquitetonica,
+          geral,
+          arts,
+          lixeira,
+          podeGerirRecebidos,
+          podeGerirGeral,
+          podeExcluirDocumento,
+          modeloFederado,
+          podeGerirFederado,
+        }}
+        nomenclatura={{
+          projeto: nomenclaturaProjeto,
+          global: nomenclaturaDoEscritorio,
+          siglasProjeto,
+          podeEditar: podeEditarNomenclatura,
+          versoes: versoesNomenclatura,
+          versaoAtualId: nomenclatura.versao?.id ?? null,
+          personalizado: nomenclatura.personalizado,
+        }}
+        acompanhamento={acompanhamento}
+        linkPublico={
+          podeGerirLink
+            ? {
+                disciplinas: arvore.disciplinas.map((d) => ({ id: d.id, nome: d.nome })),
+                baseUrl,
+                clienteEmail,
+                links: linksPublicos.map(paraLinkData),
+                fasesLink,
+              }
+            : null
+        }
+        disciplinas={disciplinasArvore}
+        linhas={pagina.linhas}
+        extensoes={opcoes.extensoes}
+        autores={opcoes.autores}
+        tipos={opcoesMetadados.tipos}
+        papeis={opcoesMetadados.papeis}
+        subs={opcoesMetadados.subs}
+        categoriasExtensao={opcoes.categoriasExtensao}
+        pacotes={opcoes.pacotes}
+        temFiltroAtivo={filtrosAtivos > 0}
+        nivel={nivel}
+        colunas={colunas}
+        colunasOcultas={colunasOcultas}
+        totalDocumentos={totalDocumentos}
+        totalFiltrado={pagina.total}
+        arvore={arvoreNavegacao}
+        selecao={{ disciplinaId: selecionadaId, fase: sp?.fase ?? null, ext: sp?.ext ?? null }}
+        listas={listas}
+        listaSelecionadaId={listaSelecionadaId}
+        podeGerirListas={podeGerirListas}
+        paginacao={{ page: pagina.pagina, pageCount: pageCount(pagina.total, lp.pageSize), pageSize: lp.pageSize }}
+        abrirEnvio={sp?.enviar === "1" && disciplinasEnviaveis.length > 0}
+        dadosUploader={
+          disciplinasEnviaveis.length > 0
+            ? {
+                disciplinas: disciplinasEnviaveis,
+                nomenclatura,
+                existentesPorDisciplina,
+                fases: catalogos.fase,
+                tipos: catalogos.tipo,
+                codigoProjeto: projeto.codigo,
+                projeto: { id: projeto.id, codigo: projeto.codigo, ano: projeto.ano, sequencial: projeto.sequencial },
+                catalogosNomenclatura,
+                extensoesNomenclatura,
+                documentosPorDisciplina,
+                podeEditarMetadados,
+              }
+            : null
+        }
+        fases={opcoesMetadados.fases}
+        documentosPorFase={documentosPorFase}
+        status={opcoesMetadados.status}
+        podeCoordenacao={podeCoordenacao}
+        podeValidar={podeValidar}
+        podeExcluir={podeExcluirArquivo}
+        podeSolicitarExclusao={!podeExcluirArquivo}
+      />
+    </QrPranchaProvider>
   );
 }

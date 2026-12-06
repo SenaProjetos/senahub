@@ -284,3 +284,20 @@ describe("visualizar leva o endereço de volta", () => {
     expect((achar(itensDeDocumento(doc, ctx), "visualizar") as { href: string }).href).toBe("/projetos/p1/arquivos/u-pdf/visualizar");
   });
 });
+
+describe("Baixar com QR", () => {
+  const liberado: DocumentoParaAcoes = { ...doc, documentoId: "d1", naPasta: { compartilhado: null, liberado_obra: 2 } };
+  const comQr: ContextoAcoesDocumento = { ...ctx, qrPrancha: true };
+
+  it("aparece para o PDF da revisão liberada para obra com a função ligada", () => {
+    const item = achar(itensDeDocumento(liberado, comQr), "baixar-com-qr");
+    expect(item).toMatchObject({ tipo: "link", rotulo: "Baixar com QR", href: "/api/uploads/u-pdf/download?qr=1" });
+  });
+
+  it("some com a função desligada, sem PDF ou com outra revisão liberada", () => {
+    expect(achar(itensDeDocumento(liberado, ctx), "baixar-com-qr")).toBeUndefined();
+    expect(achar(itensDeDocumento({ ...liberado, arquivos: [DWG] }, comQr), "baixar-com-qr")).toBeUndefined();
+    expect(achar(itensDeDocumento({ ...liberado, naPasta: { compartilhado: null, liberado_obra: 1 } }, comQr), "baixar-com-qr")).toBeUndefined();
+    expect(achar(itensDeDocumento({ ...liberado, naPasta: undefined }, comQr), "baixar-com-qr")).toBeUndefined();
+  });
+});

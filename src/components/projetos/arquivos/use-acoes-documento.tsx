@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useState, useTransition } from "react";
+import { useQrPranchaAtivo } from "@/components/qr-prancha/qr-prancha-contexto";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
@@ -80,6 +81,7 @@ export function useAcoesDocumento({
   const router = useRouter();
   const confirm = useConfirm();
   const volta = useVoltaAtual();
+  const qrPrancha = useQrPranchaAtivo();
   const [pendente, start] = useTransition();
   // Documento dos diálogos. Não volta a `null` ao fechar: o diálogo precisa do conteúdo
   // durante a animação de saída.
@@ -95,8 +97,8 @@ export function useAcoesDocumento({
 
   const itens = useCallback(
     (d: DocumentoParaAcoes) =>
-      itensDeDocumento(d, { projetoId, consulta, podeValidar, podeExcluir, podeSolicitarExclusao, ocupado: pendente, volta }),
-    [projetoId, consulta, podeValidar, podeExcluir, podeSolicitarExclusao, pendente, volta],
+      itensDeDocumento(d, { projetoId, consulta, podeValidar, podeExcluir, podeSolicitarExclusao, ocupado: pendente, volta, qrPrancha }),
+    [projetoId, consulta, podeValidar, podeExcluir, podeSolicitarExclusao, pendente, volta, qrPrancha],
   );
 
   const fechar = useCallback(() => {

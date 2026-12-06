@@ -9,6 +9,7 @@ import {
   Link2,
   PanelRight,
   Pencil,
+  QrCode,
   ShieldCheck,
   Trash2,
   Undo2,
@@ -112,6 +113,8 @@ export type ContextoAcoesDocumento = {
   ocupado?: boolean;
   /** Endereço atual da lista (`/caminho?busca`): "Visualizar" o leva junto para o "← Arquivos" voltar aqui. */
   volta?: string;
+  /** QR na prancha ligado em Configurações: oferece "Baixar com QR" no PDF liberado para obra. */
+  qrPrancha?: boolean;
 };
 
 export const MOTIVO_OCUPADO = "Aguarde a ação anterior terminar.";
@@ -252,6 +255,10 @@ export function itensDeDocumento(d: DocumentoParaAcoes, ctx: ContextoAcoesDocume
       icone: Download,
       href: a.downloadUrl,
     })),
+    // QR do carimbo (spec 2026-12-06-qr-prancha): só o PDF da revisão vigente quando ela é a liberada para obra.
+    ctx.qrPrancha && pdf && d.naPasta?.liberado_obra != null && d.naPasta.liberado_obra === d.versao
+      ? { tipo: "link", id: "baixar-com-qr", rotulo: "Baixar com QR", icone: QrCode, href: `/api/uploads/${pdf.id}/download?qr=1` }
+      : null,
     porArquivo(d.arquivos, { id: "copiar-link", rotulo: "Copiar link", icone: Link2 }, (a, rotulo) => ({
       tipo: "acao",
       id: PREFIXO_COPIAR_LINK + a.id,

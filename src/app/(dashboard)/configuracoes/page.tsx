@@ -21,6 +21,7 @@ import {
   Shapes,
   Building2,
   FileQuestion,
+  QrCode,
   Send,
 } from "lucide-react";
 import { requirePermission } from "@/lib/session";
@@ -118,6 +119,12 @@ const GRUPOS: Grupo[] = [
         icon: Send,
         titulo: "Portal do cliente",
         descricao: "Resumo diário por e-mail aos clientes do portal quando um projeto anda.",
+      },
+      {
+        href: "/configuracoes/qr-prancha",
+        icon: QrCode,
+        titulo: "QR na prancha",
+        descricao: "QR no carimbo das pranchas liberadas para obra, com a revisão vigente.",
       },
       {
         href: "/configuracoes/feriados",

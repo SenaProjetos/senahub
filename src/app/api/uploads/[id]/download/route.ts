@@ -8,6 +8,8 @@ import { logAudit, getClientIp } from "@/lib/audit";
 import { registrarAcessoUploads } from "@/modules/uploads/historico/service";
 import { motivoBloqueioDosUploads, uploadsLiberadosParaObra } from "@/modules/uploads/ciclo/service";
 import { restritoALiberadoObra } from "@/modules/uploads/ciclo/acesso";
+import { can } from "@/lib/permissions";
+import { pdfParaServir, type ResultadoServir } from "@/modules/uploads/qr-prancha/servir";
 
 export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }) {
   const session = await getSession();
@@ -64,15 +66,24 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
     return NextResponse.json({ error: "Arquivo não encontrado." }, { status: 404 });
   }
 
+  // "Baixar com QR" (menu da prancha) e o Testar de Configurações → QR na prancha (`teste=1`, que ignora
+  // "desligado" e "não liberada" — só para quem gere as configurações). Sem `qr=1`, sempre o original.
+  const sp = new URL(req.url).searchParams;
+  let servir: ResultadoServir | null = null;
+  if (sp.get("qr") === "1") {
+    const forcar = sp.get("teste") === "1" && (await can(user, "configuracoes", "gerir"));
+    servir = await pdfParaServir(upload, { forcar });
+  }
+
   let conteudo: Buffer;
   try {
-    conteudo = await lerArquivo(upload.caminho);
+    conteudo = await lerArquivo(servir?.caminho ?? upload.caminho);
   } catch {
     return NextResponse.json({ error: "Arquivo indisponível no disco." }, { status: 410 });
   }
 
   // Visualizador online (pdf.js) precisa do PDF servido inline, não como anexo.
-  const inline = new URL(req.url).searchParams.get("disposition") === "inline";
+  const inline = sp.get("disposition") === "inline";
 
   await logAudit({
     userId: user.id,
@@ -96,6 +107,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
     headers: {
       "Content-Type": upload.mimeType || "application/octet-stream",
       "Content-Disposition": `${disposition}; filename="${encodeURIComponent(upload.nomeArquivo)}"`,
+      ...(servir ? { "X-Qr-Prancha": servir.qr } : {}),
     },
   });
 }
