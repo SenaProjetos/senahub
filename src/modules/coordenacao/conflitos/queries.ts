@@ -80,8 +80,10 @@ export async function testesDoProjeto(projetoId: string): Promise<TesteView[]> {
   return testes.map((t) => {
     const contagem = contagemVazia();
     for (const g of grupos) {
-      if (g.testeId !== t.id || !ehSituacao(g.situacao)) continue;
-      contagem[g.situacao] += g._count._all;
+      if (g.testeId !== t.id) continue;
+      // Situação que não se conhece conta como a lista a mostra (Novo), para o cartão e a tabela baterem.
+      const s = ehSituacao(g.situacao) ? g.situacao : SITUACOES[0];
+      contagem[s] += g._count._all;
       contagem.total += g._count._all;
     }
     return {

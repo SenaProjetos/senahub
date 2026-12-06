@@ -229,6 +229,22 @@ async function main() {
       { s1, s2, ainda, depois },
     );
 
+    // ── 18. só a tolerância muda: também apaga (com o Aprovado); o grupo fica, vazio; a numeração recomeça ──
+    const regraTerreo = { ...regra, nome: "ELE × EST (térreo)", selecaoA: [{ serie: sEle, pavimento: "TÉRREO" }] };
+    const r18 = await rodar(teste.id, s2.versao, [achado("k1", "k2"), achado("k3", "k4")]);
+    const k = await conflitos(teste.id);
+    await mudarSituacao(user, [k.get("k1|k2")!.id], "aprovado");
+    const g18 = await criarGrupo(user, teste.id, "Grupo que fica", [k.get("k3|k4")!.id]);
+    const s3 = await salvarRegra(user, teste.id, r18.versao, { ...regraTerreo, toleranciaMm: 5 });
+    const grupoFica = await prisma.grupoConflito.count({ where: { id: g18.grupoId } });
+    const r18b = await rodar(teste.id, s3.versao, [achado("k5", "k6")]);
+    const k5 = await prisma.conflitoTeste.findFirstOrThrow({ where: { testeId: teste.id, guidA: "k5" } });
+    check(
+      "18. mudar só a tolerância apaga os resultados (Aprovado junto); o grupo fica vazio; a numeração recomeça",
+      s3.apagados === 2 && grupoFica === 1 && r18b.novos === 1 && k5.numero === 1,
+      { apagados: s3.apagados, grupoFica, numero: k5.numero },
+    );
+
     // ── 15. modelo fora da regra: recusado ──
     const pr = await prisma.testeConflito.findUniqueOrThrow({ where: { id: proprio.id } });
     const foraDaRegra = await erroDe(() => rodar(proprio.id, pr.versao, [], modelos));

@@ -121,7 +121,7 @@ npm run smoke:dicionario-tarefas    # dicionário de tarefas: carga idempotente,
 npm run dicionario:carregar [-- --gravar]  # carga inicial do dicionário (99 tarefas + 11 sistemas), disciplina pela sigla oficial da versão vigente; só cria o que falta
 npm run dicionario:maiusculas [-- --gravar]  # (2026-12-04) nome das tarefas do dicionário já gravadas → MAIÚSCULAS pelo caminho da tela (renomeia linhas da EAP e cards); GEN e sistemas fora; só grava com --gravar. Dev já convertido
 npm run smoke:sobreposicao          # sobreposição 2D: base nasce com alinhamento identidade, recusas sem gravar, trava do alinhamento, revisão nova pede conferência, lixeira, DWG sem conversão, uma base só, excluir deixa as pendências
-npm run smoke:testes-conflito      # testes de conflito salvos: 1ª execução = Novo, recusas (série faltando, upload fora da vigente), situação à mão, mescla (Ativo/Resolvido/volta), corrida de duas execuções, grupos, responsável de outro projeto, par repetido no mesmo modelo, revisão nova, regra mudada apaga resultados, modelo fora da regra, Aprovado marcado durante uma execução, quem não participa do projeto, excluir
+npm run smoke:testes-conflito      # testes de conflito salvos: 1ª execução = Novo, recusas (série faltando, upload fora da vigente), situação à mão, mescla (Ativo/Resolvido/volta), corrida de duas execuções, grupos, responsável de outro projeto, par repetido no mesmo modelo, revisão nova, regra mudada apaga resultados (só a tolerância também; o grupo fica, a numeração recomeça), modelo fora da regra, Aprovado marcado durante uma execução, quem não participa do projeto, excluir
 ```
 
 - **Dev helper (Windows):** `dev.bat` (raiz) → *Central do Desenvolvedor* (`dev/gerenciar-dev.bat` + `.ps1`),

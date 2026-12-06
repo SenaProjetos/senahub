@@ -336,7 +336,7 @@ export function ViewerToolbar({
           {!caixa && (
           <>
           <div className="space-y-2">
-            <Label>Eixo</Label>
+            <Label id="corte-eixo-rotulo">Eixo</Label>
             <Select
               value={corte?.eixo ?? ""}
               onValueChange={(v) => {
@@ -344,7 +344,7 @@ export function ViewerToolbar({
                 onCorte(eixo ? { eixo, posicao: corte?.posicao ?? 0.5, invertido: corte?.invertido ?? false } : null);
               }}
             >
-              <SelectTrigger>
+              <SelectTrigger aria-labelledby="corte-eixo-rotulo">
                 <SelectValue placeholder="Sem corte" />
               </SelectTrigger>
               <SelectContent>
