@@ -23,6 +23,8 @@ export type ModeloRow = {
   disciplinaId: string;
   disciplinaNome: string;
   nomeArquivo: string;
+  /** Série do arquivo (`serieDoModelo`): a mesma nas revisões — é nela que a regra de um teste de conflito se apoia. */
+  serie: string;
   versao: number;
   tamanho: number;
   enviadoEm: string;

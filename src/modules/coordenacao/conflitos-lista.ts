@@ -64,6 +64,11 @@ const ROTULOS: Record<string, string> = {
   IFCSPACE: "Ambiente",
 };
 
+/** O nome em português de uma classe IFC conhecida ("IFCBEAM" → "Viga"); desconhecida → null. */
+export function rotuloConhecido(categoria: string): string | null {
+  return ROTULOS[categoria.toUpperCase()] ?? null;
+}
+
 /** "IFCBEAM" → "Viga"; desconhecida → a própria classe sem o prefixo "IFC". */
 export function rotuloCategoria(categoria: string | null | undefined): string {
   if (!categoria) return "Elemento";

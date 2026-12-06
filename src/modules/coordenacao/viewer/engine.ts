@@ -316,6 +316,18 @@ export type OpcoesClash = {
   refinarPorMalha?: boolean;
   /** Progresso do refino por malha (pares conferidos / total) — o refino pode levar minutos. */
   onProgresso?: (feitos: number, total: number) => void;
+  /** Só estes elementos do modelo A (Seleção A de um teste salvo); ausente = o modelo inteiro. */
+  localIdsA?: readonly number[];
+  /** Só estes elementos do modelo B; ausente = o modelo inteiro. */
+  localIdsB?: readonly number[];
+};
+
+/** Como os dois elementos de um conflito aparecem ao selecioná-lo na lista (barra "Exibição"). */
+export type ExibicaoConflito = {
+  /** O resto do modelo: translúcido, escondido ou como está. */
+  isolamento: "esmaecer" | "ocultar" | "nenhum";
+  corA: number;
+  corB: number;
 };
 
 // ── Medição ──────────────────────────────────────────────────
@@ -575,6 +587,7 @@ export class ViewerEngine {
     this.modelos.delete(modeloId);
     this.selecao.delete(modeloId);
     this.indiceCache.delete(modeloId);
+    this.nomesCache.delete(modeloId);
     this.indicePsetsCache.delete(modeloId);
     this.scene.remove(model.object);
     this.removerFacesDoModelo(modeloId);
@@ -885,6 +898,27 @@ export class ViewerEngine {
     if (!model || localIds.length === 0) return [];
     const res = await model.getGuidsByLocalIds(localIds);
     return res.filter((g): g is string => g != null);
+  }
+
+  /** GUID de cada localId de UM modelo, alinhado (teste de conflito salvo); item sem GUID fica fora do mapa. */
+  async mapaDeGuids(modeloId: string, localIds: readonly number[]): Promise<Map<number, string>> {
+    const mapa = new Map<number, string>();
+    const model = this.modelos.get(modeloId);
+    if (!model || localIds.length === 0) return mapa;
+    const res = await model.getGuidsByLocalIds([...localIds]);
+    localIds.forEach((id, i) => {
+      const g = res[i];
+      if (g) mapa.set(id, g);
+    });
+    return mapa;
+  }
+
+  /** localId de cada GUID num modelo carregado, alinhado; GUID que o modelo não tem = null. */
+  async localIdsDosGuids(modeloId: string, guids: readonly string[]): Promise<(number | null)[]> {
+    const model = this.modelos.get(modeloId);
+    if (!model || guids.length === 0) return guids.map(() => null);
+    const res = await model.getLocalIdsByGuids([...guids]);
+    return guids.map((_, i) => res[i] ?? null);
   }
 
   /**
@@ -3058,6 +3092,19 @@ flat varying float vIdPk;`,
     });
   }
 
+  /** Esconde os elementos informados (o resto fica como está) — "Ocultar" da árvore de seleção; Ctrl+Z desfaz. */
+  async ocultarPorModelo(ocultos: ReadonlyMap<string, readonly number[]>): Promise<void> {
+    const copia = new Map([...ocultos].map(([id, ids]) => [id, [...ids]]));
+    await this.enfileirarVisibilidade(async () => {
+      await this.guardarVisibilidade();
+      for (const [modeloId, ids] of copia) {
+        const model = this.modelos.get(modeloId);
+        if (model && ids.length > 0) await model.setVisible(ids, false);
+      }
+      await this.fragments.update(true);
+    });
+  }
+
   // ── Clash (detecção de conflitos) ────────────────────────────
   //
   // v1 = AABB + tolerância, client-side (decisão do F0, ver docs/superpowers/plans/
@@ -3138,8 +3185,15 @@ flat varying float vIdPk;`,
     ]);
     const categoriaA = new Map(indiceA.map((e) => [e.localId, e.category]));
     const categoriaB = new Map(indiceB.map((e) => [e.localId, e.category]));
-    const localIdsA = [...new Set(indiceA.map((e) => e.localId))].filter((id) => entraNoClash(categoriaA.get(id)));
-    const localIdsB = [...new Set(indiceB.map((e) => e.localId))].filter((id) => entraNoClash(categoriaB.get(id)));
+    const soA = opcoes.localIdsA ? new Set(opcoes.localIdsA) : null;
+    const soB = opcoes.localIdsB ? new Set(opcoes.localIdsB) : null;
+    const localIdsA = [...new Set(indiceA.map((e) => e.localId))].filter(
+      (id) => entraNoClash(categoriaA.get(id)) && (!soA || soA.has(id)),
+    );
+    const localIdsB = [...new Set(indiceB.map((e) => e.localId))].filter(
+      (id) => entraNoClash(categoriaB.get(id)) && (!soB || soB.has(id)),
+    );
+    if (localIdsA.length === 0 || localIdsB.length === 0) return [];
     const [boxesA, boxesB] = await Promise.all([
       this.bboxesDoModelo(modeloIdA, localIdsA),
       this.bboxesDoModelo(modeloIdB, localIdsB),
@@ -3156,7 +3210,19 @@ flat varying float vIdPk;`,
       max: [boxesB[i].max.x, boxesB[i].max.y, boxesB[i].max.z],
     }));
 
-    const conflitos: Conflito[] = detectarConflitos(caixasA, caixasB, opcoes.tolerancia);
+    let conflitos: Conflito[] = detectarConflitos(caixasA, caixasB, opcoes.tolerancia);
+    // Teste do modelo com ele mesmo (elétrica × elétrica): o elemento com ele mesmo não é conflito, e o par (x, y) é o
+    // mesmo que (y, x) quando os dois lados se cruzam.
+    if (modeloIdA === modeloIdB) {
+      const vistos = new Set<string>();
+      conflitos = conflitos.filter((c) => {
+        if (c.localIdA === c.localIdB) return false;
+        const chave = c.localIdA < c.localIdB ? `${c.localIdA}:${c.localIdB}` : `${c.localIdB}:${c.localIdA}`;
+        if (vistos.has(chave)) return false;
+        vistos.add(chave);
+        return true;
+      });
+    }
     let metodoPorPar = new Map<string, "aabb" | "malha">();
     let conflitosFinais = conflitos;
 
@@ -3225,6 +3291,21 @@ flat varying float vIdPk;`,
     }));
   }
 
+  /** Name do IFC de cada elemento do modelo (árvore de seleção) — lido uma vez por modelo carregado. */
+  private nomesCache = new Map<string, Promise<Map<number, string>>>();
+
+  async nomesDoModelo(modeloId: string): Promise<Map<number, string>> {
+    const cache = this.nomesCache.get(modeloId);
+    if (cache) return cache;
+    const promessa = this.indiceDoModelo(modeloId).then((indice) =>
+      this.nomesDosItens(modeloId, [...new Set(indice.map((e) => e.localId))]),
+    );
+    this.nomesCache.set(modeloId, promessa);
+    // Falhou (modelo saiu no meio): a próxima chamada tenta de novo.
+    promessa.catch(() => this.nomesCache.delete(modeloId));
+    return promessa;
+  }
+
   /** Atributo Name do IFC dos itens informados (em lotes); falha de leitura = sem nome. */
   private async nomesDosItens(modeloId: string, localIds: number[]): Promise<Map<number, string>> {
     const nomes = new Map<number, string>();
@@ -3245,21 +3326,40 @@ flat varying float vIdPk;`,
    * Realça os 2 elementos de um conflito (vermelho, opaco) — some qualquer realce
    * anterior de conflito primeiro. Independente de `this.selecao`/destaque de disciplina.
    */
-  async realcarConflito(c: ConflitoView): Promise<void> {
+  async realcarConflito(c: ConflitoView, exibicao?: ExibicaoConflito): Promise<void> {
     await this.limparRealceConflito();
     await this.trocarDestaqueDoMouse(null, null);
     this.conflitoRealcado = true;
-    const modelA = this.modelos.get(c.modeloIdA);
-    const modelB = this.modelos.get(c.modeloIdB);
-    const material = {
-      color: new THREE.Color(COR_CONFLITO),
+    const realce = (cor: number) => ({
+      color: new THREE.Color(cor),
       renderedFaces: RenderedFaces.TWO,
       opacity: 1,
       transparent: false,
       customId: MARCA_REALCE,
-    };
-    if (modelA) await modelA.highlight([c.localIdA], material);
-    if (modelB) await modelB.highlight([c.localIdB], material);
+    });
+    if (exibicao && exibicao.isolamento !== "nenhum") {
+      // Como na foto do relatório: o resto num conjunto à parte (realce por cima do fantasma no mesmo item não vale).
+      const resto = {
+        color: new THREE.Color(0xffffff),
+        renderedFaces: RenderedFaces.TWO,
+        opacity: exibicao.isolamento === "ocultar" ? 0 : 0.1,
+        transparent: true,
+        customId: MARCA_FANTASMA,
+        preserveOriginalMaterial: true,
+        _explicitProps: ["color", "opacity", "transparent", "renderedFaces", "customId"],
+      };
+      for (const [modeloId, model] of this.modelos) {
+        const alvos = new Set<number>();
+        if (modeloId === c.modeloIdA) alvos.add(c.localIdA);
+        if (modeloId === c.modeloIdB) alvos.add(c.localIdB);
+        const ids = [...new Set((await this.indiceDoModelo(modeloId)).map((e) => e.localId))].filter((id) => !alvos.has(id));
+        if (ids.length > 0) await model.highlight(ids, resto);
+      }
+    }
+    const corA = exibicao?.corA ?? COR_CONFLITO;
+    const corB = exibicao?.corB ?? COR_CONFLITO;
+    await this.modelos.get(c.modeloIdA)?.highlight([c.localIdA], realce(corA));
+    await this.modelos.get(c.modeloIdB)?.highlight([c.localIdB], realce(corB));
     await this.fragments.update(true);
   }
 
@@ -3410,6 +3510,60 @@ flat varying float vIdPk;`,
     } catch {
       return { pavimentos, imagem: null };
     }
+  }
+
+  /**
+   * Um conflito gravado (teste salvo, por GUID) de volta ao formato do motor, nos modelos carregados agora: procura cada
+   * GUID primeiro no modelo em que foi achado e depois nos outros (a revisão nova do mesmo arquivo tem os mesmos GUIDs).
+   * O centro é o da interseção das caixas (ou do meio das duas, se não se tocam mais). null = algum lado não está
+   * carregado.
+   */
+  async conflitoDosGuids(g: {
+    guidA: string;
+    guidB: string;
+    uploadIdA: string;
+    uploadIdB: string;
+    profundidade: number;
+    soPelaCaixa: boolean;
+    classeA: string | null;
+    classeB: string | null;
+    nomeA: string | null;
+    nomeB: string | null;
+  }): Promise<ConflitoView | null> {
+    const achar = async (guid: string, preferido: string): Promise<{ modeloId: string; localId: number } | null> => {
+      const ordem = [preferido, ...[...this.modelos.keys()].filter((id) => id !== preferido)];
+      for (const modeloId of ordem) {
+        const model = this.modelos.get(modeloId);
+        if (!model) continue;
+        const [localId] = await model.getLocalIdsByGuids([guid]);
+        if (localId != null) return { modeloId, localId };
+      }
+      return null;
+    };
+    const a = await achar(g.guidA, g.uploadIdA);
+    const b = await achar(g.guidB, g.uploadIdB);
+    if (!a || !b) return null;
+    const [boxA] = await this.bboxesDoModelo(a.modeloId, [a.localId]);
+    const [boxB] = await this.bboxesDoModelo(b.modeloId, [b.localId]);
+    const centro = new THREE.Vector3();
+    if (boxA && boxB) {
+      const inter = boxA.clone().intersect(boxB);
+      if (!inter.isEmpty()) inter.getCenter(centro);
+      else boxA.clone().union(boxB).getCenter(centro);
+    } else (boxA ?? boxB)?.getCenter(centro);
+    return {
+      modeloIdA: a.modeloId,
+      localIdA: a.localId,
+      modeloIdB: b.modeloId,
+      localIdB: b.localId,
+      profundidade: g.profundidade,
+      centro: { x: centro.x, y: centro.y, z: centro.z },
+      metodo: g.soPelaCaixa ? "aabb" : "malha",
+      categoriaA: g.classeA,
+      categoriaB: g.classeB,
+      nomeA: g.nomeA,
+      nomeB: g.nomeB,
+    };
   }
 
   /** Remove o realce de conflito — reset total é barato (1 par por vez, poucos modelos). */

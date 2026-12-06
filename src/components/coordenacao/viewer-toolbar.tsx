@@ -71,23 +71,28 @@ const EIXO_LABEL: Record<EixoCorte, string> = {
   z: "Eixo Z",
 };
 
-/** Painéis que abrem no dock flutuante do viewer, um de cada vez. */
+/** Painéis que abrem no painel lateral do visualizador (no celular, numa gaveta), um de cada vez. */
 export type PainelId = "disciplinas" | "elementos" | "clash" | "diff" | "apontamentos" | "propriedades" | "vistas";
 
-/** No celular, os painéis além de Disciplinas ficam no menu "Painéis" (mock aprovado em 2026-10-04). */
-const PAINEIS_NO_MENU: { id: Exclude<PainelId, "disciplinas">; rotulo: string; icone: LucideIcon }[] = [
-  { id: "elementos", rotulo: "Elementos", icone: ListTree },
-  { id: "clash", rotulo: "Detecção de conflitos", icone: AlertTriangle },
-  { id: "diff", rotulo: "Comparar versões", icone: GitCompare },
-  { id: "apontamentos", rotulo: "Apontamentos", icone: ClipboardList },
-  { id: "propriedades", rotulo: "Propriedades do elemento", icone: Info },
-  { id: "vistas", rotulo: "Vistas salvas", icone: Bookmark },
+/**
+ * Os painéis do visualizador, na ordem do trilho à esquerda (no computador) e do menu "Painéis" (no celular, onde
+ * Disciplinas tem botão próprio na barra).
+ */
+export const PAINEIS: { id: PainelId; rotulo: string; titulo: string; icone: LucideIcon }[] = [
+  { id: "disciplinas", rotulo: "Disciplinas", titulo: "Disciplinas", icone: Layers },
+  { id: "elementos", rotulo: "Árvore de seleção", titulo: "Árvore de seleção", icone: ListTree },
+  { id: "clash", rotulo: "Conflitos", titulo: "Conflitos", icone: AlertTriangle },
+  { id: "diff", rotulo: "Comparar versões", titulo: "Comparar versões", icone: GitCompare },
+  { id: "apontamentos", rotulo: "Apontamentos", titulo: "Apontamentos", icone: ClipboardList },
+  { id: "propriedades", rotulo: "Propriedades", titulo: "Propriedades do elemento", icone: Info },
+  { id: "vistas", rotulo: "Vistas salvas", titulo: "Vistas salvas", icone: Bookmark },
 ];
 
-/** Por que um painel está inerte — a mesma frase no menu do celular e na dica do ícone. */
-const MOTIVO_PAINEL: Partial<Record<PainelId, string>> = {
+const PAINEIS_NO_MENU = PAINEIS.filter((p) => p.id !== "disciplinas");
+
+/** Por que um painel está inerte — a mesma frase no menu do celular e na dica do trilho. */
+export const MOTIVO_PAINEL: Partial<Record<PainelId, string>> = {
   elementos: "Ligue um modelo em Disciplinas primeiro.",
-  clash: "Ligue pelo menos dois modelos em Disciplinas.",
   diff: "Ligue pelo menos dois modelos em Disciplinas.",
 };
 
@@ -260,7 +265,7 @@ export function ViewerToolbar({
   }));
 
   return (
-    <div role="toolbar" aria-label="Ferramentas do visualizador" className="flex items-center gap-1 rounded-lg border bg-background/90 p-1 shadow-sm backdrop-blur">
+    <div role="toolbar" aria-label="Ferramentas do visualizador" className="flex max-w-full flex-wrap items-center gap-1 rounded-lg border bg-background/90 p-1 shadow-sm backdrop-blur">
       <span className="contents sm:hidden">
         <BotaoTool
           label="Disciplinas"
@@ -441,59 +446,6 @@ export function ViewerToolbar({
           <Undo2 className="size-4" />
         </BotaoTool>
       )}
-
-      <div className="mx-1 h-5 w-px bg-border" />
-
-      <BotaoTool
-        label="Disciplinas"
-        ativo={painelAtivo === "disciplinas"}
-        onClick={() => onTogglePainel("disciplinas")}
-      >
-        <Layers className="size-4" />
-      </BotaoTool>
-      <BotaoTool
-        label="Elementos"
-        ativo={painelAtivo === "elementos"}
-        disabled={painelDesabilitado?.elementos}
-        onClick={() => onTogglePainel("elementos")}
-      >
-        <ListTree className="size-4" />
-      </BotaoTool>
-      <BotaoTool
-        label="Detecção de conflitos"
-        ativo={painelAtivo === "clash"}
-        disabled={painelDesabilitado?.clash}
-        onClick={() => onTogglePainel("clash")}
-      >
-        <AlertTriangle className="size-4" />
-      </BotaoTool>
-      <BotaoTool
-        label="Comparar versões"
-        ativo={painelAtivo === "diff"}
-        disabled={painelDesabilitado?.diff}
-        onClick={() => onTogglePainel("diff")}
-      >
-        <GitCompare className="size-4" />
-      </BotaoTool>
-      <BotaoTool
-        label="Apontamentos"
-        ativo={painelAtivo === "apontamentos"}
-        badge={apontamentosAbertos}
-        onClick={() => onTogglePainel("apontamentos")}
-      >
-        <ClipboardList className="size-4" />
-      </BotaoTool>
-      <BotaoTool
-        label="Propriedades do elemento"
-        ativo={painelAtivo === "propriedades"}
-        disabled={painelDesabilitado?.propriedades}
-        onClick={() => onTogglePainel("propriedades")}
-      >
-        <Info className="size-4" />
-      </BotaoTool>
-      <BotaoTool label="Vistas salvas" ativo={painelAtivo === "vistas"} onClick={() => onTogglePainel("vistas")}>
-        <Bookmark className="size-4" />
-      </BotaoTool>
 
       <div className="mx-1 h-5 w-px bg-border" />
 

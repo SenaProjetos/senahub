@@ -65,25 +65,85 @@ sinonimos: [maquete federada, federação de modelos, coordenação bim, juntar 
   aparece no modelo com uma bolinha no meio de cada face (vermelha no X, verde no Y, azul no Z): arraste a bolinha para
   mover aquele lado direto na tela — os controles do botão acompanham.
 
-## Detecção de conflitos: progresso e relatório
+## Painéis na lateral
 
-A detecção e o relatório são feitos **no navegador**, com o modelo que está na tela: enquanto rodam, um quadro no
-centro mostra a porcentagem, quantos de quantos e quanto falta. O SenaHub precisa ficar aberto até o fim — fechar ou
-recarregar perde o trabalho. O relatório vira uma imagem do modelo por conflito, então com muitos conflitos leva
-minutos: acima de 150 o sistema pede confirmação, e dá para **Cancelar** no meio. Para um relatório menor, marque na
-lista só os conflitos que interessam antes de clicar em **Relatório**.
+No computador, os painéis do visualizador (Árvore de seleção, Conflitos, Propriedades, Apontamentos, Vistas salvas e os
+outros) abrem na **lateral esquerda**, num trilho de abas verticais, como no Navisworks. Clique na aba para abrir; clique
+de novo para fechar.
 
-**Tipo de elemento** (abaixo de Combinações) filtra a lista pelos conflitos que envolvem o tipo escolhido, de qualquer
-disciplina — por exemplo, todas as janelas. **Marcar os N da lista** marca o que a lista mostra para o relatório. Em
-**Combinações**, **Todas** e **Nenhuma** ligam ou ignoram tudo de uma vez.
+- **Fixado** (alfinete): o painel empurra o modelo para o lado e fica aberto.
+- **Solto** (alfinete riscado): o painel flutua por cima do modelo e fecha ao clicar no modelo ou apertar Esc.
+- **Largura:** arraste a borda direita do painel (ou use as setas com a borda selecionada). A largura e o fixado/solto
+  ficam guardados no seu navegador.
 
-**Relatório…** pergunta o que entra: **os marcados** na lista (a caixa de cada conflito, dentro do elemento), **um por
-elemento** (o de maior penetração de cada elemento — a laje que bate em 40 vigas vira uma imagem) ou **todos**. Em cada
-imagem o resto do modelo fica translúcido, o elemento da 1ª disciplina em **vermelho** e o da 2ª em **azul**, olhando o
-ponto do conflito de cima, em diagonal; ao lado vão o **pavimento** (o do IFC de cada elemento) e a **locação em
-planta** — o pavimento inteiro cortado a 1,20 m do piso, com a marca vermelha no ponto do conflito. O conflito que não pôde ser conferido pela malha sai com o aviso "só pela caixa
-— confira se o conflito existe" (ele nunca some da lista). O arquivo `.html` é baixado no fim: abra no navegador e use
-**Imprimir → Salvar como PDF**. Pode trocar de aba enquanto gera; fechar ou recarregar o SenaHub perde o trabalho.
+No celular os painéis continuam na gaveta de baixo.
+
+## Árvore de seleção e conjuntos
+
+A **Árvore de seleção** junta todos os modelos ligados numa árvore só: **Arquivo › Pavimento › Classe › Tipo** (o tipo é o
+nome do IFC sem o número do Revit no fim). Marque as caixas — o pai fica com um traço quando só parte dos filhos está
+marcada — e use **Isolar**, **Ocultar**, **Mostrar tudo** ou **Desmarcar**. A busca acha arquivo, pavimento, classe ou tipo.
+
+**Salvar como conjunto** guarda a marcação com um nome, para o projeto todo. O conjunto não é uma lista de elementos: é a
+regra (arquivo, pavimento, classe, tipo), então continua valendo na revisão nova do mesmo arquivo. Clique num conjunto para
+marcá-lo de novo na árvore. Os filtros de Pavimentos, Categorias e Propriedades continuam no fim do painel.
+
+## Detecção de conflitos: testes salvos
+
+O painel **Conflitos** trabalha com **testes**, como o Clash Detective do Navisworks. Um teste tem nome, **Seleção A**,
+**Seleção B**, tolerância (mm) e "Conferir pela malha". A e B podem ser do mesmo arquivo (elétrica × elétrica): o par do
+elemento com ele mesmo e o par repetido ao contrário não entram.
+
+1. **Novo teste**: dê o nome. Se houver marcação na Árvore de seleção, ela vira a Seleção A.
+2. Na aba **Regra**, em cada seleção, **Usar…** copia a marcação da árvore ou um conjunto salvo. **Trocar A e B** inverte
+   os lados. **Salvar regra** grava; mudar a regra de um teste que já rodou apaga os resultados dele (o sistema avisa antes).
+3. **Rodar o teste**: os modelos do teste que estão desligados são ligados sozinhos. A detecção é feita **no navegador**:
+   um quadro no centro mostra a porcentagem e quanto falta, e dá para **Cancelar**. Deixe o SenaHub aberto até o fim.
+
+Cada conflito tem uma **situação**, comparando as execuções pelo par de GUIDs dos dois elementos:
+
+- **Novo**: apareceu pela primeira vez nesta execução.
+- **Ativo**: já existia e apareceu de novo (ou estava Resolvido e voltou).
+- **Revisado**: alguém olhou e marcou; continua em aberto.
+- **Aprovado**: aceito como está (o conflito não precisa ser corrigido). É do projeto, com quem aprovou e quando — vale para
+  todo mundo, e continua Aprovado nas execuções seguintes.
+- **Resolvido**: marcado à mão, ou automático quando um conflito Novo, Ativo ou Revisado some numa execução.
+
+Quando um arquivo do teste ganha revisão nova, o teste aparece como **Desatualizado** com o botão **Rodar de novo**.
+
+## Resultados, grupos e responsável
+
+A aba **Resultados** é uma tabela: número, situação, o item 1 × o item 2, a penetração e, com o painel largo, o
+pavimento e o responsável. Em cima ficam a contagem por situação (clique para filtrar), a busca (`#12` acha o conflito
+12), o filtro por responsável e o filtro por tipo de elemento. Clique numa linha para ir ao conflito no 3D e ver os dois
+itens (arquivo, nome e tipo de cada um), quem mudou a situação e o comentário.
+
+A barra **Exibição** escolhe a cor do item 1 e do item 2, o que fazer com o resto do modelo (**esmaecer**, **ocultar** ou
+**não mexer**) e se a **câmera vai até o conflito** clicado. Essas escolhas ficam no seu navegador.
+
+Pelo botão direito na linha, pelo **⋯** ou marcando várias linhas (barra de seleção embaixo):
+
+- **Marcar como Revisado / Aprovado / Resolvido** — em lote, para muitos de uma vez.
+- **Novo grupo com estes…**, **Mover para o grupo** e **Tirar do grupo**: um grupo junta conflitos com a mesma causa (as
+  40 vigas que batem na mesma laje). O grupo aparece como uma linha que abre e fecha, com a situação mais urgente dos
+  conflitos dele; pelo menu do grupo dá para renomear, comentar e excluir (os conflitos ficam soltos no teste).
+- **Responsável**: a disciplina do projeto que vai resolver.
+- **Comentário…** e **Virar apontamento** (para um conflito só).
+
+Quem só tem acesso de leitura à coordenação vê os testes e os resultados e foca os conflitos, sem mudar nada.
+
+## Relatório de conflitos
+
+Na aba **Relatório** do teste escolha as **situações que entram** (de saída, as em aberto: Novos, Ativos e Revisados), se
+entram **só os marcados** na tabela e se sai **um arquivo por responsável** (cada disciplina recebe só os conflitos dela;
+os sem responsável vão num arquivo à parte). Os grupos viram seções com título.
+
+Cada conflito vira uma imagem: o resto do modelo translúcido, o item 1 em **vermelho** e o item 2 em **azul**, olhando o
+ponto do conflito de cima, em diagonal; ao lado vão a situação, o pavimento, o comentário e a **locação em planta** — o
+pavimento inteiro cortado a 1,20 m do piso, com a marca vermelha no ponto do conflito. O conflito que não pôde ser
+conferido pela malha sai com o aviso "só pela caixa — confira se o conflito existe". Com muitos conflitos leva minutos
+(dá para **Cancelar**). Os arquivos `.html` são baixados no fim: abra no navegador e use **Imprimir → Salvar como PDF**.
+Pode trocar de aba enquanto gera; fechar ou recarregar o SenaHub perde o trabalho.
 
 ## Navegar e selecionar
 
@@ -116,7 +176,7 @@ planta** — o pavimento inteiro cortado a 1,20 m do piso, com a marca vermelha 
   atributos e cada grupo de propriedades (Pset) abrem e fecham; com muitas propriedades aparece a busca (nome ou valor).
   Verdadeiro/falso aparece como Sim/Não e número comprido com até 3 casas (o valor original fica na dica e vai na
   cópia). Passe o mouse numa linha para copiar o valor.
-- **Painel Elementos (filtros):** um resumo no topo ("N de M elementos à mostra" e Limpar), Pavimentos, Categorias
+- **Filtros (no fim da Árvore de seleção):** um resumo no topo ("N de M elementos à mostra" e Limpar), Pavimentos, Categorias
   (com busca quando há muitas) e Propriedades IFC em seções que abrem e fecham, cada uma com quantos estão marcados.
 
 ## Tirar um modelo da compatibilização

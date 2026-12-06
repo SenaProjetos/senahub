@@ -110,3 +110,23 @@ describe("montarRelatorioClashHtml — elementos", () => {
     expect(html).toContain("só pela caixa — confira se o conflito existe");
   });
 });
+
+describe("montarRelatorioClashHtml — teste salvo", () => {
+  it("título do teste, responsável, situação, seções e comentário escapados", () => {
+    const base = { disciplinaA: "A", disciplinaB: "B", profundidade: "0,01 m", imagemDataUrl: "data:," };
+    const html = montarRelatorioClashHtml(
+      [
+        { ...base, numero: 1, situacao: "Novo", secao: "Shaft <1>" },
+        { ...base, numero: 2, situacao: "Ativo", secao: "Shaft <1>", comentario: "ver <isto>" },
+        { ...base, numero: 3, secao: "Sem grupo" },
+      ],
+      { ...meta, teste: "ELE × EST", responsavel: "Elétrica", situacoes: "Novos e Ativos" },
+    );
+    expect(html).toContain("Relatório de conflitos — ELE × EST");
+    expect(html).toContain("Responsável: <strong>Elétrica</strong>");
+    expect(html.match(/class="secao"/g)).toHaveLength(2);
+    expect(html).toContain("Shaft &lt;1&gt;");
+    expect(html).toContain('<span class="situacao">Ativo</span>');
+    expect(html).toContain("ver &lt;isto&gt;");
+  });
+});

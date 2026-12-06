@@ -19,6 +19,11 @@ import {
   semanasCriadosEncerrados,
 } from "@/modules/coordenacao/dashboard";
 import { ultimaGeracao } from "@/modules/coordenacao/federado/service";
+import {
+  conjuntosDoProjeto,
+  disciplinasParaResponsavel,
+  testesDoProjeto,
+} from "@/modules/coordenacao/conflitos/queries";
 import { opcoesTarefa } from "@/modules/tarefas/queries";
 import { formatarCodigo } from "@/modules/projetos/numbering";
 import { rotuloRevisao } from "@/lib/utils";
@@ -44,7 +49,20 @@ export default async function CoordenacaoPage({
   const projeto = await projetoVisivel(user, id);
   if (!projeto) notFound();
 
-  const [modelos, podeGerir, atuaEmDisciplinaAlheia, apontamentos, minhasDisciplinas, resumoDashboard, vistas, ultima, localizacao] = await Promise.all([
+  const [
+    modelos,
+    podeGerir,
+    atuaEmDisciplinaAlheia,
+    apontamentos,
+    minhasDisciplinas,
+    resumoDashboard,
+    vistas,
+    ultima,
+    localizacao,
+    testesConflito,
+    conjuntosSelecao,
+    disciplinasResponsavel,
+  ] = await Promise.all([
     modelosCoordenacao(id),
     can(user, "coordenacao", "gerir"),
     podeAtuarEmDisciplinaAlheia(user),
@@ -57,6 +75,9 @@ export default async function CoordenacaoPage({
     vistasDoProjeto(id),
     ultimaGeracao(id),
     localizacaoDoProjeto(id),
+    testesDoProjeto(id),
+    conjuntosDoProjeto(id),
+    disciplinasParaResponsavel(id),
   ]);
 
   // Sem nenhum IFC (EP típico) a Coordenação abre na Sobreposição 2D. O param se chama
@@ -84,6 +105,7 @@ export default async function CoordenacaoPage({
     disciplinaId: m.disciplinaId,
     disciplinaNome: m.disciplinaNome,
     nomeArquivo: m.nomeArquivo,
+    serie: m.serie,
     versao: m.versao,
     tamanho: m.tamanho,
     enviadoEm: m.enviadoEm.toISOString(),
@@ -144,6 +166,9 @@ export default async function CoordenacaoPage({
           opcoesTarefa={opcoes}
           apontamentoInicialNumero={sp.apontamento ? Number(sp.apontamento) : null}
           ultimaGeracao={geracao}
+          testesConflitoIniciais={testesConflito}
+          conjuntosIniciais={conjuntosSelecao}
+          disciplinasResponsavel={disciplinasResponsavel}
         />
       ) : (
         <EmptyState

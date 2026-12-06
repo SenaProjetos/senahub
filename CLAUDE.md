@@ -121,6 +121,7 @@ npm run smoke:dicionario-tarefas    # dicionário de tarefas: carga idempotente,
 npm run dicionario:carregar [-- --gravar]  # carga inicial do dicionário (99 tarefas + 11 sistemas), disciplina pela sigla oficial da versão vigente; só cria o que falta
 npm run dicionario:maiusculas [-- --gravar]  # (2026-12-04) nome das tarefas do dicionário já gravadas → MAIÚSCULAS pelo caminho da tela (renomeia linhas da EAP e cards); GEN e sistemas fora; só grava com --gravar. Dev já convertido
 npm run smoke:sobreposicao          # sobreposição 2D: base nasce com alinhamento identidade, recusas sem gravar, trava do alinhamento, revisão nova pede conferência, lixeira, DWG sem conversão, uma base só, excluir deixa as pendências
+npm run smoke:testes-conflito      # testes de conflito salvos: 1ª execução = Novo, recusas (série faltando, upload fora da vigente), situação à mão, mescla (Ativo/Resolvido/volta), corrida de duas execuções, grupos, responsável de outro projeto, par repetido no mesmo modelo, revisão nova, regra mudada apaga resultados, modelo fora da regra, Aprovado marcado durante uma execução, quem não participa do projeto, excluir
 ```
 
 - **Dev helper (Windows):** `dev.bat` (raiz) → *Central do Desenvolvedor* (`dev/gerenciar-dev.bat` + `.ps1`),
@@ -820,6 +821,20 @@ corte usam `calcularRateioLegado`; todo leitor passa por `calcularRateioDoMes`. 
   da prancha escolhida (camada em DWG pede o PDF; nunca converte posição de DWG por adivinhação) + a imagem pela rota
   `/api/pendencias/anexo`; "Enviar apontamentos" é `enviarApontamentos` por prancha via `useLote` — nenhum `pendencia.create` neste
   módulo. Cruzamentos é ajuda visual (grade de `pendencias/diff.ts`), nunca cria apontamento. Smoke: `npm run smoke:sobreposicao`.
+- **Testes de conflito salvos** (`coordenacao/conflitos/`, spec `docs/superpowers/specs/2026-12-05-conflitos-estilo-navisworks-design.md`):
+  `TesteConflito` = Seleção A/B como CRITÉRIOS (série + pavimento + classe + tipo, `arvore-selecao.ts`), nunca lista de
+  elementos, para valer na revisão nova; `ConjuntoSelecaoCoordenacao` = critérios com nome. A detecção continua no navegador
+  (`painel-conflitos.tsx` → `execucao.ts` puro: pares de modelos, `juntarAchados` tira o espelhado); `registrarExecucaoTeste`
+  MESCLA pela chave do par de GUIDs (ordenados, `situacao.ts` `chaveDoPar`/`mesclarExecucao`, nunca localId) sob `FOR UPDATE` +
+  `versao`, e só aceita execução com TODAS as séries da regra (e só elas) na revisão vigente; a tela recusa um lado sem
+  elemento (`motivoLadoVazio`) — os dois casos virariam tudo Resolvido. `mudarSituacao` trava o mesmo teste; situação mudada
+  pela execução limpa quem marcou. No envio `ua`/`ub` são ÍNDICES em
+  `modelos` (limite de 1 MB do corpo da action). Mudar a regra (`regraMudou`, sem ordem) apaga os resultados; "Desatualizado"
+  é calculado na tela (`estadoDoTeste`), nada gravado. Aprovado é do projeto (quem/quando) e substituiu o "ignorar
+  combinação" do navegador. Menus pelo descritor `conflitos/acoes.ts`; relatório por situação/grupo/responsável em
+  `resultados.ts` `arquivosDoRelatorio`. O painel lateral (`components/coordenacao/painel-lateral.tsx`, regras puras em
+  `modules/coordenacao/painel-lateral.ts`) substituiu o dock de 320 px; `ClashPainel` e `ArvoreModelo` saíram.
+  Smoke: `npm run smoke:testes-conflito`.
 - **Viewer appearance** (spec `docs/superpowers/specs/2026-12-04-visualizador-3d-apresentacao-design.md`): every
   `MeshLambertMaterial` the fragments creates is swapped for a `MeshStandardMaterial` IN its own material list (`onItemSet`,
   `ambiente.ts` `materialFisico`) — selection, ghost (marked `MARCA_FANTASMA`, never turned into glass) and diff colors go

@@ -11,6 +11,7 @@ import type { AcaoItem, AcaoItemAcao } from "@/components/ui/acoes";
 import { AcoesMenuItens } from "@/components/ui/acoes-menu";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
+import { PainelLateral } from "@/components/coordenacao/painel-lateral";
 import { useTelaLarga } from "@/lib/use-tela-larga";
 import type {
   ViewerEngine,
@@ -37,14 +38,17 @@ import {
 } from "@/modules/coordenacao/actions";
 import { enviaveis as apontamentosEnviaveis } from "@/modules/coordenacao/helpers";
 import { type ModeloRow } from "@/components/coordenacao/conversao-status-view";
-import { ArvoreModelo } from "@/components/coordenacao/arvore-modelo";
+import { PainelArvoreSelecao } from "@/components/coordenacao/conflitos/painel-arvore-selecao";
+import { PainelConflitos, type ModeloDoProjeto } from "@/components/coordenacao/conflitos/painel-conflitos";
+import { useTestesConflito } from "@/components/coordenacao/conflitos/use-testes-conflito";
+import type { CriterioSelecao } from "@/modules/coordenacao/conflitos/arvore-selecao";
+import type { ConjuntoView, TesteView } from "@/modules/coordenacao/conflitos/queries";
 import { CamadaAndar } from "@/components/coordenacao/controle-andar";
 import type { PavimentosDoFiltro } from "@/components/coordenacao/filtros-painel";
 import { elementosDoPiso, maisBaixoParaAndar, pisoDeEntrada } from "@/modules/coordenacao/viewer/andar";
 import { cameraDoApontamentoNaCena, type Vec3 } from "@/modules/coordenacao/viewer/coords";
 import { chavePavimento, SEM_PAVIMENTO } from "@/modules/coordenacao/filtros";
 import { BcfImportDialog } from "@/components/coordenacao/bcf-import-dialog";
-import { ClashPainel } from "@/components/coordenacao/clash-painel";
 import { DiffPainel } from "@/components/coordenacao/diff-painel";
 import { GeorrefDialog } from "@/components/coordenacao/georref-dialog";
 import { MarkupEditor } from "@/components/coordenacao/markup-editor";
@@ -163,6 +167,9 @@ export function CoordenacaoView({
   opcoesTarefa,
   apontamentoInicialNumero,
   ultimaGeracao,
+  testesConflitoIniciais,
+  conjuntosIniciais,
+  disciplinasResponsavel,
 }: {
   modelos: ModeloRow[];
   apontamentosIniciais: ApontamentoView[];
@@ -181,6 +188,12 @@ export function CoordenacaoView({
   opcoesTarefa: OpcoesUI | null;
   apontamentoInicialNumero: number | null;
   ultimaGeracao: GeracaoResumo | null;
+  /** Testes de conflito salvos do projeto (Clash Detective). */
+  testesConflitoIniciais: TesteView[];
+  /** Conjuntos de seleção salvos (Selection Sets). */
+  conjuntosIniciais: ConjuntoView[];
+  /** Disciplinas do projeto, para o responsável de um conflito. */
+  disciplinasResponsavel: { id: string; nome: string }[];
 }) {
   const router = useRouter();
   const engineRef = useRef<ViewerEngine | null>(null);
@@ -205,6 +218,10 @@ export function CoordenacaoView({
 
   // ── Dock de painéis (menu do viewer) + medição + vistas salvas ──
   const [painelAtivo, setPainelAtivo] = useState<PainelId | null>(null);
+  const testesConflito = useTestesConflito(testesConflitoIniciais, painelAtivo === "clash");
+  const [conjuntos, setConjuntos] = useState<ConjuntoView[]>(conjuntosIniciais);
+  /** A marcação da Árvore de seleção: fica aqui para sobreviver a trocar de painel (e virar a Seleção A de um teste). */
+  const [selecaoArvore, setSelecaoArvore] = useState<CriterioSelecao[]>([]);
   const [medicaoAberta, setMedicaoAberta] = useState(false);
   const [andando, setAndando] = useState(false);
   const pavimentosFiltroRef = useRef<PavimentosDoFiltro | null>(null);
@@ -281,6 +298,33 @@ export function CoordenacaoView({
     [modelos, carregados],
   );
 
+  // Todos os arquivos do projeto na revisão vigente (carregados ou não) — a regra de um teste cita a série.
+  const modelosDoProjeto = useMemo<ModeloDoProjeto[]>(
+    () =>
+      modelos.map((m) => ({
+        uploadId: m.uploadId,
+        serie: m.serie,
+        disciplinaId: m.disciplinaId || null,
+        rotulo: `${m.disciplinaNome} · ${m.nomeArquivo}`,
+      })),
+    [modelos],
+  );
+  const modelosDaArvore = useMemo(
+    () =>
+      modelosDoProjeto
+        .filter((m) => carregados.has(m.uploadId))
+        .map((m) => ({ uploadId: m.uploadId, serie: m.serie, rotulo: m.rotulo })),
+    [modelosDoProjeto, carregados],
+  );
+  const rotuloDaSerie = useCallback(
+    (serie: string) => modelosDoProjeto.find((m) => m.serie === serie)?.rotulo ?? "Arquivo que saiu do projeto",
+    [modelosDoProjeto],
+  );
+  const conflitosEmAberto = useMemo(
+    () => testesConflito.testes.reduce((s, t) => s + t.contagem.novo + t.contagem.ativo, 0),
+    [testesConflito.testes],
+  );
+
   // Modelos convertidos p/ o diff (#4) — só uploads de disciplina (v1), não precisam
   // estar carregados (rodarDiff carrega sob demanda).
   const modelosDiff = useMemo(
@@ -295,10 +339,9 @@ export function CoordenacaoView({
   const painelDesabilitado = useMemo(
     () => ({
       elementos: modelosCarregadosInfo.length === 0,
-      clash: modelosClash.length < 2,
       diff: modelosDiff.length < 2,
     }),
-    [modelosCarregadosInfo, modelosClash, modelosDiff],
+    [modelosCarregadosInfo, modelosDiff],
   );
 
   // O motor também como estado só para a qualidade da imagem e a projeção (o resto da tela fala com ele pelo ref).
@@ -444,6 +487,14 @@ export function CoordenacaoView({
       });
     }
   }, [carregados, foco, modelos]);
+
+  /** Liga em Disciplinas os modelos que um teste de conflito precisa. */
+  const carregarModelos = useCallback(
+    async (uploadIds: string[]) => {
+      for (const id of uploadIds) await onToggle(id, true);
+    },
+    [onToggle],
+  );
 
   const aplicarCorte = useCallback((config: CorteConfig) => {
     setCorte(config);
@@ -1037,7 +1088,7 @@ export function CoordenacaoView({
     else if (item.id === "georreferenciar") setGeorrefAberto(true);
   }
 
-  // Conteúdo do painel aberto: no computador num card ao lado do modelo, no celular numa gaveta.
+  // Conteúdo do painel aberto: no computador no painel lateral, no celular numa gaveta.
   const conteudoPainel = (
     <>
       {painelAtivo === "disciplinas" && (
@@ -1060,20 +1111,33 @@ export function CoordenacaoView({
         />
       )}
       {painelAtivo === "elementos" && (
-        <ArvoreModelo
+        <PainelArvoreSelecao
           engine={engineRef.current}
-          modelos={modelosCarregadosInfo}
+          modelos={modelosDaArvore}
+          projetoId={projetoId}
+          podeGerir={podeGerir}
+          criterios={selecaoArvore}
+          onCriterios={setSelecaoArvore}
+          conjuntos={conjuntos}
+          onConjuntos={setConjuntos}
+          rotuloDaSerie={rotuloDaSerie}
           onPavimentosChange={aoMudarPavimentosFiltro}
         />
       )}
       {painelAtivo === "clash" && (
-        <ClashPainel
+        <PainelConflitos
           engine={engineRef.current}
-          modelos={modelosClash}
+          estado={testesConflito}
           projetoId={projetoId}
           projetoCodigo={projetoCodigo}
           projetoNome={projetoNome}
           podeGerir={podeGerir}
+          modelos={modelosDoProjeto}
+          carregados={carregados}
+          carregarModelos={carregarModelos}
+          selecaoDaArvore={selecaoArvore}
+          conjuntos={conjuntos}
+          responsaveis={disciplinasResponsavel}
         />
       )}
       {painelAtivo === "diff" && <DiffPainel engine={engineRef.current} modelos={modelosDiff} />}
@@ -1136,13 +1200,23 @@ export function CoordenacaoView({
 
   return (
     <>
-    <div ref={quadroViewer.ref} style={quadroViewer.style} className="relative h-[70svh] min-h-[560px] overflow-hidden rounded-lg border bg-muted/20">
+    <div ref={quadroViewer.ref} style={quadroViewer.style} className="relative flex h-[70svh] min-h-[560px] overflow-hidden rounded-lg border bg-muted/20">
+      {/* Trilho de abas + painel lateral à esquerda (no jeito do Navisworks, mock aprovado em 2026-12-05); dentro dele,
+          a área do modelo com a barra e tudo que flutua sobre o canvas. */}
+      <PainelLateral
+        habilitado={telaLarga}
+        painelAtivo={painelAtivo}
+        onPainel={setPainelAtivo}
+        desabilitado={painelDesabilitado}
+        badges={{ apontamentos: listaEnviaveis.length, clash: conflitosEmAberto }}
+        conteudo={conteudoPainel}
+      >
         {/* Uma barra só (mock aprovado em 2026-10-04): ferramentas à esquerda, ações à direita; se não
-            couber, a direita desce para a linha de baixo — nada fica por cima de nada. O dock dos painéis
-            vem logo abaixo, na mesma coluna, então acompanha a altura da barra. */}
+            couber, a direita desce para a linha de baixo — nada fica por cima de nada. Os painéis ficam no
+            painel lateral, à esquerda do modelo. */}
         <div className="pointer-events-none absolute inset-3 z-10 flex flex-col gap-2">
           <div className="flex flex-wrap items-start justify-between gap-2">
-            <div className="pointer-events-auto">
+            <div className="pointer-events-auto min-w-0 max-w-full">
             <ViewerToolbar
               temSelecao={temSelecao}
               corte={corte}
@@ -1240,9 +1314,6 @@ export function CoordenacaoView({
               <ModoFocoBotao className="hidden sm:inline-flex" />
             </div>
           </div>
-          {painelAtivo && telaLarga && (
-            <div className="pointer-events-auto min-h-0 w-80 self-end overflow-y-auto">{conteudoPainel}</div>
-          )}
         </div>
         {/* No celular o ⋯ da barra liga o modo foco por evento: este é quem escuta. */}
         <ModoFocoBotao semBotao />
@@ -1282,7 +1353,9 @@ export function CoordenacaoView({
         {carregados.size === 0 && carregando.size === 0 && (
           <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
             <p className="rounded-md bg-background/80 px-4 py-2 text-sm text-muted-foreground backdrop-blur">
-              Abra &ldquo;Disciplinas&rdquo; (ícone de camadas, no topo) para ligar um modelo e carregar a maquete.
+              {telaLarga
+                ? "Abra a aba Disciplinas, à esquerda, para ligar um modelo e carregar a maquete."
+                : "Abra Disciplinas (ícone de camadas, no topo) para ligar um modelo e carregar a maquete."}
             </p>
           </div>
         )}
@@ -1370,6 +1443,7 @@ export function CoordenacaoView({
             {conteudoPainel}
           </SheetContent>
         </Sheet>
+      </PainelLateral>
     </div>
 
       <ApontamentoForm

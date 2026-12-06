@@ -20,6 +20,22 @@ funcionalidade, veja a seção correspondente no [manual](README.md).
 > automaticamente a partir dos commits a cada publicação e lista *todas* as mudanças —
 > inclusive as internas. Esta aqui é a leitura em linguagem do dia a dia.
 
+## Conflitos no jeito do Navisworks (dezembro/2026)
+
+- **Painéis na lateral esquerda**, com abas verticais: fixe para empurrar o modelo ou solte para flutuar por cima (fecha
+  ao clicar no modelo). A largura se ajusta arrastando a borda.
+- **Árvore de seleção** com todos os modelos ligados: Arquivo › Pavimento › Classe › Tipo, com caixas de marcar, isolar e
+  ocultar. **Salvar como conjunto** guarda a marcação com um nome para o projeto.
+- **Testes de conflito salvos**: nome, Seleção A × Seleção B (da árvore ou de um conjunto), tolerância. Rode de novo
+  quando quiser; o teste avisa **Desatualizado** quando um arquivo ganha revisão nova.
+- Cada conflito tem **situação** — Novo, Ativo, Revisado, Aprovado ou Resolvido —, comparando as execuções. O que sumiu
+  vira Resolvido sozinho; o que voltou vira Ativo. **Aprovado** vale para o projeto todo (substitui o antigo "ignorar
+  combinação", que ficava só no navegador).
+- Tabela de resultados com filtros por situação, responsável e tipo; **grupos** feitos à mão; **responsável** (a
+  disciplina que vai resolver); comentário; mudança de situação em lote.
+- Barra **Exibição**: cor do item 1 e do item 2, esmaecer ou ocultar o resto e câmera que acompanha o conflito.
+- **Relatório** escolhe as situações que entram, separa os grupos em seções e pode sair **um arquivo por responsável**.
+
 ## Visualizador 3D: mapa da localização, andar a partir da vista e painéis novos (dezembro/2026)
 
 - **Insolação:** um **mapa** no quadro da localização — clique no lote e a latitude e a longitude são preenchidas.

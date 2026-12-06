@@ -1435,6 +1435,8 @@ model Projeto {
   regrasPreenchimento RegraCategorizacao[]
   geracoesModeloFederado GeracaoModeloFederado[]
   modelosForaDaCompatibilizacao ModeloCoordenacaoOculto[]
+  testesConflito                TesteConflito[]
+  conjuntosSelecaoCoordenacao   ConjuntoSelecaoCoordenacao[]
   sobreposicoes SobreposicaoPlanta[]
   /// Contas de obra que têm este projeto na lista.
   contasObra ContaObraProjeto[]
@@ -3248,6 +3250,7 @@ model Disciplina {
   tarefas                 Tarefa[]
   diarioEntradas          DiarioEntrada[]
   arts                    Art[]
+  conflitosTesteResponsavel ConflitoTeste[]
   apontamentosCoordenacao ApontamentoCoordenacao[]
   documentos              DocumentoDisciplina[]
   /// Par disciplina × fase (F4). Vazio = disciplina sem etapa, comportamento de sempre.
@@ -8638,6 +8641,114 @@ model ApontamentoCoordenacao {
   @@index([projetoId, numero])
   @@index([disciplinaId])
   @@map("apontamento_coordenacao")
+}
+
+/// Teste de conflitos salvo (o "teste" do Clash Detective do Navisworks): Seleção A × Seleção B por CRITÉRIOS
+/// (série do arquivo + pavimento + classe + tipo — `conflitos/arvore-selecao.ts`), nunca por lista de elementos, para
+/// valer na revisão nova do mesmo arquivo. A detecção roda no navegador; o servidor mescla cada execução com a anterior
+/// pela chave do par de GUIDs. Spec: docs/superpowers/specs/2026-12-05-conflitos-estilo-navisworks-design.md.
+model TesteConflito {
+  id                  String          @id @default(cuid())
+  projetoId           String
+  projeto             Projeto         @relation(fields: [projetoId], references: [id], onDelete: Cascade)
+  nome                String
+  /// CriterioSelecao[]
+  selecaoA            Json
+  /// CriterioSelecao[]
+  selecaoB            Json
+  toleranciaMm        Float           @default(1)
+  refinarPorMalha     Boolean         @default(true)
+  /// Trava otimista: toda gravação do teste (regra ou execução) soma 1.
+  versao              Int             @default(1)
+  /// { serie, uploadId }[] da última execução: a série com outra revisão vigente deixa o teste "Desatualizado".
+  modelosExecucao     Json?
+  ultimaExecucaoEm    DateTime?
+  /// Denormalizado, sem FK (como os apontamentos).
+  ultimaExecucaoPorId String?
+  criadoPorId         String
+  createdAt           DateTime        @default(now())
+  updatedAt           DateTime        @updatedAt
+  conflitos           ConflitoTeste[]
+  grupos              GrupoConflito[]
+
+  @@unique([projetoId, nome])
+  @@map("teste_conflito")
+}
+
+/// Grupo de conflitos feito à mão dentro de um teste (ex.: "Luminárias tipo 1"). Vira cabeçalho no relatório.
+model GrupoConflito {
+  id          String          @id @default(cuid())
+  testeId     String
+  teste       TesteConflito   @relation(fields: [testeId], references: [id], onDelete: Cascade)
+  nome        String
+  comentario  String?
+  criadoPorId String
+  createdAt   DateTime        @default(now())
+  conflitos   ConflitoTeste[]
+
+  @@unique([testeId, nome])
+  @@map("grupo_conflito")
+}
+
+/// Um conflito de um teste salvo, identificado pelo par de GUIDs (`chaveDoPar`). A situação segue o ciclo do
+/// Navisworks (`conflitos/situacao.ts`): novo | ativo | revisado | aprovado | resolvido.
+model ConflitoTeste {
+  id            String         @id @default(cuid())
+  testeId       String
+  teste         TesteConflito  @relation(fields: [testeId], references: [id], onDelete: Cascade)
+  /// "Conflito 12": estável no teste, nunca reaproveitado.
+  numero        Int
+  chave         String
+  guidA         String
+  guidB         String
+  situacao      String         @default("novo")
+  grupoId       String?
+  grupo         GrupoConflito? @relation(fields: [grupoId], references: [id], onDelete: SetNull)
+  /// Disciplina responsável por resolver (o relatório pode sair um arquivo por responsável).
+  disciplinaId  String?
+  disciplina    Disciplina?    @relation(fields: [disciplinaId], references: [id], onDelete: SetNull)
+  comentario    String?
+  /// Do último encontro: modelo de cada lado (uploadId ou `d:<versaoId>`), nome, classe e pavimento.
+  uploadIdA     String
+  uploadIdB     String
+  nomeA         String?
+  nomeB         String?
+  classeA       String?
+  classeB       String?
+  pavimento     String?
+  /// Penetração em metros.
+  profundidade  Float
+  /// A malha não pôde ser conferida: pode ser falso conflito.
+  soPelaCaixa   Boolean        @default(false)
+  encontradoEm  DateTime       @default(now())
+  /// Última execução que achou o par.
+  vistoEm       DateTime       @default(now())
+  resolvidoEm   DateTime?
+  /// Quem pôs a situação à mão (revisado, aprovado, resolvido) e quando. Denormalizado, sem FK.
+  situacaoPorId String?
+  situacaoEm    DateTime?
+
+  @@unique([testeId, chave])
+  @@unique([testeId, numero])
+  @@index([grupoId])
+  @@index([disciplinaId])
+  @@map("conflito_teste")
+}
+
+/// Conjunto de seleção do projeto (os "sets" do Navisworks): critérios com nome, para usar como Seleção A ou B.
+model ConjuntoSelecaoCoordenacao {
+  id          String   @id @default(cuid())
+  projetoId   String
+  projeto     Projeto  @relation(fields: [projetoId], references: [id], onDelete: Cascade)
+  nome        String
+  /// CriterioSelecao[]
+  criterios   Json
+  criadoPorId String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([projetoId, nome])
+  @@map("conjunto_selecao_coordenacao")
 }
 
 enum StatusPagamento {
