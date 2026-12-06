@@ -50,6 +50,8 @@ const ROTULO_POR_ROTA: Record<string, string> = {
   // Segmento sem acento (URL): a trilha escreveria "Dicionario tarefas".
   "/configuracoes/dicionario-tarefas": "Dicionário de tarefas",
   "/configuracoes/dicionario-tarefas/classificar": "Classificar EAPs",
+  // A trilha escreveria "Qr prancha".
+  "/configuracoes/qr-prancha": "QR na prancha",
 };
 
 function capitalize(segment: string): string {
