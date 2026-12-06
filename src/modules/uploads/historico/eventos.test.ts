@@ -7,6 +7,7 @@ import {
   chaveAgrupamentoAcesso,
   complementoEvento,
   ehTipoEvento,
+  origemDoEvento,
 } from "./eventos";
 
 describe("categoriaDoTipo", () => {
@@ -137,5 +138,14 @@ describe("envio para análise com a descrição contestada", () => {
     expect(complementoEvento("estado", { ...base, descricao: { origem: "carimbo", lido: "AJUSTE DAS COTAS" } })).toBe(
       "R01 · Em andamento → Em análise",
     );
+  });
+});
+
+describe("origemDoEvento", () => {
+  it("conhece as quatro origens e cai em interno no resto", () => {
+    expect(origemDoEvento("qr_prancha")).toBe("qr_prancha");
+    expect(origemDoEvento("portal")).toBe("portal");
+    expect(origemDoEvento("link_publico")).toBe("link_publico");
+    expect(origemDoEvento("outra")).toBe("interno");
   });
 });

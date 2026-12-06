@@ -13,7 +13,12 @@ import { ROTULO_PENDENCIA } from "@/modules/uploads/ciclo/pendencias";
 
 export type CategoriaEvento = "alteracao" | "acesso";
 /** `portal` = cliente logado no portal (o `userId` é ele, sem link). */
-export type OrigemEvento = "interno" | "link_publico" | "portal";
+export type OrigemEvento = "interno" | "link_publico" | "portal" | "qr_prancha";
+
+/** Origem gravada (texto) → conhecida; desconhecida = interno. `qr_prancha` = página do QR do carimbo, sem login. */
+export function origemDoEvento(origem: string): OrigemEvento {
+  return origem === "link_publico" || origem === "portal" || origem === "qr_prancha" ? origem : "interno";
+}
 
 export const TIPOS_EVENTO = {
   envio: { categoria: "alteracao", rotulo: "Enviou arquivo" },

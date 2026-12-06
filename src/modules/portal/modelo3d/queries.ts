@@ -142,7 +142,8 @@ export async function modelosParaVerNoPortal(user: UsuarioDaSessao, projetoId: s
   return modelosDoAlcance(projetoId, acesso.alcance, { incluirRecebidos: acesso.papel === "cliente" });
 }
 
-async function modelosDoAlcance(
+/** Exportado para a página pública do QR da prancha (só para saber se o projeto TEM modelo no portal). */
+export async function modelosDoAlcance(
   projetoId: string,
   alcance: AlcanceArquivos,
   o: { incluirRecebidos: boolean },
