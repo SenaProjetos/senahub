@@ -2,6 +2,22 @@
 
 Todas as mudanças relevantes do SenaHub. Formato baseado em Conventional Commits; versionamento SemVer.
 
+## [1.39.0](https://github.com/SenaProjetos/senahub/compare/v1.38.0...v1.39.0) (2026-12-07)
+
+
+### ✨ Funcionalidades
+
+* **financeiro:** lançamentos de caixa novos e leitura de documentos ([023dadd](https://github.com/SenaProjetos/senahub/commit/023dadd9fc201a942c183c9f59d9dc50453f9353))
+* **planejamento:** compacta do controle sem início/término e responsáveis no gantt ([cd57d31](https://github.com/SenaProjetos/senahub/commit/cd57d31d0fe5effc43d2be037930601730b0bf0f))
+
+
+### 🐛 Correções
+
+* **arquivos:** página do QR sem a frase do rodapé ([043f53c](https://github.com/SenaProjetos/senahub/commit/043f53c3a55d896a77129a8a32b8b16e9498cd76))
+* **financeiro:** anexo de lançamento só pelo caminho que a rota gravou ([8e67da4](https://github.com/SenaProjetos/senahub/commit/8e67da4dbe0a8006c2ed8b8d76b549cf0dff5eef))
+* **financeiro:** pendências da auditoria dos lançamentos ([70ca996](https://github.com/SenaProjetos/senahub/commit/70ca996f85060e346fbfbc2c22361f018a7247dd))
+* **planejamento:** hora da pessoa só nos dias da escala dela e ciclo de predecessoras com o caminho ([3e8526a](https://github.com/SenaProjetos/senahub/commit/3e8526a6881dcff82449a01d4ed8adb327efde4f))
+
 ## [1.38.0](https://github.com/SenaProjetos/senahub/compare/v1.37.0...v1.38.0) (2026-12-06)
 
 
