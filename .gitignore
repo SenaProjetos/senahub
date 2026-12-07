@@ -110,3 +110,6 @@ merge-documentos-*.json
 
 # Calculadora de cargas e demanda: PDFs de normas (licença ABNT "uso exclusivo") e catálogos ficam fora do git
 docs/calculadora-eletrica/normas-e-catalogos/
+
+# OCR do navegador (copiado de node_modules no postinstall: scripts/sincronizar-tesseract.mjs)
+/public/tesseract/

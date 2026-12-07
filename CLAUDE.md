@@ -570,6 +570,17 @@ Contract: `docs/superpowers/specs/2026-09-30-planejador-financeiro.md` (wins ove
   uploads the comprovante BEFORE calling the baixa (otherwise the gate refuses its own attachment). Config:
   `ConfigFinanceiro.comprovanteObrigatorioNaBaixa` (sibling of `obrigatorios`: it applies at baixa, not at creation).
   "Duplicar lançamento" is only a `LancamentoForm` prefill (`duplicarDe`) on top of `criarLancamento`.
+- **Reading documents into a lançamento** (spec `docs/superpowers/specs/2026-12-07-lancamentos-tela-e-leitura-documentos-design.md`):
+  readers run IN THE BROWSER and are pure (`financeiro/leitura/`: boleto/arrecadação with DV, PIX BR Code CRC, NF key, NF-e/NFS-e
+  XML, PDF/OCR text by label); each field carries a confidence `exato | texto | ocr` and `preencherComLeitura` (pure) fills ONLY
+  empty fields — the person confirms before saving. The server only answers `analisarLeituraDocumento` (tipo by the empresa CNPJ,
+  contato, forma, duplicates: same key → same nº+contato → same value+contato due ±5 days, open). OCR is tesseract.js
+  self-hosted in `public/tesseract` (copied by `scripts/sincronizar-tesseract.mjs` on postinstall, gitignored — never a CDN).
+  `criarLancamento` returns `id` (`LancamentoCriado.primeiroId`, also for recurrences) so the file is attached after creating.
+  The list's rules (situação, abas, atenção, saldo corrido, `diaNoLivro`: paid by payment day, open by due date) are pure in
+  `lancamentos/livro-caixa.ts`; a paid lançamento WITHOUT conta never enters an account's running balance. An attachment's
+  `caminho` comes from the client: `adicionarAnexoLancamento`/`anexarComprovantePagamento` accept only what the upload route
+  wrote (`lancamentos/anexo-caminho.ts`, not yet linked) — a new action that links a stored file must check the same.
 - **Dates in the Financeiro are São Paulo calendar days** (N2, `lib/data.ts`): "today" to WRITE into a date column
   is `hojeParaBanco()` (UTC midnight of the SP day) and to compare is `diaDeSaoPaulo()` — a bare `new Date()` is
   tomorrow after 21h BRT. Period limits on date columns (`@db.Date`: `data`, `dataConfirmacao`, `dataCompetencia`)

@@ -20,6 +20,18 @@ funcionalidade, veja a seção correspondente no [manual](README.md).
 > automaticamente a partir dos commits a cada publicação e lista *todas* as mudanças —
 > inclusive as internas. Esta aqui é a leitura em linguagem do dia a dia.
 
+## Lançamentos de caixa e leitura de documentos (dezembro/2026)
+
+- **Tela nova de Lançamentos de caixa:** período no topo (abre no mês atual), saldo de cada conta, saldo previsto no fim
+  do período, abas por situação com contagem e lista dia a dia com o saldo de cada dia.
+- **Precisa de atenção:** cartões com o que está vencido, vence hoje, aguarda aprovação, foi pago sem conta ou sem
+  comprovante. Um clique mostra só aqueles.
+- **Formulário largo**, pensado para tela cheia, com **Salvar e criar outro**.
+- **Preencher pelo documento:** arraste o boleto, a nota (XML ou PDF) ou o comprovante — ou cole a linha digitável, a
+  chave ou o PIX — e o sistema preenche o que estiver vazio. Imagem passa por OCR. Confira antes de salvar.
+- **Avisa documento já lançado** e oferece cadastrar o fornecedor que não existe.
+- **Lançar vários documentos** de uma vez, conferindo linha por linha.
+
 ## QR na prancha (dezembro/2026)
 
 - **QR no carimbo** das pranchas liberadas para obra: lido no celular, diz se a folha impressa ainda vale e abre o PDF

@@ -17,6 +17,7 @@ import {
 } from "@/modules/financeiro/lancamentos/schemas";
 import { z } from "zod";
 import { removerArquivo } from "@/lib/storage";
+import { caminhoDeAnexoValido, MOTIVO_CAMINHO_ANEXO, PASTA_ANEXO_LANCAMENTO } from "@/modules/financeiro/lancamentos/anexo-caminho";
 import { criarLancamentoNoTx, notificarAprovacaoPendente } from "@/modules/financeiro/lancamentos/service";
 import { getNiveisAprovacao, valorParaAlcada } from "@/modules/financeiro/aprovacao/queries";
 import { situacaoAposMudarValor } from "@/modules/financeiro/aprovacao/niveis";
@@ -136,6 +137,8 @@ export const criarLancamento = defineAction(
     rev();
     return {
       ocorrencias: criado.ocorrencias,
+      /** 1ª ocorrência: o formulário anexa nela o arquivo de onde leu os dados. */
+      id: criado.primeiroId,
       aguardandoAprovacao: criado.precisaAprovar,
       /** Decisão #12: a parcela cuja previsão esta cobrança assumiu (`null` = nenhuma). */
       previsaoCasada: casamento?.casou ? casamento.parcela : null,
@@ -465,6 +468,15 @@ export const adicionarAnexoLancamento = defineAction(
     }),
   },
   async (i, ctx) => {
+    // O caminho vem do cliente: só vale o que a rota de upload gravou, ainda sem dono (senão seria ligar — e depois
+    // baixar ou apagar — arquivo de outra área do storage).
+    if (!caminhoDeAnexoValido(i.meta.caminho, PASTA_ANEXO_LANCAMENTO)) throw new ActionError(MOTIVO_CAMINHO_ANEXO);
+    if (await prisma.lancamentoAnexo.findFirst({ where: { caminho: i.meta.caminho }, select: { id: true } })) {
+      throw new ActionError(MOTIVO_CAMINHO_ANEXO);
+    }
+    if (!(await prisma.lancamento.findUnique({ where: { id: i.lancamentoId }, select: { id: true } }))) {
+      throw new ActionError("Lançamento não encontrado.");
+    }
     const a = await prisma.lancamentoAnexo.create({
       data: { lancamentoId: i.lancamentoId, caminho: i.meta.caminho, nome: i.meta.nome, mime: i.meta.mime, tamanho: i.meta.tamanho, autorId: ctx.user.id },
     });

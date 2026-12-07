@@ -33,8 +33,10 @@ function data(s?: string): Date | undefined {
 
 export type LancamentoCriado = {
   ocorrencias: number;
-  /** Id do lançamento quando é um só (recorrência usa `createMany`, sem ids). */
+  /** Id do lançamento quando é um só; recorrência devolve `null` aqui — use `primeiroId`. */
   id: string | null;
+  /** Id da 1ª ocorrência (também na recorrência): onde o arquivo lido no formulário é anexado. */
+  primeiroId: string | null;
   vencimentoOuData: string | null;
   precisaAprovar: boolean;
   status: "previsto" | "confirmado" | "aguardando_aprovacao";
@@ -167,13 +169,15 @@ export async function criarLancamentoNoTx(db: Db, i: CriarLancamentoInput, autor
     return {
       ocorrencias: 1,
       id: criado.id,
+      primeiroId: criado.id,
       vencimentoOuData: (criado.vencimento ?? criado.data).toISOString().slice(0, 10),
       precisaAprovar,
       status,
     };
   }
-  await db.lancamento.createMany({ data: registros });
-  return { ocorrencias: registros.length, id: null, vencimentoOuData: null, precisaAprovar, status };
+  const criados = await db.lancamento.createManyAndReturn({ data: registros, select: { id: true, data: true } });
+  const primeiro = criados.reduce<(typeof criados)[number] | null>((m, x) => (!m || x.data < m.data ? x : m), null);
+  return { ocorrencias: registros.length, id: null, primeiroId: primeiro?.id ?? null, vencimentoOuData: null, precisaAprovar, status };
 }
 
 /** Avisa quem aprova a faixa do valor (fora da transação — notificação não desfaz). */

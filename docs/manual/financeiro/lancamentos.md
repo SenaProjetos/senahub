@@ -2,8 +2,8 @@
 titulo: Lançamentos (receitas e despesas)
 descricao: Cadastro de receitas e despesas, com previsto/confirmado, recorrência, campos obrigatórios e exclusão reversível.
 resumo: Registre receitas e despesas (previstas ou já confirmadas), com categoria, conta, forma, projeto, fornecedor/cliente; confirme o realizado, use recorrência mensal e exclua com segurança (soft delete).
-tags: [lançamentos, receita, despesa, previsto, confirmado, recorrência, categoria, conta, forma de pagamento, soft delete]
-palavras-chave: [lançamento, receita, despesa, previsto, confirmado, realizado, recorrência, vencimento, competência, categoria, fornecedor, cliente, estornar, estorno, reabrir, desfazer pagamento, histórico]
+tags: [lançamentos, boleto, nota fiscal, comprovante, leitura de documento, receita, despesa, previsto, confirmado, recorrência, categoria, conta, forma de pagamento, soft delete]
+palavras-chave: [lançamento, auto-preencher, OCR, linha digitável, PIX, XML, sem comprovante, precisa de atenção, receita, despesa, previsto, confirmado, realizado, recorrência, vencimento, competência, categoria, fornecedor, cliente, estornar, estorno, reabrir, desfazer pagamento, histórico]
 sinonimos: [movimentações, entradas e saídas, transações]
 ---
 
@@ -19,33 +19,77 @@ financeiro (DRE, caixa, aging, relatórios).
 - Menu → **Financeiro** → cartão **Lançamentos** (`/financeiro/lancamentos`). Exige
   `financeiro:ver` para ver; **criar/editar/confirmar exige `financeiro:gerir`**.
 
+## A tela
+
+- **Período** no topo: ‹ › anda um mês (ou trimestre, ou ano). Escolha **Mês, Trimestre, Ano, Tudo** ou
+  **Personalizado**; **Hoje** volta ao mês atual. A tela abre no mês atual.
+- **Contas:** cada botão mostra o saldo **já realizado hoje** daquela conta. Clique para tirar ou pôr a conta no
+  saldo; **Todas as contas** volta tudo. Lançamento sem conta tem o botão **Sem conta**.
+- **Saldo do período:** saldo no início + entradas − saídas = **saldo previsto no fim**, nas contas marcadas.
+  Embaixo, o **resultado** do período, sem transferências.
+- **Precisa de atenção:** cartões com o que está pendente em qualquer data — contas a pagar vencidas,
+  recebimentos atrasados, o que vence hoje, despesas aguardando aprovação, pagos **sem conta** e pagos **sem
+  comprovante** (despesa paga nos últimos 30 dias sem arquivo anexado). Clique num cartão para ver só aqueles; o
+  × da etiqueta volta à lista normal. Os cartões somem quando está tudo em dia.
+- **Abas:** Tudo, Vencidos, Vence hoje, A vencer, Pagos e recebidos, Conciliados, Aguardando aprovação e
+  Cancelados, cada uma com a contagem. A aba **Vencidos** mostra também o que venceu em meses anteriores; na aba
+  Tudo, um aviso conta quantos vencidos ficaram antes do período.
+- **Filtros** (categoria, centro, forma, tag, projeto, valor) e **Agrupar por** ficam no botão **Filtros**; cada
+  filtro ligado vira uma etiqueta com ×.
+- **Lista por dia:** o pago aparece no dia do pagamento e o em aberto no dia do vencimento. Cada dia mostra o
+  total e o **saldo no fim do dia** (só na aba Tudo e sem filtro). A situação vem escrita (Vencido, Vence hoje,
+  Pago…), o clipe mostra quantos arquivos o lançamento tem e o botão **Pagar/Receber** dá baixa direto.
+- **Exportar** (planilha, CSV ou imprimir/PDF) exporta o que está na lista.
+- Lançamento **pago sem conta** não entra em saldo de conta nenhuma: escolha a conta em **Corrigir pagamento**.
+
 ## Criar um lançamento
+
+O formulário é largo: à esquerda, o painel do **documento**; à direita, os campos.
 
 Campos:
 
 - **Tipo:** receita ou despesa.
-- **Descrição**, **valor** (> 0), **data**.
-- **Vencimento** e **data de competência** (opcionais).
+- **Descrição**, **valor** (> 0), **vencimento** e **data** (ou **Pago em**, se já foi pago).
+- **Data de competência** (opcional).
 - **Categoria** (obrigatória), **centro de custo**, **conta**, **forma de pagamento**.
 - **Projeto**, **fornecedor** (despesa) ou **cliente** (receita), **observação**.
 - **Nº do documento** (boleto, NF, recibo) e **chave de acesso da nota** — a da **NFS-e** (nota de
   serviço, padrão nacional) tem 50 caracteres e a da **NF-e** (nota de produto) tem 44. Conta a receber só aceita a chave da
   NFS-e, porque a empresa emite nota de serviço; conta a pagar aceita as duas. O sistema confere o formato (na NF-e, também
   o dígito verificador) e avisa se a chave foi digitada errada. Chave de emitente com CNPJ alfanumérico (letras) é aceita.
-- **Confirmado:** marque para já lançar como **realizado** (senão entra como
-  **previsto**).
-- **Recorrência mensal:** nº de ocorrências (1 = sem recorrência; até 60), que gera
-  lançamentos mensais repetidos.
+- **Já pago/recebido:** marque para já lançar como **realizado** (senão entra como **previsto**).
+- **Repetir:** nº de ocorrências (1 = sem recorrência; até 60), que gera lançamentos mensais repetidos.
+- **Salvar e criar outro** grava e deixa o formulário limpo para o próximo. **Ctrl+Enter** salva.
 
 > **Campos obrigatórios são configuráveis.** O administrador pode exigir centro de custo,
 > forma, projeto, contato (fornecedor/cliente) e/ou observação — veja Configurações do
 > financeiro. Se faltar um campo exigido, o sistema avisa qual é.
 
-## Filtros do livro caixa
+## Preencher pelo documento
 
-- **Conta:** marque as contas que quer ver. Lançamento **sem conta** tem a própria caixa "Sem conta" e não entra
-  mais quando você escolhe só uma conta.
-- **Tag:** filtra pelas etiquetas dos lançamentos (a lista mostra só as que existem).
+Arraste para o painel do formulário (ou escolha) o **boleto**, a **nota** (XML ou PDF) ou o **comprovante** (PDF
+ou imagem). Também dá para **colar** a linha digitável, a chave da nota ou o PIX copia e cola.
+
+- A leitura acontece **no seu navegador**: o arquivo não sai do computador até você salvar, e aí fica **anexado**
+  ao lançamento.
+- O sistema preenche **só os campos vazios** — valor, vencimento, pagamento, nº do documento, chave, fornecedor,
+  forma, retenções da nota. O que você já digitou nunca é trocado.
+- Cada campo preenchido ganha um selo: **conferido** (lido de código com dígito verificador ou do XML) ou
+  **confira** (lido do texto do PDF ou da imagem, que pode ter erro). **Confira sempre antes de salvar.**
+- Imagem e PDF escaneado passam por **reconhecimento de texto (OCR)**, que leva alguns segundos.
+- Se o CNPJ é da **empresa**, o sistema sabe se é receita ou despesa e procura o outro lado no cadastro.
+  **Fornecedor fora do cadastro:** o painel oferece **Cadastrar e usar este fornecedor**. Cliente novo se
+  cadastra em Clientes.
+- **Parece que já foi lançado:** se outro lançamento tem a mesma chave, o mesmo número com o mesmo fornecedor,
+  ou o mesmo valor e fornecedor vencendo perto, o painel avisa. **Anexar o arquivo nele e fechar** junta o arquivo
+  ao que já existe; **Não é o mesmo** libera criar outro.
+
+### Vários documentos de uma vez
+
+No ⋯ do topo, **Lançar vários documentos** recebe até 20 arquivos. Cada um vira uma linha lida e preenchida, que
+você ajusta na própria linha e marca como **Conferido**. Comprovante (já pago) entra na conta escolhida em
+**Conta dos já pagos**. **Lançar** cria só os conferidos, cada um com o seu
+arquivo anexado; os que derem erro ficam na lista com o motivo.
 
 ## Estados do lançamento
 
@@ -107,7 +151,7 @@ Folha, projetistas, ART, recorrências e compras no cartão não entram nessa re
 Marque vários lançamentos e a barra da parte de baixo da tela oferece **baixar**, **cancelar** e
 **excluir** todos de uma vez, com a contagem na confirmação. A seleção continua valendo ao mudar
 de filtro ou de página, e o botão **Selecionados (N)** mostra só os marcados, de qualquer filtro (nessa
-visão o saldo corrido fica oculto). O resultado mostra quantos deram certo e quais falharam.
+visão o saldo do dia fica oculto). O resultado mostra quantos deram certo e quais falharam.
 
 ## Aprovação de despesas
 
