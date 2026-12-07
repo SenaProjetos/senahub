@@ -17,8 +17,8 @@ export async function PublicoShell({
   aviso = "Este link é pessoal e pode expirar ou ser revogado a qualquer momento. Não o compartilhe.",
 }: {
   children: React.ReactNode;
-  /** Linha do rodapé. A página do QR da prancha é feita para ser repassada na obra: tem a sua. */
-  aviso?: string;
+  /** Linha do rodapé; `null` tira a linha (página do QR da prancha, feita para ser repassada na obra). */
+  aviso?: string | null;
 }) {
   const empresa = await dadosEmpresa().catch(() => null);
   const nome = empresa?.razaoSocial ?? NOME_PADRAO;
@@ -57,7 +57,7 @@ export async function PublicoShell({
               </p>
             )}
           </div>
-          <p className="max-w-sm sm:text-right">{aviso}</p>
+          {aviso && <p className="max-w-sm sm:text-right">{aviso}</p>}
         </div>
       </footer>
     </div>

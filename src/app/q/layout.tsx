@@ -1,9 +1,9 @@
 import { PublicoShell } from "@/components/publico/publico-shell";
 
-/** Página pública do QR da prancha: mesma moldura das páginas `/p/**`. */
+/** Página pública do QR da prancha: mesma moldura das páginas `/p/**`, sem a linha "link pessoal, não compartilhe" do rodapé. */
 export default function QrLayout({ children }: { children: React.ReactNode }) {
   return (
-    <PublicoShell aviso="Pode repassar este QR a quem trabalha na obra: a página mostra sempre a revisão vigente da prancha.">
+    <PublicoShell aviso={null}>
       {children}
     </PublicoShell>
   );
