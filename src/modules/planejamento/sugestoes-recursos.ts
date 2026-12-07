@@ -24,6 +24,7 @@ import {
   type Papel,
   type ParcelaCarga,
   type Sobrecarga,
+  type TrabalhaNoDia,
 } from "./recursos";
 
 export type ContextoProjeto = {
@@ -56,6 +57,8 @@ export type EntradaSugestoes = {
    * projeto elétrico para quem só faz hidráulica — o que a carga não sabe distinguir.
    */
   qualificados: (linhaId: string, papel: Papel) => readonly string[];
+  /** A escala de cada pessoa (`trabalhaNoDia`): a carga simulada cai nos mesmos dias que a carga real. */
+  trabalha?: TrabalhaNoDia;
 };
 
 export type SugestaoAtraso = {
@@ -170,7 +173,7 @@ export function sugerirAtraso(alvo: Sobrecarga, e: EntradaSugestoes): SugestaoAt
     });
     const parcelas = [
       ...e.parcelas.filter((p) => !(p.projetoId === ctx.projetoId && p.linhaId != null)),
-      ...parcelasDasLinhas(novasLinhas, e.cal),
+      ...parcelasDasLinhas(novasLinhas, e.cal, e.trabalha),
     ];
     const depois = detectarSobrecargas(parcelas, e.capacidade, { semanas: e.semanas });
     const ok = avaliar(alvo, antes, depois);

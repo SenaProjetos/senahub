@@ -5,8 +5,9 @@ import { notificarMuitos } from "@/lib/notificar";
 import { wherePermissao } from "@/lib/audiencias";
 import { diaLocal } from "@/modules/ponto/engine";
 import { formatarCodigo } from "@/modules/projetos/numbering";
+import { gradesEmLote } from "@/modules/rh/escalas/queries";
 import { planoDoProjeto } from "./agenda";
-import { distribuirHoras, ENCERRADA, linhaAceitaHoras, type StatusLinha } from "./recursos";
+import { distribuirHoras, ENCERRADA, linhaAceitaHoras, trabalhaNoDia, type StatusLinha } from "./recursos";
 import {
   impactoDaAusencia,
   janelaDeImpacto,
@@ -110,6 +111,11 @@ export async function impactoNaJanela(userId: string, janela: Periodo): Promise<
     }),
   ]);
 
+  // A hora cai nos dias da escala da pessoa, como na carga da equipe (`trabalhaNoDia`).
+  const pessoa = await prisma.user.findUnique({ where: { id: userId }, select: { id: true, contratacao: true } });
+  const grade = pessoa ? ((await gradesEmLote([pessoa])).get(userId) ?? null) : null;
+  const trabalha = grade ? (dia: string) => trabalhaNoDia(dia, { grade }) : undefined;
+
   const horas: HorasPlanejadas[] = [];
   for (const projetoId of new Set(atribuicoes.map((a) => a.tarefa.projetoId))) {
     // As datas valem as do motor AGORA, como na carga da equipe — o banco pode estar atrás.
@@ -122,7 +128,7 @@ export async function impactoNaJanela(userId: string, janela: Periodo): Promise<
       if (!agendada) continue;
       const forma = { tipoEap: a.tarefa.tipoEap, ehResumo: agendada.ehResumo, duracaoDias: Number(a.tarefa.duracaoDias) };
       if (!linhaAceitaHoras(forma) || ENCERRADA.has(a.tarefa.status as StatusLinha)) continue;
-      for (const [dia, h] of distribuirHoras(agendada.inicio, agendada.fim, Number(a.horasPrevistas), plano.calendario, agendada.trechos)) {
+      for (const [dia, h] of distribuirHoras(agendada.inicio, agendada.fim, Number(a.horasPrevistas), plano.calendario, agendada.trechos, trabalha)) {
         porDia.set(dia, (porDia.get(dia) ?? 0) + h);
       }
     }

@@ -23,6 +23,7 @@ import {
   regraDoRecursoExterno,
   tituloDoCard,
   somarCarga,
+  trabalhaNoDia,
   type LinhaCarga,
   type PessoaCapacidade,
 } from "./recursos";
@@ -594,5 +595,64 @@ describe("sobrecarga por dia (pool de recursos, decisão A)", () => {
     });
     // 24 h em 2 dias úteis (16 é feriado): 12 h por dia contra 8 h.
     expect(s.map((d) => [d.dia, d.carga, d.motivosReducao])).toEqual([["2026-09-15", 12, ["feriado (teste)"]]]);
+  });
+
+  // O caso do Ricardo (2026-12-07): escala sem a sexta, 80% de capacidade, 6 h numa tarefa de 10 dias úteis. Espalhadas
+  // pelos dias da EMPRESA, 0,6 h caíam em cada sexta, contra 0 h de jornada: "conflito" em toda sexta da tarefa, com a
+  // pessoa quase ociosa. No MS Project o trabalho segue o calendário do recurso; aqui também.
+  it("a hora da pessoa vai só para os dias da semana em que ela trabalha — dia de folga da escala não vira conflito", () => {
+    const semSexta = pessoa("ricardo", { multiplicador: 0.8, grade: [1, 2, 3, 4].map((d) => ({ diaSemana: d, ativo: true, horasDia: 8 })) });
+    const l = linha({ inicio: "2026-09-14", fim: "2026-09-25", duracaoDias: 10, atribuicoes: [{ id: "a1", userId: "ricardo", papel: "pro", horas: 6 }] });
+    const trabalha = (_userId: string, dia: string) => trabalhaNoDia(dia, semSexta);
+    const cap = (_userId: string, dia: string) => capacidadeHorasNoDia(dia, semSexta, cal);
+
+    const parcelas = parcelasDiariasDasLinhas([l], cal, false, trabalha);
+    expect(parcelas.some((p) => p.dia === "2026-09-18" || p.dia === "2026-09-25")).toBe(false);
+    expect(parcelas.map((p) => p.horas)).toEqual(Array(8).fill(0.75));
+    expect(detectarSobrecargasPorDia(parcelas, cap, { desde: "2026-09-14", ate: "2026-09-30" })).toEqual([]);
+
+    // Sem a escala (como era): as duas sextas acusavam 0,6 h em 0 h.
+    const antes = detectarSobrecargasPorDia(parcelasDiariasDasLinhas([l], cal), cap, { desde: "2026-09-14", ate: "2026-09-30" });
+    expect(antes.map((d) => [d.dia, d.carga, d.capacidade])).toEqual([
+      ["2026-09-18", 0.6, 0],
+      ["2026-09-25", 0.6, 0],
+    ]);
+  });
+
+  it("a semana soma pelos mesmos dias da pessoa", () => {
+    const semSexta = pessoa("ricardo", { grade: [1, 2, 3, 4].map((d) => ({ diaSemana: d, ativo: true, horasDia: 8 })) });
+    // Quinta 17 a segunda 21: a sexta 18 é folga, então 2 dias numa semana e 1 na outra.
+    const l = linha({ inicio: "2026-09-17", fim: "2026-09-21", duracaoDias: 3, atribuicoes: [{ id: "a1", userId: "ricardo", papel: "pro", horas: 12 }] });
+    const p = parcelasDasLinhas([l], cal, (_u, dia) => trabalhaNoDia(dia, semSexta));
+    expect(p.map((x) => [x.semana, x.horas])).toEqual([
+      ["2026-W38", 6],
+      ["2026-W39", 6],
+    ]);
+  });
+});
+
+describe("trabalhaNoDia e distribuirHoras pela escala da pessoa", () => {
+  const semSexta = pessoa("r", { grade: [1, 2, 3, 4].map((d) => ({ diaSemana: d, ativo: true, horasDia: 8 })) });
+
+  it("dia inativo ou de 0 h na escala não é dia de trabalho; férias e feriado continuam sendo (são aviso, D8)", () => {
+    expect(trabalhaNoDia("2026-09-17", semSexta)).toBe(true);
+    expect(trabalhaNoDia("2026-09-18", semSexta)).toBe(false);
+    expect(trabalhaNoDia("2026-09-18", pessoa("z", { grade: [{ diaSemana: 5, ativo: true, horasDia: 0 }] }))).toBe(false);
+    expect(trabalhaNoDia("2026-09-16", pessoa("f", { ausencias: new Set(["2026-09-16"]) }))).toBe(true);
+  });
+
+  it("espalha só nos dias úteis em que a pessoa trabalha", () => {
+    const d = distribuirHoras("2026-09-14", "2026-09-18", 8, cal, null, (dia) => trabalhaNoDia(dia, semSexta));
+    expect([...d]).toEqual([
+      ["2026-09-14", 2],
+      ["2026-09-15", 2],
+      ["2026-09-16", 2],
+      ["2026-09-17", 2],
+    ]);
+  });
+
+  it("tarefa só em dias de folga da pessoa fica nos dias da empresa — aí o conflito é real e aparece", () => {
+    const d = distribuirHoras("2026-09-18", "2026-09-18", 4, cal, null, (dia) => trabalhaNoDia(dia, semSexta));
+    expect([...d]).toEqual([["2026-09-18", 4]]);
   });
 });

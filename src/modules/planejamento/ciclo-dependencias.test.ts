@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { criaCiclo } from "./ciclo-dependencias";
+import { caminhoDoCiclo, criaCiclo, textoDoCiclo } from "./ciclo-dependencias";
 
 const dep = (tarefaId: string, predecessoraId: string) => ({ tarefaId, predecessoraId });
 
@@ -46,5 +46,36 @@ describe("criaCiclo", () => {
     const losango = [dep("b", "a"), dep("c", "a"), dep("d", "b"), dep("d", "c")];
     expect(criaCiclo(losango, "e", ["d"])).toBe(false);
     expect(criaCiclo(losango, "a", ["d"])).toBe(true);
+  });
+});
+
+describe("caminhoDoCiclo e textoDoCiclo", () => {
+  // O caso do Ryan (2026-12-07): 2.5.1 (dimensionamento da drenagem) espera 2.4.5 (revisão da hidro); 2.5.2 espera 2.5.1.
+  const cronograma = [dep("2.5.1", "2.4.5"), dep("2.5.2", "2.5.1"), dep("2.4.5", "2.4.4")];
+
+  it("devolve a cadeia da nova predecessora até a linha editada", () => {
+    expect(caminhoDoCiclo(cronograma, "2.4.5", ["2.5.2"])).toEqual(["2.5.2", "2.5.1", "2.4.5"]);
+    expect(caminhoDoCiclo(cronograma, "2.4.5", ["2.4.4", "2.5.1"])).toEqual(["2.5.1", "2.4.5"]);
+    expect(caminhoDoCiclo([], "a", ["a"])).toEqual(["a"]);
+  });
+
+  it("sem ciclo devolve null — tirar o vínculo 2.5.1 ← 2.4.5 libera a ordem invertida", () => {
+    expect(caminhoDoCiclo(cronograma, "2.4.5", ["2.4.4"])).toBeNull();
+    expect(caminhoDoCiclo([dep("2.5.2", "2.5.1"), dep("2.4.5", "2.4.4")], "2.4.5", ["2.5.2"])).toBeNull();
+  });
+
+  it("em losango, o caminho é o mais curto", () => {
+    const losango = [dep("b", "a"), dep("c", "a"), dep("d", "b"), dep("d", "c"), dep("e", "d"), dep("e", "a")];
+    expect(caminhoDoCiclo(losango, "a", ["e"])).toEqual(["e", "a"]);
+  });
+
+  it("a frase diz por onde o ciclo passa", () => {
+    expect(textoDoCiclo(["2.5.2", "2.5.1"])).toBe(
+      "Criaria um ciclo: 2.5.2 depende de 2.5.1, que depende desta tarefa. Para inverter a ordem, tire antes um desses vínculos.",
+    );
+    expect(textoDoCiclo(["2.5.1"])).toBe("Criaria um ciclo: 2.5.1 depende desta tarefa. Para inverter a ordem, tire antes um desses vínculos.");
+    expect(textoDoCiclo(["a", "b", "c"])).toBe(
+      "Criaria um ciclo: a depende de b, que depende de c, que depende desta tarefa. Para inverter a ordem, tire antes um desses vínculos.",
+    );
   });
 });

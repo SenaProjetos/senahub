@@ -5,13 +5,12 @@
  */
 import { paiDe, type NoArvore } from "./arvore-eap";
 import { ordemDeDocumento } from "./arvore-lote";
-import { criaCiclo, type Aresta } from "./ciclo-dependencias";
+import { caminhoDoCiclo, textoDoCiclo, type Aresta } from "./ciclo-dependencias";
 import type { Vinculo } from "./gantt-linhas";
 
 export const MOTIVO_PRED_PROPRIA = "Uma tarefa não pode ser predecessora de si mesma.";
 export const MOTIVO_PRED_DESCENDENTE = "Uma subtarefa não pode ser predecessora da tarefa-mãe.";
 export const MOTIVO_PRED_MAE = "Uma tarefa-mãe não pode ser predecessora de uma subtarefa dela.";
-export const MOTIVO_PRED_CICLO = "Criaria um ciclo: esta tarefa já depende (direta ou indiretamente) da linha que você está editando.";
 
 export type OpcaoPredecessora = {
   id: string;
@@ -50,8 +49,12 @@ export function opcoesDePredecessora(p: {
     if (id === p.linhaId) desabilitada = MOTIVO_PRED_PROPRIA;
     else if (ancestrais(id).includes(p.linhaId)) desabilitada = MOTIVO_PRED_DESCENDENTE;
     else if (daLinha.has(id)) desabilitada = MOTIVO_PRED_MAE;
-    // O conjunto da linha é trocado inteiro: `criaCiclo` já ignora os vínculos que ela tem hoje.
-    else if (criaCiclo(p.dependencias, p.linhaId, [id])) desabilitada = MOTIVO_PRED_CICLO;
+    else {
+      // O conjunto da linha é trocado inteiro: `caminhoDoCiclo` já ignora os vínculos que ela tem hoje. A frase diz por
+      // onde o ciclo passa — "não deixa escolher" sem o porquê parecia regra de "só predecessora acima".
+      const caminho = caminhoDoCiclo(p.dependencias, p.linhaId, [id]);
+      if (caminho) desabilitada = textoDoCiclo(caminho.slice(0, -1).map((c) => porId.get(c)?.codigo ?? "?"));
+    }
     return { id, codigo: l.codigo, nome: l.nome, nivel: ancestrais(id).length, desabilitada };
   });
 }

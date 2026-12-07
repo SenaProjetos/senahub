@@ -307,6 +307,12 @@ export function diasEntre(inicio: Dia, fim: Dia): Dia[] {
  * Com `trechos` (linha com pausa), só os dias úteis DENTRO dos trechos recebem hora: o dia de
  * pausa não carrega ninguém. Sem trechos (ausente, `null` ou vazio) vale `[inicio..fim]`.
  *
+ * Com `trabalha` (a escala da PESSOA, `trabalhaNoDia`), só os dias úteis em que ela trabalha
+ * recebem hora — como no MS Project, onde o trabalho segue o calendário do recurso. Sem isso,
+ * quem não trabalha às sextas recebia hora em toda sexta da tarefa e "estourava" 0 h de jornada.
+ * Se a pessoa não trabalha em NENHUM dia útil da linha, vale o calendário da empresa: a tarefa
+ * caiu só nos dias de folga dela, e esse conflito é real.
+ *
  * Linha sem dia útil dentro dela (restrição que prendeu o início num feriado, dado ruim)
  * joga tudo no primeiro dia (no do 1º trecho, quando há) em vez de sumir com as horas — hora
  * que some é sobrecarga que ninguém vê.
@@ -317,11 +323,14 @@ export function distribuirHoras(
   horas: number,
   cal: Calendario,
   trechos?: readonly Trecho[] | null,
+  trabalha?: (dia: Dia) => boolean,
 ): Map<Dia, number> {
   const out = new Map<Dia, number>();
   if (!Number.isFinite(horas) || horas <= 0 || fim < inicio) return out;
   const faixas: readonly Trecho[] = trechos && trechos.length > 0 ? trechos : [{ inicio, fim }];
-  const uteis = faixas.flatMap((t) => diasEntre(t.inicio, t.fim)).filter((d) => ehDiaUtil(d, cal));
+  const daEmpresa = faixas.flatMap((t) => diasEntre(t.inicio, t.fim)).filter((d) => ehDiaUtil(d, cal));
+  const daPessoa = trabalha ? daEmpresa.filter(trabalha) : daEmpresa;
+  const uteis = daPessoa.length > 0 ? daPessoa : daEmpresa;
   if (uteis.length === 0) {
     out.set(faixas[0].inicio, horas);
     return out;
@@ -363,6 +372,19 @@ export function capacidadeHorasNoDia(dia: Dia, p: PessoaCapacidade, cal: Calenda
   if (!jornada?.ativo) return 0;
   return Math.max(0, jornada.horasDia * p.multiplicador);
 }
+
+/**
+ * O dia da semana é de trabalho na ESCALA da pessoa (ativo e com hora)? É o calendário do recurso para espalhar a hora
+ * (`distribuirHoras`). Férias, abono e feriado NÃO entram: são aviso (D8) — a hora fica no dia e o conflito aparece.
+ */
+export function trabalhaNoDia(dia: Dia, p: Pick<PessoaCapacidade, "grade">): boolean {
+  const diaSemana = new Date(`${dia}T00:00:00Z`).getUTCDay();
+  const jornada = p.grade.find((g) => g.diaSemana === diaSemana);
+  return !!jornada?.ativo && jornada.horasDia > 0;
+}
+
+/** Com a escala da pessoa: `trabalha(userId, dia)`. Quem não está no mapa segue o calendário da empresa. */
+export type TrabalhaNoDia = (userId: string, dia: Dia) => boolean;
 
 /** Capacidade por semana ISO, nos dias informados. */
 export function capacidadePorSemana(dias: readonly Dia[], p: PessoaCapacidade, cal: Calendario): Map<string, number> {
@@ -409,14 +431,15 @@ export type ParcelaCarga = {
  * a v1 não tem "trabalho restante", e as semanas passadas não entram na análise de
  * sobrecarga (quem chama recorta a janela).
  */
-export function parcelasDasLinhas(linhas: readonly LinhaCarga[], cal: Calendario): ParcelaCarga[] {
+export function parcelasDasLinhas(linhas: readonly LinhaCarga[], cal: Calendario, trabalha?: TrabalhaNoDia): ParcelaCarga[] {
   const out: ParcelaCarga[] = [];
   for (const l of linhas) {
     if (!linhaAceitaHoras(l) || ENCERRADA.has(l.status)) continue;
     for (const a of l.atribuicoes) {
       if (a.userId == null || !(a.horas > 0)) continue;
+      const userId = a.userId;
       const porSemana = new Map<string, number>();
-      for (const [dia, h] of distribuirHoras(l.inicio, l.fim, a.horas, cal, l.trechos)) {
+      for (const [dia, h] of distribuirHoras(l.inicio, l.fim, a.horas, cal, l.trechos, trabalha && ((d) => trabalha(userId, d)))) {
         const s = chaveSemanaIso(dia);
         porSemana.set(s, (porSemana.get(s) ?? 0) + h);
       }
@@ -587,14 +610,20 @@ export type ParcelaDia = {
  * As mesmas parcelas de `parcelasDasLinhas`, sem somar por semana: o choque de um dia só ("a Mireli no X e no Y na
  * quinta") some na conta semanal quando o resto da semana está folgado.
  */
-export function parcelasDiariasDasLinhas(linhas: readonly LinhaCarga[], cal: Calendario, rascunho = false): ParcelaDia[] {
+export function parcelasDiariasDasLinhas(
+  linhas: readonly LinhaCarga[],
+  cal: Calendario,
+  rascunho = false,
+  trabalha?: TrabalhaNoDia,
+): ParcelaDia[] {
   const out: ParcelaDia[] = [];
   for (const l of linhas) {
     if (!linhaAceitaHoras(l) || ENCERRADA.has(l.status)) continue;
     for (const a of l.atribuicoes) {
       if (a.userId == null || !(a.horas > 0)) continue;
-      for (const [dia, horas] of distribuirHoras(l.inicio, l.fim, a.horas, cal, l.trechos)) {
-        out.push({ userId: a.userId, dia, projetoId: l.projetoId, linhaId: l.id, atribuicaoId: a.id, horas, rascunho });
+      const userId = a.userId;
+      for (const [dia, horas] of distribuirHoras(l.inicio, l.fim, a.horas, cal, l.trechos, trabalha && ((d) => trabalha(userId, d)))) {
+        out.push({ userId, dia, projetoId: l.projetoId, linhaId: l.id, atribuicaoId: a.id, horas, rascunho });
       }
     }
   }

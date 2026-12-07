@@ -18,6 +18,7 @@ import {
   parcelasDasLinhas,
   parcelasDePerfis,
   ROTULO_PAPEL,
+  trabalhaNoDia,
   type LinhaCarga,
   type Papel,
   type ParcelaCarga,
@@ -387,8 +388,13 @@ export async function cargaDaEquipe(
 
   // ── Carga: linhas aprovadas + alocação digitada dos demais ──────────────
   const porPessoa = new Map(pessoas.map((p) => [p.userId, p]));
+  // A hora de cada pessoa só cai nos dias da semana da escala DELA (calendário do recurso, como no MS Project).
+  const trabalha = (userId: string, dia: Dia) => {
+    const p = porPessoa.get(userId);
+    return p ? trabalhaNoDia(dia, p) : true;
+  };
   const parcelas: ParcelaCarga[] = [
-    ...parcelasDasLinhas(linhasCarga, cal),
+    ...parcelasDasLinhas(linhasCarga, cal, trabalha),
     ...alocacoes.flatMap((a) => {
       const p = porPessoa.get(a.recurso.userId);
       if (!p) return [];
@@ -402,7 +408,7 @@ export async function cargaDaEquipe(
   ];
 
   // Rascunho: só informação, nunca soma na carga nem acusa sobrecarga.
-  const parcelasRascunho = parcelasDasLinhas(linhasRascunho, cal);
+  const parcelasRascunho = parcelasDasLinhas(linhasRascunho, cal, trabalha);
 
   // ── Sobrecargas e sugestões ─────────────────────────────────────────────
   const sobrecargas = detectarSobrecargas(parcelas, capacidade, { semanas, motivosReducao: motivos });
@@ -411,8 +417,8 @@ export async function cargaDaEquipe(
   const sobrecargasDiarias = opcoes.diario
     ? detectarSobrecargasPorDia(
         [
-          ...parcelasDiariasDasLinhas(linhasCarga, cal),
-          ...(opcoes.diario.comRascunhos ? parcelasDiariasDasLinhas(linhasRascunho, cal, true) : []),
+          ...parcelasDiariasDasLinhas(linhasCarga, cal, false, trabalha),
+          ...(opcoes.diario.comRascunhos ? parcelasDiariasDasLinhas(linhasRascunho, cal, true, trabalha) : []),
         ],
         (userId, dia) => {
           const p = porPessoa.get(userId);
@@ -445,7 +451,7 @@ export async function cargaDaEquipe(
     ...s,
     sugestoes:
       s === pedida
-        ? sugerirCorrecoes(s, { projetos: contextos, parcelas, capacidade, semanas, cal, qualificados })
+        ? sugerirCorrecoes(s, { projetos: contextos, parcelas, capacidade, semanas, cal, qualificados, trabalha })
         : { atrasar: null, passar: null },
   }));
 

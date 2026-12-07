@@ -2,7 +2,7 @@ import "server-only";
 import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { ActionError } from "@/lib/action-error";
-import { criaCiclo } from "./ciclo-dependencias";
+import { caminhoDoCiclo, textoDoCiclo } from "./ciclo-dependencias";
 
 export type VinculoNovo = { predecessoraId: string; tipo: "fs" | "ss" | "ff" | "sf"; lagDias: number };
 
@@ -33,7 +33,14 @@ export async function trocarPredecessoras(p: {
     where: { tarefa: { projetoId: tarefa.projetoId } },
     select: { tarefaId: true, predecessoraId: true, tipo: true, lagDias: true },
   });
-  if (criaCiclo(existentes, p.tarefaId, ids)) throw new ActionError("Dependência criaria um ciclo.");
+  const ciclo = caminhoDoCiclo(existentes, p.tarefaId, ids);
+  if (ciclo) {
+    // A frase diz por onde o ciclo passa, pelo nome (o código EDT é da tela): sem isso parecia que só linha de cima vale.
+    const outras = ciclo.slice(0, -1);
+    const nomes = await prisma.eapTarefa.findMany({ where: { id: { in: outras } }, select: { id: true, nome: true } });
+    const nomeDe = new Map(nomes.map((n) => [n.id, `"${n.nome}"`]));
+    throw new ActionError(textoDoCiclo(outras.map((id) => nomeDe.get(id) ?? "outra tarefa")));
+  }
 
   const atuais = new Map(existentes.filter((e) => e.tarefaId === p.tarefaId).map((e) => [e.predecessoraId, e]));
   let criadas = 0;

@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  MOTIVO_PRED_CICLO,
   MOTIVO_PRED_DESCENDENTE,
   MOTIVO_PRED_MAE,
   MOTIVO_PRED_PROPRIA,
@@ -58,8 +57,9 @@ describe("opcoesDePredecessora", () => {
       { tarefaId: "C", predecessoraId: "B" },
     ];
     const r = opcoesDePredecessora({ linhas, dependencias, linhaId: "A" });
-    expect(por(r, "B").desabilitada).toBe(MOTIVO_PRED_CICLO);
-    expect(por(r, "C").desabilitada).toBe(MOTIVO_PRED_CICLO);
+    expect(por(r, "B").desabilitada).toBe("Criaria um ciclo: 1.2 depende desta tarefa. Para inverter a ordem, tire antes um desses vínculos.");
+    // A frase diz por onde passa: C espera B, que espera A.
+    expect(por(r, "C").desabilitada).toBe("Criaria um ciclo: 1.3 depende de 1.2, que depende desta tarefa. Para inverter a ordem, tire antes um desses vínculos.");
     expect(por(r, "Q").desabilitada).toBeNull();
   });
 
