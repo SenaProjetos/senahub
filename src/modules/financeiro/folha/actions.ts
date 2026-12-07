@@ -7,6 +7,7 @@ import { defineAction, ActionError } from "@/lib/with-action";
 import { prisma } from "@/lib/prisma";
 import { notificar, notificarMuitos } from "@/lib/notificar";
 import { removerArquivo } from "@/lib/storage";
+import { caminhoDeAnexoValido, MOTIVO_CAMINHO_ANEXO, PASTA_COMPROVANTE_PRODUCAO } from "@/modules/financeiro/lancamentos/anexo-caminho";
 import { confirmarDespesaProjetista, criarDespesaProjetistaPrevista } from "@/modules/financeiro/custo/lancamento-custo";
 import { sincronizarValorDisciplina } from "@/modules/uploads/pagamento";
 import { recalcularTotalFolha } from "@/modules/financeiro/folha-lote/service";
@@ -144,6 +145,11 @@ export const anexarComprovantePagamento = defineAction(
     if (!lanc) throw new ActionError("Lançamento não encontrado.");
     if (!lanc.pagamentoProjetistaId) {
       throw new ActionError("Este lançamento não é de um pagamento de produção.");
+    }
+    // Só o caminho que a rota de comprovante gravou, ainda sem dono (ver anexo-caminho.ts).
+    if (!caminhoDeAnexoValido(i.meta.caminho, PASTA_COMPROVANTE_PRODUCAO)) throw new ActionError(MOTIVO_CAMINHO_ANEXO);
+    if (await prisma.lancamentoAnexo.findFirst({ where: { caminho: i.meta.caminho }, select: { id: true } })) {
+      throw new ActionError(MOTIVO_CAMINHO_ANEXO);
     }
     const a = await prisma.lancamentoAnexo.create({
       data: {
