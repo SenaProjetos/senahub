@@ -20,7 +20,6 @@ import { InputFormatado } from "@/components/ui/input-formatado";
 import { useFieldErrors } from "@/lib/use-field-errors";
 import { InputMoeda } from "@/components/ui/input-moeda";
 import { Label } from "@/components/ui/label";
-import { CollapsibleSection } from "@/components/ui/collapsible";
 import { brl, cn, formatarData } from "@/lib/utils";
 import { motivoChaveDoTipo, normalizarChaveNfe } from "@/modules/financeiro/lancamentos/baixa";
 import {
@@ -30,7 +29,6 @@ import {
   MOTIVO_RETENCAO_PAGA,
   MOTIVO_RETENCAO_RECORRENCIA,
   MOTIVO_RETENCAO_VALOR,
-  ROTULO_IMPOSTO,
   motivoRetencoesInvalidas,
   normalizarRetencoes,
   totalRetido,
@@ -41,24 +39,8 @@ import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, Dia
 import { lerArquivo } from "./leitura/ler-arquivo";
 import { anexarArquivo, cabeComoAnexo, MOTIVO_ANEXO_GRANDE } from "./leitura/anexar-arquivo";
 import { type ArquivoNoPainel, PainelDocumento, SeloLido } from "./leitura/painel-documento";
+import { type ConfiancaForm, NONE, PADRAO, type PrioridadeForm, type RetencoesForm, SecaoPlanejador, SecaoRetencoes } from "./lancamento-form-secoes";
 
-const NONE = "__none";
-/** Planejador: "padrão" grava nulo — despesa herda da categoria, receita fica Provável (D1). */
-const PADRAO = "__padrao";
-const PRIORIDADES = [
-  ["p1", "P1 · não pode atrasar"],
-  ["p2", "P2 · importante"],
-  ["p3", "P3 · pode negociar"],
-  ["p4", "P4 · adiável"],
-] as const;
-const CONFIANCAS = [
-  ["confirmada_cliente", "Confirmada pelo cliente"],
-  ["provavel", "Provável"],
-  ["estimada", "Estimada"],
-  ["incerta", "Incerta"],
-] as const;
-type PrioridadeForm = (typeof PRIORIDADES)[number][0];
-type RetencoesForm = Record<ImpostoRetido, number | null>;
 const RETENCOES_VAZIAS: RetencoesForm = { iss: null, irrf: null, inss: null, pis: null, cofins: null, csll: null };
 const retencoesDoItem = (l: LancamentoItem): RetencoesForm => {
   const r = { ...RETENCOES_VAZIAS };
@@ -66,7 +48,6 @@ const retencoesDoItem = (l: LancamentoItem): RetencoesForm => {
   return r;
 };
 
-type ConfiancaForm = (typeof CONFIANCAS)[number][0];
 type Preenchidos = Partial<Record<CampoPreenchivel, Confianca>>;
 
 const MOTIVO_DUPLICADO = "Este documento parece já lançado: anexe o arquivo no existente ou confirme que é outro.";
@@ -398,7 +379,7 @@ export function LancamentoForm({
     const p = preencherComLeitura(atual, junta, a, diaDeSaoPaulo());
     aplicar(p.patch);
     setPreenchidos((antes) => ({ ...antes, ...p.preenchidos }));
-    setAvisosLeitura([...new Set([...semChecagem, ...junta.notas, ...p.avisos])]);
+    setAvisosLeitura([...new Set([...semChecagem, ...(a?.avisos ?? []), ...junta.notas, ...p.avisos])]);
     // A descrição nova (ou o contato achado) pode casar com uma regra de preenchimento (M2).
     if (p.patch.descricao || p.patch.contatoId) void sugerirPelaDescricao({ ...atual, ...p.patch });
   }
@@ -927,8 +908,29 @@ export function LancamentoForm({
                 </div>
               </div>
 
-              {mostraPlanejador && renderPlanejador()}
-              {mostraRetencoes && renderRetencoes()}
+              {mostraPlanejador && (
+                <SecaoPlanejador
+                  tipo={tipo}
+                  prioridade={prioridade}
+                  onPrioridade={setPrioridade}
+                  confianca={confianca}
+                  onConfianca={setConfianca}
+                  caixinhaId={caixinhaId}
+                  onCaixinha={setCaixinhaId}
+                  caixinhas={opcoes.caixinhas}
+                />
+              )}
+              {mostraRetencoes && (
+                <SecaoRetencoes
+                  tipo={tipo}
+                  retencoes={retencoes}
+                  onRetencoes={setRetencoes}
+                  retidoCentavos={retidoCentavos}
+                  valor={valor}
+                  travadas={retencoesTravadas}
+                  lida={preenchidos.retencoes}
+                />
+              )}
               {erroRetencoes && (
                 <p role="alert" className="text-[13px] font-medium text-destructive-text">
                   {erroRetencoes}
@@ -957,126 +959,4 @@ export function LancamentoForm({
       </DialogContent>
     </Dialog>
   );
-
-  function renderPlanejador() {
-    const despesa = tipo === "despesa";
-    const escolhido = despesa
-      ? [prioridade !== PADRAO ? PRIORIDADES.find(([v]) => v === prioridade)?.[1] : null, caixinhaId !== NONE ? opcoes.caixinhas.find((c) => c.id === caixinhaId)?.nome : null]
-      : [confianca !== PADRAO ? CONFIANCAS.find(([v]) => v === confianca)?.[1] : null];
-    const texto = escolhido.filter(Boolean).join(" · ");
-    return (
-      <CollapsibleSection titulo="Planejamento de caixa" defaultOpen={!!texto} resumo={texto ? <span className="text-xs">{texto}</span> : undefined}>
-        <div className="grid grid-cols-[minmax(0,1fr)] gap-3 p-3 sm:grid-cols-[repeat(2,minmax(0,1fr))]">
-          {despesa ? (
-            <div className="space-y-1.5">
-              <Label htmlFor="lf-prioridade">Prioridade no planejador</Label>
-              <Select value={prioridade} onValueChange={(v) => setPrioridade(v ?? PADRAO)}>
-                <SelectTrigger id="lf-prioridade" className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={PADRAO}>A da categoria</SelectItem>
-                  {PRIORIDADES.map(([v, r]) => (
-                    <SelectItem key={v} value={v}>
-                      {r}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          ) : (
-            <div className="space-y-1.5">
-              <Label htmlFor="lf-confianca">Confiança no recebimento</Label>
-              <Select value={confianca} onValueChange={(v) => setConfianca(v ?? PADRAO)}>
-                <SelectTrigger id="lf-confianca" className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={PADRAO}>Padrão (provável)</SelectItem>
-                  {CONFIANCAS.map(([v, r]) => (
-                    <SelectItem key={v} value={v}>
-                      {r}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <p className="text-xs text-muted-foreground">Confirmada pelo cliente não quer dizer recebida: o recebimento é a baixa.</p>
-            </div>
-          )}
-          {despesa && opcoes.caixinhas.length > 0 && (
-            <div className="space-y-1.5">
-              <Label htmlFor="lf-caixinha">Paga pela caixinha</Label>
-              <Select value={caixinhaId} onValueChange={(v) => setCaixinhaId(v ?? NONE)}>
-                <SelectTrigger id="lf-caixinha" className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={NONE}>Nenhuma</SelectItem>
-                  {opcoes.caixinhas.map((c) => (
-                    <SelectItem key={c.id} value={c.id}>
-                      {c.nome}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <p className="text-xs text-muted-foreground">Ao pagar, o valor sai do reservado da caixinha, não do dinheiro livre.</p>
-            </div>
-          )}
-        </div>
-      </CollapsibleSection>
-    );
-  }
-
-  /** Mock C4 "Conta a pagar com retenção": recolhida por padrão, abre sozinha quando a conta já tem retenção. */
-  function renderRetencoes() {
-    const despesa = tipo === "despesa";
-    return (
-      <CollapsibleSection
-        key={preenchidos.retencoes ? "ret-lida" : "ret"}
-        titulo="Retenções na nota"
-        defaultOpen={retidoCentavos > 0}
-        resumo={
-          retidoCentavos > 0 ? (
-            <span className="font-mono text-xs">
-              {brl(retidoCentavos / 100)} retidos
-              <SeloLido c={preenchidos.retencoes} />
-            </span>
-          ) : undefined
-        }
-      >
-        <div className="space-y-3 p-3">
-          <p className="text-xs text-muted-foreground">
-            Copie os valores que a nota traz, em reais.{" "}
-            {despesa
-              ? "Quem paga a nota retém o imposto e recolhe ao governo: o fornecedor recebe o líquido."
-              : "O cliente retém o imposto e recolhe: a empresa recebe o líquido, e o contador compensa o retido no DAS."}
-          </p>
-          {retencoesTravadas && <p className="text-xs font-medium text-muted-foreground">{retencoesTravadas}</p>}
-          <div className="grid grid-cols-[repeat(2,minmax(0,1fr))] gap-3 sm:grid-cols-[repeat(3,minmax(0,1fr))] xl:grid-cols-[repeat(6,minmax(0,1fr))]">
-            {IMPOSTOS_RETIDOS.map((imposto) => (
-              <div key={imposto} className="space-y-1.5">
-                <Label htmlFor={`lf-ret-${imposto}`}>{ROTULO_IMPOSTO[imposto]}</Label>
-                <InputMoeda
-                  id={`lf-ret-${imposto}`}
-                  value={retencoes[imposto]}
-                  disabled={!!retencoesTravadas}
-                  onChange={(v) => setRetencoes((r) => ({ ...r, [imposto]: v }))}
-                />
-              </div>
-            ))}
-          </div>
-          {retidoCentavos > 0 && valor != null && (
-            <dl className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 rounded-sm border bg-muted/30 px-3 py-2 text-[13px]" aria-live="polite">
-              <dt>Valor da nota</dt>
-              <dd className="text-right font-mono tabular-nums">{brl(valor)}</dd>
-              <dt className="text-muted-foreground">− retido</dt>
-              <dd className="text-right font-mono tabular-nums text-muted-foreground">{brl(retidoCentavos / 100)}</dd>
-              <dt className="border-t pt-0.5 font-semibold">{despesa ? "Pago ao fornecedor" : "Recebido do cliente"}</dt>
-              <dd className="border-t pt-0.5 text-right font-mono font-semibold tabular-nums">{brl((valorCentavos - retidoCentavos) / 100)}</dd>
-            </dl>
-          )}
-        </div>
-      </CollapsibleSection>
-    );
-  }
 }

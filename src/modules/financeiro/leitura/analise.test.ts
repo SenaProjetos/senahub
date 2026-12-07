@@ -24,6 +24,11 @@ describe("documento do contato", () => {
     expect(documentoDoContato("despesa", EMPRESA, null, null, ["11222333000181", FORN])).toBe(FORN);
     expect(documentoDoContato("despesa", EMPRESA, "11222333000181", null, ["11222333000181"])).toBeNull();
   });
+  it("sem o CNPJ da empresa, dois documentos no texto não decidem; um só decide", () => {
+    expect(documentoDoContato("despesa", null, null, null, ["11222333000181", FORN])).toBeNull();
+    expect(documentoDoContato("despesa", null, null, null, [FORN, FORN])).toBe(FORN);
+    expect(documentoDoContato("despesa", null, FORN, null, ["11222333000181"])).toBe(FORN);
+  });
 });
 
 const base: Candidato = { status: "previsto", valorCentavos: 10000, vencimento: "2026-12-10", chaveNfe: null, numeroDocumento: null, contatoId: "f1" };

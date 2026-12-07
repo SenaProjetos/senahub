@@ -6,9 +6,12 @@
  * fora do git (~13 MB); roda no postinstall.
  */
 import { copyFileSync, existsSync, mkdirSync } from "node:fs";
-import { resolve } from "node:path";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 
-const destino = resolve("public/tesseract");
+// Ancorado na raiz do repositório (pasta acima de scripts/), não no diretório de onde o comando roda.
+const raiz = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const destino = resolve(raiz, "public/tesseract");
 const copias = [
   ["node_modules/tesseract.js/dist/worker.min.js", "worker.min.js"],
   ["node_modules/tesseract.js-core/tesseract-core-lstm.wasm.js", "core/tesseract-core-lstm.wasm.js"],
@@ -20,8 +23,9 @@ const copias = [
 mkdirSync(resolve(destino, "core"), { recursive: true });
 mkdirSync(resolve(destino, "lang"), { recursive: true });
 for (const [de, para] of copias) {
-  const origem = resolve(de);
-  if (!existsSync(origem)) throw new Error(`OCR: ${de} não encontrado. Execute npm install antes de sincronizar.`);
+  const origem = resolve(raiz, de);
+  // tesseract.js, tesseract.js-core e @tesseract.js-data/por são dependências diretas (package.json).
+  if (!existsSync(origem)) throw new Error(`OCR: ${de} não encontrado — o pacote está instalado na versão do package.json?`);
   copyFileSync(origem, resolve(destino, para));
 }
 console.log("OCR (tesseract.js) sincronizado em public/tesseract.");

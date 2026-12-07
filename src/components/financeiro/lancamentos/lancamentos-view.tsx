@@ -8,7 +8,7 @@ import {
   Paperclip, Plus, Printer, Receipt, Search, SlidersHorizontal, X,
 } from "lucide-react";
 import {
-  cancelarLancamento, excluirLancamento, baixarEmLote, estornarLancamento, reabrirLancamento,
+  cancelarLancamento, excluirLancamento, estornarLancamento, reabrirLancamento,
 } from "@/modules/financeiro/lancamentos/actions";
 import type { LivroCaixaItem, OpcoesLancamento } from "@/modules/financeiro/lancamentos/queries";
 import { formatarCodigo } from "@/modules/projetos/numbering";
@@ -16,6 +16,7 @@ import { LancamentoForm } from "./lancamento-form";
 import { ConfirmarDialog } from "./confirmar-dialog";
 import { LancamentoDetalheDialog } from "./lancamento-detalhe-dialog";
 import { LoteDocumentosDialog } from "./leitura/lote-documentos-dialog";
+import { BaixarEmLoteDialog } from "./baixar-em-lote-dialog";
 import { CriarRegraDialog, type LancamentoParaRegra } from "@/components/financeiro/regras/criar-regra-dialog";
 import { ACAO_CRIAR_REGRA } from "@/modules/financeiro/regras/acoes";
 import { CorrigirPagoDialog, type PagoParaCorrigir } from "@/components/financeiro/lancamentos/corrigir-pago-dialog";
@@ -30,7 +31,6 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { FiltrosGaveta } from "@/components/ui/filtros-gaveta";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import type { AcaoItem, AcaoItemAcao } from "@/components/ui/acoes";
 import { BotaoAcoes } from "@/components/ui/acoes-menu";
@@ -647,6 +647,20 @@ export function LancamentosView({
     setFoco(null);
   }
 
+  function teclaNasAbas(e: React.KeyboardEvent<HTMLDivElement>) {
+    const i = ABAS.findIndex((a) => a.id === aba);
+    const alvo =
+      e.key === "ArrowRight" ? (i + 1) % ABAS.length
+      : e.key === "ArrowLeft" ? (i - 1 + ABAS.length) % ABAS.length
+      : e.key === "Home" ? 0
+      : e.key === "End" ? ABAS.length - 1
+      : null;
+    if (alvo == null) return;
+    e.preventDefault();
+    setAba(ABAS[alvo].id);
+    document.getElementById(`lc-aba-${ABAS[alvo].id}`)?.focus();
+  }
+
   function irParaHoje() {
     setFoco(null);
     if (modo === "todos" || modo === "custom") setModo("mes");
@@ -901,15 +915,20 @@ export function LancamentosView({
 
       {/* abas */}
       {!foco && (
-        <div role="group" aria-label="Situação" className="flex gap-1 overflow-x-auto border-b">
+        // Abas no padrão ARIA: uma só no Tab, setas/Home/End andam entre elas e já trocam a lista.
+        <div role="tablist" aria-label="Situação" className="flex gap-1 overflow-x-auto border-b" onKeyDown={teclaNasAbas}>
           {ABAS.map((a) => {
             const n = contagemAbas[a.id];
             const ativa = aba === a.id;
             return (
               <button
                 key={a.id}
+                id={`lc-aba-${a.id}`}
                 type="button"
-                aria-pressed={ativa}
+                role="tab"
+                aria-selected={ativa}
+                aria-controls="lc-lista"
+                tabIndex={ativa ? 0 : -1}
                 onClick={() => setAba(a.id)}
                 className={cn(
                   FOCO,
@@ -946,7 +965,12 @@ export function LancamentosView({
       <DicaMenuContexto />
 
       {/* lista */}
-      <div className="overflow-hidden rounded-lg border">
+      <div
+        id="lc-lista"
+        role={foco ? undefined : "tabpanel"}
+        aria-labelledby={foco ? undefined : `lc-aba-${aba}`}
+        className="overflow-hidden rounded-lg border"
+      >
         {exibidas.length === 0 ? (
           <EmptyState
             icon={Receipt}
@@ -1029,7 +1053,7 @@ export function LancamentosView({
         progresso={lote.progresso}
       />
       {lote.portal}
-      <LoteDialog
+      <BaixarEmLoteDialog
         open={loteOpen}
         onClose={() => setLoteOpen(false)}
         ids={alvosSelecao.map((a) => a.id)}
@@ -1256,92 +1280,5 @@ function DimSelect({ label, value, onChange, options }: { label: string; value: 
         ))}
       </SelectContent>
     </Select>
-  );
-}
-
-function LoteDialog({
-  open, onClose, ids, contas, formas, onDone,
-}: {
-  open: boolean; onClose: () => void; ids: string[];
-  contas: { id: string; nome: string }[]; formas: { id: string; nome: string }[]; onDone: () => void;
-}) {
-  const [pending, start] = useTransition();
-  const hoje = diaDeSaoPaulo();
-  const [contaId, setContaId] = useState(NONE);
-  const [formaId, setFormaId] = useState(NONE);
-  const [dataConf, setDataConf] = useState(hoje);
-
-  function baixar() {
-    start(async () => {
-      const r = await baixarEmLote({
-        ids,
-        contaId: contaId === NONE ? "" : contaId,
-        formaId: formaId === NONE ? "" : formaId,
-        dataConfirmacao: dataConf,
-      });
-      if (r.ok) {
-        toast.success(`${r.data.confirmados} confirmado(s)${r.data.ignorados ? `, ${r.data.ignorados} ignorado(s)` : ""}.`);
-        onClose();
-        onDone();
-      } else toast.error(r.error);
-    });
-  }
-
-  return (
-    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>Baixar {ids.length} lançamento(s)</DialogTitle>
-        </DialogHeader>
-        <div className="space-y-3">
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1.5">
-              <Label>Conta bancária</Label>
-              <Select value={contaId} onValueChange={(v) => setContaId(v ?? NONE)}>
-                <SelectTrigger>
-                  <SelectValue placeholder="—" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={NONE}>—</SelectItem>
-                  {contas.map((c) => (
-                    <SelectItem key={c.id} value={c.id}>
-                      {c.nome}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-1.5">
-              <Label>Forma</Label>
-              <Select value={formaId} onValueChange={(v) => setFormaId(v ?? NONE)}>
-                <SelectTrigger>
-                  <SelectValue placeholder="—" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={NONE}>—</SelectItem>
-                  {formas.map((f) => (
-                    <SelectItem key={f.id} value={f.id}>
-                      {f.nome}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-          <div className="space-y-1.5">
-            <Label>Data</Label>
-            <Input type="date" value={dataConf} onChange={(e) => setDataConf(e.target.value)} />
-          </div>
-        </div>
-        <DialogFooter>
-          <Button variant="outline" onClick={onClose}>
-            Cancelar
-          </Button>
-          <Button onClick={baixar} disabled={pending}>
-            {pending ? "Processando…" : "Confirmar"}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
   );
 }

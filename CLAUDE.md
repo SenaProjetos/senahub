@@ -580,7 +580,8 @@ Contract: `docs/superpowers/specs/2026-09-30-planejador-financeiro.md` (wins ove
   The list's rules (situação, abas, atenção, saldo corrido, `diaNoLivro`: paid by payment day, open by due date) are pure in
   `lancamentos/livro-caixa.ts`; a paid lançamento WITHOUT conta never enters an account's running balance. An attachment's
   `caminho` comes from the client: `adicionarAnexoLancamento`/`anexarComprovantePagamento` accept only what the upload route
-  wrote (`lancamentos/anexo-caminho.ts`, not yet linked) — a new action that links a stored file must check the same.
+  wrote (`lancamentos/anexo-caminho.ts`, not yet linked) — a new action that links a stored file must check the same. Files
+  uploaded but never linked are deleted after 24 h by the daily job `limpar-anexos-lancamento-orfaos` (`anexo-orfaos.ts`).
 - **Dates in the Financeiro are São Paulo calendar days** (N2, `lib/data.ts`): "today" to WRITE into a date column
   is `hojeParaBanco()` (UTC midnight of the SP day) and to compare is `diaDeSaoPaulo()` — a bare `new Date()` is
   tomorrow after 21h BRT. Period limits on date columns (`@db.Date`: `data`, `dataConfirmacao`, `dataCompetencia`)

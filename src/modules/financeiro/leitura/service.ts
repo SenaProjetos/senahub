@@ -6,6 +6,7 @@ import { dadosEmpresa } from "@/modules/configuracoes/empresa/queries";
 import { SEM_TRANSFERENCIA } from "@/modules/financeiro/natureza";
 import {
   type AnaliseLeitura,
+  AVISO_EMPRESA_SEM_CNPJ,
   type Candidato,
   type ContatoAchado,
   type Duplicado,
@@ -139,5 +140,6 @@ export async function analisarLeitura(e: EntradaAnalise): Promise<AnaliseLeitura
     contatoNovo: !contato && documento ? { documento, nome: nomeLido } : null,
     formaId: formaPeloNome(formas, e.forma)?.id ?? null,
     duplicados: await procurarDuplicados(tipo, e, contato?.id ?? null),
+    avisos: cnpjEmpresa ? [] : [AVISO_EMPRESA_SEM_CNPJ],
   };
 }

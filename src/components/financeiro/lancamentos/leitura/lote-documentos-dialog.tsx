@@ -183,7 +183,7 @@ export function LoteDocumentosDialog({ open, onOpenChange, opcoes }: { open: boo
     if (!atual) return;
     // No lote o tipo é do lote inteiro: o documento do outro lado vira aviso, nunca troca a linha.
     const p = preencherComLeitura(estadoDaLinha(atual, tipo), l, analise ? { ...analise, tipo: null } : null, hoje);
-    const avisos = [...semChecagem, ...l.notas, ...p.avisos];
+    const avisos = [...new Set([...semChecagem, ...(analise?.avisos ?? []), ...l.notas, ...p.avisos])];
     if (analise?.tipo && analise.tipo !== tipo) avisos.unshift(`Este documento parece ${analise.tipo === "receita" ? "uma receita" : "uma despesa"}: lance-o à parte.`);
     const { tipo: _t, dataTocada: _d, ...patch } = p.patch;
     void _t;

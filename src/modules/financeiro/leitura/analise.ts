@@ -35,8 +35,14 @@ export function documentoDoContato(
   if (direto && direto !== empresa) return direto;
   // O documento do NOSSO lado (destinatário na despesa, emitente na receita) também não é o contato.
   const nosso = so(tipo === "despesa" ? destinatario : emitente);
-  return vistos.map(so).find((d) => d && d !== empresa && d !== nosso) ?? null;
+  const candidatos = [...new Set(vistos.map(so).filter((d) => d && d !== empresa && d !== nosso))];
+  // Sem o CNPJ da empresa, dois documentos no texto podem ser o nosso e o do contato: não dá para escolher.
+  if (!empresa && candidatos.length > 1) return null;
+  return candidatos[0] ?? null;
 }
+
+export const AVISO_EMPRESA_SEM_CNPJ =
+  "O CNPJ da empresa não está em Configurações → Empresa: o sistema não sabe se o documento é receita ou despesa nem qual lado é o contato.";
 
 export type MotivoDuplicidade = "chave" | "numero" | "valor";
 
@@ -127,4 +133,6 @@ export type AnaliseLeitura = {
   contatoNovo: { documento: string; nome: string | null } | null;
   formaId: string | null;
   duplicados: Duplicado[];
+  /** Avisos do servidor para o painel (ex.: CNPJ da empresa não configurado). */
+  avisos: string[];
 };

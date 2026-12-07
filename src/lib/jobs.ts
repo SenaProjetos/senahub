@@ -12,6 +12,7 @@ import { FILA_IMPORTAR_CUSTOS } from "@/modules/custos/composicoes/service";
 import { verificarIntegridadeCiclo } from "@/modules/uploads/ciclo/integridade-service";
 import { avisarEtapasProximas } from "@/modules/planejamento/etapa-proxima-service";
 import { limparComprovantesNaoUsados } from "@/modules/portal/aprovacao-entrega/service";
+import { limparAnexosOrfaos } from "@/modules/financeiro/lancamentos/anexo-orfaos";
 import {
   processarConversaoIfc,
   processarGeracaoFederado,
@@ -382,6 +383,14 @@ export async function startJobs(): Promise<PgBoss> {
       handler: async () => {
         const n = await limparComprovantesNaoUsados();
         if (n > 0) console.log(`[aprovacao-entrega] ${n} comprovante(s) não usado(s) removido(s).`);
+      },
+    },
+    {
+      fila: "limpar-anexos-lancamento-orfaos",
+      cron: "35 4 * * *", // diário 04:35 — anexo de lançamento enviado e nunca ligado (> 24h)
+      handler: async () => {
+        const n = await limparAnexosOrfaos();
+        if (n > 0) console.log(`[financeiro] ${n} anexo(s) de lançamento órfão(s) removido(s).`);
       },
     },
     {

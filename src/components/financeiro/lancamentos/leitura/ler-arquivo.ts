@@ -93,23 +93,56 @@ async function ocr(imagem: HTMLCanvasElement | File, progresso?: Progresso): Pro
   }
 }
 
-/** Primeira página do PDF como imagem, para o OCR (escala 2 ≈ 150 dpi numa folha A4). */
-async function paginaComoImagem(file: File): Promise<HTMLCanvasElement> {
+/** Até quantas páginas de um PDF escaneado passam pelo OCR (boleto e nota costumam estar na 1ª). */
+const PAGINAS_OCR = 3;
+
+/**
+ * Páginas do PDF como imagem, uma de cada vez, para o OCR (escala 2 ≈ 150 dpi numa folha A4). `pagina(n)` desenha a
+ * n-ésima; `total` é quantas o PDF tem.
+ */
+async function abrirPdfParaOcr(file: File): Promise<{ total: number; pagina: (n: number) => Promise<HTMLCanvasElement>; fechar: () => Promise<void> }> {
   const pdfjs = await import("pdfjs-dist");
   pdfjs.GlobalWorkerOptions.workerSrc = "/pdf.worker.min.mjs";
   const tarefa = pdfjs.getDocument({ data: await file.arrayBuffer() });
-  try {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- mesmo motivo de `lib/ler-texto-pdf.ts`.
-    const doc: any = await tarefa.promise;
-    const pagina = await doc.getPage(1);
-    const viewport = pagina.getViewport({ scale: 2 });
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.ceil(viewport.width);
-    canvas.height = Math.ceil(viewport.height);
-    await pagina.render({ canvasContext: canvas.getContext("2d")!, viewport, canvas }).promise;
-    return canvas;
-  } finally {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- mesmo motivo de `lib/ler-texto-pdf.ts`.
+  const doc: any = await tarefa.promise.catch(async (e: unknown) => {
     await tarefa.destroy();
+    throw e;
+  });
+  return {
+    total: doc.numPages as number,
+    pagina: async (n) => {
+      const pagina = await doc.getPage(n);
+      const viewport = pagina.getViewport({ scale: 2 });
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.ceil(viewport.width);
+      canvas.height = Math.ceil(viewport.height);
+      await pagina.render({ canvasContext: canvas.getContext("2d")!, viewport, canvas }).promise;
+      return canvas;
+    },
+    fechar: () => tarefa.destroy(),
+  };
+}
+
+/** OCR do PDF escaneado: a 1ª página e, se ela não trouxer o valor, as seguintes até `PAGINAS_OCR`. */
+async function ocrDoPdf(file: File, hoje: string, progresso?: Progresso): Promise<LeituraDocumento | null> {
+  const pdf = await abrirPdfParaOcr(file);
+  try {
+    const textos: string[] = [];
+    let leitura: LeituraDocumento | null = null;
+    const ate = Math.min(pdf.total, PAGINAS_OCR);
+    for (let n = 1; n <= ate; n++) {
+      if (n > 1) progresso?.(`Lendo a página ${n} de ${ate}`, null);
+      textos.push(await ocr(await pdf.pagina(n), progresso));
+      leitura = lerTextoDeDocumento(textos.join("\n"), "ocr", hoje);
+      if (leitura?.valor) break;
+    }
+    if (leitura && pdf.total > textos.length && !leitura.valor) {
+      leitura.notas.push(`Li só as ${textos.length} primeiras páginas do PDF escaneado: confira o resto à mão.`);
+    }
+    return leitura;
+  } finally {
+    await pdf.fechar();
   }
 }
 
@@ -133,7 +166,7 @@ export async function lerArquivo(file: File, hoje: string, progresso?: Progresso
       }
       if (file.size > LIMITE_OCR) return { ok: false, motivo: "O PDF é escaneado e grande demais para ler a imagem (até 15 MB)." };
       progresso?.("O PDF é escaneado: lendo a imagem", null);
-      const leitura = lerTextoDeDocumento(await ocr(await paginaComoImagem(file), progresso), "ocr", hoje);
+      const leitura = await ocrDoPdf(file, hoje, progresso);
       return leitura ? { ok: true, leitura } : { ok: false, motivo: NADA };
     }
     if (ehImagem(file)) {

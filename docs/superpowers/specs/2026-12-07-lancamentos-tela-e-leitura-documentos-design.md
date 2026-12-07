@@ -125,6 +125,20 @@ Regras puras em `modules/financeiro/lancamentos/livro-caixa.ts` (testadas); a te
   marca só a linha; não fecha no meio do lançamento; "Conta dos já pagos" para os comprovantes.
 - **Lista**: filtros recolhidos atrás de "Filtros" no computador; contas, abas e período são botões com `aria-pressed`.
 
+## Pendências da auditoria, resolvidas (2026-12-07)
+
+- **Anexo órfão**: o job diário `limpar-anexos-lancamento-orfaos` (04:35, `lancamentos/anexo-orfaos.ts`) apaga o arquivo
+  que a rota de anexo gravou há mais de 24 h e nenhum `LancamentoAnexo` usa (também na pasta de comprovantes da Produção).
+  Só olha nomes no formato da rota; arquivo antigo de outro formato nunca é tocado.
+- **PDF escaneado**: o OCR lê a 1ª página e, sem valor nela, as seguintes até a 3ª; acima disso, avisa.
+- **Abas de situação** no padrão ARIA completo (tablist, tab, tabpanel, setas, Home e End).
+- **Esqueleto** próprio da rota (`financeiro/lancamentos/loading.tsx`).
+- **`tesseract.js-core`** é dependência direta (7.0.0, a mesma do `tesseract.js`); o script de cópia se ancora na raiz.
+- **Sem CNPJ da empresa** em Configurações: dois documentos no texto não decidem o contato, e o painel avisa
+  (`AVISO_EMPRESA_SEM_CNPJ`).
+- **Arquivos menores**: as seções "Planejamento de caixa" e "Retenções na nota" foram para `lancamento-form-secoes.tsx`
+  e a baixa em lote para `baixar-em-lote-dialog.tsx`.
+
 ## Fora desta entrega
 
 E-mail/WhatsApp como entrada de documentos; leitura por IA externa; conciliação automática a partir do

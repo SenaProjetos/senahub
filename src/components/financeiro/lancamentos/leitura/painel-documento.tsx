@@ -273,7 +273,7 @@ function ResumoLeitura({ leitura: l }: { leitura: LeituraDocumento }) {
   if (l.pagamento) linhas.push({ rotulo: "Pago em", valor: dataBr(l.pagamento.valor), c: l.pagamento.confianca });
   if (l.emissao) linhas.push({ rotulo: "Emissão", valor: dataBr(l.emissao.valor), c: l.emissao.confianca });
   if (l.emitente?.valor.nome || l.emitente?.valor.documento)
-    linhas.push({ rotulo: "Emitente", valor: [l.emitente.valor.nome, l.emitente.valor.documento].filter(Boolean).join(" · "), c: l.emitente.confianca });
+    linhas.push({ rotulo: "Emitente", valor: [l.emitente.valor.nome, l.emitente.valor.documento ? CAMPOS.cpfCnpj.mascarar(l.emitente.valor.documento) : null].filter(Boolean).join(" · "), c: l.emitente.confianca });
   if (l.numeroDocumento) linhas.push({ rotulo: "Número", valor: l.numeroDocumento.valor, c: l.numeroDocumento.confianca });
   if (l.retencoes) {
     const total = Object.values(l.retencoes.valor).reduce((s, v) => s + (v ?? 0), 0);
