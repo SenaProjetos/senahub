@@ -1069,7 +1069,8 @@ export function PlanoGantt({
     else {
       cs.push(codigo, nome, progresso, inicioReal, fimReal, duracaoReal, duracaoRestante, trabalhoReal);
       if (mostrarCusto) cs.push(custoReal);
-      cs.push(inicio, termino, inicioBase, terminoBase, desvio);
+      // Na Compacta o início e o término previstos saem: o gráfico já os mostra e ganha a largura (pedido do dono, 07/12/2026).
+      cs.push({ ...inicio, secundaria: true }, { ...termino, secundaria: true }, inicioBase, terminoBase, desvio);
     }
     if (mostrarCusto && (modo === "planejamento" || !verDatas)) cs.push(custo);
     if (acoesCol) cs.push(acoesCol);

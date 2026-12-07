@@ -88,6 +88,8 @@ export function BarraDaLinha({
   const vaos = divisao?.vaos ?? [];
   const avancos = emPedacos ? avancoNosPedacos(pedacos, t.progresso) : [];
   const avisos = avisosDasPausas(t);
+  // Nomes depois da barra: só na linha de trabalho (o agrupamento soma os filhos e encheria o gráfico de nomes).
+  const recursos = l.temFilhos ? "" : textoRecursos(t.atribuicoes, t.deTerceiro);
   const classeBarra = bloqueada
     ? "border-destructive [background-image:repeating-linear-gradient(45deg,transparent,transparent_3px,color-mix(in_srgb,var(--color-destructive)_35%,transparent)_3px,color-mix(in_srgb,var(--color-destructive)_35%,transparent)_6px)]"
     : critica
@@ -175,7 +177,9 @@ export function BarraDaLinha({
                 <Pause className="size-3" aria-hidden />
               </span>
             )}
-            {modo === "controle" ? `${t.progresso}%` : l.temFilhos ? "" : textoRecursos(t.atribuicoes, t.deTerceiro)}
+            {modo === "controle" && `${t.progresso}%`}
+            {/* No controle os responsáveis vêm depois do %, como no Project (pedido do dono, 07/12/2026). */}
+            {recursos && <span className={cn(modo === "controle" && "text-foreground/80")}>{recursos}</span>}
           </span>
         </>
       )}
