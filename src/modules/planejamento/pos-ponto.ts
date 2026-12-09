@@ -2,6 +2,7 @@ import "server-only";
 
 import { aposMudarEap } from "./pos-eap";
 import { preencherInicioPeloPonto } from "./inicio-pelo-ponto-service";
+import { iniciarFaseSemDerrubar } from "@/modules/projetos/fase-pela-tarefa-service";
 
 /**
  * Depois de abrir uma sessão de ponto numa tarefa (card): a primeira hora apontada vira o início real da linha da EAP
@@ -18,6 +19,8 @@ import { preencherInicioPeloPonto } from "./inicio-pelo-ponto-service";
  */
 export async function depoisDoPontoNaTarefa(cardId: string | null | undefined, autorId: string): Promise<void> {
   if (!cardId) return;
+  // Hora apontada = a tarefa começou: a fase da disciplina sai de "aguardando" (fase-pela-tarefa.ts). Não derruba.
+  await iniciarFaseSemDerrubar(cardId, autorId, "ponto");
   let projetos: string[];
   try {
     projetos = await preencherInicioPeloPonto({ cardIds: [cardId] }, autorId);

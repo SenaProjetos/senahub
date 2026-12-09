@@ -10,11 +10,16 @@ import { PRIORIDADES } from "@/modules/tarefas/prioridade";
 import { escopoTarefa, tarefasTravadasPeloCronograma } from "@/modules/tarefas/queries";
 import { projetoVisivel } from "@/modules/planejamento/queries";
 import { avisarCardConcluido } from "@/modules/planejamento/conclusao-aviso-service";
+import { iniciarFaseSeCardComecou } from "@/modules/projetos/fase-pela-tarefa-service";
 import { camposDoCronogramaAlterados, motivoCampoDoCronograma } from "@/modules/tarefas/regras";
 import type { SessionUser } from "@/lib/session";
 
 const base = { modulo: "tarefas", interno: true } as const;
 const rev = () => revalidatePath("/tarefas");
+/** A fase da disciplina começou pela tarefa: o card da disciplina, na ficha do projeto, muda de status. */
+const revFase = (r: { projetoId: string } | null) => {
+  if (r) revalidatePath(`/projetos/${r.projetoId}`, "layout");
+};
 
 const opt = (s: z.ZodString) => s.optional().or(z.literal(""));
 
@@ -98,7 +103,7 @@ export const criarTarefa = defineAction(
     await exigirDependenciasVisiveis(user, i.dependeDeIds);
     await exigirResponsaveisInternos(i.responsaveisIds);
     // Item 7: se já nasce num status final, registra a conclusão.
-    const statusInicial = await prisma.tarefaStatus.findUnique({ where: { id: i.statusId }, select: { concluido: true } });
+    const statusInicial = await prisma.tarefaStatus.findUnique({ where: { id: i.statusId }, select: { id: true, nome: true, concluido: true } });
     const disciplinaId = await resolverDisciplina(i.projetoId ?? "", i.disciplinaId ?? "");
     const t = await prisma.tarefa.create({
       data: {
@@ -126,6 +131,8 @@ export const criarTarefa = defineAction(
         tag: `tarefa-${t.id}`,
       });
     }
+    // Nasceu numa coluna de trabalho (Em andamento…): a fase da disciplina começa junto.
+    if (statusInicial) revFase(await iniciarFaseSeCardComecou(t.id, statusInicial, user));
     rev();
     return { id: t.id };
   },
@@ -150,10 +157,10 @@ export const editarTarefa = defineAction(
     if (r.dependeDeIds.includes(id)) throw new ActionError("Tarefa não pode depender dela mesma.");
     // Item 7: mantém concluidaEm coerente com o status escolhido na edição.
     const [destino, atual, antigosResp, itensAtuais] = await Promise.all([
-      prisma.tarefaStatus.findUnique({ where: { id: r.statusId }, select: { concluido: true } }),
+      prisma.tarefaStatus.findUnique({ where: { id: r.statusId }, select: { id: true, nome: true, concluido: true } }),
       prisma.tarefa.findUnique({
         where: { id },
-        select: { concluidaEm: true, eapTarefaId: true, titulo: true, prazo: true, projetoId: true, disciplinaId: true },
+        select: { statusId: true, concluidaEm: true, eapTarefaId: true, titulo: true, prazo: true, projetoId: true, disciplinaId: true },
       }),
       prisma.tarefaResponsavel.findMany({ where: { tarefaId: id }, select: { userId: true } }),
       prisma.tarefaItem.findMany({ where: { tarefaId: id }, select: { id: true } }),
@@ -242,6 +249,8 @@ export const editarTarefa = defineAction(
     if (destino?.concluido && !atual?.concluidaEm) {
       await avisarCardConcluido({ tarefaId: id, autorId: user.id, autorNome: user.name });
     }
+    // Mudou de coluna para uma de trabalho: a fase da disciplina começa (fase-pela-tarefa.ts).
+    if (destino && atual && atual.statusId !== r.statusId) revFase(await iniciarFaseSeCardComecou(id, destino, user));
     // Notifica só quem foi ADICIONADO agora como responsável (exceto o próprio editor).
     const jaResp = new Set(antigosResp.map((a) => a.userId));
     const novosResp = r.responsaveisIds.filter((uid) => !jaResp.has(uid) && uid !== user.id);
@@ -276,12 +285,17 @@ export const moverTarefa = defineAction(
     }
     // Item 7: marca a data de conclusão ao entrar num status final (preserva a 1ª);
     // limpa ao reabrir (sair de um status concluído).
-    const atual = await prisma.tarefa.findUnique({ where: { id: i.id }, select: { concluidaEm: true } });
+    const atual = await prisma.tarefa.findUnique({ where: { id: i.id }, select: { statusId: true, concluidaEm: true } });
+    // Mudou de coluna para uma de trabalho: a fase da disciplina começa (fase-pela-tarefa.ts). Depois da escrita do card.
+    const aposMover = async () => {
+      if (atual && atual.statusId !== i.statusId) revFase(await iniciarFaseSeCardComecou(i.id, destino, user));
+    };
     // Primeira conclusão: escrita condicionada a `concluidaEm: null`, para dois cliques (ou dois aparelhos) no "Terminei"
     // não avisarem duas vezes — só quem de fato gravou a conclusão avisa o gestor.
     if (destino.concluido && !atual?.concluidaEm) {
       const g = await prisma.tarefa.updateMany({ where: { id: i.id, concluidaEm: null }, data: { statusId: i.statusId, concluidaEm: new Date() } });
       if (g.count === 1) await avisarCardConcluido({ tarefaId: i.id, autorId: user.id, autorNome: user.name });
+      await aposMover();
       rev();
       return { id: i.id };
     }
@@ -292,6 +306,7 @@ export const moverTarefa = defineAction(
         concluidaEm: destino.concluido ? (atual?.concluidaEm ?? new Date()) : null,
       },
     });
+    await aposMover();
     rev();
     return { id: i.id };
   },

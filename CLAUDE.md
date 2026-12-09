@@ -95,6 +95,7 @@ npm run smoke:etapas-card     # etapas padrão por tipo (EP/BS/EX, sem EP no uni
 npm run smoke:etapa-proxima   # aviso da etapa que vem: só aprovado, 2 dias úteis antes, atividade + coordenação, uma vez por etapa e data, data nova rearma
 npm run smoke:pagamento-fase  # pagamento por fase: pool congelado, write-back por diferença, SLA, marco → aprovar fase
 npm run smoke:status-pelas-fases  # status da disciplina pelas fases: envio/desfazer, aprovação global PJ e CLT, reabrir/reaprovar sem pagamento novo, apontamentos, paga inteira, corrida, prévia da migração
+npm run smoke:fase-pela-tarefa    # fase começa pela tarefa: card fora de A fazer (Cancelada não) ou ponto inicia a fase da linha, card manual só com uma fase, quem não responde pela disciplina não inicia, fluxo de pastas fora, corrida = uma escrita
 npm run disciplinas:recalcular-status [-- --gravar]  # migração (deploy): lista as disciplinas cujo status mudaria; só grava com --gravar
 npm run apontamentos:converter-giro [-- --ate=<deploy> --gravar]  # migração (deploy): pinos gravados de 14/08/2026 até a correção em página com /Rotate (o visualizador ignorava o /Rotate) → espaço com /Rotate; só lê sem --gravar, e --gravar exige --ate
 npm run smoke:previsao-recebimento  # contrato por entrega: previsão no caixa, marco anda, faturar, fora do aging
@@ -753,6 +754,11 @@ Spec + 42 decisions: `docs/superpowers/specs/2026-09-23-planejamento-motor-crono
   chamado na MESMA transação de toda escrita de `DisciplinaEtapa` — guarda `status-pelas-fases-guarda.test.ts` (escrita sem efeito
   em status leva `// recalculo-ok:`). Troca manual e em massa recusam (`MOTIVO_STATUS_DAS_FASES`). Reabrir e apontamentos põem a
   fase em `em_revisao` (exceção sancionada, pagamento intacto); reaprovar não paga de novo (`aprovarFasesSemPagamento`).
+  **A fase começa pela tarefa** (dono, 2026-12-09, `fase-pela-tarefa.ts` puro + `-service.ts`): card que sai da primeira coluna
+  (não Cancelada — reconhecida pelo NOME, a coluna não tem marca) ou hora apontada no ponto leva a fase da linha da EAP do card
+  (herdada; card manual só se a disciplina tem UMA fase) de `aguardando` a `em_andamento`, condicionado + AuditLog + recálculo na
+  mesma transação. No quadro, só se quem mexeu é responsável do card/disciplina ou `atuar_disciplina_alheia`; fluxo de pastas
+  fica de fora; nunca derruba o card nem o ponto; voltar o card não devolve a fase. Smoke: `npm run smoke:fase-pela-tarefa`.
 - **"Enviei os documentos"** (`projetos/envio-etapa*.ts`): só responsável da disciplina; etapa → `entregue`; desfaz até
   aprovar; avisa coordenação + responsáveis (`aprovacao_disciplina`). Escrita é `updateMany` condicionada ao status lido.
 - **Ponto** (`ponto/tarefa-ponto.ts`, puro): janela ±7 dias, atrasada ABERTA nunca some (topo), "outras da etapa" recolhidas
