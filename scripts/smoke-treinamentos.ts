@@ -46,6 +46,7 @@ import {
   despublicarVideo,
 } from "../src/modules/treinamentos/service";
 import type { NovoVideo } from "../src/modules/treinamentos/schemas";
+import { motivoPermissaoInexistente } from "../src/modules/treinamentos/restricao";
 
 const SETOR = "sistema";
 
@@ -100,6 +101,7 @@ async function main() {
     disciplinaCatalogoId: null,
     duracaoSeg: 600,
     capitulosTexto: "0:00 Abertura\n1:00 Meio",
+    permissoes: [],
     publicar: false,
     ...over,
   });
@@ -258,6 +260,25 @@ async function main() {
     const daPessoa = await engajamentoDaPessoa(semPermissao.id, { tipo: "todos" });
     check("acabamento: vídeo de volta ao rascunho vem marcado (sem link)", daPessoa?.videos.find((v) => v.videoId === voltou.id)?.disponivel === false);
     check("E2: excluir arquivado com visualização recusa", (await erroDe(excluirVideo(v20.id))) === MOTIVO_EXCLUIR_COM_VISUALIZACAO);
+
+    // 12) Restrição — gravação (spec 2026-12-01)
+    const r1 = await criarVideo(admin, dados({ titulo: `${tag} R gravação`, permissoes: ["rh:gerir", "cronograma:gerir", "rh:gerir"] }));
+    check(
+      "restrição: grava sem repetição e em ordem",
+      JSON.stringify((await prisma.videoTreinamento.findUniqueOrThrow({ where: { id: r1.id } })).permissoes) === JSON.stringify(["cronograma:gerir", "rh:gerir"]),
+    );
+    check(
+      "restrição: chave fora do catálogo recusa ao criar",
+      (await erroDe(criarVideo(admin, dados({ titulo: `${tag} R xpto`, permissoes: ["xpto:ver"] })))) === motivoPermissaoInexistente("xpto:ver"),
+    );
+    await prisma.videoTreinamento.update({ where: { id: r1.id }, data: { permissoes: ["xpto:ver"] } });
+    const linhaR1 = await prisma.videoTreinamento.findUniqueOrThrow({ where: { id: r1.id } });
+    const edicaoR1 = { ...dados(), youtubeId: linhaR1.youtubeId, id: r1.id, versao: linhaR1.versao, titulo: `${tag} R novo título`, permissoes: linhaR1.permissoes };
+    check("restrição: editar só o título com a chave velha recusa", (await erroDe(editarVideo(admin, edicaoR1))) === motivoPermissaoInexistente("xpto:ver"));
+    check("restrição: publicar não olha a lista", (await erroDe(publicarVideo(r1.id))) === null);
+    const linhaR1b = await prisma.videoTreinamento.findUniqueOrThrow({ where: { id: r1.id } });
+    check("restrição: tirando a chave, salva", (await erroDe(editarVideo(admin, { ...edicaoR1, versao: linhaR1b.versao, permissoes: [] }))) === null);
+    check("restrição: lista gravada vazia", (await prisma.videoTreinamento.findUniqueOrThrow({ where: { id: r1.id } })).permissoes.length === 0);
   } finally {
     await prisma.visualizacaoTreinamento.deleteMany({ where: { video: { titulo: { startsWith: tag } } } }).catch((e) => console.error("limpeza das visualizações:", e));
     await prisma.videoTreinamento.deleteMany({ where: { titulo: { startsWith: tag } } }).catch((e) => console.error("limpeza dos vídeos:", e));

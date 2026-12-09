@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { edicaoVideoSchema, moverVideoSchema } from "./schemas";
+import { edicaoVideoSchema, moverVideoSchema, novoVideoSchema } from "./schemas";
 
 const valido = {
   id: "v1",
@@ -12,6 +12,7 @@ const valido = {
   disciplinaCatalogoId: null,
   duracaoSeg: 60,
   capitulosTexto: "",
+  permissoes: [] as string[],
 };
 
 const mensagem = (over: Record<string, unknown>) => edicaoVideoSchema.safeParse({ ...valido, ...over }).error?.issues[0]?.message;
@@ -30,5 +31,20 @@ describe("mensagens dos schemas em português (a action mostra a primeira)", () 
 
   it("direção do mover", () => {
     expect(moverVideoSchema.safeParse({ id: "v1", direcao: "lado" }).error?.issues[0]?.message).toBe("Direção inválida.");
+  });
+});
+
+describe("permissões do vídeo", () => {
+  const novo = { ...valido, publicar: false };
+  it("lista vazia passa", () => expect(novoVideoSchema.safeParse(novo).success).toBe(true));
+  it("mais de 10 recusa", () => {
+    const onze = Array.from({ length: 11 }, (_, i) => `r${i}:ver`);
+    expect(novoVideoSchema.safeParse({ ...novo, permissoes: onze }).error?.issues[0]?.message).toBe(
+      "No máximo 10 permissões por vídeo.",
+    );
+  });
+  it("sem o campo recusa", () => {
+    const { permissoes: _p, ...sem } = novo;
+    expect(novoVideoSchema.safeParse(sem).success).toBe(false);
   });
 });

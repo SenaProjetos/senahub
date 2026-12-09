@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { MAX_BLOCOS_POR_ENVIO } from "./blocos";
+import { MAX_PERMISSOES, MOTIVO_MAX_PERMISSOES } from "./restricao";
 import { setorValido } from "./setor";
 import { ID_YOUTUBE, MOTIVO_LINK_INVALIDO } from "./youtube";
 
@@ -28,6 +29,10 @@ const camposDoVideo = {
   disciplinaCatalogoId: texto("Disciplina inválida.").min(1, "Disciplina inválida.").nullable(),
   duracaoSeg: inteiro(DURACAO_INVALIDA).min(1, DURACAO_INVALIDA).max(86400, DURACAO_INVALIDA).nullable(),
   capitulosTexto: texto("Capítulos inválidos.").max(10000, "Os capítulos têm no máximo 10000 caracteres."),
+  /** Chaves `recurso:acao`; a validação contra o catálogo fica no serviço (a mensagem cita a chave). */
+  permissoes: z
+    .array(texto("Permissão inválida."), { message: "Permissões inválidas." })
+    .max(MAX_PERMISSOES, MOTIVO_MAX_PERMISSOES),
 };
 
 export const novoVideoSchema = z.object({ ...camposDoVideo, publicar: z.boolean({ message: "Escolha se publica agora." }) });

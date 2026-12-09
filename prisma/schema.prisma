@@ -1180,6 +1180,8 @@ model VideoTreinamento {
   arquivadoEm          DateTime?
   /// Trava otimista do formulário de edição.
   versao               Int                 @default(1)
+  /// Chaves `recurso:acao` de PERMISSOES_CATALOGO. Vazio = todo interno vê. Com itens = basta ter uma (spec 2026-12-01).
+  permissoes           String[]            @default([])
   criadoPorId          String?
   createdAt            DateTime            @default(now())
   updatedAt            DateTime            @updatedAt

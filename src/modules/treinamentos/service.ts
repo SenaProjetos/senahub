@@ -15,6 +15,7 @@ import {
 } from "./acoes";
 import { concluiu, contarBlocos, duracaoPlausivel, juntarBlocos, reescalarBlocos, totalDeBlocos } from "./blocos";
 import { capitulosDoBanco, lerCapitulos, type Capitulo } from "./capitulos";
+import { chavesForaDoCatalogo, motivoPermissaoInexistente, normalizarPermissoes } from "./restricao";
 import type { EdicaoVideo, NovoVideo } from "./schemas";
 import { extrairIdDoYoutube, linkNoYoutube, MOTIVO_LINK_INVALIDO } from "./youtube";
 
@@ -89,6 +90,13 @@ async function exigirDisciplina(id: string | null, atual: string | null = null):
   if (!d) throw new ActionError(MOTIVO_DISCIPLINA_INEXISTENTE, { disciplinaCatalogoId: MOTIVO_DISCIPLINA_INEXISTENTE });
 }
 
+/** D9 da restrição: chave que saiu do catálogo não libera ninguém, então não se grava. Publicar/arquivar não olham. */
+function permissoesOuErro(lista: readonly string[]): string[] {
+  const fora = chavesForaDoCatalogo(lista);
+  if (fora.length > 0) throw new ActionError(motivoPermissaoInexistente(fora[0]), { permissoes: motivoPermissaoInexistente(fora[0]) });
+  return normalizarPermissoes(lista);
+}
+
 async function proximaOrdem(setor: string): Promise<number> {
   const r = await prisma.videoTreinamento.aggregate({ where: { setor }, _max: { ordem: true } });
   return (r._max.ordem ?? -1) + 1;
@@ -105,6 +113,7 @@ async function comYoutubeUnico<T>(fn: () => Promise<T>): Promise<T> {
 
 export async function criarVideo(user: SessionUser, i: NovoVideo): Promise<{ id: string }> {
   const capitulos = capitulosOuErro(i.capitulosTexto, i.duracaoSeg);
+  const permissoes = permissoesOuErro(i.permissoes);
   await exigirDisciplina(i.disciplinaCatalogoId);
   const ordem = await proximaOrdem(i.setor);
   return comYoutubeUnico(() =>
@@ -117,6 +126,7 @@ export async function criarVideo(user: SessionUser, i: NovoVideo): Promise<{ id:
         disciplinaCatalogoId: i.disciplinaCatalogoId,
         duracaoSeg: i.duracaoSeg,
         capitulos: capitulos ?? undefined,
+        permissoes,
         ordem,
         publicado: i.publicar,
         publicadoEm: i.publicar ? new Date() : null,
@@ -129,6 +139,7 @@ export async function criarVideo(user: SessionUser, i: NovoVideo): Promise<{ id:
 
 export async function editarVideo(_user: SessionUser, i: EdicaoVideo): Promise<void> {
   const capitulos = capitulosOuErro(i.capitulosTexto, i.duracaoSeg);
+  const permissoes = permissoesOuErro(i.permissoes);
   const atual = await prisma.videoTreinamento.findUnique({ where: { id: i.id }, select: { setor: true, disciplinaCatalogoId: true, youtubeId: true, duracaoSeg: true } });
   if (!atual) throw new ActionError(MOTIVO_VIDEO_INEXISTENTE);
   // D7a: com engajamento registrado, os blocos descrevem ESTE vídeo; trocar o link mudaria o filme.
@@ -149,6 +160,7 @@ export async function editarVideo(_user: SessionUser, i: EdicaoVideo): Promise<v
         disciplinaCatalogoId: i.disciplinaCatalogoId,
         duracaoSeg: i.duracaoSeg,
         capitulos: capitulos ?? Prisma.DbNull,
+        permissoes,
         ...(ordem !== undefined ? { ordem } : {}),
         versao: { increment: 1 },
       },
