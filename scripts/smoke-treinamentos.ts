@@ -22,6 +22,8 @@ import {
 import {
   alcanceDoUsuario,
   contagemPorSetor,
+  disciplinasComVideo,
+  maisDoSetor,
   engajamentoDaPessoa,
   engajamentoDoVideo,
   engajamentoPorPessoa,
@@ -47,8 +49,11 @@ import {
 } from "../src/modules/treinamentos/service";
 import type { NovoVideo } from "../src/modules/treinamentos/schemas";
 import { motivoPermissaoInexistente } from "../src/modules/treinamentos/restricao";
+import { chavesDoLeitor } from "../src/modules/treinamentos/leitor";
 
 const SETOR = "sistema";
+/** Leitor sem nenhuma permissão: vê só os vídeos abertos (a equipe de antes da restrição). */
+const SEM_CHAVE: ReadonlySet<string> = new Set<string>();
 
 function idFalso(): string {
   const abc = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
@@ -91,6 +96,8 @@ async function main() {
     });
   }
   const extras: string[] = [];
+  const perfisSmoke: string[] = [];
+  const disciplinasSmoke: string[] = [];
   const disciplina = await prisma.disciplinaCatalogo.create({ data: { nome: `${tag}_disc` } });
 
   const dados = (over: Partial<NovoVideo> = {}): NovoVideo => ({
@@ -109,9 +116,9 @@ async function main() {
   try {
     // 1) Rascunho não aparece para a equipe
     const a = await criarVideo(admin, dados({ titulo: `${tag} A` }));
-    check("rascunho: fora da lista publicada", !(await videosPublicados({})).some((v) => v.id === a.id));
-    check("rascunho: link direto de quem não gerencia = nulo", (await videoParaAssistir(a.id, false)) === null);
-    const comoGestor = await videoParaAssistir(a.id, true);
+    check("rascunho: fora da lista publicada", !(await videosPublicados({}, SEM_CHAVE)).some((v) => v.id === a.id));
+    check("rascunho: link direto de quem não gerencia = nulo", (await videoParaAssistir(a.id, SEM_CHAVE)) === null);
+    const comoGestor = await videoParaAssistir(a.id, "tudo");
     check("rascunho: quem gerencia abre, com os capítulos", comoGestor?.capitulos.length === 2 && comoGestor.publicado === false);
 
     // 2) Mesmo vídeo duas vezes
@@ -119,11 +126,11 @@ async function main() {
     check("youtubeId repetido recusa", (await erroDe(criarVideo(admin, dados({ youtubeId: linhaA.youtubeId })))) === MOTIVO_JA_NO_CATALOGO);
 
     // 3) Publicar
-    const antes = (await contagemPorSetor())[SETOR] ?? 0;
+    const antes = (await contagemPorSetor(SEM_CHAVE))[SETOR] ?? 0;
     await publicarVideo(a.id);
     const pub = await prisma.videoTreinamento.findUniqueOrThrow({ where: { id: a.id } });
-    check("publicar: entra na lista do setor", (await videosPublicados({ setor: SETOR })).some((v) => v.id === a.id));
-    check("publicar: contagem do setor sobe", ((await contagemPorSetor())[SETOR] ?? 0) === antes + 1);
+    check("publicar: entra na lista do setor", (await videosPublicados({ setor: SETOR }, SEM_CHAVE)).some((v) => v.id === a.id));
+    check("publicar: contagem do setor sobe", ((await contagemPorSetor(SEM_CHAVE))[SETOR] ?? 0) === antes + 1);
     check("publicar: publicadoEm preenchido", pub.publicado && pub.publicadoEm !== null);
 
     // 4) Trava otimista
@@ -146,14 +153,14 @@ async function main() {
     // 6) Arquivar e excluir
     check("excluir não arquivado recusa", (await erroDe(excluirVideo(b.id))) === MOTIVO_EXCLUIR_SO_ARQUIVADO);
     await arquivarVideo(a.id);
-    check("arquivar: some da lista", !(await videosPublicados({})).some((v) => v.id === a.id));
-    check("arquivar: link direto nulo até para quem gerencia", (await videoParaAssistir(a.id, true)) === null);
+    check("arquivar: some da lista", !(await videosPublicados({}, SEM_CHAVE)).some((v) => v.id === a.id));
+    check("arquivar: link direto nulo até para quem gerencia", (await videoParaAssistir(a.id, "tudo")) === null);
     check("arquivado não publica", (await erroDe(publicarVideo(a.id))) === MOTIVO_ARQUIVADO_NAO_PUBLICA);
     check("excluir arquivado passa", (await erroDe(excluirVideo(a.id))) === null && (await prisma.videoTreinamento.count({ where: { id: a.id } })) === 0);
 
     // 7) Disciplina
     const d = await criarVideo(admin, dados({ titulo: `${tag} D`, disciplinaCatalogoId: disciplina.id, publicar: true }));
-    check("disciplina: filtro acha", (await videosPublicados({ disciplinaId: disciplina.id })).map((v) => v.id).join() === d.id);
+    check("disciplina: filtro acha", (await videosPublicados({ disciplinaId: disciplina.id }, SEM_CHAVE)).map((v) => v.id).join() === d.id);
     check("disciplina usada por vídeo conta como vínculo no catálogo (trava Excluir)", ((await usoDoCatalogo()).vinculos[disciplina.id] ?? 0) >= 1);
     await prisma.disciplinaCatalogo.update({ where: { id: disciplina.id }, data: { ativo: false } });
     const linhaD = await prisma.videoTreinamento.findUniqueOrThrow({ where: { id: d.id } });
@@ -279,11 +286,75 @@ async function main() {
     const linhaR1b = await prisma.videoTreinamento.findUniqueOrThrow({ where: { id: r1.id } });
     check("restrição: tirando a chave, salva", (await erroDe(editarVideo(admin, { ...edicaoR1, versao: linhaR1b.versao, permissoes: [] }))) === null);
     check("restrição: lista gravada vazia", (await prisma.videoTreinamento.findUniqueOrThrow({ where: { id: r1.id } })).permissoes.length === 0);
+
+    // 13) Restrição — leitura
+    const perfilRh = await prisma.perfilAcesso.create({ data: { chave: `${tag.toLowerCase()}_rh`, nome: `${tag} RH` } });
+    perfisSmoke.push(perfilRh.id);
+    await prisma.permissaoPerfil.create({ data: { perfilId: perfilRh.id, recurso: "rh", acao: "gerir", permitido: true } });
+    const comPerfil = async (sufixo: string, perfilId: string | null) => {
+      const u = await prisma.user.create({
+        data: { name: `${tag}_${sufixo}`, email: `${tag.toLowerCase()}_${sufixo}@smoke.local`, tipo: "interno", ativo: true, perfilId },
+      });
+      extras.push(u.id);
+      return u;
+    };
+    const ajuste = (userId: string, recurso: string, acao: string, permitido: boolean, expiraEm: Date | null = null) =>
+      prisma.permissaoUsuario.create({ data: { userId, recurso, acao, permitido, expiraEm, motivo: `smoke ${tag}` } });
+    const rhPerfil = await comPerfil("rhperfil", perfilRh.id);
+    const rhAjuste = await comPerfil("rhajuste", null);
+    await ajuste(rhAjuste.id, "rh", "gerir", true);
+    const rhNegado = await comPerfil("rhnegado", perfilRh.id);
+    await ajuste(rhNegado.id, "rh", "gerir", false);
+    const rhVencido = await comPerfil("rhvencido", null);
+    await ajuste(rhVencido.id, "rh", "gerir", true, new Date(Date.now() - 86400000));
+    const crono = await comPerfil("crono", null);
+    await ajuste(crono.id, "cronograma", "gerir", true);
+    const sessaoDe = (u: { id: string; perfilId: string | null }) =>
+      ({ id: u.id, tipo: "interno", ativo: true, superUsuario: false, perfilId: u.perfilId }) as unknown as SessionUser;
+    const leitorDe = (u: { id: string; perfilId: string | null }) => chavesDoLeitor(sessaoDe(u));
+
+    const discR = await prisma.disciplinaCatalogo.create({ data: { nome: `${tag}_discR` } });
+    disciplinasSmoke.push(discR.id);
+    const termo = `zq${Date.now()}`;
+    const R = await criarVideo(
+      admin,
+      dados({ titulo: `${tag} R leitura`, publicar: true, permissoes: ["rh:gerir"], disciplinaCatalogoId: discR.id, capitulosTexto: `0:00 Abertura\n1:00 ${termo}` }),
+    );
+    const RR = await criarVideo(admin, dados({ titulo: `${tag} R duas`, publicar: true, permissoes: ["rh:gerir", "cronograma:gerir"], capitulosTexto: "" }));
+
+    const lSem = await leitorDe(semPermissao);
+    const ids = (l: { id: string }[]) => l.map((v) => v.id);
+    const contagemSem = (await contagemPorSetor(lSem))[SETOR] ?? 0;
+    const contagemTudo = (await contagemPorSetor("tudo"))[SETOR] ?? 0;
+    check("leitura: sem permissão não vê na lista", !ids(await videosPublicados({}, lSem)).includes(R.id));
+    check("leitura: busca pelo capítulo não devolve o restrito", !ids(await videosPublicados({ q: termo }, lSem)).includes(R.id));
+    check("leitura: quem gere acha pelo capítulo", ids(await videosPublicados({ q: termo }, "tudo")).includes(R.id));
+    check("leitura: lista do setor sem o restrito", !ids(await videosPublicados({ setor: SETOR }, lSem)).includes(R.id));
+    check("leitura: mais deste setor sem o restrito", !ids(await maisDoSetor(SETOR, "nenhum", lSem, 50)).includes(R.id));
+    check("leitura: endereço direto = nulo", (await videoParaAssistir(R.id, lSem)) === null);
+    check("leitura: contagem do setor não conta os restritos", contagemTudo - contagemSem === 2, `${contagemTudo} × ${contagemSem}`);
+    check("leitura: disciplina só com vídeo restrito fica fora do filtro", !(await disciplinasComVideo(lSem)).some((d) => d.id === discR.id));
+    check("leitura: quem pode vê a disciplina no filtro", (await disciplinasComVideo(await leitorDe(rhPerfil))).some((d) => d.id === discR.id));
+    check("leitura: vê pelo perfil", ids(await videosPublicados({}, await leitorDe(rhPerfil))).includes(R.id));
+    check("leitura: vê só por ajuste na pessoa", ids(await videosPublicados({}, await leitorDe(rhAjuste))).includes(R.id));
+    check("leitura: ajuste negando esconde", !ids(await videosPublicados({}, await leitorDe(rhNegado))).includes(R.id));
+    check("leitura: ajuste vencido não libera", !ids(await videosPublicados({}, await leitorDe(rhVencido))).includes(R.id));
+    check("leitura: basta uma — quem só tem a segunda vê", ids(await videosPublicados({}, await leitorDe(crono))).includes(RR.id));
+    const lGestor = await chavesDoLeitor(sessaoDe({ id: gestor.id, perfilId: null }));
+    check("leitura: quem gere é 'tudo'", lGestor === "tudo");
+    check("leitura: quem gere vê com o selo", (await videosPublicados({}, lGestor)).find((v) => v.id === R.id)?.restrito.join() === "rh:gerir");
+    check("leitura: quem pode ver não vê selo", (await videoParaAssistir(R.id, await leitorDe(rhPerfil)))?.restrito.length === 0);
+    check("leitura: vídeo aberto continua para todo interno", ids(await videosPublicados({}, lSem)).includes(r1.id));
+    check("leitura: registro sem acesso não grava", !(await registrarVisualizacao(sessaoDe(semPermissao), { videoId: R.id, blocos: [0], duracaoSeg: 600 })).registrado);
+    check("leitura: nenhuma linha criada", (await vis(semPermissao.id, R.id)) === null);
+    check("leitura: registro com acesso grava", (await registrarVisualizacao(sessaoDe(rhPerfil), { videoId: R.id, blocos: [0, 1], duracaoSeg: 600 })).registrado);
   } finally {
+    await prisma.disciplinaCatalogo.deleteMany({ where: { id: { in: disciplinasSmoke } } }).catch(() => {});
     await prisma.visualizacaoTreinamento.deleteMany({ where: { video: { titulo: { startsWith: tag } } } }).catch((e) => console.error("limpeza das visualizações:", e));
     await prisma.videoTreinamento.deleteMany({ where: { titulo: { startsWith: tag } } }).catch((e) => console.error("limpeza dos vídeos:", e));
     await prisma.disciplinaCatalogo.deleteMany({ where: { id: disciplina.id } }).catch(() => {});
     await prisma.user.deleteMany({ where: { id: { in: [semPermissao.id, gestor.id, externo.id, ...extras] } } }).catch((e) => console.error("limpeza dos usuários:", e));
+    await prisma.perfilAcesso.deleteMany({ where: { id: { in: perfisSmoke } } }).catch((e) => console.error("limpeza dos perfis:", e));
   }
 
   console.log(ok ? "\nTUDO CERTO" : "\nHÁ FALHAS");

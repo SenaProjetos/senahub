@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 
 import { requireInterno } from "@/lib/session";
 import { TreinamentosView } from "@/components/treinamentos/treinamentos-view";
-import { alcanceDoUsuario, contagemPorSetor, disciplinasComVideo, meuProgresso, podeGerirTreinamentos, videosPublicados } from "@/modules/treinamentos/queries";
+import { alcanceDoUsuario, contagemPorSetor, disciplinasComVideo, meuProgresso, videosPublicados } from "@/modules/treinamentos/queries";
+import { chavesDoLeitor } from "@/modules/treinamentos/leitor";
 import { setorValido } from "@/modules/treinamentos/setor";
 
 export const metadata: Metadata = {
@@ -22,10 +23,11 @@ export default async function TreinamentosPage({
   const disciplina = sp.disciplina?.trim() || null;
   const q = sp.q?.trim().slice(0, 200) ?? "";
 
-  const videos = await videosPublicados({ setor: setor ?? undefined, disciplinaId: disciplina ?? undefined, q });
-  const contagem = await contagemPorSetor();
-  const disciplinas = await disciplinasComVideo();
-  const podeGerir = await podeGerirTreinamentos(user);
+  const leitor = await chavesDoLeitor(user);
+  const videos = await videosPublicados({ setor: setor ?? undefined, disciplinaId: disciplina ?? undefined, q }, leitor);
+  const contagem = await contagemPorSetor(leitor);
+  const disciplinas = await disciplinasComVideo(leitor);
+  const podeGerir = leitor === "tudo";
 
   return (
     <TreinamentosView

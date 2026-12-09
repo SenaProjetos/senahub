@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { ArrowRight, PlayCircle } from "lucide-react";
 
+import type { SessionUser } from "@/lib/session";
+import { chavesDoLeitor } from "@/modules/treinamentos/leitor";
 import { meuProgresso, videosPublicados } from "@/modules/treinamentos/queries";
 import { tituloDoSetor } from "@/modules/treinamentos/setor";
 
@@ -8,11 +10,12 @@ import { CartaoVideo, GRADE_VIDEOS } from "./cartao-video";
 
 /**
  * Faixa "Treinamentos deste setor" no guia do setor. Sem vídeo, não renderiza nada. Busca os próprios vídeos e vai num
- * `<Suspense>`: a página do guia não espera o banco (esperar fazia a barra lateral divergir na hidratação).
+ * `<Suspense>`: a página do guia não espera o banco (esperar fazia a barra lateral divergir na hidratação) — por isso o
+ * leitor (vídeo restrito) é calculado aqui dentro, e não na página.
  */
-export async function FaixaTreinamentosSetor({ setor, userId }: { setor: string; userId: string }) {
-  const videos = await videosPublicados({ setor });
-  const progresso = videos.length > 0 ? await meuProgresso(userId) : {};
+export async function FaixaTreinamentosSetor({ setor, user }: { setor: string; user: SessionUser }) {
+  const videos = await videosPublicados({ setor }, await chavesDoLeitor(user));
+  const progresso = videos.length > 0 ? await meuProgresso(user.id) : {};
   if (videos.length === 0) return null;
   return (
     <section className="space-y-3 rounded-lg border bg-muted/20 p-4">

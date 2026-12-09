@@ -7,6 +7,7 @@ import { SETORES_GUIA, rotaGuia } from "@/lib/guias";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { contagemPorSetor } from "@/modules/treinamentos/queries";
+import { chavesDoLeitor } from "@/modules/treinamentos/leitor";
 
 export const metadata: Metadata = {
   title: "Guias de uso",
@@ -19,11 +20,11 @@ export const metadata: Metadata = {
  * índice é o roadmap visível disso.
  */
 export default async function GuiasPage() {
-  await requireInterno();
+  const user = await requireInterno();
 
   const prontos = SETORES_GUIA.filter((s) => s.estado === "pronto");
   const emBreve = SETORES_GUIA.filter((s) => s.estado === "em-breve");
-  const videos = await contagemPorSetor();
+  const videos = await contagemPorSetor(await chavesDoLeitor(user));
   const totalVideos = Object.values(videos).reduce((n, v) => n + v, 0);
 
   return (

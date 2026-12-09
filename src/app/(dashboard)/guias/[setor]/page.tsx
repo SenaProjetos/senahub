@@ -53,7 +53,7 @@ export default async function GuiaSetorPage({ params }: { params: Promise<{ seto
     <View
       faixa={
         <Suspense fallback={null}>
-          <FaixaTreinamentosSetor setor={setor} userId={user.id} />
+          <FaixaTreinamentosSetor setor={setor} user={user} />
         </Suspense>
       }
     />

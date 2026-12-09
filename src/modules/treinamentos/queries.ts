@@ -18,6 +18,7 @@ import {
   type Pessoa,
   type ResumoVideo,
 } from "./engajamento";
+import { chavesForaDoCatalogo, ondeLeitorVe, restritoParaTela, type Leitor } from "./restricao";
 import { ordemDoSetor } from "./setor";
 
 /** Leituras do catálogo de Treinamentos. O gate de página (`requireInterno`) é de quem chama. */
@@ -31,6 +32,8 @@ export type CartaoVideo = {
   duracaoSeg: number | null;
   totalCapitulos: number;
   publicado: boolean;
+  /** Permissões do vídeo restrito, só para quem gere (selo "Restrito"); para os demais, sempre vazio. */
+  restrito: string[];
 };
 
 export type VideoDetalhe = CartaoVideo & { descricao: string | null; capitulos: Capitulo[] };
@@ -45,6 +48,9 @@ export type LinhaGestao = VideoDetalhe & {
   ultimoDoSetor: boolean;
   /** Já tem engajamento registrado: não sai de vez nem troca de link (E2). */
   temVisualizacao: boolean;
+  /** Quem pode ver (vazio = todo interno) e as chaves que saíram do catálogo (aviso D9). */
+  permissoes: string[];
+  foraDoCatalogo: string[];
 };
 
 const SELECT = {
@@ -61,6 +67,7 @@ const SELECT = {
   publicado: true,
   arquivadoEm: true,
   versao: true,
+  permissoes: true,
   createdAt: true,
   updatedAt: true,
 } as const;
@@ -79,11 +86,12 @@ type Linha = {
   publicado: boolean;
   arquivadoEm: Date | null;
   versao: number;
+  permissoes: string[];
   createdAt: Date;
   updatedAt: Date;
 };
 
-function detalhe(l: Linha): VideoDetalhe {
+function detalhe(l: Linha, leitor: Leitor): VideoDetalhe {
   const capitulos = capitulosDoBanco(l.capitulos);
   return {
     id: l.id,
@@ -96,12 +104,23 @@ function detalhe(l: Linha): VideoDetalhe {
     totalCapitulos: capitulos.length,
     capitulos,
     publicado: l.publicado,
+    restrito: restritoParaTela(l.permissoes, leitor),
   };
 }
 
-function cartao(l: Linha): CartaoVideo {
-  const d = detalhe(l);
-  return { id: d.id, youtubeId: d.youtubeId, titulo: d.titulo, setor: d.setor, disciplina: d.disciplina, duracaoSeg: d.duracaoSeg, totalCapitulos: d.totalCapitulos, publicado: d.publicado };
+function cartao(l: Linha, leitor: Leitor): CartaoVideo {
+  const d = detalhe(l, leitor);
+  return {
+    id: d.id,
+    youtubeId: d.youtubeId,
+    titulo: d.titulo,
+    setor: d.setor,
+    disciplina: d.disciplina,
+    duracaoSeg: d.duracaoSeg,
+    totalCapitulos: d.totalCapitulos,
+    publicado: d.publicado,
+    restrito: d.restrito,
+  };
 }
 
 /** Ordem de exibição: setor na ordem dos Guias, depois a ordem manual, depois a data de cadastro. */
@@ -109,32 +128,36 @@ function porOrdem(a: Linha, b: Linha): number {
   return ordemDoSetor(a.setor) - ordemDoSetor(b.setor) || a.ordem - b.ordem || a.createdAt.getTime() - b.createdAt.getTime();
 }
 
-export async function videosPublicados(f: { setor?: string; disciplinaId?: string; q?: string }): Promise<CartaoVideo[]> {
+// Toda leitura de vídeo recebe o leitor (`leitor.ts`) e filtra no `where`: o vídeo restrito nunca sai do servidor para
+// quem não pode vê-lo — nem pela busca em memória, que roda depois (spec 2026-12-01, Antiobjetivos).
+
+export async function videosPublicados(f: { setor?: string; disciplinaId?: string; q?: string }, leitor: Leitor): Promise<CartaoVideo[]> {
   const linhas = await prisma.videoTreinamento.findMany({
     where: {
       publicado: true,
       arquivadoEm: null,
       ...(f.setor ? { setor: f.setor } : {}),
       ...(f.disciplinaId ? { disciplinaCatalogoId: f.disciplinaId } : {}),
+      ...ondeLeitorVe(leitor),
     },
     select: SELECT,
   });
   return linhas
     .filter((l) => !f.q || casaBusca({ titulo: l.titulo, descricao: l.descricao, capitulos: capitulosDoBanco(l.capitulos) }, f.q))
     .sort(porOrdem)
-    .map(cartao);
+    .map((l) => cartao(l, leitor));
 }
 
-/** Rascunho só para quem gerencia; arquivado para ninguém (spec D7). */
-export async function videoParaAssistir(id: string, podeGerir: boolean): Promise<VideoDetalhe | null> {
-  const l = await prisma.videoTreinamento.findUnique({ where: { id }, select: SELECT });
+/** Rascunho só para quem gerencia; arquivado para ninguém (spec D7); restrito = a mesma resposta (D5). */
+export async function videoParaAssistir(id: string, leitor: Leitor): Promise<VideoDetalhe | null> {
+  const l = await prisma.videoTreinamento.findFirst({ where: { id, ...ondeLeitorVe(leitor) }, select: SELECT });
   if (!l || l.arquivadoEm) return null;
-  if (!l.publicado && !podeGerir) return null;
-  return detalhe(l);
+  if (!l.publicado && leitor !== "tudo") return null;
+  return detalhe(l, leitor);
 }
 
-export async function maisDoSetor(setor: string, excetoId: string, limite = 6): Promise<CartaoVideo[]> {
-  return (await videosPublicados({ setor })).filter((v) => v.id !== excetoId).slice(0, limite);
+export async function maisDoSetor(setor: string, excetoId: string, leitor: Leitor, limite = 6): Promise<CartaoVideo[]> {
+  return (await videosPublicados({ setor }, leitor)).filter((v) => v.id !== excetoId).slice(0, limite);
 }
 
 export async function videosParaGestao(situacao?: "rascunho" | "publicado" | "arquivado"): Promise<LinhaGestao[]> {
@@ -162,7 +185,9 @@ export async function videosParaGestao(situacao?: "rascunho" | "publicado" | "ar
   return linhas.map((l) => {
     const doSetor = ativosPorSetor.get(l.setor) ?? [];
     return {
-      ...detalhe(l),
+      ...detalhe(l, "tudo"),
+      permissoes: l.permissoes,
+      foraDoCatalogo: chavesForaDoCatalogo(l.permissoes),
       arquivado: l.arquivadoEm !== null,
       ordem: l.ordem,
       versao: l.versao,
@@ -176,18 +201,18 @@ export async function videosParaGestao(situacao?: "rascunho" | "publicado" | "ar
 }
 
 /** Vídeos publicados por setor, para o índice dos Guias. */
-export async function contagemPorSetor(): Promise<Record<string, number>> {
+export async function contagemPorSetor(leitor: Leitor): Promise<Record<string, number>> {
   const grupos = await prisma.videoTreinamento.groupBy({
     by: ["setor"],
-    where: { publicado: true, arquivadoEm: null },
+    where: { publicado: true, arquivadoEm: null, ...ondeLeitorVe(leitor) },
     _count: { _all: true },
   });
   return Object.fromEntries(grupos.map((g) => [g.setor, g._count._all]));
 }
 
-export async function disciplinasComVideo(): Promise<{ id: string; nome: string }[]> {
+export async function disciplinasComVideo(leitor: Leitor): Promise<{ id: string; nome: string }[]> {
   return prisma.disciplinaCatalogo.findMany({
-    where: { videosTreinamento: { some: { publicado: true, arquivadoEm: null } } },
+    where: { videosTreinamento: { some: { publicado: true, arquivadoEm: null, ...ondeLeitorVe(leitor) } } },
     select: { id: true, nome: true },
     orderBy: [{ ordem: "asc" }, { nome: "asc" }],
   });

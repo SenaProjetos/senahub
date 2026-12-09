@@ -15,7 +15,8 @@ import {
 } from "./acoes";
 import { concluiu, contarBlocos, duracaoPlausivel, juntarBlocos, reescalarBlocos, totalDeBlocos } from "./blocos";
 import { capitulosDoBanco, lerCapitulos, type Capitulo } from "./capitulos";
-import { chavesForaDoCatalogo, motivoPermissaoInexistente, normalizarPermissoes } from "./restricao";
+import { chavesDoLeitor } from "./leitor";
+import { chavesForaDoCatalogo, motivoPermissaoInexistente, normalizarPermissoes, podeVerVideo } from "./restricao";
 import type { EdicaoVideo, NovoVideo } from "./schemas";
 import { extrairIdDoYoutube, linkNoYoutube, MOTIVO_LINK_INVALIDO } from "./youtube";
 
@@ -268,9 +269,11 @@ export async function registrarVisualizacao(
   if (i.blocos.length === 0) return { registrado: false };
   const video = await prisma.videoTreinamento.findUnique({
     where: { id: i.videoId },
-    select: { publicado: true, arquivadoEm: true, duracaoSeg: true, capitulos: true },
+    select: { publicado: true, arquivadoEm: true, duracaoSeg: true, capitulos: true, permissoes: true },
   });
   if (!video || !video.publicado || video.arquivadoEm) return { registrado: false };
+  // D6 da restrição: quem não pode ver o vídeo não registra (recusa calada, como rascunho e arquivado).
+  if (video.permissoes.length > 0 && !podeVerVideo(video.permissoes, await chavesDoLeitor(user))) return { registrado: false };
 
   let duracao = video.duracaoSeg;
   if (duracao === null) {
