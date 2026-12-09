@@ -14,6 +14,7 @@ import { registrarVisualizacaoAction } from "@/modules/treinamentos/actions";
 import { CapitulosLista } from "./capitulos-lista";
 import { CartaoVideo, type ProgressoDoVideo } from "./cartao-video";
 import { PlayerYoutube, type ControlePlayer } from "./player-youtube";
+import { SeloRestrito } from "./selo-restrito";
 
 export function AssistirVideoView({
   video,
@@ -75,6 +76,7 @@ export function AssistirVideoView({
             <p className="text-xs text-muted-foreground">Seu progresso neste vídeo fica registrado para acompanhar o engajamento da equipe.</p>
           )}
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+            <SeloRestrito permissoes={video.restrito} />
             {video.disciplina && Icone ? (
               <span className="inline-flex items-center gap-1.5 text-muted-foreground">
                 <Icone className="size-4" aria-hidden /> {video.disciplina.nome}

@@ -44,7 +44,8 @@ describe("permissões do vídeo", () => {
     );
   });
   it("sem o campo recusa", () => {
-    const { permissoes: _p, ...sem } = novo;
+    const sem: Partial<typeof novo> = { ...novo };
+    delete sem.permissoes;
     expect(novoVideoSchema.safeParse(sem).success).toBe(false);
   });
 });

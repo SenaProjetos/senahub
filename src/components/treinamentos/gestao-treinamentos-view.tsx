@@ -42,9 +42,11 @@ import {
 } from "@/modules/treinamentos/actions";
 import { formatarTempo } from "@/modules/treinamentos/capitulos";
 import type { LinhaGestao } from "@/modules/treinamentos/queries";
+import { avisoPermissaoInexistente } from "@/modules/treinamentos/restricao";
 import { tituloDoSetor } from "@/modules/treinamentos/setor";
 import { urlDaMiniatura } from "@/modules/treinamentos/youtube";
 
+import { SeloRestrito } from "./selo-restrito";
 import { VideoDialog } from "./video-dialog";
 
 type Situacao = "rascunho" | "publicado" | "arquivado";
@@ -292,7 +294,19 @@ function LinhaVideo({
               .filter(Boolean)
               .join(" · ")}
           </p>
+          {v.foraDoCatalogo.map((chave) => (
+            <p key={chave} role="status" className="text-xs font-medium text-destructive">
+              {avisoPermissaoInexistente(chave)}
+            </p>
+          ))}
         </div>
+        {v.permissoes.length > 0 ? (
+          <SeloRestrito permissoes={v.permissoes} contagem />
+        ) : (
+          <span className="text-xs text-muted-foreground" title="Quem vê: todo colaborador">
+            Todos
+          </span>
+        )}
         <BadgeSituacao v={v} />
         <BotaoAcoes itens={itens} onSelect={onEscolher} rotulo={`Ações do vídeo ${v.titulo}`} className="size-8" />
       </ContextMenuTrigger>

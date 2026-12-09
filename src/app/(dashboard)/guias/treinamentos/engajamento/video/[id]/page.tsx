@@ -3,6 +3,8 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 
 import { CabecalhoPagina } from "@/components/shell/cabecalho-pagina";
+import { SeloRestrito } from "@/components/treinamentos/selo-restrito";
+import { rotuloDaPermissao } from "@/modules/treinamentos/restricao";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { AvisoDeEquipe } from "@/components/treinamentos/aviso-equipe";
 import { CurvaAbandono } from "@/components/treinamentos/curva-abandono";
@@ -63,6 +65,7 @@ export default async function EngajamentoVideoPage({
       <div className="flex flex-wrap items-center gap-3">
         <AvisoDeEquipe alcance={alcance} />
         {video.arquivado && <StatusBadge tone="neutral">Arquivado</StatusBadge>}
+        <SeloRestrito permissoes={video.permissoes} />
       </div>
       <FiltrosEngajamento periodo={periodo} comAbas={false} />
 
@@ -85,6 +88,11 @@ export default async function EngajamentoVideoPage({
 
         <section className="min-w-0 space-y-2">
           <h2 className="text-sm font-semibold">Pessoas</h2>
+          {video.permissoes.length > 0 && (
+            <p className="text-xs text-muted-foreground">
+              Público: quem tem uma destas permissões — {video.permissoes.map(rotuloDaPermissao).join("; ")}.
+            </p>
+          )}
           {resumo.pessoas.length === 0 ? (
             <p className="text-sm text-muted-foreground">Ninguém assistiu {periodo === "tudo" ? "ainda" : "no período"}.</p>
           ) : (

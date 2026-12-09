@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { BarChart3 } from "lucide-react";
 
 import { CabecalhoPagina } from "@/components/shell/cabecalho-pagina";
+import { SeloRestrito } from "@/components/treinamentos/selo-restrito";
 import { EmptyState } from "@/components/ui/empty-state";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -83,6 +84,7 @@ export default async function EngajamentoPage({
                       {v.titulo}
                     </Link>
                     <span className="ml-2 text-xs text-muted-foreground">{tituloDoSetor(v.setor)}</span>
+                    <SeloRestrito permissoes={v.restrito} className="ml-2" />
                     {v.arquivado && (
                       <StatusBadge tone="neutral" className="ml-2">
                         Arquivado

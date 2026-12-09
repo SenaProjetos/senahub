@@ -7,6 +7,7 @@ import { iconeDisciplina } from "@/lib/disciplinas";
 import { formatarTempo } from "@/modules/treinamentos/capitulos";
 import type { CartaoVideo as Cartao } from "@/modules/treinamentos/queries";
 import { MiniaturaVideo } from "./miniatura-video";
+import { SeloRestrito } from "./selo-restrito";
 
 /** Cartão de um vídeo na lista: só a miniatura (nenhum iframe na lista — spec, antiobjetivos). */
 export type ProgressoDoVideo = { percentual: number; concluido: boolean };
@@ -45,6 +46,7 @@ export function CartaoVideo({ v, progresso }: { v: Cartao; progresso?: Progresso
       <div className="flex flex-1 flex-col gap-1.5 p-3">
         <p className="line-clamp-2 text-sm font-semibold group-hover:text-primary">{v.titulo}</p>
         <div className="mt-auto flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+          <SeloRestrito permissoes={v.restrito} semDica />
           {v.disciplina && Icone ? (
             <span className="inline-flex items-center gap-1">
               <Icone className="size-3.5" aria-hidden /> {v.disciplina.nome}

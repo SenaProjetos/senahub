@@ -1,15 +1,17 @@
 "use client";
 
 import { useMemo, useRef, useState, useTransition } from "react";
-import { AlertTriangle } from "lucide-react";
+import { AlertTriangle, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { CollapsibleSection } from "@/components/ui/collapsible";
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { FieldError } from "@/components/ui/field-error";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { SeletorMultiplo } from "@/components/ui/seletor-multiplo";
 import { Switch } from "@/components/ui/switch";
 import { SETORES_GUIA } from "@/lib/guias";
 import { useFieldErrors } from "@/lib/use-field-errors";
@@ -18,6 +20,7 @@ import { capitulosParaTexto, formatarTempo, lerCapitulos } from "@/modules/trein
 import type { LinhaGestao } from "@/modules/treinamentos/queries";
 import { MOTIVO_LINK_COM_VISUALIZACAO } from "@/modules/treinamentos/acoes";
 import { linkConfere, tituloDepoisDaPrevia } from "@/modules/treinamentos/formulario";
+import { AVISO_LINK_DO_YOUTUBE, chavesForaDoCatalogo, opcoesDePermissao } from "@/modules/treinamentos/restricao";
 import { extrairIdDoYoutube, linkNoYoutube, MOTIVO_LINK_INVALIDO } from "@/modules/treinamentos/youtube";
 
 import { PlayerYoutube } from "./player-youtube";
@@ -29,7 +32,11 @@ const IDS = {
   setor: "video-setor",
   disciplinaCatalogoId: "video-disciplina",
   capitulosTexto: "video-capitulos",
+  permissoes: "video-permissoes",
 } as const;
+
+/** Opções do seletor "Quem pode ver": o catálogo inteiro, calculado uma vez. */
+const OPCOES_PERMISSAO = opcoesDePermissao();
 
 const SEM_DISCIPLINA = "__nenhuma";
 const SEM_CONSULTA = "Não foi possível consultar o YouTube. Tente de novo.";
@@ -57,6 +64,7 @@ export function VideoDialog({
   const [disciplinaId, setDisciplinaId] = useState<string | null>(video?.disciplinaCatalogoId ?? null);
   const [duracaoSeg, setDuracaoSeg] = useState<number | null>(video?.duracaoSeg ?? null);
   const [capitulosTexto, setCapitulosTexto] = useState(video ? capitulosParaTexto(video.capitulos) : "");
+  const [permissoes, setPermissoes] = useState<string[]>(video?.permissoes ?? []);
   const [publicar, setPublicar] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
   const [erroPlayer, setErroPlayer] = useState<string | null>(null);
@@ -71,6 +79,7 @@ export function VideoDialog({
   const opcoes = video?.disciplina && !disciplinas.some((d) => d.id === video.disciplina!.id) ? [...disciplinas, video.disciplina] : disciplinas;
 
   const capitulos = useMemo(() => lerCapitulos(capitulosTexto, duracaoSeg), [capitulosTexto, duracaoSeg]);
+  const foraDoCatalogo = useMemo(() => chavesForaDoCatalogo(permissoes), [permissoes]);
   const bloqueado = salvando || consultando || existenteId !== null;
 
   function conferirLink() {
@@ -118,6 +127,7 @@ export function VideoDialog({
       disciplinaCatalogoId: disciplinaId,
       duracaoSeg,
       capitulosTexto,
+      permissoes,
     };
     startSalvar(async () => {
       const r = await (video
@@ -241,6 +251,52 @@ export function VideoDialog({
               <FieldError campo={IDS.disciplinaCatalogoId} mensagem={fe.erros.disciplinaCatalogoId} />
             </div>
           </div>
+
+          <CollapsibleSection
+            titulo="Quem pode ver"
+            descricao="Sem permissão marcada, todo colaborador vê. Com permissões, basta a pessoa ter uma delas."
+            resumo={permissoes.length === 0 ? "Todos os colaboradores" : `Restrito: ${permissoes.length} ${permissoes.length === 1 ? "permissão" : "permissões"}`}
+            defaultOpen={permissoes.length > 0}
+          >
+            <div id={IDS.permissoes} tabIndex={-1} className="space-y-2 p-3 pt-0 focus:outline-none">
+              {foraDoCatalogo.length > 0 && (
+                <ul className="flex flex-wrap gap-1.5" aria-label="Permissões que não existem mais">
+                  {foraDoCatalogo.map((chave) => (
+                    <li key={chave}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPermissoes((atual) => atual.filter((c) => c !== chave));
+                          fe.limpar("permissoes");
+                        }}
+                        className="inline-flex items-center gap-1 rounded-full border border-destructive/40 bg-destructive/10 px-2 py-0.5 text-xs text-destructive hover:bg-destructive/20"
+                        aria-label={`Tirar ${chave}, que não existe mais`}
+                      >
+                        <span className="font-mono">{chave}</span> · não existe mais <X className="size-3" aria-hidden />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <SeletorMultiplo
+                opcoes={OPCOES_PERMISSAO}
+                selecionados={permissoes}
+                onChange={(ids) => {
+                  setPermissoes([...ids, ...foraDoCatalogo]);
+                  fe.limpar("permissoes");
+                }}
+                placeholder="Buscar permissão (ex.: RH, EAP, folha)"
+                rotuloBusca="Buscar permissão"
+                rotuloContagem={(n) => (n === 1 ? "1 permissão" : `${n} permissões`)}
+                alturaLista="max-h-48"
+                disabled={salvando}
+              />
+              <p className="flex items-start gap-1.5 text-xs text-muted-foreground">
+                <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden /> {AVISO_LINK_DO_YOUTUBE}
+              </p>
+              <FieldError campo={IDS.permissoes} mensagem={fe.erros.permissoes} />
+            </div>
+          </CollapsibleSection>
 
           <div className="space-y-1.5">
             <Label htmlFor={IDS.titulo}>Título</Label>
