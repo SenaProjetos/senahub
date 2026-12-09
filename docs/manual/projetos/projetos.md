@@ -695,8 +695,9 @@ ajustes (veja abaixo), e o projetista pode mandar a correção.
 
 - **Enviar para análise** — o sistema confere sozinho e só deixa passar com tudo certo: nome no padrão do
   projeto, disciplina/etapa/tipo existentes no catálogo, código do projeto, PDF presente quando a revisão tem
-  desenho (DWG, DXF ou RVT — planilha de quantitativos ou memorial em Word seguem sem PDF), nenhum arquivo
-  igual ao da revisão anterior, a **descrição do que mudou** (obrigatória da R01 em diante; veja
+  desenho (DWG, DXF ou RVT — planilha de quantitativos ou memorial em Word seguem sem PDF), que **algo mudou**
+  desde a revisão anterior (todos os arquivos iguais aos dela é recusado; PDF igual só é recusado se o DWG/DOCX
+  que já existia mudou — aí o PDF ficou velho; acrescentar um formato novo, como o DOCX, com o mesmo PDF passa), a **descrição do que mudou** (obrigatória da R01 em diante; veja
   "Descrição lida do carimbo" abaixo) e o **carimbo do PDF**: o código e a revisão escritos no carimbo têm de bater com o nome do arquivo e com a
   revisão esperada. Se o carimbo não puder ser lido (PDF sem texto, memorial sem carimbo), o sistema avisa e
   pede que você confirme o envio; fica registrado no histórico. No envio de várias de uma vez, as que

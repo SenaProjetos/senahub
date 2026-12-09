@@ -61,7 +61,8 @@ detecção; o único campo digitado é a **descrição da revisão**, obrigatór
 Bloqueiam: nome fora do padrão da versão de nomenclatura do projeto (N1-a: v1 tem `-Rnn` no nome,
 retirado do código e conferido com a revisão esperada); disciplina/sub, etapa ou tipo fora do catálogo;
 código do projeto ≠ projeto; revisão sem PDF; arquivo com hash igual ao do mesmo formato na revisão
-anterior; descrição vazia; carimbo divergente (código ou revisão). Carimbo ilegível não bloqueia: pede
+anterior (desde 2026-12-09: só quando NADA mudou, ou quando o PDF ficou igual e outro arquivo que já existia
+na anterior mudou — formato novo, como o DOCX que passou a ser exigido, não é mudança); descrição vazia; carimbo divergente (código ou revisão). Carimbo ilegível não bloqueia: pede
 confirmação e grava `envio_sem_carimbo`. **A leitura de código/revisão do carimbo só é implementada
 depois de mostrar exemplos reais ao dono.**
 

@@ -44,7 +44,8 @@ export type EntradaEnvio = {
   contestada: boolean;
   /**
    * Exceção de administrador: o nome (padrão, siglas, código, revisão) e a descrição não bloqueiam. Continuam
-   * valendo as travas de arquivo — sem arquivo, desenho sem PDF e arquivo idêntico ao da revisão anterior.
+   * valendo as travas de arquivo — sem arquivo, desenho sem PDF e arquivo idêntico ao da revisão anterior
+   * (`problemasDeArquivoIgual`).
    */
   pularConferencias?: boolean;
 };
@@ -164,6 +165,30 @@ function problemasDoNome(e: EntradaEnvio): string[] {
   return problemas;
 }
 
+export const motivoArquivoIgual = (ext: string) =>
+  `O ${ext.toUpperCase()} é idêntico ao da revisão anterior. Envie o arquivo corrigido.`;
+export const motivoPdfDesatualizado = (extMudou: string) =>
+  `O PDF é idêntico ao da revisão anterior, mas o ${extMudou.toUpperCase()} mudou. Gere o PDF de novo.`;
+
+/**
+ * Arquivo idêntico (hash) ao do mesmo formato na revisão anterior. Recusa quando:
+ * - NADA mudou: todo arquivo da revisão é igual ao da anterior (revisão sem mudança);
+ * - o PDF ficou igual mas outro arquivo que JÁ EXISTIA na anterior mudou (DWG, DOCX…): o PDF é a cópia
+ *   de leitura e ficou velho.
+ * Um formato NOVO (não havia na anterior — ex.: o DOCX do memorial passou a ser exigido) não é mudança
+ * do conteúdo: PDF igual + DOCX novo passa (caso real de 2026-12-09). Arquivo-fonte igual com PDF novo
+ * também passa.
+ */
+function problemasDeArquivoIgual(arquivos: readonly ArquivoParaEnvio[], anteriores: readonly ArquivoParaEnvio[]): string[] {
+  const ehIgual = (a: ArquivoParaEnvio) => anteriores.some((p) => p.ext === a.ext && p.hash === a.hash);
+  const iguais = arquivos.filter(ehIgual);
+  if (iguais.length === 0) return [];
+  if (iguais.length === arquivos.length) return iguais.map((a) => motivoArquivoIgual(a.ext));
+  if (!iguais.some((a) => a.ext === "pdf")) return [];
+  const mudou = arquivos.find((a) => a.ext !== "pdf" && !ehIgual(a) && anteriores.some((p) => p.ext === a.ext));
+  return mudou ? [motivoPdfDesatualizado(mudou.ext)] : [];
+}
+
 export function problemasDoEnvio(e: EntradaEnvio): string[] {
   const problemas: string[] = [];
 
@@ -176,12 +201,7 @@ export function problemasDoEnvio(e: EntradaEnvio): string[] {
   if (e.arquivos.length === 0) problemas.push("A revisão não tem arquivo para enviar.");
   else if (!ehDocumentoDeModelo(exts) && temDesenho(exts) && !exts.includes("pdf")) problemas.push(MOTIVO_DESENHO_SEM_PDF);
 
-  for (const a of e.arquivos) {
-    const igual = e.anteriores.find((p) => p.ext === a.ext && p.hash === a.hash);
-    if (igual) {
-      problemas.push(`O ${a.ext.toUpperCase()} é idêntico ao da revisão anterior. Envie o arquivo corrigido.`);
-    }
-  }
+  problemas.push(...problemasDeArquivoIgual(e.arquivos, e.anteriores));
 
   if (!e.pularConferencias) problemas.push(...problemasDaDescricao(e));
   return problemas;

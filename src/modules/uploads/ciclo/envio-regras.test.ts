@@ -5,7 +5,9 @@ import {
   MOTIVO_DESCRICAO_DIGITADA_GENERICA,
   MOTIVO_DESENHO_SEM_PDF,
   mensagemDosProblemas,
+  motivoArquivoIgual,
   motivoDescricaoGenerica,
+  motivoPdfDesatualizado,
   motivoDescricaoVazia,
   problemasDoEnvio,
   type EntradaEnvio,
@@ -113,6 +115,45 @@ describe("problemasDoEnvio (A4)", () => {
   it("arquivo idêntico (hash) ao do mesmo formato na revisão anterior", () => {
     const r = problemasDoEnvio(entrada({ numero: 2, descricao: "x", anteriores: [{ nome: "old.pdf", ext: "pdf", hash: "h1" }] }));
     expect(r).toEqual(["O PDF é idêntico ao da revisão anterior. Envie o arquivo corrigido."]);
+  });
+
+  describe("arquivo igual ao da revisão anterior com outro arquivo na revisão", () => {
+    const r01 = (arquivos: EntradaEnvio["arquivos"], anteriores: EntradaEnvio["anteriores"]) =>
+      problemasDoEnvio(entrada({ numero: 2, descricao: "Envio do DOCX editável", arquivos, anteriores }));
+    const pdf = { nome: "a.pdf", ext: "pdf", hash: "p1" };
+
+    it("PDF igual + formato NOVO (DOCX que não havia): passa", () => {
+      expect(r01([pdf, { nome: "a.docx", ext: "docx", hash: "d1" }], [pdf])).toEqual([]);
+    });
+
+    it("todos iguais: recusa cada um", () => {
+      const docx = { nome: "a.docx", ext: "docx", hash: "d1" };
+      expect(r01([pdf, docx], [pdf, docx])).toEqual([motivoArquivoIgual("pdf"), motivoArquivoIgual("docx")]);
+    });
+
+    it("PDF igual com o DWG (ou DOCX) que já existia mudado: PDF desatualizado", () => {
+      expect(r01([pdf, { nome: "a.dwg", ext: "dwg", hash: "w2" }], [pdf, { nome: "a.dwg", ext: "dwg", hash: "w1" }])).toEqual([
+        motivoPdfDesatualizado("dwg"),
+      ]);
+      expect(r01([pdf, { nome: "a.docx", ext: "docx", hash: "d2" }], [pdf, { nome: "a.docx", ext: "docx", hash: "d1" }])).toEqual([
+        "O PDF é idêntico ao da revisão anterior, mas o DOCX mudou. Gere o PDF de novo.",
+      ]);
+    });
+
+    it("arquivo-fonte igual com PDF novo: passa", () => {
+      const dwg = { nome: "a.dwg", ext: "dwg", hash: "w1" };
+      expect(r01([{ ...pdf, hash: "p2" }, dwg], [pdf, dwg])).toEqual([]);
+    });
+
+    it("a exceção de administrador não dispensa o PDF desatualizado", () => {
+      const e = entrada({
+        numero: 2,
+        pularConferencias: true,
+        arquivos: [pdf, { nome: "a.dwg", ext: "dwg", hash: "w2" }],
+        anteriores: [pdf, { nome: "a.dwg", ext: "dwg", hash: "w1" }],
+      });
+      expect(problemasDoEnvio(e)).toEqual([motivoPdfDesatualizado("dwg")]);
+    });
   });
 
   it("descrição obrigatória da R01 em diante, não na R00", () => {
