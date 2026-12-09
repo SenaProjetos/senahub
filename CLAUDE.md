@@ -1052,6 +1052,11 @@ de bits dos blocos de 5 s tocados por pessoa e vídeo (`blocos.ts` puro; conclu�
 serviço faz OR sob `FOR UPDATE`. Só vídeo publicado registra. Alcance (`engajamento.ts`): admin/RH todos, líder só liderados
 ativos — aplicado no `where` das leituras, nunca na tela. Com visualização, excluir e trocar o link são recusados (FK `Restrict`).
 Trilhas/obrigatoriedade e vídeo por tela (E3) ficaram fora.
+**Vídeo restrito** (spec `docs/superpowers/specs/2026-12-01-treinamentos-restricao-design.md`): `VideoTreinamento.permissoes`
+(chaves `recurso:acao`, vazia = todo interno vê, basta UMA; `restricao.ts` puro). Toda leitura de vídeo recebe o leitor de
+`chavesDoLeitor` (`leitor.ts`: `"tudo"` para `treinamentos:gerir`, senão as permissões efetivas) e filtra no `where` por
+`ondeLeitorVe` — inclusive contagem, disciplinas, engajamento e o registro de visualização; o público do vídeo no relatório
+é filtrado por `usuariosComAlguma` (`lib/permissao-efetiva.ts`, lote). Selo e lista só para quem gere (`restritoParaTela`).
 
 **Entrada e saída de pessoas** (`modules/rh/ciclo/`, Gestão de Pessoas F4, spec §9.2 of
 `docs/superpowers/plans/2026-08-26-rh-gestao-pessoas-recursos.md`): `OnboardingProcesso` is a CYCLE (`tipo` entrada|saida,

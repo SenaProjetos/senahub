@@ -39,6 +39,23 @@ Vídeos curtos que mostram, na prática, como usar cada parte do SenaHub. Estão
 Situações: **rascunho** (em preparo) → **publicado** (a equipe vê) → **arquivado** (some de tudo; só um arquivado pode
 ser excluído de vez). Excluir aqui não apaga o vídeo no YouTube.
 
+## Restringir um vídeo
+
+Alguns vídeos só fazem sentido para quem faz aquele trabalho — fechar a folha, por exemplo, é de quem gere o RH. No
+formulário do vídeo, abra **Quem pode ver** e marque as permissões que dão acesso a ele (até 10).
+
+- **Nenhuma marcada** = todo colaborador vê (é assim que todo vídeo nasce).
+- **Com permissões** = o vídeo aparece só para quem tem **qualquer uma** delas, pelo perfil de acesso ou por ajuste na
+  própria pessoa. Para os outros ele não aparece em lugar nenhum: lista, busca, contagem dos Guias, faixa do guia do
+  setor e link direto ("não encontrado").
+- Quem gerencia os treinamentos vê todos, com o selo **Restrito** (passe o mouse para ver as permissões).
+- No **Engajamento**, "nunca abriu" conta só quem pode ver o vídeo hoje. Quem assistiu antes de perder o acesso continua
+  contando. Cada um só vê no relatório os vídeos que ele mesmo pode ver.
+- Se uma permissão marcada deixar de existir no sistema, a gestão avisa "Permissão que não existe mais" e o vídeo só
+  salva de novo depois de tirá-la da lista.
+
+> Restringir esconde o vídeo no SenaHub. Quem tiver o link do YouTube ainda consegue assistir.
+
 ## Engajamento: quem assistiu e quanto
 
 O SenaHub registra, para cada pessoa e vídeo, os trechos que **tocaram de verdade**, em blocos de 5 segundos. Na página

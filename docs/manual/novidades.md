@@ -20,6 +20,15 @@ funcionalidade, veja a seção correspondente no [manual](README.md).
 > automaticamente a partir dos commits a cada publicação e lista *todas* as mudanças —
 > inclusive as internas. Esta aqui é a leitura em linguagem do dia a dia.
 
+## Treinamentos restritos (dezembro/2026)
+
+- **Vídeo para quem faz aquele trabalho:** no cadastro do vídeo, **Quem pode ver** escolhe as permissões que dão acesso
+  a ele. Basta a pessoa ter uma. Sem nenhuma marcada, todo colaborador vê, como antes.
+- O vídeo restrito some da lista, da busca e do link direto para quem não pode vê-lo, e o **Engajamento** deixa de
+  contar essas pessoas como "nunca abriu".
+- Restringir esconde o vídeo no SenaHub; quem tiver o link do YouTube ainda assiste. Veja
+  [Treinamentos](sistema/treinamentos.md).
+
 ## Lançamentos de caixa e leitura de documentos (dezembro/2026)
 
 - **Tela nova de Lançamentos de caixa:** período no topo (abre no mês atual), saldo de cada conta, saldo previsto no fim
