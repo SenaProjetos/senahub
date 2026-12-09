@@ -2,6 +2,15 @@
 
 Todas as mudanças relevantes do SenaHub. Formato baseado em Conventional Commits; versionamento SemVer.
 
+## [1.39.1](https://github.com/SenaProjetos/senahub/compare/v1.39.0...v1.39.1) (2026-12-09)
+
+
+### 🐛 Correções
+
+* **arquivos:** arquivo igual à revisão anterior só recusa quando nada mudou ou o PDF ficou velho ([9368c4d](https://github.com/SenaProjetos/senahub/commit/9368c4d58eebb99ab7781dd64ebfd38a7b5211c1))
+* **arquivos:** texto técnico com forma de código não trava o envio pelo carimbo ([7351c8a](https://github.com/SenaProjetos/senahub/commit/7351c8abf1dec419a2b6b22906a8f244b610a18d))
+* **projetos:** caixas de seleção na nomenclatura no lugar dos botões que trocavam o texto ([55b7342](https://github.com/SenaProjetos/senahub/commit/55b7342dc751bb2427cda8157da2fcc563d21c3e))
+
 ## [1.39.0](https://github.com/SenaProjetos/senahub/compare/v1.38.0...v1.39.0) (2026-12-07)
 
 
