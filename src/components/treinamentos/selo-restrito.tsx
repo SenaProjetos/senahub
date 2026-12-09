@@ -43,7 +43,7 @@ export function SeloRestrito({
           <span
             tabIndex={0}
             className={cn(
-              "inline-flex shrink-0 cursor-help items-center gap-1 rounded-sm border border-info/40 bg-info/10 px-1.5 py-0.5 text-xs font-medium text-info-text",
+              "inline-flex shrink-0 cursor-help items-center gap-1 rounded-sm border border-info/40 bg-info/10 px-1.5 py-0.5 text-xs font-medium text-info-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               className,
             )}
           >

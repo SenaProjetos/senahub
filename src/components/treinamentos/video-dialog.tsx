@@ -65,6 +65,7 @@ export function VideoDialog({
   const [duracaoSeg, setDuracaoSeg] = useState<number | null>(video?.duracaoSeg ?? null);
   const [capitulosTexto, setCapitulosTexto] = useState(video ? capitulosParaTexto(video.capitulos) : "");
   const [permissoes, setPermissoes] = useState<string[]>(video?.permissoes ?? []);
+  const [quemPodeVerAberta, setQuemPodeVerAberta] = useState((video?.permissoes ?? []).length > 0);
   const [publicar, setPublicar] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
   const [erroPlayer, setErroPlayer] = useState<string | null>(null);
@@ -256,9 +257,18 @@ export function VideoDialog({
             titulo="Quem pode ver"
             descricao="Sem permissão marcada, todo colaborador vê. Com permissões, basta a pessoa ter uma delas."
             resumo={permissoes.length === 0 ? "Todos os colaboradores" : `Restrito: ${permissoes.length} ${permissoes.length === 1 ? "permissão" : "permissões"}`}
-            defaultOpen={permissoes.length > 0}
+            // Erro do servidor nas permissões abre a seção: fechada, o foco e a mensagem ficariam escondidos.
+            open={quemPodeVerAberta || !!fe.erros.permissoes}
+            onOpenChange={setQuemPodeVerAberta}
           >
-            <div id={IDS.permissoes} tabIndex={-1} className="space-y-2 p-3 pt-0 focus:outline-none">
+            <div
+              id={IDS.permissoes}
+              tabIndex={-1}
+              role="group"
+              aria-label="Quem pode ver"
+              aria-describedby={fe.erros.permissoes ? `${IDS.permissoes}-erro` : undefined}
+              className="space-y-2 rounded-md p-3 pt-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
               {foraDoCatalogo.length > 0 && (
                 <ul className="flex flex-wrap gap-1.5" aria-label="Permissões que não existem mais">
                   {foraDoCatalogo.map((chave) => (
@@ -269,7 +279,7 @@ export function VideoDialog({
                           setPermissoes((atual) => atual.filter((c) => c !== chave));
                           fe.limpar("permissoes");
                         }}
-                        className="inline-flex items-center gap-1 rounded-full border border-destructive/40 bg-destructive/10 px-2 py-0.5 text-xs text-destructive hover:bg-destructive/20"
+                        className="inline-flex items-center gap-1 rounded-full border border-destructive/40 bg-destructive/10 px-2 py-0.5 text-xs text-destructive-text hover:bg-destructive/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         aria-label={`Tirar ${chave}, que não existe mais`}
                       >
                         <span className="font-mono">{chave}</span> · não existe mais <X className="size-3" aria-hidden />
@@ -282,7 +292,8 @@ export function VideoDialog({
                 opcoes={OPCOES_PERMISSAO}
                 selecionados={permissoes}
                 onChange={(ids) => {
-                  setPermissoes([...ids, ...foraDoCatalogo]);
+                  // `ids` já traz as chaves fora do catálogo (o seletor só alterna as opções que conhece).
+                  setPermissoes(ids);
                   fe.limpar("permissoes");
                 }}
                 placeholder="Buscar permissão (ex.: RH, EAP, folha)"
@@ -291,7 +302,7 @@ export function VideoDialog({
                 alturaLista="max-h-48"
                 disabled={salvando}
               />
-              <p className="flex items-start gap-1.5 text-xs text-muted-foreground">
+              <p className="flex items-start gap-1.5 text-xs text-warning-text">
                 <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden /> {AVISO_LINK_DO_YOUTUBE}
               </p>
               <FieldError campo={IDS.permissoes} mensagem={fe.erros.permissoes} />

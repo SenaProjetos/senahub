@@ -295,7 +295,7 @@ function LinhaVideo({
               .join(" · ")}
           </p>
           {v.foraDoCatalogo.map((chave) => (
-            <p key={chave} role="status" className="text-xs font-medium text-destructive">
+            <p key={chave} className="text-xs font-medium text-destructive-text">
               {avisoPermissaoInexistente(chave)}
             </p>
           ))}
@@ -304,7 +304,7 @@ function LinhaVideo({
           <SeloRestrito permissoes={v.permissoes} contagem />
         ) : (
           <span className="text-xs text-muted-foreground" title="Quem vê: todo colaborador">
-            Todos
+            Todos<span className="sr-only"> os colaboradores veem</span>
           </span>
         )}
         <BadgeSituacao v={v} />

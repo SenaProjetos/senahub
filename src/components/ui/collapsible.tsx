@@ -58,6 +58,8 @@ function CollapsibleSection({
   descricao,
   resumo,
   defaultOpen = false,
+  open,
+  onOpenChange,
   className,
   children,
 }: {
@@ -65,12 +67,17 @@ function CollapsibleSection({
   descricao?: string
   resumo?: React.ReactNode
   defaultOpen?: boolean
+  /** Controlada: ex.: abrir sozinha quando um campo de dentro recebe erro do servidor. */
+  open?: boolean
+  onOpenChange?: (aberta: boolean) => void
   className?: string
   children: React.ReactNode
 }) {
   return (
     <Collapsible
       defaultOpen={defaultOpen}
+      open={open}
+      onOpenChange={onOpenChange ? (aberta) => onOpenChange(aberta) : undefined}
       className={cn("rounded-sm border", className)}
     >
       <CollapsibleTrigger className="group/sec rounded-sm p-3 hover:bg-muted/50">
