@@ -120,6 +120,33 @@ describe("conferirCarimbo", () => {
     });
   });
 
+  it("texto técnico com forma de código (300A-10KA-380V) não é o carimbo: não bloqueia", () => {
+    // Caso real de 2026-12-09: prancha de gás/elétrica cujo código começa por letra (não é lido pelo CODIGO).
+    const itens = [it_("DISJUNTOR 300A-10KA-380V", 400, 400), it_("REVISÃO:", 2305, 41), it_("00", 2340, 36)];
+    const leitura = lerCarimbo(itens);
+    expect(leitura.codigos).toEqual(["300A-10KA-380V"]);
+    expect(conferirCarimbo(leitura, { nomeArquivo: "CGA-GAS-SUB-PE-001-GER-LOCSIT-R00.pdf", numero: 1 })).toEqual({
+      problemas: [],
+      leituraFalhou: false,
+    });
+    // Sem a revisão, sobra só o texto técnico: a leitura falhou (pede confirmação), nunca o bloqueio.
+    const semRevisao = lerCarimbo([it_("DISJUNTOR 300A-10KA-380V", 400, 400)]);
+    expect(conferirCarimbo(semRevisao, { nomeArquivo: "CGA-GAS-SUB-PE-001-GER-LOCSIT-R00.pdf", numero: 1 })).toEqual({
+      problemas: [],
+      leituraFalhou: true,
+    });
+  });
+
+  it("carimbo copiado de outro projeto (mesma forma do código) continua bloqueando", () => {
+    const r = conferirCarimbo(lerCarimbo(SENA_NOVO), { nomeArquivo: "260031-HDR-BS-6001-DE.pdf", numero: 1 });
+    expect(r.problemas).toEqual(["O carimbo indica o código 260029-HDR-BS-6001-DE, mas o arquivo se chama 260031-HDR-BS-6001-DE."]);
+  });
+
+  it("texto técnico ao lado do código certo não atrapalha", () => {
+    const leitura = lerCarimbo([...SENA_NOVO, it_("CABO 2X2-5MM-750V", 400, 400)]);
+    expect(conferirCarimbo(leitura, { nomeArquivo: "260029-HDR-BS-6001-DE.pdf", numero: 1 }).problemas).toEqual([]);
+  });
+
   it("nome com -R00 (padrão antigo) compara pelo código sem a revisão", () => {
     expect(conferirCarimbo(lerCarimbo(LOCALIZA), { nomeArquivo: "26027-EST-EX-4006-DTC-R00.pdf", numero: 1 }).problemas).toEqual([]);
   });

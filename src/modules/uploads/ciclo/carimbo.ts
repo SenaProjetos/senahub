@@ -126,6 +126,18 @@ export function lerCarimbo(itens: readonly ItemTextoPdf[]): LeituraCarimbo {
 export type ConferenciaCarimbo = { problemas: string[]; leituraFalhou: boolean };
 
 /**
+ * O trecho lido tem cara de código de DOCUMENTO comparável ao nome do arquivo: mesmo primeiro bloco (o
+ * projeto) ou o mesmo número de blocos. Texto técnico da prancha que casa com a forma de código
+ * (`300A-10KA-380V`, especificação de disjuntor, 2026-12-09) não é o carimbo e não bloqueia: só bloqueava
+ * porque o código do arquivo (`CGA-GAS-SUB-…`, projeto que começa por letra) nem é lido pelo `CODIGO`.
+ */
+function comparavelAoArquivo(codigo: string, base: string): boolean {
+  const a = codigo.split("-");
+  const b = base.split("-");
+  return a[0] === b[0] || a.length === b.length;
+}
+
+/**
  * Confere a leitura com o que o sistema espera. `nomeArquivo` = o PDF da revisão; `numero` = número
  * interno da revisão (1 = R00). `conferirRevisao: false` (projeto em nomenclatura livre): o carimbo segue
  * a numeração de outro dono (o órgão, na licitação) e só o código é conferido com o nome do arquivo.
@@ -134,11 +146,12 @@ export function conferirCarimbo(
   leitura: LeituraCarimbo,
   esperado: { nomeArquivo: string; numero: number; conferirRevisao?: boolean },
 ): ConferenciaCarimbo {
-  const leituraFalhou = !leitura.temTexto || (leitura.codigos.length === 0 && leitura.revisao === null);
-  const problemas: string[] = [];
   const base = codigoBase(esperado.nomeArquivo);
-  if (leitura.codigos.length > 0 && !leitura.codigos.includes(base)) {
-    problemas.push(`O carimbo indica o código ${leitura.codigos[0]}, mas o arquivo se chama ${base}.`);
+  const codigos = leitura.codigos.filter((c) => comparavelAoArquivo(c, base));
+  const leituraFalhou = !leitura.temTexto || (codigos.length === 0 && leitura.revisao === null);
+  const problemas: string[] = [];
+  if (codigos.length > 0 && !codigos.includes(base)) {
+    problemas.push(`O carimbo indica o código ${codigos[0]}, mas o arquivo se chama ${base}.`);
   }
   if (esperado.conferirRevisao !== false && leitura.revisao !== null && leitura.revisao !== esperado.numero - 1) {
     problemas.push(`O carimbo indica R${String(leitura.revisao).padStart(2, "0")}, mas o sistema espera ${rotuloRevisao(esperado.numero)}.`);
