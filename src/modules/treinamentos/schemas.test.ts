@@ -43,6 +43,13 @@ describe("permissões do vídeo", () => {
       "No máximo 10 permissões por vídeo.",
     );
   });
+  it("normaliza a lista: tira espaço, repetida e ordena (o registro de auditoria guarda o que vale)", () => {
+    const r = novoVideoSchema.safeParse({ ...novo, permissoes: [" rh:gerir", "rh:gerir", "cronograma:gerir"] });
+    expect(r.data?.permissoes).toEqual(["cronograma:gerir", "rh:gerir"]);
+  });
+  it("chave com mais de 80 caracteres recusa", () => {
+    expect(novoVideoSchema.safeParse({ ...novo, permissoes: ["x".repeat(81)] }).error?.issues[0]?.message).toBe("Permissão inválida.");
+  });
   it("sem o campo recusa", () => {
     const sem: Partial<typeof novo> = { ...novo };
     delete sem.permissoes;

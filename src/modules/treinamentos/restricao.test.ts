@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { PERMISSOES_CATALOGO } from "@/lib/permissions-catalog";
 import {
   avisoPermissaoInexistente,
+  chavesDoPublico,
   chavesForaDoCatalogo,
   motivoPermissaoInexistente,
   normalizarPermissoes,
@@ -11,6 +12,13 @@ import {
   restritoParaTela,
   rotuloDaPermissao,
 } from "./restricao";
+
+describe("chavesDoPublico (relatório)", () => {
+  it("lista vazia = todos", () => expect(chavesDoPublico([])).toBe("todos"));
+  it("tira a chave que saiu do catálogo (D9: ninguém a tem)", () =>
+    expect(chavesDoPublico(["rh:gerir", "modulo_velho:ver"])).toEqual(["rh:gerir"]));
+  it("só chaves mortas = ninguém, nunca todos", () => expect(chavesDoPublico(["modulo_velho:ver"])).toEqual([]));
+});
 
 describe("podeVerVideo", () => {
   it("lista vazia = todos", () => expect(podeVerVideo([], new Set())).toBe(true));

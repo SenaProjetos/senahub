@@ -96,7 +96,8 @@ model VideoTreinamento {
 }
 ```
 
-Postgres `text[] NOT NULL DEFAULT '{}'`. Sem índice: o catálogo tem dezenas de vídeos e o filtro é por igualdade de
+Postgres `text[] DEFAULT '{}'` — sem `NOT NULL`, que é o que o Prisma gera para lista (a migração saiu assim e ficou;
+linhas antigas recebem `{}`; só um NULL gravado à mão por SQL esconderia o vídeo de quem não gere). Sem índice: o catálogo tem dezenas de vídeos e o filtro é por igualdade de
 elemento (`hasSome`), que o Postgres resolve bem sem GIN nesse tamanho.
 
 ## Regras puras (`modules/treinamentos/restricao.ts`, testadas, sem Prisma)
@@ -135,7 +136,10 @@ Todas aplicam `ondeLeitorVe` no `where`, antes da busca por texto:
 - `engajamentoDaPessoa` (usada também em `/rh/minha-equipe/[userId]`): tira da lista os vídeos que quem lê não pode ver.
 - Público por vídeo: `publicoDoAlcance` continua igual; o resumo do vídeo restrito recebe o público filtrado por
   `quemPodeVer(pessoas, permissoesDoVideo)`.
-- `engajamentoPorPessoa` não muda: conta visualizações, que são histórico.
+- `engajamentoPorPessoa` não muda: conta visualizações, que são histórico. Limitação aceita: na aba Pessoas um líder
+  pode ver "abriu 3" e, na página da pessoa (filtrada pelo leitor), 2 vídeos — nenhum título restrito vaza.
+- O público do relatório usa só as chaves do catálogo (`chavesDoPublico`): chave que saiu não põe ninguém no público,
+  mesmo quem ainda tem uma linha antiga dela (D9).
 
 ### Quem pode ver, em lote (`lib/permissao-efetiva.ts`)
 

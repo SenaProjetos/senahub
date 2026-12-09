@@ -376,6 +376,11 @@ async function main() {
     const lRh = await leitorDe(rhPerfil);
     check("relatório: RH com rh:gerir vê o restrito", (await engajamentoPorVideo({ tipo: "todos" }, "tudo", lRh)).find((v) => v.videoId === R.id)?.restrito.length === 0);
     check("relatório: quem gere vê o selo na lista", (await engajamentoPorVideo({ tipo: "todos" }, "tudo", "tudo")).find((v) => v.videoId === R.id)?.restrito.join() === "rh:gerir");
+    // D9 no relatório: chave que saiu do catálogo não põe ninguém no público, nem quem tem uma linha antiga dela.
+    await prisma.videoTreinamento.update({ where: { id: RR.id }, data: { permissoes: ["xpto:ver"] } });
+    await ajuste(crono.id, "xpto", "ver", true);
+    const relMorto = await engajamentoDoVideo(RR.id, { tipo: "todos" }, "tudo", "tudo");
+    check("relatório: só chave fora do catálogo = público vazio", relMorto !== null && relMorto.resumo.naoAssistiram === 0 && !relMorto.resumo.pessoas.some((p) => p.userId === crono.id), `${relMorto?.resumo.naoAssistiram}`);
   } finally {
     await prisma.disciplinaCatalogo.deleteMany({ where: { id: { in: disciplinasSmoke } } }).catch(() => {});
     await prisma.visualizacaoTreinamento.deleteMany({ where: { video: { titulo: { startsWith: tag } } } }).catch((e) => console.error("limpeza das visualizações:", e));

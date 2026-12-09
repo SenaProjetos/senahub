@@ -48,6 +48,15 @@ export function chavesForaDoCatalogo(lista: readonly string[]): string[] {
   return lista.filter((c) => !CHAVES_DO_CATALOGO.has(c));
 }
 
+/**
+ * Chaves com que se calcula o público de um vídeo no relatório: `"todos"` sem restrição; senão só as do catálogo (D9: a
+ * chave que saiu não libera ninguém, mesmo que uma linha antiga dela ainda exista no banco). Lista vazia = ninguém.
+ */
+export function chavesDoPublico(permissoes: readonly string[]): "todos" | string[] {
+  if (permissoes.length === 0) return "todos";
+  return permissoes.filter((c) => CHAVES_DO_CATALOGO.has(c));
+}
+
 export function rotuloDaPermissao(chave: string): string {
   const [recurso, acao] = chave.split(":");
   const r = PERMISSOES_CATALOGO.find((x) => x.recurso === recurso);

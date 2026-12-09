@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import { MAX_BLOCOS_POR_ENVIO } from "./blocos";
-import { MAX_PERMISSOES, MOTIVO_MAX_PERMISSOES } from "./restricao";
+import { MAX_PERMISSOES, MOTIVO_MAX_PERMISSOES, normalizarPermissoes } from "./restricao";
 import { setorValido } from "./setor";
 import { ID_YOUTUBE, MOTIVO_LINK_INVALIDO } from "./youtube";
 
@@ -31,8 +31,10 @@ const camposDoVideo = {
   capitulosTexto: texto("Capítulos inválidos.").max(10000, "Os capítulos têm no máximo 10000 caracteres."),
   /** Chaves `recurso:acao`; a validação contra o catálogo fica no serviço (a mensagem cita a chave). */
   permissoes: z
-    .array(texto("Permissão inválida."), { message: "Permissões inválidas." })
-    .max(MAX_PERMISSOES, MOTIVO_MAX_PERMISSOES),
+    .array(texto("Permissão inválida.").max(80, "Permissão inválida."), { message: "Permissões inválidas." })
+    .max(MAX_PERMISSOES, MOTIVO_MAX_PERMISSOES)
+    // Normaliza já na entrada: o registro de auditoria guarda a lista como ela vale.
+    .transform(normalizarPermissoes),
 };
 
 export const novoVideoSchema = z.object({ ...camposDoVideo, publicar: z.boolean({ message: "Escolha se publica agora." }) });

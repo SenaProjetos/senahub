@@ -314,6 +314,18 @@ describe("usuariosComAlguma (público do vídeo restrito)", () => {
     expect(permissaoPerfilFindMany).not.toHaveBeenCalled();
   });
 
+  it("superusuário externo não entra por chave só de interno", async () => {
+    const suExt: U = { id: "su-ext", ativo: true, superUsuario: true, perfilId: null, tipo: "externo" };
+    usuarios.push(suExt);
+    try {
+      expect((await usuariosComAlguma(["su-ext"], ["financeiro:ver"])).has("su-ext")).toBe(false);
+      expect(await permissaoEfetiva(suExt, "financeiro", "ver")).toBe(false);
+      expect((await usuariosComAlguma(["su-ext"], ["rh:gerir", "financeiro:ver"])).has("su-ext")).toBe(true);
+    } finally {
+      usuarios.pop();
+    }
+  });
+
   it("equivale a permissaoEfetiva pessoa por pessoa", async () => {
     for (const chave of ["rh:gerir", "financeiro:ver", "cronograma:gerir"]) {
       const lote = await usuariosComAlguma(ids, [chave]);

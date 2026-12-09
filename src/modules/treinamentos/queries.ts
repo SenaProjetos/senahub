@@ -19,7 +19,7 @@ import {
   type Pessoa,
   type ResumoVideo,
 } from "./engajamento";
-import { chavesForaDoCatalogo, ondeLeitorVe, restritoParaTela, type Leitor } from "./restricao";
+import { chavesDoPublico, chavesForaDoCatalogo, ondeLeitorVe, restritoParaTela, type Leitor } from "./restricao";
 import { ordemDoSetor } from "./setor";
 
 /** Leituras do catálogo de Treinamentos. O gate de página (`requireInterno`) é de quem chama. */
@@ -254,8 +254,11 @@ export async function publicoDoAlcance(alcance: Alcance): Promise<Pessoa[]> {
 /** Público de um vídeo: o do alcance, e no vídeo restrito só quem pode vê-lo HOJE (quem não pode não "nunca abriu"). */
 async function publicoDoVideo(alcance: Alcance, permissoes: string[]): Promise<Pessoa[]> {
   const publico = await publicoDoAlcance(alcance);
-  if (permissoes.length === 0) return publico;
-  const podem = await usuariosComAlguma(publico.map((p) => p.userId), permissoes);
+  const chaves = chavesDoPublico(permissoes);
+  if (chaves === "todos") return publico;
+  // Só chaves que saíram do catálogo: ninguém (usuariosComAlguma com lista vazia devolveria todos).
+  if (chaves.length === 0) return [];
+  const podem = await usuariosComAlguma(publico.map((p) => p.userId), chaves);
   return publico.filter((p) => podem.has(p.userId));
 }
 
