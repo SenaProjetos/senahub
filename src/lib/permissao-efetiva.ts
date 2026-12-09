@@ -143,3 +143,56 @@ export async function permissaoEfetiva(subject: SubjectPermissao, recurso: strin
   const map = await loadPerfil(subject.perfilId);
   return map.get(`${recurso}:${acao}`) ?? false;
 }
+
+/**
+ * Quem, entre `userIds`, tem QUALQUER uma das `chaves` (`recurso:acao`). Para o público de um vídeo de treinamento
+ * restrito (spec 2026-12-01-treinamentos-restricao-design.md) sem uma consulta por pessoa: três leituras — os
+ * usuários, a matriz de cada perfil (LRU) e os overrides desses usuários só para as chaves pedidas.
+ *
+ * Mesma ordem de resolução de `permissaoEfetiva` (o teste de equivalência cobre): inativo nega, só-interno nega
+ * externo, superusuário concede, override vigente vence o perfil (inclusive negando), depois o perfil.
+ * `chaves` vazia = todos (vídeo aberto), sem tocar o banco.
+ */
+export async function usuariosComAlguma(userIds: readonly string[], chaves: readonly string[]): Promise<Set<string>> {
+  if (chaves.length === 0) return new Set(userIds);
+  if (userIds.length === 0) return new Set();
+
+  const usuarios = await prisma.user.findMany({
+    where: { id: { in: [...userIds] } },
+    select: { id: true, ativo: true, superUsuario: true, perfilId: true, tipo: true },
+  });
+  const pares = chaves.map((c) => {
+    const [recurso, acao] = c.split(":");
+    return { recurso, acao };
+  });
+  const overrides = await prisma.permissaoUsuario.findMany({
+    where: { userId: { in: usuarios.map((u) => u.id) }, OR: pares },
+    select: { userId: true, recurso: true, acao: true, permitido: true, expiraEm: true },
+  });
+  const agora = Date.now();
+  const porOverride = new Map<string, boolean>();
+  for (const o of overrides) {
+    if (o.expiraEm && o.expiraEm.getTime() < agora) continue;
+    porOverride.set(`${o.userId}|${o.recurso}:${o.acao}`, o.permitido);
+  }
+
+  const dentro = new Set<string>();
+  for (const u of usuarios) {
+    if (!u.ativo) continue;
+    const externo = u.tipo !== "interno";
+    for (const chave of chaves) {
+      if (externo && chaveSoParaInterno(chave)) continue;
+      if (u.superUsuario) {
+        dentro.add(u.id);
+        break;
+      }
+      const override = porOverride.get(`${u.id}|${chave}`);
+      const permitido = override ?? (u.perfilId ? (await loadPerfil(u.perfilId)).get(chave) ?? false : false);
+      if (permitido) {
+        dentro.add(u.id);
+        break;
+      }
+    }
+  }
+  return dentro;
+}

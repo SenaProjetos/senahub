@@ -4,9 +4,10 @@ const permissaoPerfilFindMany = vi.fn();
 const permissaoUsuarioFindUnique = vi.fn();
 const permissaoUsuarioFindMany = vi.fn();
 const userFindUnique = vi.fn();
+const userFindMany = vi.fn();
 vi.mock("@/lib/prisma", () => ({
   prisma: {
-    user: { findUnique: (...a: unknown[]) => userFindUnique(...a) },
+    user: { findUnique: (...a: unknown[]) => userFindUnique(...a), findMany: (...a: unknown[]) => userFindMany(...a) },
     permissaoPerfil: { findMany: (...a: unknown[]) => permissaoPerfilFindMany(...a) },
     permissaoUsuario: {
       findUnique: (...a: unknown[]) => permissaoUsuarioFindUnique(...a),
@@ -18,6 +19,7 @@ vi.mock("@/lib/prisma", () => ({
 import {
   permissaoEfetiva,
   permissoesEfetivas,
+  usuariosComAlguma,
   invalidatePerfil,
   type SubjectPermissao,
 } from "@/lib/permissao-efetiva";
@@ -233,5 +235,92 @@ describe("trava só interno no Financeiro (decisão do dono, 2026-11-19)", () =>
     const su = await permissoesEfetivas(subject({ tipo: "externo", superUsuario: true }));
     expect(su.filter((c) => c.startsWith("financeiro:"))).toEqual(["financeiro:extrato"]);
     expect(await permissoesEfetivas(subject({ tipo: "interno" }))).toContain("financeiro:ver");
+  });
+});
+
+describe("usuariosComAlguma (público do vídeo restrito)", () => {
+  type U = { id: string; ativo: boolean; superUsuario: boolean; perfilId: string | null; tipo: "interno" | "externo" };
+  type O = { userId: string; recurso: string; acao: string; permitido: boolean; expiraEm: Date | null };
+  const ontem = new Date(Date.now() - 86400000);
+  const usuarios: U[] = [
+    { id: "inativo-su", ativo: false, superUsuario: true, perfilId: null, tipo: "interno" },
+    { id: "su", ativo: true, superUsuario: true, perfilId: null, tipo: "interno" },
+    { id: "ext", ativo: true, superUsuario: false, perfilId: "p-rh", tipo: "externo" },
+    { id: "perfil", ativo: true, superUsuario: false, perfilId: "p-rh", tipo: "interno" },
+    { id: "negado", ativo: true, superUsuario: false, perfilId: "p-rh", tipo: "interno" },
+    { id: "vencido", ativo: true, superUsuario: false, perfilId: null, tipo: "interno" },
+    { id: "segunda", ativo: true, superUsuario: false, perfilId: "p-crono", tipo: "interno" },
+    { id: "ajuste", ativo: true, superUsuario: false, perfilId: null, tipo: "interno" },
+  ];
+  const perfis: Record<string, { recurso: string; acao: string; permitido: boolean }[]> = {
+    "p-rh": [
+      { recurso: "rh", acao: "gerir", permitido: true },
+      { recurso: "financeiro", acao: "ver", permitido: true },
+    ],
+    "p-crono": [{ recurso: "cronograma", acao: "gerir", permitido: true }],
+  };
+  const overrides: O[] = [
+    { userId: "negado", recurso: "rh", acao: "gerir", permitido: false, expiraEm: null },
+    { userId: "vencido", recurso: "rh", acao: "gerir", permitido: true, expiraEm: ontem },
+    { userId: "ajuste", recurso: "rh", acao: "gerir", permitido: true, expiraEm: null },
+  ];
+  const ids = usuarios.map((u) => u.id);
+
+  beforeEach(() => {
+    invalidatePerfil();
+    userFindMany.mockReset();
+    userFindMany.mockImplementation(async (a: { where: { id: { in: string[] } } }) => usuarios.filter((u) => a.where.id.in.includes(u.id)));
+    userFindUnique.mockReset();
+    userFindUnique.mockImplementation(async (a: { where: { id: string } }) => usuarios.find((u) => u.id === a.where.id) ?? null);
+    permissaoPerfilFindMany.mockReset();
+    permissaoPerfilFindMany.mockImplementation(async (a: { where: { perfilId: string } }) => perfis[a.where.perfilId] ?? []);
+    permissaoUsuarioFindUnique.mockReset();
+    permissaoUsuarioFindUnique.mockImplementation(
+      async (a: { where: { userId_recurso_acao: { userId: string; recurso: string; acao: string } } }) => {
+        const k = a.where.userId_recurso_acao;
+        return overrides.find((o) => o.userId === k.userId && o.recurso === k.recurso && o.acao === k.acao) ?? null;
+      },
+    );
+    permissaoUsuarioFindMany.mockReset();
+    permissaoUsuarioFindMany.mockImplementation(
+      async (a: { where: { userId: { in: string[] }; OR: { recurso: string; acao: string }[] } }) =>
+        overrides.filter(
+          (o) => a.where.userId.in.includes(o.userId) && a.where.OR.some((c) => c.recurso === o.recurso && c.acao === o.acao),
+        ),
+    );
+  });
+
+  it("lista de chaves vazia = todos, sem consultar o banco", async () => {
+    expect(await usuariosComAlguma(ids, [])).toEqual(new Set(ids));
+    expect(userFindMany).not.toHaveBeenCalled();
+  });
+
+  it("casos de rh:gerir", async () => {
+    const r = await usuariosComAlguma(ids, ["rh:gerir"]);
+    expect([...r].sort()).toEqual(["ajuste", "ext", "perfil", "su"].sort());
+  });
+
+  it("externo fora quando a chave é só de interno", async () => {
+    const r = await usuariosComAlguma(["ext", "perfil"], ["financeiro:ver"]);
+    expect([...r]).toEqual(["perfil"]);
+  });
+
+  it("basta uma: quem só tem a segunda chave entra", async () => {
+    expect((await usuariosComAlguma(["segunda", "perfil"], ["rh:gerir", "cronograma:gerir"])).has("segunda")).toBe(true);
+  });
+
+  it("superusuário não lê perfil", async () => {
+    expect(await usuariosComAlguma(["su"], ["rh:gerir"])).toEqual(new Set(["su"]));
+    expect(permissaoPerfilFindMany).not.toHaveBeenCalled();
+  });
+
+  it("equivale a permissaoEfetiva pessoa por pessoa", async () => {
+    for (const chave of ["rh:gerir", "financeiro:ver", "cronograma:gerir"]) {
+      const lote = await usuariosComAlguma(ids, [chave]);
+      const [recurso, acao] = chave.split(":");
+      for (const u of usuarios) {
+        expect({ chave, id: u.id, dentro: lote.has(u.id) }).toEqual({ chave, id: u.id, dentro: await permissaoEfetiva(u, recurso, acao) });
+      }
+    }
   });
 });
