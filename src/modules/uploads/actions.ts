@@ -59,6 +59,7 @@ import {
   recalcularStatusDisciplina,
   travarDisciplina,
 } from "@/modules/projetos/status-pelas-fases-service";
+import { avisarCardsAbertosDaFaseAprovada } from "@/modules/projetos/fase-pela-tarefa-service";
 
 const validarSchema = z.object({ disciplinaId: z.string().min(1) });
 
@@ -198,6 +199,8 @@ export const validarEntrega = defineAction(
         href,
         tag: `aprovacao-sem-pagamento-${disciplina.id}`,
       }, { categoria: "aprovacao_arquivo" });
+      // Fase aprovada com card aberto: avisa os responsáveis dos cards (nunca fecha card sozinho). Não derruba a aprovação.
+      await avisarCardsAbertosDaFaseAprovada({ disciplinaId: disciplina.id, etapaIds: "todas", autorId: user.id });
       revalidatePath(href);
       revalidatePath("/planejamento/cronograma");
       revalidatePath("/");
@@ -271,6 +274,8 @@ export const validarEntrega = defineAction(
       { categoria: "aprovacao_arquivo" },
     );
 
+    // Fase aprovada com card aberto: avisa os responsáveis dos cards (nunca fecha card sozinho). Não derruba a aprovação.
+    await avisarCardsAbertosDaFaseAprovada({ disciplinaId: disciplina.id, etapaIds: "todas", autorId: user.id });
     revalidatePath(href);
     revalidatePath("/planejamento/cronograma");
     revalidatePath("/");

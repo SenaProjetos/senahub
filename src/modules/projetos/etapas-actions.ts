@@ -14,6 +14,7 @@ import { formatarCodigo } from "@/modules/projetos/numbering";
 import { liberarPagamentosDaFase, situacaoPagamento } from "@/modules/uploads/pagamento";
 import { bloqueioValorDisciplina, ehPagavel } from "@/modules/uploads/rateio";
 import { avisarSeDisciplinaEntregue, recalcularStatusDisciplina, travarDisciplina } from "./status-pelas-fases-service";
+import { avisarCardsAbertosDaFaseAprovada } from "./fase-pela-tarefa-service";
 import { documentosPendentesDePublicacao } from "@/modules/uploads/ciclo/service";
 import { motivoEntregaSemPublicacao } from "@/modules/uploads/ciclo/regras";
 import { exigirFaseExcluivel, motivoDaEtapa, travasDoProjeto } from "@/modules/planejamento/card-eap/trava-service";
@@ -320,6 +321,8 @@ export const aprovarEtapaDisciplina = defineAction(
         },
         { categoria: "aprovacao_disciplina" },
       );
+      // Fase aprovada com card aberto: avisa os responsáveis dos cards (nunca fecha card sozinho). Não derruba a aprovação.
+      await avisarCardsAbertosDaFaseAprovada({ disciplinaId: etapa.disciplinaId, etapaIds: [etapa.etapaId], autorId: user.id });
       revalidatePath(href);
       return { id: etapa.id, pagamentos: 0 };
     }
@@ -369,6 +372,8 @@ export const aprovarEtapaDisciplina = defineAction(
       { categoria: "aprovacao_disciplina" },
     );
 
+    // Fase aprovada com card aberto: avisa os responsáveis dos cards (nunca fecha card sozinho). Não derruba a aprovação.
+    await avisarCardsAbertosDaFaseAprovada({ disciplinaId: etapa.disciplinaId, etapaIds: [etapa.etapaId], autorId: user.id });
     revalidatePath(href);
     revalidatePath("/financeiro/folha-projetistas");
     revalidatePath("/financeiro/lancamentos");

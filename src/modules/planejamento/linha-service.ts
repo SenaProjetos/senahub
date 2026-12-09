@@ -26,6 +26,7 @@ import { fotoDoPlano, voltarAFoto } from "./desfazer/service";
 import { definirPausasDaLinha, MOTIVO_PAUSA_MUDOU } from "./pausas-service";
 import { lerPausas, mesmasPausas, motivoParaGravarPausas, motivoPausasNaDuracaoNova, type Pausa } from "./pausas";
 import type { Vinculo } from "./gantt-linhas";
+import { iniciarFasePelaLinhaEap } from "@/modules/projetos/fase-pela-tarefa-service";
 
 /**
  * Gravação de UMA linha da EAP (I/O). `editarLinhaNoBanco` é o editar de sempre (nome, tipo, disciplina, fase, duração,
@@ -105,7 +106,7 @@ export async function editarLinhaNoBanco(
   i: EdicaoLinha,
   autorId: string,
   opcoes?: OpcoesDoPercentual,
-): Promise<{ projetoId: string; conclusao: ConclusaoPeloPlanejado | null }> {
+): Promise<{ projetoId: string; conclusao: ConclusaoPeloPlanejado | null; faseIniciada: boolean }> {
   const antes = await prisma.eapTarefa.findUnique({
     where: { id: i.id },
     select: {
@@ -230,7 +231,9 @@ export async function editarLinhaNoBanco(
   if (mudouDisciplina || propagadas.length > 0) {
     await herdarResponsaveisNoProjeto(prisma, t.projetoId, [...(mudouDisciplina ? [i.id] : []), ...propagadas]);
   }
-  return { projetoId: t.projetoId, conclusao: conclusaoGravada };
+  // % acima de zero numa atividade: a fase dela sai de "aguardando" (fase-pela-tarefa). Não derruba a edição gravada.
+  const faseIniciada = progresso > 0 ? (await iniciarFasePelaLinhaEap(i.id, autorId)) != null : false;
+  return { projetoId: t.projetoId, conclusao: conclusaoGravada, faseIniciada };
 }
 
 export type TipoRestricao =
@@ -263,7 +266,7 @@ export async function salvarLinhaNoBanco(
   i: SalvarLinha,
   autorId: string,
   opcoes?: OpcoesDoPercentual,
-): Promise<{ projetoId: string; inicio: Dia; fim: Dia; conclusao: ConclusaoPeloPlanejado | null }> {
+): Promise<{ projetoId: string; inicio: Dia; fim: Dia; conclusao: ConclusaoPeloPlanejado | null; faseIniciada: boolean }> {
   const linha = await prisma.eapTarefa.findUnique({
     where: { id: i.id },
     select: {
@@ -377,6 +380,8 @@ export async function salvarLinhaNoBanco(
     throw e;
   }
   await aposMudarEap(projetoId, autorId);
+  // O % vai por último (acima): só agora a fase da linha pode começar por ele.
+  const faseIniciada = progresso > 0 ? (await iniciarFasePelaLinhaEap(i.id, autorId)) != null : false;
   const t = await prisma.eapTarefa.findUniqueOrThrow({ where: { id: i.id }, select: { inicioPrevisto: true, fimPrevisto: true } });
-  return { projetoId, inicio: paraDia(t.inicioPrevisto), fim: paraDia(t.fimPrevisto), conclusao };
+  return { projetoId, inicio: paraDia(t.inicioPrevisto), fim: paraDia(t.fimPrevisto), conclusao, faseIniciada };
 }

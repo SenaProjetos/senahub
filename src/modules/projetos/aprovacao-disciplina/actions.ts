@@ -17,6 +17,7 @@ import {
   recalcularStatusDisciplina,
   travarDisciplina,
 } from "@/modules/projetos/status-pelas-fases-service";
+import { avisarCardsAbertosDaFaseAprovada } from "@/modules/projetos/fase-pela-tarefa-service";
 import {
   solicitarAprovacaoDisciplinaSchema,
   confirmarAprovacaoDisciplinaSchema,
@@ -233,6 +234,8 @@ export const confirmarAprovacaoDisciplina = defineAction(
     }
 
     revalidatePath(href);
+    // Fase aprovada com card aberto: avisa os responsáveis dos cards (nunca fecha card sozinho). Não derruba a aprovação.
+    await avisarCardsAbertosDaFaseAprovada({ disciplinaId: disciplina.id, etapaIds: "todas", autorId: user.id });
     revalidatePath("/planejamento/cronograma");
     revalidatePath("/");
     if (!jaTemPagamento) {

@@ -26,3 +26,6 @@ export function motivoParaDesfazerEnvio(status: StatusDisciplina): string | null
 
 /** Para onde a etapa volta ao desfazer: ao trabalho — a coordenação ainda não olhou. */
 export const STATUS_AO_DESFAZER: StatusDisciplina = "em_andamento";
+
+/** Fase que o diálogo de envio oferece marcar como enviada para análise (`fasesParaSinalizarEnvio`). */
+export type FaseParaSinalizar = { id: string; sigla: string; nome: string; disciplina: string };

@@ -3,14 +3,26 @@
  * banco de dev: card da EAP movido para Em andamento inicia a fase DA LINHA (herdada do agrupamento) e a disciplina vai a
  * Em andamento; A fazer e Cancelada não iniciam; Concluído direto inicia; segunda vez não grava; fase já entregue não
  * volta; card manual só decide com uma fase; card arquivado não conta; hora no ponto inicia; dois ao mesmo tempo = uma
- * escrita; quem não responde pela disciplina não inicia; disciplina no fluxo de pastas não muda. Limpa o que criou.
+ * escrita; quem não responde pela disciplina não inicia; disciplina no fluxo de pastas não muda. Também: início real ou %
+ * na EAP inicia a fase da linha (marco e 0% não); marco concluído entrega a fase HERDADA do agrupamento; arquivo de
+ * entrega enviado inicia a fase do documento; a pergunta "marcar como enviada" só sai para o responsável; fase aprovada
+ * avisa o responsável dos cards abertos dela (concluído e quem aprovou fora). Limpa o que criou.
  *
  * Uso: npm run smoke:fase-pela-tarefa
  */
 import "dotenv/config";
 import { prisma } from "../src/lib/prisma";
 import type { StatusDisciplina } from "../src/generated/prisma/client";
-import { iniciarFasePelaTarefa, iniciarFaseSeCardComecou } from "../src/modules/projetos/fase-pela-tarefa-service";
+import {
+  avisarCardsAbertosDaFaseAprovada,
+  iniciarFasePelaLinhaEap,
+  iniciarFasePelaTarefa,
+  iniciarFasesPeloEnvio,
+  iniciarFaseSeCardComecou,
+} from "../src/modules/projetos/fase-pela-tarefa-service";
+import { registrarExecucaoNaLinha } from "../src/modules/planejamento/execucao-service";
+import { editarLinhaNoBanco } from "../src/modules/planejamento/linha-service";
+import { fasesParaSinalizarEnvio } from "../src/modules/projetos/envio-etapa-service";
 
 let falhas = 0;
 function check(nome: string, ok: boolean, detalhe?: unknown) {
@@ -162,10 +174,87 @@ async function main() {
   }
   check("corrida: 5 de 5 com uma escrita só", corridasOk === 5, corridasOk);
 
+  // ── H. EAP: início real ou % na atividade inicia a fase da linha ─────────────────────────────────────
+  const diaHoje = new Date().toISOString().slice(0, 10);
+  const H = await disciplina("H", ["aguardando", "aguardando"]);
+  const lH = await linhaNaFase(H.id, faseB.id);
+  check("linha a 0% sem início real não inicia", (await iniciarFasePelaLinhaEap(lH.id, admin.id)) === null && (await faseDe(H.fases[1])) === "aguardando");
+  const exH = await registrarExecucaoNaLinha({ id: lH.id, inicioReal: diaHoje, fimReal: null, hoje: diaHoje, autorId: admin.id });
+  check("início real na EAP inicia a fase da linha (herdada)", exH.faseIniciada && (await faseDe(H.fases[1])) === "em_andamento" && (await faseDe(H.fases[0])) === "aguardando");
+  const H2 = await disciplina("H2", ["aguardando"]);
+  const lH2 = await linhaNaFase(H2.id, faseA.id);
+  const edH2 = await editarLinhaNoBanco({ id: lH2.id, nome: lH2.nome, disciplinaId: H2.id, progresso: 20, marco: false }, admin.id);
+  check("% digitado na linha inicia a fase", edH2.faseIniciada && (await faseDe(H2.fases[0])) === "em_andamento");
+  const auditH = await prisma.auditLog.count({ where: { acao: "fase-iniciada-pela-eap", entidadeId: { in: [H.fases[1], H2.fases[0]] } } });
+  check("AuditLog da fase pela EAP", auditH === 2, auditH);
+
+  // ── I. Marco concluído entrega a fase HERDADA do agrupamento ───────────────────────────────────────────
+  const I = await disciplina("I", ["em_andamento"]);
+  // dicionario-ok: smoke, linha de ensaio apagada no fim
+  const grupoI = await prisma.eapTarefa.create({ data: { projetoId: projeto.id, nome: `${tag}-fase`, tipoEap: "fas", etapaId: faseA.id, inicioPrevisto: hoje, fimPrevisto: hoje } });
+  // dicionario-ok: smoke, linha de ensaio apagada no fim
+  const marcoI = await prisma.eapTarefa.create({
+    data: { projetoId: projeto.id, parentId: grupoI.id, nome: `${tag}-marco`, tipoEap: "mrc", disciplinaId: I.id, duracaoDias: 0, inicioPrevisto: hoje, fimPrevisto: hoje },
+  });
+  const exI = await registrarExecucaoNaLinha({ id: marcoI.id, inicioReal: null, fimReal: diaHoje, hoje: diaHoje, autorId: admin.id });
+  check("marco sem fase própria entrega a fase do agrupamento", exI.fase?.marcadaEntregue === true && (await faseDe(I.fases[0])) === "entregue");
+  check("marco não conta como início", exI.faseIniciada === false);
+
+  // ── J. Envio de arquivo de entrega inicia a fase do documento ─────────────────────────────────────────
+  const J = await disciplina("J", ["aguardando", "aguardando"]);
+  check("envio sem fase, disciplina com duas fases: não adivinha", (await iniciarFasesPeloEnvio({ disciplinaId: J.id, etapaIds: [null], autorId: admin.id, arquivos: 1 })) === null);
+  const rJ = await iniciarFasesPeloEnvio({ disciplinaId: J.id, etapaIds: [faseB.id, faseB.id], autorId: admin.id, arquivos: 2 });
+  check("envio com fase inicia a fase do documento", rJ?.projetoId === projeto.id && (await faseDe(J.fases[1])) === "em_andamento" && (await faseDe(J.fases[0])) === "aguardando");
+
+  // ── K. Pergunta "marcar como enviada": só para o responsável, só pacote A/B, só fase que ainda vale ──────
+  const K = await disciplina("K", ["em_andamento", "entregue"]);
+  const docK = await prisma.documentoDisciplina.create({ data: { disciplinaId: K.id, chave: `${tag}-k`, nomeArquivo: "k.pdf", faseId: faseA.id } });
+  const docKe = await prisma.documentoDisciplina.create({ data: { disciplinaId: K.id, chave: `${tag}-ke`, nomeArquivo: "ke.pdf", faseId: faseB.id } });
+  const docKr = await prisma.documentoDisciplina.create({ data: { disciplinaId: K.id, chave: `${tag}-kr`, nomeArquivo: "kr.pdf", faseId: faseA.id } });
+  for (const [doc, pacote] of [[docK, "A"], [docKe, "A"], [docKr, "RECEBIDOS"]] as const) {
+    await prisma.upload.create({
+      data: { disciplinaId: K.id, documentoId: doc.id, pacote, nomeArquivo: doc.nomeArquivo, caminho: `${tag}/${doc.nomeArquivo}`, hashSha256: "0", tamanho: 1, autorId: admin.id },
+    });
+  }
+  const ids = [docK.id, docKe.id, docKr.id];
+  check("quem não é responsável não vê a pergunta", (await fasesParaSinalizarEnvio({ documentoIds: ids, userId: estranho.id })).length === 0);
+  await prisma.disciplinaResponsavel.create({ data: { disciplinaId: K.id, userId: estranho.id } });
+  const perguntaK = await fasesParaSinalizarEnvio({ documentoIds: ids, userId: estranho.id });
+  check("responsável vê só a fase em andamento (entregue e recebido fora)", perguntaK.length === 1 && perguntaK[0].id === K.fases[0], perguntaK);
+
+  // ── L. Fase aprovada com card aberto: avisa o responsável do card ────────────────────────────────────
+  const L = await disciplina("L", ["aprovado", "em_andamento"]);
+  const lLa = await linhaNaFase(L.id, faseA.id);
+  const lLb = await linhaNaFase(L.id, faseB.id);
+  const cLa = await card({ disciplinaId: L.id, eapTarefaId: lLa.id });
+  const cLb = await card({ disciplinaId: L.id, eapTarefaId: lLb.id });
+  // dicionario-ok: smoke, linha de ensaio apagada no fim
+  const lLc = await prisma.eapTarefa.create({ data: { projetoId: projeto.id, parentId: lLa.parentId, nome: `${tag}-atv2`, tipoEap: "atv", disciplinaId: L.id, inicioPrevisto: hoje, fimPrevisto: hoje } });
+  const cLc = await card({ disciplinaId: L.id, eapTarefaId: lLc.id });
+  await prisma.tarefa.update({ where: { id: cLc.id }, data: { statusId: concluido.id } });
+  for (const c of [cLa, cLb, cLc]) await prisma.tarefaResponsavel.create({ data: { tarefaId: c.id, userId: estranho.id } });
+  await prisma.tarefaResponsavel.create({ data: { tarefaId: cLa.id, userId: admin.id } });
+  const avisos: { ids: string[]; corpo: string }[] = [];
+  const stub = (async (ids: string[], payload: { corpo?: string }) => {
+    avisos.push({ ids, corpo: payload.corpo ?? "" });
+  }) as unknown as Parameters<typeof avisarCardsAbertosDaFaseAprovada>[0]["notificar"];
+  const nL = await avisarCardsAbertosDaFaseAprovada({ disciplinaId: L.id, etapaIds: [faseA.id], autorId: admin.id, notificar: stub });
+  check(
+    "fase aprovada avisa o responsável do card aberto dela (sem o concluído, sem a outra fase, sem quem aprovou)",
+    nL === 1 && avisos.length === 1 && avisos[0].ids[0] === estranho.id && avisos[0].corpo.includes("1 card(s)"),
+    avisos,
+  );
+  avisos.length = 0;
+  await prisma.tarefa.update({ where: { id: cLa.id }, data: { statusId: concluido.id } });
+  check("sem card aberto, ninguém é avisado", (await avisarCardsAbertosDaFaseAprovada({ disciplinaId: L.id, etapaIds: [faseA.id], autorId: admin.id, notificar: stub })) === 0 && avisos.length === 0);
+
   // Limpeza
   const discIds = (await prisma.disciplina.findMany({ where: { projetoId: projeto.id }, select: { id: true } })).map((d) => d.id);
   const faseIds = (await prisma.disciplinaEtapa.findMany({ where: { disciplinaId: { in: discIds } }, select: { id: true } })).map((f) => f.id);
-  await prisma.auditLog.deleteMany({ where: { OR: [{ entidadeId: { in: faseIds } }, { entidadeId: { in: discIds } }] } });
+  const linhaIds = (await prisma.eapTarefa.findMany({ where: { projetoId: projeto.id }, select: { id: true } })).map((l) => l.id);
+  await prisma.auditLog.deleteMany({ where: { OR: [{ entidadeId: { in: faseIds } }, { entidadeId: { in: discIds } }, { entidadeId: { in: linhaIds } }] } });
+  await prisma.upload.deleteMany({ where: { disciplinaId: { in: discIds } } });
+  await prisma.documentoDisciplina.deleteMany({ where: { disciplinaId: { in: discIds } } });
   await prisma.tarefa.deleteMany({ where: { projetoId: projeto.id } });
   await prisma.eapTarefa.deleteMany({ where: { projetoId: projeto.id, parentId: { not: null } } });
   await prisma.eapTarefa.deleteMany({ where: { projetoId: projeto.id } });

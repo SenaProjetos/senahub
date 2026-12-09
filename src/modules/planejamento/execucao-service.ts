@@ -12,6 +12,8 @@ import {
   recalcularStatusDisciplina,
   travarDisciplina,
 } from "@/modules/projetos/status-pelas-fases-service";
+import { iniciarFasePelaLinhaEap } from "@/modules/projetos/fase-pela-tarefa-service";
+import { efetivasDaArvore } from "./card-eap/arvore";
 
 /**
  * Fase ligada a um marco que acabou de ser concluído — o que a tela oferece aprovar (D31). Concluir o marco
@@ -55,6 +57,8 @@ export async function registrarExecucaoNaLinha(p: {
   parcelasAFaturar: ParcelaDoMarco[];
   /** As datas reais gravadas vieram do planejado (100% sem término): de onde, e quais. */
   datasPeloPlanejado: { origem: OrigemDasDatas; inicioReal: string; fimReal: string } | null;
+  /** Início real ou % numa atividade levou a fase dela de "aguardando" a "em andamento" (fase-pela-tarefa). */
+  faseIniciada: boolean;
 }> {
   const linha = await prisma.eapTarefa.findUnique({
     where: { id: p.id },
@@ -137,10 +141,26 @@ export async function registrarExecucaoNaLinha(p: {
     });
   });
 
+  // Atividade que começou (início real ou %): a fase dela sai de "aguardando". Não derruba a execução gravada.
+  const faseIniciada = linha.tipoEap === "atv" ? (await iniciarFasePelaLinhaEap(p.id, p.autorId ?? null)) != null : false;
+
   let fase: FaseDoMarco | null = null;
-  if (r.concluiu && linha.tipoEap === "mrc" && linha.disciplinaId && linha.etapaId) {
+  // Disciplina e fase EFETIVAS do marco (próprias ou herdadas do agrupamento), como o resto da ligação card × EAP: o
+  // marco dentro do agrupamento "Executivo" que não repete a fase na própria linha também entrega o Executivo.
+  const efetiva =
+    r.concluiu && linha.tipoEap === "mrc"
+      ? linha.disciplinaId && linha.etapaId
+        ? { disciplinaId: linha.disciplinaId, etapaId: linha.etapaId }
+        : (efetivasDaArvore(
+            await prisma.eapTarefa.findMany({
+              where: { projetoId: linha.projetoId },
+              select: { id: true, parentId: true, disciplinaId: true, etapaId: true },
+            }),
+          ).get(p.id) ?? null)
+      : null;
+  if (efetiva?.disciplinaId && efetiva.etapaId) {
     const de = await prisma.disciplinaEtapa.findUnique({
-      where: { disciplinaId_etapaId: { disciplinaId: linha.disciplinaId, etapaId: linha.etapaId } },
+      where: { disciplinaId_etapaId: { disciplinaId: efetiva.disciplinaId, etapaId: efetiva.etapaId } },
       select: {
         id: true,
         status: true,
@@ -153,7 +173,7 @@ export async function registrarExecucaoNaLinha(p: {
       let marcadaEntregue = false;
       if (de.status === "aguardando" || de.status === "em_andamento") {
         // Condicional na escrita: se alguém aprovou ou liberou a fase entre a leitura e agora, não mexe.
-        const disciplinaId = linha.disciplinaId;
+        const disciplinaId = efetiva.disciplinaId;
         const recalculo = await prisma.$transaction(async (tx) => {
           await travarDisciplina(tx, disciplinaId);
           const marcada = await tx.disciplinaEtapa.updateMany({
@@ -196,5 +216,5 @@ export async function registrarExecucaoNaLinha(p: {
     r.datasPeloPlanejado && r.inicioReal && r.fimReal
       ? { origem: r.datasPeloPlanejado, inicioReal: r.inicioReal, fimReal: r.fimReal }
       : null;
-  return { projetoId: linha.projetoId, nome: linha.nome, status: r.status, fase, parcelasAFaturar, datasPeloPlanejado };
+  return { projetoId: linha.projetoId, nome: linha.nome, status: r.status, fase, parcelasAFaturar, datasPeloPlanejado, faseIniciada };
 }

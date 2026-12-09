@@ -46,3 +46,60 @@ export function faseQueATarefaInicia(p: { etapaId: string | null; fases: readonl
   const alvo = p.etapaId ? p.fases.find((f) => f.etapaId === p.etapaId) : p.fases.length === 1 ? p.fases[0] : undefined;
   return alvo && alvo.status === "aguardando" ? alvo : null;
 }
+
+/** Linha encerrada sem trabalho: não começa fase nenhuma. */
+const LINHA_FORA = new Set(["can", "sus", "arq"]);
+
+/**
+ * A linha da EAP diz que o trabalho começou? Atividade (não agrupamento, não marco — marco concluído ENTREGA a fase, é
+ * outra regra) com início real ou % acima de zero. Mesma ideia do card: começar é um fato, baixar o % depois não volta.
+ */
+export function linhaIndicaInicio(l: {
+  tipoEap: string;
+  ehResumo: boolean;
+  status: string;
+  progresso: number;
+  temInicioReal: boolean;
+}): boolean {
+  if (l.ehResumo || l.tipoEap !== "atv" || LINHA_FORA.has(l.status)) return false;
+  return l.temInicioReal || l.progresso > 0;
+}
+
+/** Card aberto: nem arquivado nem numa coluna terminal (concluída, ou Cancelada pelo nome). */
+export function cardAberto(c: { arquivada: boolean; coluna: { nome: string; concluido: boolean } }): boolean {
+  return !c.arquivada && !c.coluna.concluido && !colunaDeCancelamento(c.coluna.nome);
+}
+
+export type CardDaFase = {
+  id: string;
+  titulo: string;
+  responsaveis: readonly string[];
+  /** Fase efetiva do card (da linha da EAP, própria ou herdada); `null` = card manual ou linha sem fase. */
+  etapaId: string | null;
+  aberto: boolean;
+};
+
+/**
+ * Fase aprovada com card aberto (pedido do dono, 2026-12-09: "só avisar o responsável" — nunca fecha card sozinho, pode
+ * haver trabalho de verdade pendente). Devolve, por responsável, os cards abertos das fases aprovadas AGORA. Com a
+ * disciplina inteira aprovada, todo card aberto dela entra — o de fase e o sem fase (com várias fases, o card sem fase
+ * não diz de qual é, então só aí). Quem aprovou não é avisado do que fez.
+ */
+export function cardsAbertosPorResponsavel(p: {
+  cards: readonly CardDaFase[];
+  etapasAprovadas: ReadonlySet<string>;
+  disciplinaAprovada: boolean;
+  autorId: string | null;
+}): Map<string, CardDaFase[]> {
+  const out = new Map<string, CardDaFase[]>();
+  for (const c of p.cards) {
+    if (!c.aberto) continue;
+    const daFase = p.disciplinaAprovada || (c.etapaId != null && p.etapasAprovadas.has(c.etapaId));
+    if (!daFase) continue;
+    for (const u of new Set(c.responsaveis)) {
+      if (u === p.autorId) continue;
+      out.set(u, [...(out.get(u) ?? []), c]);
+    }
+  }
+  return out;
+}

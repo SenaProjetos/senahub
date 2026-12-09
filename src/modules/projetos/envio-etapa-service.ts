@@ -5,8 +5,9 @@ import { ActionError } from "@/lib/action-error";
 import { notificarMuitos } from "@/lib/notificar";
 import { formatarCodigo } from "@/modules/projetos/numbering";
 import { coordenadoresDoProjeto } from "./coordenacao-queries";
+import { disciplinaUsaPastas } from "./estrutura-tipo";
 import { avisarSeDisciplinaEntregue, recalcularStatusDisciplina, travarDisciplina } from "./status-pelas-fases-service";
-import { MOTIVO_NAO_RESPONSAVEL, STATUS_AO_DESFAZER, motivoParaDesfazerEnvio, motivoParaEnviar } from "./envio-etapa";
+import { MOTIVO_NAO_RESPONSAVEL, STATUS_AO_DESFAZER, motivoParaDesfazerEnvio, motivoParaEnviar, type FaseParaSinalizar } from "./envio-etapa";
 
 /**
  * "Enviei os documentos desta etapa para análise" — o lado com I/O de `envio-etapa.ts`.
@@ -110,4 +111,49 @@ export async function desfazerEnvioEtapa({ etapaId, userId, notificar = notifica
     { categoria: "aprovacao_disciplina" },
   );
   return { projetoId: e.disciplina.projetoId };
+}
+
+
+/**
+ * Depois de enviar arquivos de entrega, o diálogo pergunta "Marcar a fase X como enviada para análise?" (pedido do dono,
+ * 2026-12-09). Só pergunta, nunca marca: o envio pode estar pela metade. Devolve as fases dos documentos enviados (pacote
+ * A/B, com fase; documento sem fase só vale na disciplina de UMA fase) em que quem enviou é responsável da disciplina e
+ * o envio ainda vale (`motivoParaEnviar`). Fluxo de pastas fica de fora — lá o status não vem das fases.
+ */
+export async function fasesParaSinalizarEnvio(p: { documentoIds: readonly string[]; userId: string }): Promise<FaseParaSinalizar[]> {
+  if (p.documentoIds.length === 0) return [];
+  const docs = await prisma.documentoDisciplina.findMany({
+    where: {
+      id: { in: [...p.documentoIds] },
+      // Leitura aninhada: o filtro de versão atual não vale aqui, então `substituidoPorId: null` vai explícito.
+      uploads: { some: { excluidoEm: null, substituidoPorId: null, pacote: { in: ["A", "B"] } } },
+      disciplina: { responsaveis: { some: { userId: p.userId } } },
+    },
+    select: { disciplinaId: true, faseId: true },
+  });
+  const porDisciplina = new Map<string, Set<string | null>>();
+  for (const d of docs) porDisciplina.set(d.disciplinaId, (porDisciplina.get(d.disciplinaId) ?? new Set()).add(d.faseId));
+
+  const out: FaseParaSinalizar[] = [];
+  for (const [disciplinaId, faseIds] of porDisciplina) {
+    const pastas = await prisma.pastaProjeto.findMany({ where: { disciplinaId }, select: { origem: true } });
+    if (disciplinaUsaPastas(pastas)) continue;
+    const fases = await prisma.disciplinaEtapa.findMany({
+      where: { disciplinaId },
+      orderBy: { ordem: "asc" },
+      select: {
+        id: true,
+        etapaId: true,
+        status: true,
+        etapa: { select: { sigla: true, nome: true } },
+        disciplina: { select: { disciplinaTextoLegado: true } },
+      },
+    });
+    const daFase = (f: (typeof fases)[number]) => faseIds.has(f.etapaId) || (faseIds.has(null) && fases.length === 1);
+    for (const f of fases) {
+      if (!daFase(f) || motivoParaEnviar(f.status)) continue;
+      out.push({ id: f.id, sigla: f.etapa.sigla, nome: f.etapa.nome, disciplina: f.disciplina.disciplinaTextoLegado });
+    }
+  }
+  return out;
 }

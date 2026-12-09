@@ -30,6 +30,7 @@ import { LIMITE_FINALIZACOES_UPLOAD } from "@/modules/uploads/limites";
 import { enfileirarConversao } from "@/modules/coordenacao/service";
 import { enfileirarConversaoDwg } from "@/modules/dwg/service";
 import { enfileirarLeituraTamanhoPapel } from "@/modules/uploads/tamanho-papel-pdf";
+import { iniciarFasesPeloEnvio } from "@/modules/projetos/fase-pela-tarefa-service";
 
 type Resultado = {
   nome: string;
@@ -627,6 +628,22 @@ export async function POST(req: Request) {
     );
   }
 
+  /**
+   * Arquivo de entrega (pacote A/B) enviado = a fase do documento começou (fase-pela-tarefa). Recebidos, Outros e pastas
+   * ficam de fora. Sem esperar, como a fila do IFC/DWG: a trava da disciplina pode aguardar outro escritor de fase, e o
+   * envio já está gravado — a resposta não fica presa a isso.
+   */
+  async function iniciarFasesDoEnvio(rs: Resultado[]) {
+    const entregas = rs.filter((r) => r.ok && (r.pacote === "A" || r.pacote === "B"));
+    if (entregas.length === 0) return;
+    await iniciarFasesPeloEnvio({
+      disciplinaId,
+      etapaIds: entregas.map((r) => r.faseId ?? null),
+      autorId: user.id,
+      arquivos: entregas.length,
+    });
+  }
+
   const resultados: Resultado[] = [];
 
   // ── Modo chunked (arquivos grandes p/ contornar o limite de 100 MB do Cloudflare) ──
@@ -688,6 +705,7 @@ export async function POST(req: Request) {
     await avisarValidadores(resultados).catch((e) =>
       console.error("[upload] falha ao notificar validadores:", e),
     );
+    void iniciarFasesDoEnvio(resultados).catch((e) => console.error("[upload] falha ao iniciar a fase:", e));
     return NextResponse.json({ resultados });
   }
 
@@ -739,6 +757,7 @@ export async function POST(req: Request) {
   await avisarValidadores(resultados).catch((e) =>
     console.error("[upload] falha ao notificar validadores:", e),
   );
+  void iniciarFasesDoEnvio(resultados).catch((e) => console.error("[upload] falha ao iniciar a fase:", e));
 
   return NextResponse.json({ resultados });
 }

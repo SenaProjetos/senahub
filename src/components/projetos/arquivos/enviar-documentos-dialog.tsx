@@ -49,6 +49,9 @@ import {
 import { montarVocabulario, type CatalogosNomenclatura } from "@/modules/uploads/nomenclatura/vocabulario";
 import type { ExtensaoDef } from "@/modules/uploads/nomenclatura/extensoes";
 import { editarMetadadosDocumento } from "@/modules/uploads/actions";
+import { fasesParaSinalizarEnvioAction } from "@/modules/projetos/envio-etapa-actions";
+import type { FaseParaSinalizar } from "@/modules/projetos/envio-etapa";
+import { SinalizarEnvioFases } from "@/components/projetos/arquivos/sinalizar-envio-fases";
 
 type PacoteEnvio = "A" | "B";
 type FaseUpload = { id: string; sigla: string; nome: string };
@@ -520,9 +523,29 @@ function UploaderDocumentos({
       : it)));
   }
 
+  /**
+   * Fases que o envio pode ter terminado: o diálogo PERGUNTA se marca como enviada para análise (nunca marca sozinho).
+   * Só documentos de entrega (pacote, não pasta); a regra de quem vê a pergunta é do servidor. Falha = sem pergunta.
+   */
+  const [fasesParaSinalizar, setFasesParaSinalizar] = useState<FaseParaSinalizar[]>([]);
+  /** Cada lote ganha um número: a resposta de um lote antigo que chega depois não cobre a do lote novo. */
+  const loteDaPergunta = useRef(0);
+  async function perguntarFases(lote: number, documentoIds: string[]) {
+    if (documentoIds.length === 0) return;
+    try {
+      const r = await fasesParaSinalizarEnvioAction({ documentoIds: [...new Set(documentoIds)].slice(0, 500) });
+      if (r.ok && loteDaPergunta.current === lote) setFasesParaSinalizar(r.data);
+    } catch {
+      // Sem a pergunta: o envio já foi feito, e o botão do card da disciplina continua lá.
+    }
+  }
+
   async function enviar(itens: ItemEnvio[]) {
     setPendentes(null);
     setConferencia([]); // lote novo, conferência nova
+    setFasesParaSinalizar([]);
+    const lote = ++loteDaPergunta.current;
+    const documentosDeEntrega: string[] = [];
 
     // Leitura do carimbo começa JÁ, em paralelo, mas ninguém espera por ela aqui: cada arquivo
     // só aguarda a própria leitura na hora de subir (ver o laço adiante). Assim o painel de
@@ -631,6 +654,7 @@ function UploaderDocumentos({
               numeroPrancha: resultado.numeroPrancha,
             });
             registrarConferencia(linhas[i], resultado, tituloDoCarimbo);
+            if (resultado.documentoId && !linhas[i].pastaId) documentosDeEntrega.push(resultado.documentoId);
           } else {
             if (grupo) gruposComErro.add(grupo);
           atualizarLinha(i, { status: "erro", motivo: resultado.motivo ?? "Falha ao salvar." });
@@ -652,6 +676,7 @@ function UploaderDocumentos({
       }
       if (realocados > 0) toast.info(`${realocados} arquivo(s) não suportado(s) foram para "Outros".`);
       router.refresh();
+      void perguntarFases(lote, documentosDeEntrega);
     } finally {
       setEnviando(false);
       onEnviarChange(false);
@@ -800,6 +825,9 @@ function UploaderDocumentos({
     });
     setEnviando(true);
     onEnviarChange(true);
+    setFasesParaSinalizar([]);
+    const lote = ++loteDaPergunta.current;
+    const documentosDeEntrega: string[] = [];
     try {
       for (const indice of [...indicesEfetivos].sort((a, b) => a - b)) {
         const linha = atuais[indice];
@@ -842,6 +870,7 @@ function UploaderDocumentos({
             numeroPrancha: resultado.numeroPrancha,
           });
           registrarConferencia(linha, resultado, await lerTituloDoCarimbo(linha.file));
+          if (resultado.documentoId && !linha.pastaId) documentosDeEntrega.push(resultado.documentoId);
         } catch (error) {
           const espera = error instanceof ErroEnvio ? error.retryDepoisSegundos : undefined;
           atualizarLinha(indice, {
@@ -852,6 +881,7 @@ function UploaderDocumentos({
         }
       }
       router.refresh();
+      void perguntarFases(lote, documentosDeEntrega);
     } finally {
       setEnviando(false);
       onEnviarChange(false);
@@ -926,6 +956,10 @@ function UploaderDocumentos({
           onReenviar={(indices) => void reenviar(indices)}
           recolherAoConcluir={conferencia.length > 0}
         />
+      )}
+
+      {!enviando && fasesParaSinalizar.length > 0 && (
+        <SinalizarEnvioFases fases={fasesParaSinalizar} onFechar={() => setFasesParaSinalizar([])} />
       )}
 
       {enviando && temConferencia && (

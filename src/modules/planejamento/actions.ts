@@ -57,6 +57,10 @@ const revProjeto = (projetoId: string) => {
   revalidatePath("/planejamento");
 };
 const revRecursos = () => revalidatePath("/recursos");
+/** A fase de uma disciplina começou pela linha (fase-pela-tarefa): o card da disciplina, no projeto, muda de status. */
+const revFase = (projetoId: string, faseIniciada: boolean) => {
+  if (faseIniciada) revalidatePath(`/projetos/${projetoId}`, "layout");
+};
 
 
 const opt = (s: z.ZodString) => s.optional().or(z.literal(""));
@@ -251,6 +255,7 @@ export const editarEapTarefa = defineAction(
     const t = await editarLinhaNoBanco(i, user.id, await opcoesDoPercentual(user));
     await aposMudarEap(t.projetoId, user.id);
     revProjeto(t.projetoId);
+    revFase(t.projetoId, t.faseIniciada);
     return { id: i.id, conclusao: t.conclusao };
     },
   ),
@@ -1240,7 +1245,7 @@ export const registrarExecucao = defineAction(
   noEscopoDoProjeto(async (i) => projetoDaLinha(i.id), async (i, { user }) => {
     // Aviso em cascata (pool de recursos, decisão 9): só quando a data real muda — o % sozinho não dispara.
     const antes = await fotoAntesDaDataReal(i.id, { inicioReal: i.inicioReal, fimReal: i.fimReal });
-    const { projetoId, nome, status, fase, parcelasAFaturar, datasPeloPlanejado } = await registrarExecucaoNaLinha({
+    const { projetoId, nome, status, fase, parcelasAFaturar, datasPeloPlanejado, faseIniciada } = await registrarExecucaoNaLinha({
       id: i.id,
       inicioReal: i.inicioReal,
       fimReal: i.fimReal,
@@ -1305,6 +1310,7 @@ export const registrarExecucao = defineAction(
     revProjeto(projetoId);
     // A fase que o marco entregou aparece no card da disciplina, na aba do projeto.
     if (fase?.marcadaEntregue) revalidatePath(`/projetos/${projetoId}`);
+    revFase(projetoId, faseIniciada);
     return { status, fase, datasPeloPlanejado, cascata };
   }),
 );
@@ -1376,6 +1382,7 @@ export const salvarLinhaEap = defineAction(
       const r = await salvarLinhaNoBanco(i, user.id, await opcoesDoPercentual(user));
       const cascata = await avisarCascata({ antes, origem: "pausa", autorId: user.id, verCargaDaEquipe: () => can(user, "recursos", "ver") });
       revProjeto(r.projetoId);
+      revFase(r.projetoId, r.faseIniciada);
       if (i.pausas) {
         revalidatePath("/recursos/por-pessoa");
         revalidatePath("/recursos");

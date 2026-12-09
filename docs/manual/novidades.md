@@ -20,6 +20,18 @@ funcionalidade, veja a seção correspondente no [manual](README.md).
 > automaticamente a partir dos commits a cada publicação e lista *todas* as mudanças —
 > inclusive as internas. Esta aqui é a leitura em linguagem do dia a dia.
 
+## Fases da disciplina andam sozinhas (dezembro/2026)
+
+- **A fase começa quando o trabalho começa:** mover o card para Em andamento, apontar hora no ponto, informar início
+  real ou % de uma atividade na EAP, ou enviar arquivos de entrega de uma fase leva essa fase de **Aguardando** a
+  **Em andamento** — e a disciplina acompanha. Ninguém precisa mais marcar à mão.
+- **Depois de enviar os arquivos**, o responsável da disciplina vê a pergunta **Marcar como enviada** para a fase dos
+  arquivos. Clicar é o mesmo "Enviei os documentos" do card: a coordenação é avisada e dá para desfazer até a aprovação.
+- **Fase aprovada com card aberto:** quem é responsável por um card ainda aberto daquela fase recebe um aviso para
+  concluir ou arquivar. O card não é fechado sozinho.
+- O marco da EAP dentro do agrupamento de uma fase agora entrega essa fase ao ser concluído, mesmo sem repetir a fase
+  na própria linha.
+
 ## Treinamentos restritos (dezembro/2026)
 
 - **Vídeo para quem faz aquele trabalho:** no cadastro do vídeo, **Quem pode ver** escolhe as permissões que dão acesso
