@@ -10,6 +10,7 @@ import { FiltrosEngajamento } from "@/components/treinamentos/filtros-engajament
 import { requireInterno } from "@/lib/session";
 import { cn, formatarData } from "@/lib/utils";
 import { periodoDe } from "@/modules/treinamentos/engajamento";
+import { chavesDoLeitor } from "@/modules/treinamentos/leitor";
 import { alcanceDoUsuario, engajamentoDoVideo } from "@/modules/treinamentos/queries";
 
 export const metadata: Metadata = { title: "Engajamento do vídeo" };
@@ -44,7 +45,7 @@ export default async function EngajamentoVideoPage({
   if (!alcance) redirect("/sem-permissao");
   const { id } = await params;
   const periodo = periodoDe((await searchParams).periodo);
-  const dados = await engajamentoDoVideo(id, alcance, periodo);
+  const dados = await engajamentoDoVideo(id, alcance, periodo, await chavesDoLeitor(user));
   if (!dados) notFound();
   const { video, resumo, curva } = dados;
 

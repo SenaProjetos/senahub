@@ -12,6 +12,7 @@ import { AvisoDeEquipe } from "@/components/treinamentos/aviso-equipe";
 import { requireInterno } from "@/lib/session";
 import { formatarData } from "@/lib/utils";
 import { periodoDe } from "@/modules/treinamentos/engajamento";
+import { chavesDoLeitor } from "@/modules/treinamentos/leitor";
 import { alcanceDoUsuario, engajamentoPorPessoa, engajamentoPorVideo } from "@/modules/treinamentos/queries";
 import { setorValido, tituloDoSetor } from "@/modules/treinamentos/setor";
 
@@ -41,7 +42,7 @@ export default async function EngajamentoPage({
   const periodo = periodoDe(sp.periodo);
   const setor = sp.setor && setorValido(sp.setor) ? sp.setor : null;
 
-  const videos = aba === "videos" ? await engajamentoPorVideo(alcance, periodo, setor ?? undefined) : [];
+  const videos = aba === "videos" ? await engajamentoPorVideo(alcance, periodo, await chavesDoLeitor(user), setor ?? undefined) : [];
   const pessoas = aba === "pessoas" ? await engajamentoPorPessoa(alcance, periodo) : [];
   const vazio = aba === "videos" ? videos.every((v) => v.abriram === 0) : pessoas.every((p) => p.abertos === 0);
 

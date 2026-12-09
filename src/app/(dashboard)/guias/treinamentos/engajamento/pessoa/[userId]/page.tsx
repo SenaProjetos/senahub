@@ -4,6 +4,7 @@ import { notFound, redirect } from "next/navigation";
 import { CabecalhoPagina } from "@/components/shell/cabecalho-pagina";
 import { TreinamentosDaPessoa } from "@/components/treinamentos/treinamentos-da-pessoa";
 import { requireInterno } from "@/lib/session";
+import { chavesDoLeitor } from "@/modules/treinamentos/leitor";
 import { alcanceDoUsuario, engajamentoDaPessoa } from "@/modules/treinamentos/queries";
 
 export const metadata: Metadata = { title: "Treinamentos da pessoa" };
@@ -14,7 +15,7 @@ export default async function EngajamentoPessoaPage({ params }: { params: Promis
   const alcance = await alcanceDoUsuario(user);
   if (!alcance) redirect("/sem-permissao");
   const { userId } = await params;
-  const dados = await engajamentoDaPessoa(userId, alcance);
+  const dados = await engajamentoDaPessoa(userId, alcance, await chavesDoLeitor(user));
   if (!dados) notFound();
 
   return (

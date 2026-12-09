@@ -1,5 +1,6 @@
 import "server-only";
 
+import { usuariosComAlguma } from "@/lib/permissao-efetiva";
 import { can } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
 import type { SessionUser } from "@/lib/session";
@@ -250,6 +251,14 @@ export async function publicoDoAlcance(alcance: Alcance): Promise<Pessoa[]> {
   return pessoas.map((p) => ({ userId: p.id, nome: p.name }));
 }
 
+/** Público de um vídeo: o do alcance, e no vídeo restrito só quem pode vê-lo HOJE (quem não pode não "nunca abriu"). */
+async function publicoDoVideo(alcance: Alcance, permissoes: string[]): Promise<Pessoa[]> {
+  const publico = await publicoDoAlcance(alcance);
+  if (permissoes.length === 0) return publico;
+  const podem = await usuariosComAlguma(publico.map((p) => p.userId), permissoes);
+  return publico.filter((p) => podem.has(p.userId));
+}
+
 function ondeVisualizacao(alcance: Alcance, periodo: Periodo) {
   const desde = desdeDoPeriodo(periodo, new Date());
   return {
@@ -267,9 +276,14 @@ export type LinhaEngajamentoVideo = {
   abriram: number;
   concluiram: number;
   mediaVista: number | null;
+  /** Selo "Restrito", só para quem gere (vazio para os demais). */
+  restrito: string[];
 };
 
-export async function engajamentoPorVideo(alcance: Alcance, periodo: Periodo, setor?: string): Promise<LinhaEngajamentoVideo[]> {
+// Restrição (spec 2026-12-01, D7): quem lê o relatório só vê os vídeos que ELE pode ver; o público de um vídeo restrito
+// é quem pode vê-lo hoje; as visualizações gravadas continuam contando (histórico).
+
+export async function engajamentoPorVideo(alcance: Alcance, periodo: Periodo, leitor: Leitor, setor?: string): Promise<LinhaEngajamentoVideo[]> {
   const linhas = await prisma.visualizacaoTreinamento.findMany({
     where: ondeVisualizacao(alcance, periodo),
     select: { videoId: true, blocosVistos: true, totalBlocos: true, concluidoEm: true },
@@ -277,10 +291,10 @@ export async function engajamentoPorVideo(alcance: Alcance, periodo: Periodo, se
   const comLinha = [...new Set(linhas.map((l) => l.videoId))];
   const videos = await prisma.videoTreinamento.findMany({
     where: {
-      OR: [{ publicado: true, arquivadoEm: null }, { id: { in: comLinha } }],
+      AND: [{ OR: [{ publicado: true, arquivadoEm: null }, { id: { in: comLinha } }] }, ondeLeitorVe(leitor)],
       ...(setor ? { setor } : {}),
     },
-    select: { id: true, titulo: true, setor: true, arquivadoEm: true },
+    select: { id: true, titulo: true, setor: true, arquivadoEm: true, permissoes: true },
   });
   return videos
     .map((v) => {
@@ -294,21 +308,23 @@ export async function engajamentoPorVideo(alcance: Alcance, periodo: Periodo, se
         abriram: dele.length,
         concluiram: dele.filter((l) => l.concluidoEm !== null).length,
         mediaVista: dele.length > 0 ? Math.round(percentuais.reduce((a, b) => a + b, 0) / dele.length) : null,
+        restrito: restritoParaTela(v.permissoes, leitor),
       };
     })
     .sort((a, b) => b.abriram - a.abriram || a.titulo.localeCompare(b.titulo, "pt-BR"));
 }
 
 export type EngajamentoDoVideo = {
-  video: { id: string; titulo: string; arquivado: boolean; duracaoSeg: number | null; capitulos: Capitulo[] };
+  /** `permissoes`: as do vídeo restrito, só para quem gere (linha "Público: …"); vazia para os demais. */
+  video: { id: string; titulo: string; arquivado: boolean; duracaoSeg: number | null; capitulos: Capitulo[]; permissoes: string[] };
   resumo: ResumoVideo;
   curva: { rotulo: string; percentual: number }[];
 };
 
-export async function engajamentoDoVideo(videoId: string, alcance: Alcance, periodo: Periodo): Promise<EngajamentoDoVideo | null> {
-  const v = await prisma.videoTreinamento.findUnique({
-    where: { id: videoId },
-    select: { id: true, titulo: true, arquivadoEm: true, duracaoSeg: true, capitulos: true, publicado: true },
+export async function engajamentoDoVideo(videoId: string, alcance: Alcance, periodo: Periodo, leitor: Leitor): Promise<EngajamentoDoVideo | null> {
+  const v = await prisma.videoTreinamento.findFirst({
+    where: { id: videoId, ...ondeLeitorVe(leitor) },
+    select: { id: true, titulo: true, arquivadoEm: true, duracaoSeg: true, capitulos: true, publicado: true, permissoes: true },
   });
   if (!v) return null;
   // Rascunho/arquivado só existe no relatório se alguém do alcance já abriu, em qualquer período.
@@ -326,7 +342,7 @@ export async function engajamentoDoVideo(videoId: string, alcance: Alcance, peri
       concluido: l.concluidoEm !== null,
       ultimaVezEm: l.ultimaVezEm,
     })),
-    await publicoDoAlcance(alcance),
+    await publicoDoVideo(alcance, v.permissoes),
     periodo === "tudo",
   );
   const curva = v.duracaoSeg
@@ -336,7 +352,11 @@ export async function engajamentoDoVideo(videoId: string, alcance: Alcance, peri
         v.duracaoSeg,
       )
     : [];
-  return { video: { id: v.id, titulo: v.titulo, arquivado: v.arquivadoEm !== null, duracaoSeg: v.duracaoSeg, capitulos }, resumo, curva };
+  return {
+    video: { id: v.id, titulo: v.titulo, arquivado: v.arquivadoEm !== null, duracaoSeg: v.duracaoSeg, capitulos, permissoes: restritoParaTela(v.permissoes, leitor) },
+    resumo,
+    curva,
+  };
 }
 
 export async function engajamentoPorPessoa(alcance: Alcance, periodo: Periodo): Promise<LinhaPessoa[]> {
@@ -371,12 +391,13 @@ export type VideoDaPessoa = {
   ultimaVezEm: Date;
 };
 
-export async function engajamentoDaPessoa(userId: string, alcance: Alcance): Promise<{ nome: string; videos: VideoDaPessoa[] } | null> {
+/** Só os vídeos que QUEM LÊ pode ver: o líder sem a permissão não vê o título do vídeo restrito do liderado (D7). */
+export async function engajamentoDaPessoa(userId: string, alcance: Alcance, leitor: Leitor): Promise<{ nome: string; videos: VideoDaPessoa[] } | null> {
   if (alcance.tipo === "equipe" && !alcance.userIds.includes(userId)) return null;
   const pessoa = await prisma.user.findUnique({ where: { id: userId }, select: { name: true, tipo: true } });
   if (!pessoa || pessoa.tipo !== "interno") return null;
   const linhas = await prisma.visualizacaoTreinamento.findMany({
-    where: { userId, blocosVistos: { gt: 0 } },
+    where: { userId, blocosVistos: { gt: 0 }, video: ondeLeitorVe(leitor) },
     select: {
       blocosVistos: true,
       totalBlocos: true,

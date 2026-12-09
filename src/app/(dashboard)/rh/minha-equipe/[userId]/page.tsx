@@ -8,6 +8,7 @@ import { desenvolvimentoDaPessoa, liderancaAtiva } from "@/modules/rh/desenvolvi
 import { listarHabilidades } from "@/modules/rh/habilidades/queries";
 import { DesenvolvimentoPessoa } from "@/components/rh/desenvolvimento-pessoa";
 import { TreinamentosDaPessoa } from "@/components/treinamentos/treinamentos-da-pessoa";
+import { chavesDoLeitor } from "@/modules/treinamentos/leitor";
 import { engajamentoDaPessoa } from "@/modules/treinamentos/queries";
 
 export const metadata: Metadata = { title: "Liderado" };
@@ -31,7 +32,7 @@ export default async function LideradoPage({ params }: { params: Promise<{ userI
       <section className="space-y-2">
         <h2 className="text-sm font-semibold">Treinamentos</h2>
         {/* A página já garantiu a liderança ativa; o alcance de líder fica restrito a esta pessoa. */}
-        <TreinamentosDaPessoa videos={(await engajamentoDaPessoa(userId, { tipo: "equipe", userIds: [userId] }))?.videos ?? []} />
+        <TreinamentosDaPessoa videos={(await engajamentoDaPessoa(userId, { tipo: "equipe", userIds: [userId] }, await chavesDoLeitor(user)))?.videos ?? []} />
       </section>
     </div>
   );
