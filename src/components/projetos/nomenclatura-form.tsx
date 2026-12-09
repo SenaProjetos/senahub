@@ -199,19 +199,39 @@ export function NomenclaturaForm({
         </p>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2">
-        <Button type="button" size="sm" variant={exigir ? "secondary" : "outline"} onClick={() => setExigir((v) => !v)}>
-          {exigir ? "Exige padrão" : "Nomenclatura livre"}
-        </Button>
-        <Button type="button" size="sm" variant={exigirFase ? "secondary" : "outline"} onClick={() => setExigirFase((v) => !v)}>
-          {exigirFase ? "Exige fases" : "Fase opcional"}
-        </Button>
+      {/* Caixa de seleção com rótulo FIXO: o botão que trocava o próprio texto ("Exige fases" ×
+          "Fase opcional") deixava a dúvida se o texto era o estado atual ou a ação de clicar. */}
+      <div className="flex flex-wrap items-start gap-x-6 gap-y-2">
+        <div className="space-y-2">
+          <label className="flex cursor-pointer items-start gap-2">
+            <Checkbox className="mt-0.5" checked={exigir} onCheckedChange={(v) => setExigir(v === true)} />
+            <span className="space-y-0.5">
+              <span className="block text-sm font-medium">Exigir o padrão de nome</span>
+              <span className="block text-xs text-muted-foreground">
+                {exigir
+                  ? "Arquivo fora do padrão recebe um alerta na lista."
+                  : "Desmarcado: nomenclatura livre, o nome não é conferido."}
+              </span>
+            </span>
+          </label>
+          <label className="flex cursor-pointer items-start gap-2">
+            <Checkbox className="mt-0.5" checked={exigirFase} onCheckedChange={(v) => setExigirFase(v === true)} />
+            <span className="space-y-0.5">
+              <span className="block text-sm font-medium">Exigir a fase do documento</span>
+              <span className="block text-xs text-muted-foreground">
+                {exigirFase
+                  ? "O documento só é salvo com a fase escolhida."
+                  : "Desmarcado: a fase é opcional."}
+              </span>
+            </span>
+          </label>
+        </div>
         {mostrarPadrao && (
-          <div className="ml-auto flex items-center gap-1">
-            <Button type="button" size="sm" variant={!modoAvancado ? "secondary" : "ghost"} onClick={irParaVisual}>
+          <div className="ml-auto flex items-center gap-1" role="group" aria-label="Modo de edição do padrão">
+            <Button type="button" size="sm" aria-pressed={!modoAvancado} variant={!modoAvancado ? "secondary" : "ghost"} onClick={irParaVisual}>
               <Sparkles className="size-3.5" /> Editor visual
             </Button>
-            <Button type="button" size="sm" variant={modoAvancado ? "secondary" : "ghost"} onClick={() => setModoAvancado(true)}>
+            <Button type="button" size="sm" aria-pressed={modoAvancado} variant={modoAvancado ? "secondary" : "ghost"} onClick={() => setModoAvancado(true)}>
               <Code className="size-3.5" /> Avançado (texto)
             </Button>
           </div>
@@ -235,20 +255,15 @@ export function NomenclaturaForm({
       ) : (
         <div className="space-y-3">
           <div className="space-y-1.5">
-            <Label className="text-xs">Blocos do nome (clique para adicionar ou remover)</Label>
-            <div className="flex flex-wrap gap-1.5">
+            <Label className="text-xs">Blocos do nome (marcado = entra no nome)</Label>
+            <div className="flex flex-wrap gap-x-4 gap-y-1.5">
               {CAMPOS_PADRAO.map((campo) => {
                 const selecionado = visual.blocos.some((b) => b.campo === campo);
                 return (
-                  <Button
-                    key={campo}
-                    type="button"
-                    size="sm"
-                    variant={selecionado ? "secondary" : "outline"}
-                    onClick={() => alternarCampo(campo)}
-                  >
+                  <label key={campo} className="flex cursor-pointer items-center gap-1.5 text-sm">
+                    <Checkbox checked={selecionado} onCheckedChange={() => alternarCampo(campo)} />
                     {LABEL_CAMPO[campo]}
-                  </Button>
+                  </label>
                 );
               })}
             </div>
