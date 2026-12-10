@@ -1,0 +1,81 @@
+# Zod fora do bundle do navegador
+
+Data: 2026-12-09. Situação: plano, nada implementado.
+
+## Problema
+
+O build de produção manda o Zod inteiro (chunk de **94 KB gzip**) para o navegador em **50 das 222 páginas**.
+A mediana de JS por página é 390 KB gzip, então nessas telas o Zod é cerca de 15–25% do que se baixa e se
+interpreta. Entre elas estão telas muito usadas: Lançamentos, Contas, Cadastros do Financeiro, Funil, Clientes,
+Pessoas, Arquivos, EAP, Disciplinas, Preferências e Minha ficha.
+
+O navegador quase não usa o Zod. As telas importam uma função ou constante de um módulo puro, e esse módulo
+também declara um `z.object(...)`. O Zod 4 clássico não sai no tree-shaking: um `import { z } from "zod"` traz a
+biblioteca inteira.
+
+## Como foi medido
+
+- Tamanho por página: `.next/app-build-manifest.json` do `npm run build`, com o gzip de cada chunk. O chunk do
+  Zod começa com `t.s(["z",…` e exporta `ZodAny`, `ZodArray` etc.
+- Caminho até o Zod: grafo de imports a partir de cada `page.tsx` e dos seus `layout.tsx`. A busca passa pelos
+  componentes de servidor até um arquivo `"use client"` e daí segue o grafo do cliente. Arquivos `"use server"`
+  e `import type` ficam fora. O script deu as mesmas 50 páginas do build. Ele está descrito no passo 4, que o
+  transforma em guarda.
+
+## Onde o Zod entra (módulos que importam `zod` e chegam ao cliente)
+
+Ordem: quantos componentes de cliente alcançam o módulo.
+
+| Módulo | Componentes | O que o cliente usa dele |
+|---|---|---|
+| `lib/campos/email.ts` | 57 | o tipo `email` do catálogo; o Zod serve só para `z.string().email()` |
+| `modules/ferramentas/calc/*.ts` (25 motores) + `ferramentas/savefile.ts` | ~25 | a função de cálculo; o `entradaSchema` mora no mesmo arquivo |
+| `modules/planejamento/{execucao,pausas,anotacao}.ts` | EAP e planejamento | `execucaoDaCelula`, `textoDaPausa`, `resumoDaAnotacao`… |
+| `modules/planejamento/relatorios/parametros.ts` | relatórios | constantes (`DIMENSOES`, `CARTOES`…) |
+| `modules/treinamentos/capitulos.ts` | 3 páginas de Guias | `formatarTempo`, `capituloAtual` |
+| `modules/documentos/schema.ts` | carimbos, compor proposta | tipos e funções do esquema do documento |
+| `modules/inputs/modelo-schema.ts` | inputs, modelos de briefing | validação do esquema no editor |
+| `modules/financeiro/{config/liquidez,liquidez/ajustes,planejador/rascunho}.ts` | planejador | rascunho do navegador, formato dos ajustes |
+| `modules/estudos/conteudo.ts`, `estudos/cargas-demanda/conteudo.ts` | estudos | estado do estudo |
+| `schemas.ts` de acessos, clientes, engenharia, patrimônio, rh/{catalogos,contas,escalas}, notificacoes/avisos, coordenacao/conflitos | 1–2 telas cada | constantes e enums que moram ao lado dos schemas |
+| 5 componentes de `components/ferramentas/*` | 1 página | importam `zod` direto |
+
+## Passos
+
+1. **`lib/campos/email.ts` sem Zod.** Trocar `z.string().email()` por uma expressão regular própria, com teste de
+   equivalência contra o Zod (o teste pode importar o Zod porque roda no Node) em uma lista de e-mails válidos e
+   inválidos. Medido: as páginas com Zod no cliente caem de **50 para 29**. Saem Lançamentos, Contas, Cadastros,
+   Funil, Clientes/[id], Pessoas, Arquivos, Disciplinas, Preferências, Configurações → Usuários e Empresa,
+   Juridico, as rotas públicas `/p/assinar`, `/p/inputs` e `/solicitar-cadastro`, entre outras. São cerca de
+   10 linhas, e este passo vale sozinho.
+2. **Separar schema e lógica nos módulos puros compartilhados.** O Zod vai para um irmão `*-schema.ts`, importado
+   só pelas actions e pelos serviços. Funções, constantes e tipos ficam no arquivo que o cliente importa. Use
+   `z.infer` apenas no lado do schema; o tipo exportado ao cliente é declarado à mão ou com `import type` do
+   irmão. Ordem por alcance: planejamento (`execucao`, `pausas`, `anotacao`, `relatorios/parametros`),
+   `treinamentos/capitulos`, os `schemas.ts` de módulo que só exportam constantes, `documentos/schema.ts`,
+   `inputs/modelo-schema.ts`, financeiro/planejador, estudos.
+   Cuidado: onde o NAVEGADOR valida de verdade (rascunho do planejador no `localStorage`, esquema do modelo de
+   briefing no editor), o Zod continua necessário no cliente. Esses casos passam para `zod/mini`, que tem
+   tree-shaking, ou ficam como exceção na guarda com o motivo escrito.
+3. **Ferramentas.** São 25 motores com `entradaSchema` e uma só página (`/ferramentas/[key]`). Fazer o mesmo
+   corte (`calc/<motor>-schema.ts`) ou deixar como exceção, porque a página já é dinâmica por chave. Decidir na hora
+   pelo tamanho medido da página.
+4. **Guarda.** Um teste no estilo dos guardas existentes (`lib/campos/guarda-campos.test.ts`,
+   `natureza-nas-consultas.test.ts`): parte de cada arquivo `"use client"` e falha se o grafo de imports chegar a
+   `zod`. Ele não segue `"use server"` nem `import type`. A lista de exceções fica no próprio teste, com o motivo
+   de cada uma. Sem a guarda, o primeiro `schemas.ts` novo traz o Zod de volta.
+
+## Como conferir
+
+- `npm run build` e somar o gzip por página do `app-build-manifest.json`, antes e depois. O número a acompanhar
+  é quantas páginas contêm o chunk do Zod, mais o total de KB gzip das 10 páginas mais usadas.
+- `npm test`: os testes de schema e das actions não podem mudar de comportamento. O passo 1 precisa do teste de
+  equivalência do e-mail.
+- Auditoria em tela: um formulário com e-mail (cliente ou pessoa) continua recusando um e-mail inválido com a
+  mesma mensagem.
+
+## Fora do escopo
+
+- Trocar o Zod do servidor por `zod/mini`. No servidor o tamanho não importa, e a API muda em todo schema.
+- Outras bibliotecas pesadas no cliente (three, pdfjs, exceljs). Elas já estão atrás de `next/dynamic` ou em
+  rotas próprias.
