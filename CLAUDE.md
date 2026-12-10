@@ -763,7 +763,9 @@ Spec + 42 decisions: `docs/superpowers/specs/2026-09-23-planejamento-motor-crono
   caminhos do %) e arquivo de entrega (pacote A/B) enviado, pela fase do documento (`iniciarFasesPeloEnvio`, rota `/api/uploads`).
   Marco concluído entrega a fase EFETIVA (herdada do agrupamento). Depois do envio, o diálogo só PERGUNTA "marcar como enviada
   para análise" (`fasesParaSinalizarEnvio`, só responsável). Fase aprovada nunca fecha card: `avisarCardsAbertosDaFaseAprovada`
-  avisa os responsáveis dos cards abertos dela (as três aprovações chamam). Smoke: `npm run smoke:fase-pela-tarefa`.
+  avisa os responsáveis dos cards abertos dela (as três aprovações chamam). Decididos pelo dono (2026-12-09), não "corrigir": pela
+  EAP não se exige responsável (a permissão do cronograma basta), pacote B (backup do modelo) também inicia, e reaprovar a
+  disciplina inteira avisa de novo os mesmos cards abertos. Smoke: `npm run smoke:fase-pela-tarefa`.
 - **"Enviei os documentos"** (`projetos/envio-etapa*.ts`): só responsável da disciplina; etapa → `entregue`; desfaz até
   aprovar; avisa coordenação + responsáveis (`aprovacao_disciplina`). Escrita é `updateMany` condicionada ao status lido.
 - **Ponto** (`ponto/tarefa-ponto.ts`, puro): janela ±7 dias, atrasada ABERTA nunca some (topo), "outras da etapa" recolhidas
