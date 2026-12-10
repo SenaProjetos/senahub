@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { LruCache } from "@/lib/cache";
 import { prisma } from "@/lib/prisma";
 import { chaveSoParaInterno, soParaInterno } from "@/lib/so-interno";
@@ -47,37 +48,77 @@ async function tipoDoSujeito(subject: SubjectPermissao): Promise<"interno" | "ex
 /** "recurso:acao" → permitido, por perfil. Mesmo padrão de `lib/permissions.ts`, chave própria. */
 const cachePerfil = new LruCache<string, Map<string, boolean>>({ max: 64, ttlMs: 10 * 60_000 });
 
+/**
+ * Leitura da matriz em andamento, por perfil: várias checagens simultâneas com o LRU frio (a sessão e
+ * a home pedem 3–4 em paralelo) esperam a MESMA consulta em vez de repeti-la.
+ */
+const carregandoPerfil = new Map<string, Promise<Map<string, boolean>>>();
+
 async function loadPerfil(perfilId: string): Promise<Map<string, boolean>> {
   const cached = cachePerfil.get(perfilId);
   if (cached) return cached;
+  const emAndamento = carregandoPerfil.get(perfilId);
+  if (emAndamento) return emAndamento;
 
-  const rows = await prisma.permissaoPerfil.findMany({ where: { perfilId } });
-  const map = new Map<string, boolean>();
-  for (const r of rows) map.set(`${r.recurso}:${r.acao}`, r.permitido);
-  cachePerfil.set(perfilId, map);
-  return map;
+  const geracao = geracaoPerfis;
+  const leitura = (async () => {
+    const rows = await prisma.permissaoPerfil.findMany({ where: { perfilId } });
+    const map = new Map<string, boolean>();
+    for (const r of rows) map.set(`${r.recurso}:${r.acao}`, r.permitido);
+    // Invalidado durante a leitura: não grava a matriz velha no LRU (quem esperava recebe a leitura).
+    if (geracaoPerfis === geracao) cachePerfil.set(perfilId, map);
+    return map;
+  })();
+  carregandoPerfil.set(perfilId, leitura);
+  const fim = () => {
+    if (carregandoPerfil.get(perfilId) === leitura) carregandoPerfil.delete(perfilId);
+  };
+  leitura.then(fim, fim);
+  return leitura;
 }
+
+/** Sobe a cada invalidação: uma leitura que começou antes não grava no LRU. */
+let geracaoPerfis = 0;
 
 /** Invalida o cache de um perfil (chamar ao editar a matriz do perfil). */
 export function invalidatePerfil(perfilId?: string) {
-  if (perfilId) cachePerfil.delete(perfilId);
-  else cachePerfil.clear();
+  geracaoPerfis++;
+  if (perfilId) {
+    cachePerfil.delete(perfilId);
+    carregandoPerfil.delete(perfilId);
+  } else {
+    cachePerfil.clear();
+    carregandoPerfil.clear();
+  }
 }
 
+type OverrideLido = { permitido: boolean; expiraEm: Date | null };
+
 /**
- * Override individual. Deliberadamente NÃO CACHEADO (§5.2): é onde mora todo bug de
- * invalidação em sistema de permissão, e overrides devem valer imediatamente — inclusive
- * para revogar. `getSession()` já paga um round-trip ao banco por request; este é outro,
- * pequeno e indexado por `userId`.
+ * TODOS os overrides de um usuário, numa leitura indexada por `userId`, memoizada pelo React `cache`
+ * só DENTRO de um render de Server Component. Entre requests continua NÃO CACHEADO (§5.2): é onde
+ * mora todo bug de invalidação em sistema de permissão, e um override vale — inclusive para revogar —
+ * no request seguinte. Dentro do render, a mesma leitura servia a `getSession` (3 checagens), ao menu
+ * (`permissoesEfetivas`) e a cada `can()` da página, uma ida ao banco por vez; agora é uma só.
+ * Fora do render (Server Action, job, script, teste) o `cache` do React não memoriza: cada chamada lê.
+ * A validade (`expiraEm`) é conferida por quem lê, na hora.
  */
-async function overrideVigente(userId: string, recurso: string, acao: string): Promise<boolean | null> {
-  const row = await prisma.permissaoUsuario.findUnique({
-    where: { userId_recurso_acao: { userId, recurso, acao } },
-    select: { permitido: true, expiraEm: true },
+const overridesDoUsuario = cache(async (userId: string): Promise<ReadonlyMap<string, Readonly<OverrideLido>>> => {
+  const rows = await prisma.permissaoUsuario.findMany({
+    where: { userId },
+    select: { recurso: true, acao: true, permitido: true, expiraEm: true },
   });
-  if (!row) return null;
-  if (row.expiraEm && row.expiraEm.getTime() < Date.now()) return null;
-  return row.permitido;
+  return new Map(rows.map((r) => [`${r.recurso}:${r.acao}`, { permitido: r.permitido, expiraEm: r.expiraEm }]));
+});
+
+function vigente(o: OverrideLido | undefined, agora: number): boolean | null {
+  if (!o) return null;
+  if (o.expiraEm && o.expiraEm.getTime() < agora) return null;
+  return o.permitido;
+}
+
+async function overrideVigente(userId: string, recurso: string, acao: string): Promise<boolean | null> {
+  return vigente((await overridesDoUsuario(userId)).get(`${recurso}:${acao}`), Date.now());
 }
 
 /**
@@ -109,22 +150,15 @@ export async function permissoesEfetivas(subject: SubjectPermissao): Promise<str
   }
 
   const doPerfil = subject.perfilId ? await loadPerfil(subject.perfilId) : new Map<string, boolean>();
-  const overrides = await prisma.permissaoUsuario.findMany({
-    where: { userId: subject.id },
-    select: { recurso: true, acao: true, permitido: true, expiraEm: true },
-  });
+  const overrides = await overridesDoUsuario(subject.id);
 
   const externo = (await tipoDoSujeito(subject)) !== "interno";
   const agora = Date.now();
-  const porOverride = new Map<string, boolean>();
-  for (const o of overrides) {
-    if (o.expiraEm && o.expiraEm.getTime() < agora) continue;
-    porOverride.set(`${o.recurso}:${o.acao}`, o.permitido);
-  }
 
   // Mesma ordem de resolução de `permissaoEfetiva`: override vence o perfil, inclusive negando.
   return todas.filter(
-    (chave) => !(externo && chaveSoParaInterno(chave)) && (porOverride.get(chave) ?? doPerfil.get(chave) ?? false),
+    (chave) =>
+      !(externo && chaveSoParaInterno(chave)) && (vigente(overrides.get(chave), agora) ?? doPerfil.get(chave) ?? false),
   );
 }
 

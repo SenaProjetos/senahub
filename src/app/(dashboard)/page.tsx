@@ -78,17 +78,20 @@ export default async function HomePage() {
   const user = await requireUser();
   if (user.tipo === "externo") redirect("/portal");
   const isGlobal = acessoGlobal(user);
-  // Aprovações = validação (escrita). Mesmo gate de `/aprovacoes` e do menu (`uploads:validar`) —
-  // era o papel (`GLOBAL_ROLES`), e o card sumia para a coordenadora de papel CLT. `can()` sem piso
-  // de sócio: sócio lê, não valida.
-  const podeAprovar = await can(user, "uploads", "validar");
-  // Item 5: só busca/expõe dado financeiro a quem pode ver (financeiro:ver ou sócio ativo).
-  const verFin = await podeVerFinanceiro(user);
-  // Muralha por disciplina (mesma do Diretório de arquivos) para a fila de conclusão.
-  const veTodasDisc = await podeVerTodasDisciplinas(user);
-  // Certidões: mesmo gate do item de menu. `can()` (e não `nav.permitidas`) porque aqui não há
-  // o contexto de navegação em mãos — é uma página, não o layout.
-  const verCertidoes = await can(user, "certidoes", "ver");
+  // As quatro perguntas de permissão são independentes: saem juntas, não uma depois da outra.
+  const [podeAprovar, verFin, veTodasDisc, verCertidoes] = await Promise.all([
+    // Aprovações = validação (escrita). Mesmo gate de `/aprovacoes` e do menu (`uploads:validar`) —
+    // era o papel (`GLOBAL_ROLES`), e o card sumia para a coordenadora de papel CLT. `can()` sem piso
+    // de sócio: sócio lê, não valida.
+    can(user, "uploads", "validar"),
+    // Item 5: só busca/expõe dado financeiro a quem pode ver (financeiro:ver ou sócio ativo).
+    podeVerFinanceiro(user),
+    // Muralha por disciplina (mesma do Diretório de arquivos) para a fila de conclusão.
+    podeVerTodasDisciplinas(user),
+    // Certidões: mesmo gate do item de menu. `can()` (e não `nav.permitidas`) porque aqui não há
+    // o contexto de navegação em mãos — é uma página, não o layout.
+    can(user, "certidoes", "ver"),
+  ]);
   // Card "Minhas horas" (2026-10-07): atalho para Ponto → Minhas horas, só para quem é membro de projeto
   // — setor Engenharia desde a Onda F (era `PROJETO_MEMBRO_ROLES`).
   const mostraMinhasHoras = user.tipo === "interno" && user.setor === "engenharia";

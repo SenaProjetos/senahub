@@ -4,11 +4,11 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 // entram porque, desde a Onda D, `can()` resolve por `permissaoEfetiva` — não mais pela matriz
 // por papel.
 const perfilFindMany = vi.fn();
-const overrideFindUnique = vi.fn();
+const overrideFindMany = vi.fn();
 vi.mock("@/lib/prisma", () => ({
   prisma: {
     permissaoPerfil: { findMany: (...a: unknown[]) => perfilFindMany(...a) },
-    permissaoUsuario: { findUnique: (...a: unknown[]) => overrideFindUnique(...a) },
+    permissaoUsuario: { findMany: (...a: unknown[]) => overrideFindMany(...a) },
   },
 }));
 
@@ -52,8 +52,8 @@ describe("canRole — semente por papel (PERMISSOES_BASE)", () => {
 describe("can — resolve pelo motor de Perfil de acesso", () => {
   beforeEach(() => {
     perfilFindMany.mockReset();
-    overrideFindUnique.mockReset();
-    overrideFindUnique.mockResolvedValue(null);
+    overrideFindMany.mockReset();
+    overrideFindMany.mockResolvedValue([]);
     perfilFindMany.mockResolvedValue([]);
     invalidatePerfil();
   });
@@ -84,7 +84,7 @@ describe("can — resolve pelo motor de Perfil de acesso", () => {
 
   it("override individual vence o perfil, inclusive para NEGAR", async () => {
     perfilFindMany.mockResolvedValue([{ recurso: "rh", acao: "ver", permitido: true }]);
-    overrideFindUnique.mockResolvedValue({ permitido: false, expiraEm: null });
+    overrideFindMany.mockResolvedValue([{ recurso: "rh", acao: "ver", permitido: false, expiraEm: null }]);
     expect(await can(sujeito(), "rh", "ver")).toBe(false);
   });
 });

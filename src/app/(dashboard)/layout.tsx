@@ -2,7 +2,6 @@ import { redirect } from "next/navigation";
 import { Shell } from "@/components/shell/shell";
 import { requireUser } from "@/lib/session";
 import { permissoesEfetivas } from "@/lib/permissao-efetiva";
-import { prisma } from "@/lib/prisma";
 import type { ContextoNav } from "@/lib/nav-config";
 import { precisaAceitarTermo } from "@/modules/legal/queries";
 import { pendenciaDeAssinaturaHolerite } from "@/modules/rh/folha/queries";
@@ -18,7 +17,6 @@ import { OnboardingProvider } from "@/components/onboarding/onboarding-provider"
 import { getPreferencias } from "@/modules/usuarios/preferencias/queries";
 import { DisciplinasIconeProvider } from "@/components/projetos/disciplina-icone";
 import { mapaIconesDisciplina } from "@/modules/projetos/queries";
-import { GOOGLE_FONTS_HREF } from "@/modules/documentos/fontes-tipograficas";
 import { faixaDoUsuario } from "@/modules/rh/cadastro/pedido-service";
 import { FaixaPedidoDados } from "@/components/shell/faixa-pedido-dados";
 
@@ -29,46 +27,52 @@ export default async function DashboardLayout({
 }) {
   const user = await requireUser();
 
-  // Gate do Termo de Uso: bloqueia o sistema até o aceite da versão vigente.
-  // requireUser já tratou a troca de senha pendente; o termo vem na sequência.
-  // A tela /termo vive no grupo (auth), fora deste layout — sem loop de redirect.
-  if (await precisaAceitarTermo(user)) redirect("/termo");
-
-  // Assinatura do holerite NÃO trava o sistema: vira uma tarja na barra superior que leva à tela
-  // /assinar-holerite (grupo (auth), fora deste layout). Quando o RH reabre e fecha a folha, o
-  // funcionário vê o aviso, não um bloqueio a cada navegação.
-  const [iconesDisciplina, prefs, faixaDados, pendenciaHolerite] = await Promise.all([
+  // Tudo o que depende só da sessão sai numa leva: este layout roda em toda carga completa, em todo
+  // `router.refresh()` e em toda action com `revalidatePath`, e cada `await` em fila era uma ida ao
+  // banco a mais. O gate do termo sai junto, mas é decidido ANTES de esperar o resto: com termo
+  // pendente o redirect acontece mesmo que outra leitura falhe (as demais são descartadas).
+  // Gate do Termo de Uso: bloqueia o sistema até o aceite da versão vigente. requireUser já tratou
+  // a troca de senha pendente. A tela /termo vive no grupo (auth), fora deste layout — sem loop.
+  const termoPendente = precisaAceitarTermo(user);
+  const leituras = Promise.all([
     mapaIconesDisciplina(),
     getPreferencias(user.id),
     // "Atualize seus dados": um findFirst indexado por navegação; a situação só é calculada
     // quando há pedido aberto. Cliente nunca recebe pedido.
     user.tipo === "externo" ? Promise.resolve(null) : faixaDoUsuario(user.id),
+    // Assinatura do holerite NÃO trava o sistema: vira uma tarja na barra superior que leva à tela
+    // /assinar-holerite (grupo (auth), fora deste layout). Quando o RH reabre e fecha a folha, o
+    // funcionário vê o aviso, não um bloqueio a cada navegação.
     pendenciaDeAssinaturaHolerite(user),
+    // Contexto do menu, calculado UMA vez por request e descido como prop: `nav-config` é
+    // importado por componentes client, então o filtro precisa ser puro — e checar item a item
+    // seriam 41 consultas por render (Onda D, §15.16). Os eixos vêm da sessão, que já os leu de
+    // `User` neste request (`getSession`) — uma segunda leitura da mesma linha era só custo.
+    permissoesEfetivas({
+      id: user.id,
+      ativo: user.ativo,
+      superUsuario: user.superUsuario,
+      perfilId: user.perfilId,
+      tipo: user.tipo,
+    }),
   ]);
+  // Se o termo redirecionar, `leituras` nunca é esperada: sem este `catch` uma falha nela viraria
+  // rejeição não tratada. Quando ela é esperada abaixo, o erro continua subindo normalmente.
+  leituras.catch(() => {});
+  if (await termoPendente) redirect("/termo");
+  const [iconesDisciplina, prefs, faixaDados, pendenciaHolerite, permitidas] = await leituras;
+
   // Chaves `tour_visto:*` já concluídas — evita reabrir guias que o usuário já viu.
   const toursVistos = Object.entries(prefs)
     .filter(([k, v]) => k.startsWith("tour_visto:") && v === true)
     .map(([k]) => k);
 
-  // Contexto do menu, calculado UMA vez por request e descido como prop: `nav-config` é
-  // importado por componentes client, então o filtro precisa ser puro — e checar item a item
-  // seriam 41 consultas por render (Onda D, §15.16).
-  const eixos = await prisma.user.findUnique({
-    where: { id: user.id },
-    select: { tipo: true, setor: true, superUsuario: true, perfilId: true },
-  });
   const nav: ContextoNav = {
-    permitidas: await permissoesEfetivas({
-      id: user.id,
-      ativo: user.ativo,
-      superUsuario: eixos?.superUsuario ?? false,
-      perfilId: eixos?.perfilId ?? null,
-      tipo: eixos?.tipo ?? "externo",
-    }),
+    permitidas,
     // Mesmo campo de `requireInterno()`, de propósito: menu e gate divergirem produz "vê o link
-    // e toma 404". Sem linha (não acontece com sessão) falha fechado.
-    tipo: eixos?.tipo ?? "externo",
-    setor: eixos?.setor ?? null,
+    // e toma 404".
+    tipo: user.tipo,
+    setor: user.setor,
     fixados: Array.isArray(prefs.menu_fixados)
       ? prefs.menu_fixados.filter((h): h is string => typeof h === "string")
       : [],
@@ -81,8 +85,14 @@ export default async function DashboardLayout({
   // `can()`, pelo mesmo motivo do `participaDoChat` abaixo: este layout embrulha toda rota do
   // dashboard, e uma consulta a mais por navegação para quem nem vê o item é desperdício.
   // São dois `count` sobre o índice de `validade` — ver `contarCertidoesAtencao`.
-  if (nav.permitidas.includes("certidoes:ver")) {
-    const { vencidas, venceEmBreve } = await contarCertidoesAtencao();
+  // Bolinha de "Pedidos do cliente": pedidos de revisão aguardando nos projetos que a pessoa enxerga. Mesma economia
+  // das certidões: só quem vê o item paga o `count`. As duas contagens saem juntas, não uma depois da outra.
+  const [certidoesAtencao, pedidosAguardando] = await Promise.all([
+    nav.permitidas.includes("certidoes:ver") ? contarCertidoesAtencao() : null,
+    nav.tipo === "interno" && nav.permitidas.includes("arquivos:alterar_status") ? contarPedidosAguardando(user) : 0,
+  ]);
+  if (certidoesAtencao) {
+    const { vencidas, venceEmBreve } = certidoesAtencao;
     const total = vencidas + venceEmBreve;
     if (total > 0) {
       nav.alertas = {
@@ -101,20 +111,15 @@ export default async function DashboardLayout({
     }
   }
 
-  // Bolinha de "Pedidos do cliente": pedidos de revisão aguardando nos projetos que a pessoa enxerga. Mesma economia
-  // das certidões: só quem vê o item paga o `count`.
-  if (nav.tipo === "interno" && nav.permitidas.includes("arquivos:alterar_status")) {
-    const aguardando = await contarPedidosAguardando(user);
-    if (aguardando > 0) {
-      nav.alertas = {
-        ...nav.alertas,
-        "/arquivos/pedidos-cliente": {
-          total: aguardando,
-          critico: false,
-          descricao: `${aguardando} pedido${aguardando > 1 ? "s" : ""} aguardando`,
-        },
-      };
-    }
+  if (pedidosAguardando > 0) {
+    nav.alertas = {
+      ...nav.alertas,
+      "/arquivos/pedidos-cliente": {
+        total: pedidosAguardando,
+        critico: false,
+        descricao: `${pedidosAguardando} pedido${pedidosAguardando > 1 ? "s" : ""} aguardando`,
+      },
+    };
   }
 
   // Mesmo eixo do gate de `/chat` e das rotas de API — ver o comentário em `chat/page.tsx`.
@@ -134,11 +139,6 @@ export default async function DashboardLayout({
         faixa={faixaDados ? <FaixaPedidoDados {...faixaDados} /> : undefined}
         pendenciaHolerite={pendenciaHolerite}
       >
-        {/* Google Fonts do catálogo de documentos: carregam no editor e no preview/PDF
-            (o Puppeteer imprime a própria página de preview, que vive neste layout). */}
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link rel="stylesheet" href={GOOGLE_FONTS_HREF} />
         <PushManager />
         <AvisoProvider />
         <AcessoTracker />

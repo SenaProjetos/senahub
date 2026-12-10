@@ -50,10 +50,10 @@ export async function canRole(role: string, recurso: string, acao: string): Prom
  *
  * `canRole` continua existindo para o piso de sócio e para o arnês; não é caminho de autorização.
  *
- * Custo: `permissaoEfetiva` faz uma consulta indexada por `userId` a cada chamada, porque
- * override **não é cacheado de propósito** (§5.2 do plano: é onde mora todo bug de invalidação, e
- * revogação tem que valer na hora). São 1-3 chamadas por página. Se virar problema, o conserto é
- * pré-carregar os overrides do usuário uma vez por request — nunca um cache com TTL.
+ * Custo: override **não é cacheado entre requests, de propósito** (§5.2 do plano: é onde mora todo
+ * bug de invalidação, e revogação tem que valer na hora). Dentro de um render de Server Component os
+ * overrides do usuário são lidos UMA vez (React `cache` em `overridesDoUsuario`) e servem a sessão, o
+ * menu e todo `can()` da página; fora do render cada chamada lê. Nunca um cache com TTL.
  */
 export async function can(subject: SubjectAutorizacao, recurso: string, acao: string): Promise<boolean> {
   const { permissaoEfetiva } = await import("@/lib/permissao-efetiva");

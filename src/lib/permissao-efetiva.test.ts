@@ -1,7 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 const permissaoPerfilFindMany = vi.fn();
-const permissaoUsuarioFindUnique = vi.fn();
 const permissaoUsuarioFindMany = vi.fn();
 const userFindUnique = vi.fn();
 const userFindMany = vi.fn();
@@ -10,7 +9,6 @@ vi.mock("@/lib/prisma", () => ({
     user: { findUnique: (...a: unknown[]) => userFindUnique(...a), findMany: (...a: unknown[]) => userFindMany(...a) },
     permissaoPerfil: { findMany: (...a: unknown[]) => permissaoPerfilFindMany(...a) },
     permissaoUsuario: {
-      findUnique: (...a: unknown[]) => permissaoUsuarioFindUnique(...a),
       findMany: (...a: unknown[]) => permissaoUsuarioFindMany(...a),
     },
   },
@@ -31,21 +29,21 @@ function subject(over: Partial<SubjectPermissao> = {}): SubjectPermissao {
 describe("permissaoEfetiva", () => {
   beforeEach(() => {
     permissaoPerfilFindMany.mockReset();
-    permissaoUsuarioFindUnique.mockReset();
-    permissaoUsuarioFindUnique.mockResolvedValue(null);
+    permissaoUsuarioFindMany.mockReset();
+    permissaoUsuarioFindMany.mockResolvedValue([]);
     invalidatePerfil();
   });
 
   it("usuário inativo é sempre negado, mesmo superUsuario", async () => {
     expect(await permissaoEfetiva(subject({ ativo: false, superUsuario: true }), "financeiro", "ver")).toBe(false);
     expect(permissaoPerfilFindMany).not.toHaveBeenCalled();
-    expect(permissaoUsuarioFindUnique).not.toHaveBeenCalled();
+    expect(permissaoUsuarioFindMany).not.toHaveBeenCalled();
   });
 
   it("superUsuario tem bypass total sem consultar perfil nem override", async () => {
     expect(await permissaoEfetiva(subject({ superUsuario: true }), "qualquer", "coisa")).toBe(true);
     expect(permissaoPerfilFindMany).not.toHaveBeenCalled();
-    expect(permissaoUsuarioFindUnique).not.toHaveBeenCalled();
+    expect(permissaoUsuarioFindMany).not.toHaveBeenCalled();
   });
 
   it("sem perfil e sem override, nega por padrão", async () => {
@@ -69,31 +67,39 @@ describe("permissaoEfetiva", () => {
 
   it("override concede o que o perfil nega", async () => {
     permissaoPerfilFindMany.mockResolvedValue([{ recurso: "financeiro", acao: "gerir", permitido: false }]);
-    permissaoUsuarioFindUnique.mockResolvedValue({ permitido: true, expiraEm: null });
+    permissaoUsuarioFindMany.mockResolvedValue([{ recurso: "financeiro", acao: "gerir", permitido: true, expiraEm: null }]);
     expect(await permissaoEfetiva(subject(), "financeiro", "gerir")).toBe(true);
   });
 
   it("override REVOGA o que o perfil concede — explícito vence, inclusive negando", async () => {
     permissaoPerfilFindMany.mockResolvedValue([{ recurso: "financeiro", acao: "ver", permitido: true }]);
-    permissaoUsuarioFindUnique.mockResolvedValue({ permitido: false, expiraEm: null });
+    permissaoUsuarioFindMany.mockResolvedValue([{ recurso: "financeiro", acao: "ver", permitido: false, expiraEm: null }]);
     expect(await permissaoEfetiva(subject(), "financeiro", "ver")).toBe(false);
   });
 
   it("override expirado é ignorado — cai de volta no perfil", async () => {
     permissaoPerfilFindMany.mockResolvedValue([{ recurso: "financeiro", acao: "ver", permitido: false }]);
-    permissaoUsuarioFindUnique.mockResolvedValue({
-      permitido: true,
-      expiraEm: new Date(Date.now() - 1000),
-    });
+    permissaoUsuarioFindMany.mockResolvedValue([
+      {
+        recurso: "financeiro",
+        acao: "ver",
+        permitido: true,
+        expiraEm: new Date(Date.now() - 1000),
+      },
+    ]);
     expect(await permissaoEfetiva(subject(), "financeiro", "ver")).toBe(false);
   });
 
   it("override sem expiração vale indefinidamente", async () => {
     permissaoPerfilFindMany.mockResolvedValue([]);
-    permissaoUsuarioFindUnique.mockResolvedValue({
-      permitido: true,
-      expiraEm: new Date(Date.now() + 86_400_000),
-    });
+    permissaoUsuarioFindMany.mockResolvedValue([
+      {
+        recurso: "financeiro",
+        acao: "ver",
+        permitido: true,
+        expiraEm: new Date(Date.now() + 86_400_000),
+      },
+    ]);
     expect(await permissaoEfetiva(subject(), "financeiro", "ver")).toBe(true);
   });
 
@@ -112,12 +118,12 @@ describe("permissaoEfetiva", () => {
     expect(permissaoPerfilFindMany).toHaveBeenCalledTimes(2);
   });
 
-  it("override NUNCA é cacheado — reconsulta a cada chamada", async () => {
+  it("override NUNCA é cacheado fora do render — reconsulta a cada chamada", async () => {
     permissaoPerfilFindMany.mockResolvedValue([]);
-    permissaoUsuarioFindUnique.mockResolvedValue({ permitido: true, expiraEm: null });
+    permissaoUsuarioFindMany.mockResolvedValue([{ recurso: "financeiro", acao: "ver", permitido: true, expiraEm: null }]);
     await permissaoEfetiva(subject(), "financeiro", "ver");
     await permissaoEfetiva(subject(), "financeiro", "ver");
-    expect(permissaoUsuarioFindUnique).toHaveBeenCalledTimes(2);
+    expect(permissaoUsuarioFindMany).toHaveBeenCalledTimes(2);
   });
 
   it("dois perfis distintos não compartilham cache", async () => {
@@ -189,8 +195,6 @@ describe("permissoesEfetivas em lote", () => {
 describe("trava só interno no Financeiro (decisão do dono, 2026-11-19)", () => {
   beforeEach(() => {
     permissaoPerfilFindMany.mockReset();
-    permissaoUsuarioFindUnique.mockReset();
-    permissaoUsuarioFindUnique.mockResolvedValue(null);
     permissaoUsuarioFindMany.mockReset();
     permissaoUsuarioFindMany.mockResolvedValue([]);
     userFindUnique.mockReset();
@@ -210,7 +214,7 @@ describe("trava só interno no Financeiro (decisão do dono, 2026-11-19)", () =>
   });
 
   it("nem override nem superusuário abrem o Financeiro a externo", async () => {
-    permissaoUsuarioFindUnique.mockResolvedValue({ permitido: true, expiraEm: null });
+    permissaoUsuarioFindMany.mockResolvedValue([{ recurso: "financeiro", acao: "gerir", permitido: true, expiraEm: null }]);
     expect(await permissaoEfetiva(subject({ tipo: "externo" }), "financeiro", "gerir")).toBe(false);
     expect(await permissaoEfetiva(subject({ tipo: "externo", superUsuario: true }), "financeiro", "ver")).toBe(false);
     expect(await permissaoEfetiva(subject({ tipo: "externo", superUsuario: true }), "financeiro", "extrato")).toBe(true);
@@ -274,19 +278,16 @@ describe("usuariosComAlguma (público do vídeo restrito)", () => {
     userFindUnique.mockImplementation(async (a: { where: { id: string } }) => usuarios.find((u) => u.id === a.where.id) ?? null);
     permissaoPerfilFindMany.mockReset();
     permissaoPerfilFindMany.mockImplementation(async (a: { where: { perfilId: string } }) => perfis[a.where.perfilId] ?? []);
-    permissaoUsuarioFindUnique.mockReset();
-    permissaoUsuarioFindUnique.mockImplementation(
-      async (a: { where: { userId_recurso_acao: { userId: string; recurso: string; acao: string } } }) => {
-        const k = a.where.userId_recurso_acao;
-        return overrides.find((o) => o.userId === k.userId && o.recurso === k.recurso && o.acao === k.acao) ?? null;
-      },
-    );
     permissaoUsuarioFindMany.mockReset();
+    // Dois formatos: o lote (`userId: { in }` + `OR` das chaves) e os overrides de UM usuário (`userId` texto).
     permissaoUsuarioFindMany.mockImplementation(
-      async (a: { where: { userId: { in: string[] }; OR: { recurso: string; acao: string }[] } }) =>
-        overrides.filter(
-          (o) => a.where.userId.in.includes(o.userId) && a.where.OR.some((c) => c.recurso === o.recurso && c.acao === o.acao),
-        ),
+      async (a: { where: { userId: string | { in: string[] }; OR?: { recurso: string; acao: string }[] } }) => {
+        const { userId, OR } = a.where;
+        if (typeof userId === "string") return overrides.filter((o) => o.userId === userId);
+        return overrides.filter(
+          (o) => userId.in.includes(o.userId) && (OR ?? []).some((c) => c.recurso === o.recurso && c.acao === o.acao),
+        );
+      },
     );
   });
 
