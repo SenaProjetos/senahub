@@ -7,6 +7,8 @@ import { salvarFontesHabilitadas } from "@/modules/documentos/actions";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
+import { FontesGoogle } from "@/components/documentos/fontes-google";
+import { GOOGLE_FONTS_HREF } from "@/modules/documentos/fontes-tipograficas";
 
 type Item = { id: string; label: string; css: string; habilitada: boolean };
 
@@ -54,6 +56,8 @@ export function FontesConfigView({ fontes }: { fontes: Item[] }) {
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
+        {/* Cada rótulo é desenhado na própria família: esta é a única tela que mostra todas juntas. */}
+        <FontesGoogle href={GOOGLE_FONTS_HREF} />
         <div className="grid gap-2 sm:grid-cols-2">
           {fontes.map((f) => {
             const on = marcadas.has(f.id);

@@ -1,7 +1,8 @@
 import type { CSSProperties } from "react";
 import qrcodeGen from "qrcode-generator";
 import type { Elemento, ColunaTabela } from "@/modules/documentos/schema";
-import { fonteCss } from "@/modules/documentos/fontes-tipograficas";
+import { fonteCss, hrefGoogleDaFonte } from "@/modules/documentos/fontes-tipograficas";
+import { FontesGoogle } from "@/components/documentos/fontes-google";
 import { resolverTexto, type ContextoDados } from "@/modules/documentos/tokens";
 
 /**
@@ -11,12 +12,7 @@ import { resolverTexto, type ContextoDados } from "@/modules/documentos/tokens";
  * Para o elemento "tabela", passe `ctx` (contexto de dados) para iterar as
  * linhas da coleção; sem `ctx` (editor), mostra um preview com os tokens crus.
  */
-export function ElementoView({
-  el,
-  textoResolvido,
-  ctx,
-  emFluxo,
-}: {
+type ElementoViewProps = {
   el: Elemento;
   textoResolvido?: string;
   ctx?: ContextoDados;
@@ -25,7 +21,20 @@ export function ElementoView({
    * texto que passa da caixa desenhada some em silêncio (ADR-0006).
    */
   emFluxo?: boolean;
-}) {
+};
+
+export function ElementoView(props: ElementoViewProps) {
+  // A família do Google Fonts carrega aqui, só quando algum elemento a usa (o `<link>` sobe para o
+  // `<head>` e não ocupa lugar no layout do elemento).
+  return (
+    <>
+      <FontesGoogle href={hrefGoogleDaFonte(props.el.estilo.fontFamily)} />
+      <ElementoConteudo {...props} />
+    </>
+  );
+}
+
+function ElementoConteudo({ el, textoResolvido, ctx, emFluxo }: ElementoViewProps) {
   const s = el.estilo;
   const texto = textoResolvido ?? el.texto;
   const borderStyleCss = cssBorderStyle(s.borderStyle);

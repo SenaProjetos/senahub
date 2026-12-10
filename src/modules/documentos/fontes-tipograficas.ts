@@ -10,16 +10,23 @@
  *    Courier New, Verdana, Tahoma.
  *  - marca (carregadas via next/font no root layout): Schibsted Grotesk,
  *    Red Hat Mono.
- *  - Google Fonts (carregadas via <link> no layout do dashboard): Roboto,
- *    Lora, Montserrat, Source Serif 4.
+ *  - Google Fonts: Roboto, Lora, Montserrat, Source Serif 4. Carregam SÓ onde
+ *    um elemento as usa (`ElementoView` → `FontesGoogle`), nunca no layout: o CSS
+ *    externo bloqueava a renderização de toda tela do dashboard.
  *
  * O admin escolhe quais ficam habilitadas (Configurações → Documentos),
  * persistido em ConfigSistema. Ver `fontesHabilitadas()` (server) + filtro no
- * editor (client). Mexer aqui? Mantenha os ids das Google Fonts em sincronia
- * com o <link> de `GOOGLE_FONTS_HREF` abaixo.
+ * editor (client). Uma Google Font nova precisa de `google` (o nome da família
+ * no Google Fonts) — é dele que sai o endereço do <link>.
  */
 
-export type FonteTipografica = { id: string; label: string; css: string };
+export type FonteTipografica = {
+  id: string;
+  label: string;
+  css: string;
+  /** Nome da família no Google Fonts; ausente = não precisa carregar (web-safe ou marca). */
+  google?: string;
+};
 
 export const FONTES_TIPOGRAFICAS: FonteTipografica[] = [
   // — Marca —
@@ -64,41 +71,58 @@ export const FONTES_TIPOGRAFICAS: FonteTipografica[] = [
     label: "Courier New (mono)",
     css: "'Courier New', Courier, monospace",
   },
-  // — Google Fonts (carregadas via <link>) —
+  // — Google Fonts (carregadas via <link>, só onde são usadas) —
   {
     id: "roboto",
     label: "Roboto (sans · Google)",
     css: "'Roboto', system-ui, sans-serif",
+    google: "Roboto",
   },
   {
     id: "montserrat",
     label: "Montserrat (sans · Google)",
     css: "'Montserrat', system-ui, sans-serif",
+    google: "Montserrat",
   },
   {
     id: "lora",
     label: "Lora (serif · Google)",
     css: "'Lora', Georgia, serif",
+    google: "Lora",
   },
   {
     id: "source-serif-4",
     label: "Source Serif 4 (serif · Google)",
     css: "'Source Serif 4', Georgia, serif",
+    google: "Source Serif 4",
   },
 ];
 
 /**
- * `<link href>` do Google Fonts cobrindo as famílias do catálogo que precisam
- * carregar (web-safe e marca ficam de fora). Use no layout do dashboard para
- * que renderizem no editor e no preview/PDF.
+ * `<link href>` do Google Fonts com as famílias pedidas (400/700, normal e itálico). `null` quando
+ * nenhuma precisa carregar (web-safe e marca ficam de fora).
  */
-export const GOOGLE_FONTS_HREF =
-  "https://fonts.googleapis.com/css2" +
-  "?family=Roboto:ital,wght@0,400;0,700;1,400;1,700" +
-  "&family=Montserrat:ital,wght@0,400;0,700;1,400;1,700" +
-  "&family=Lora:ital,wght@0,400;0,700;1,400;1,700" +
-  "&family=Source+Serif+4:ital,wght@0,400;0,700;1,400;1,700" +
-  "&display=swap";
+export function hrefGoogleFonts(fontes: readonly FonteTipografica[]): string | null {
+  const familias = fontes.flatMap((f) => (f.google ? [f.google] : []));
+  if (familias.length === 0) return null;
+  return (
+    "https://fonts.googleapis.com/css2?" +
+    familias.map((f) => `family=${f.replace(/ /g, "+")}:ital,wght@0,400;0,700;1,400;1,700`).join("&") +
+    "&display=swap"
+  );
+}
+
+/** Todas as Google Fonts do catálogo — para a tela que mostra a lista inteira (Configurações → Documentos). */
+export const GOOGLE_FONTS_HREF = hrefGoogleFonts(FONTES_TIPOGRAFICAS) ?? "";
+
+/**
+ * `<link href>` só da família de um id, ou `null` se ela não precisa carregar. Um endereço por família:
+ * o mesmo elemento pede sempre o mesmo, e o React deduplica `<link precedence>` pelo `href`.
+ */
+export function hrefGoogleDaFonte(id: string | null | undefined): string | null {
+  const f = id ? FONTES_TIPOGRAFICAS.find((x) => x.id === id) : undefined;
+  return f ? hrefGoogleFonts([f]) : null;
+}
 
 /** Resolve o `font-family` CSS de um id; "" / desconhecido → undefined (herda). */
 export function fonteCss(id: string | null | undefined): string | undefined {
