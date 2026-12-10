@@ -48,6 +48,8 @@ Ordem: quantos componentes de cliente alcançam o módulo.
    Funil, Clientes/[id], Pessoas, Arquivos, Disciplinas, Preferências, Configurações → Usuários e Empresa,
    Juridico, as rotas públicas `/p/assinar`, `/p/inputs` e `/solicitar-cadastro`, entre outras. São cerca de
    10 linhas, e este passo vale sozinho.
+   **Feito em 2026-12-10:** `FORMATO_EMAIL` é a expressão `regexes.email` do Zod 4.6.7, e `email.test.ts` confere
+   36 casos contra o próprio Zod. Medido no build: 29 de 223 páginas levam o Zod ao navegador.
 2. **Separar schema e lógica nos módulos puros compartilhados.** O Zod vai para um irmão `*-schema.ts`, importado
    só pelas actions e pelos serviços. Funções, constantes e tipos ficam no arquivo que o cliente importa. Use
    `z.infer` apenas no lado do schema; o tipo exportado ao cliente é declarado à mão ou com `import type` do
