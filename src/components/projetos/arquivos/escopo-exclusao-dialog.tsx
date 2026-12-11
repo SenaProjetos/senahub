@@ -12,6 +12,8 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { CollapsibleSection } from "@/components/ui/collapsible";
 import { rotuloRevisao } from "@/lib/utils";
 import { consultarEscopoExclusao } from "@/modules/uploads/actions";
@@ -40,6 +42,11 @@ export type EscolhaEscopo = {
   uploadIds: string[];
   /** Documentos que a pessoa mandou levar inteiros. */
   documentosInteiros: string[];
+  /**
+   * Motivo da exclusão — só preenchido quando algum arquivo incluído é de revisão publicada ou
+   * arquivada (I6, D5-b: só admin, com motivo). Ausente nos demais casos.
+   */
+  motivo?: string;
 };
 
 type Props = {
@@ -60,6 +67,9 @@ const COPY = {
     somenteMarcadas: "Só as revisões marcadas",
     inteiro: "O documento inteiro",
     ajudaMarcadas: "A revisão anterior volta a valer como entrega corrente, inclusive no link do cliente.",
+    // Documento do ciclo documental: a lixeira não muda o estado de nenhuma revisão.
+    ajudaMarcadasCiclo:
+      "As outras revisões não mudam de estado: a anterior arquivada continua arquivada e o que o cliente recebe não muda.",
     ajudaInteiro: "Todas as revisões saem juntas e o documento some da árvore e do link do cliente.",
     Icone: Trash2,
   },
@@ -83,6 +93,8 @@ export function EscopoExclusaoDialog({ uploadIds, onFechar, modo, pendente, onCo
   const [casos, setCasos] = React.useState<CasoEscopoExclusao[] | null>(null);
   const [inteiros, setInteiros] = React.useState<Set<string>>(new Set());
   const [erro, setErro] = React.useState<string | null>(null);
+  const [adminDoCiclo, setAdminDoCiclo] = React.useState(false);
+  const [motivo, setMotivo] = React.useState("");
 
   // Chave estável da seleção: dependência do efeito, para não refazer a consulta a cada
   // render só porque o array mudou de identidade. A CHAMADA usa `uploadIds` — reconstruir a
@@ -100,6 +112,7 @@ export function EscopoExclusaoDialog({ uploadIds, onFechar, modo, pendente, onCo
     let cancelado = false;
     setCasos(null);
     setErro(null);
+    setMotivo("");
     void (async () => {
       const r = await consultarEscopoExclusao({
         uploadIds: idsRef.current,
@@ -108,6 +121,7 @@ export function EscopoExclusaoDialog({ uploadIds, onFechar, modo, pendente, onCo
       if (cancelado) return;
       if (r.ok) {
         setCasos(r.data.casos);
+        setAdminDoCiclo(r.data.adminDoCiclo);
         // Pré-marcado em "documento inteiro": é o caso comum (limpar erro de envio) e é o que
         // impede a ponta solta que originou esta tela.
         setInteiros(
@@ -137,6 +151,23 @@ export function EscopoExclusaoDialog({ uploadIds, onFechar, modo, pendente, onCo
         .length,
     0,
   );
+
+  // Arquivo de revisão publicada/arquivada entre os que vão (I6, D5-b). Só na exclusão:
+  // restaurar não passa por essa regra.
+  const congelado =
+    modo === "excluir"
+      ? (casos ?? [])
+          .flatMap((c) =>
+            c.linhas.filter((l) => l.selecionada || (c.documentoId !== null && inteiros.has(c.documentoId))),
+          )
+          .find((l) => l.congelada !== null)
+      : undefined;
+  const pedeMotivo = congelado !== undefined && adminDoCiclo;
+  // Mesma frase do servidor (`motivoExclusaoProtegida`) para quem não é admin.
+  const recusa =
+    congelado !== undefined && !adminDoCiclo
+      ? `${congelado.nome} é de uma revisão ${congelado.congelada} e não pode ser excluído. Só um administrador pode, com motivo.`
+      : null;
 
   function alternar(documentoId: string, inteiro: boolean) {
     setInteiros((atual) => {
@@ -203,7 +234,7 @@ export function EscopoExclusaoDialog({ uploadIds, onFechar, modo, pendente, onCo
                         marcada={!inteiro}
                         onSelecionar={() => alternar(caso.documentoId!, false)}
                         titulo={copy.somenteMarcadas}
-                        ajuda={copy.ajudaMarcadas}
+                        ajuda={modo === "excluir" && caso.noCiclo ? COPY.excluir.ajudaMarcadasCiclo : copy.ajudaMarcadas}
                       />
                     </div>
                   )}
@@ -216,6 +247,22 @@ export function EscopoExclusaoDialog({ uploadIds, onFechar, modo, pendente, onCo
               );
             })
           )}
+          {pedeMotivo && (
+            <div className="space-y-1.5">
+              <Label htmlFor="motivo-exclusao">Motivo da exclusão</Label>
+              <Input
+                id="motivo-exclusao"
+                value={motivo}
+                onChange={(e) => setMotivo(e.target.value)}
+                placeholder="Por que esta revisão sai do acervo?"
+                maxLength={1000}
+              />
+              <p className="text-xs text-muted-foreground">
+                {congelado!.nome} é de uma revisão {congelado!.congelada}: o motivo fica no histórico do documento.
+              </p>
+            </div>
+          )}
+          {recusa && <p className="text-sm text-destructive">{recusa}</p>}
         </DialogBody>
 
         <DialogFooter>
@@ -224,13 +271,16 @@ export function EscopoExclusaoDialog({ uploadIds, onFechar, modo, pendente, onCo
           </Button>
           <Button
             variant={modo === "excluir" ? "destructive" : "default"}
-            disabled={pendente || casos === null || casos.length === 0}
+            disabled={
+              pendente || casos === null || casos.length === 0 || recusa !== null || (pedeMotivo && !motivo.trim())
+            }
             onClick={() =>
               onConfirmar({
                 uploadIds: uploadIds ?? [],
                 documentosInteiros: [...inteiros].filter((id) =>
                   comEscolha.some((c) => c.documentoId === id),
                 ),
+                ...(pedeMotivo ? { motivo: motivo.trim() } : {}),
               })
             }
           >

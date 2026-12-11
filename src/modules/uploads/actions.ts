@@ -42,6 +42,7 @@ import { motivoEntregaSemPublicacao } from "@/modules/uploads/ciclo/regras";
 import { MOTIVO_VALIDACAO_CONGELADA } from "@/modules/uploads/ciclo/transicoes";
 import { ehAdminDoCiclo } from "@/modules/uploads/ciclo/acesso";
 import { participaDoCiclo } from "@/modules/uploads/ciclo/escopo";
+import { levarParaLixeiraNoTx } from "@/modules/uploads/ciclo/pendencias-service";
 import { statusAposDesvalidacao, statusAposValidacao } from "@/modules/uploads/status-automatico";
 import {
   CAMPO_DA_SITUACAO,
@@ -840,13 +841,17 @@ export const consultarEscopoExclusao = defineAction(
       },
       select: { id: true },
     });
-    if (visiveis.length === 0) return { casos: [] };
+    // `adminDoCiclo`: o diálogo decide se pede o motivo (admin) ou explica que só admin exclui
+    // arquivo de revisão publicada/arquivada — a mesma regra de `exigirExclusaoNoCiclo`.
+    const adminDoCiclo = ehAdminDoCiclo(user);
+    if (visiveis.length === 0) return { casos: [], adminDoCiclo };
 
     return {
       casos: await casosEscopoExclusao(
         visiveis.map((v) => v.id),
         input.naLixeira ?? false,
       ),
+      adminDoCiclo,
     };
   },
 );
@@ -899,10 +904,7 @@ export const excluirUpload = defineAction(
     const alvos = input.escopo === "documento" ? await irmaosDoDocumento(upload.id) : [upload.id];
     await exigirExclusaoNoCiclo(user, alvos, input.motivo);
 
-    await prisma.upload.updateMany({
-      where: { id: { in: alvos } },
-      data: { excluidoEm: new Date(), excluidoPorId: user.id },
-    });
+    await prisma.$transaction((tx) => levarParaLixeiraNoTx(tx, { uploadIds: alvos, userId: user.id, motivo: input.motivo }));
     await registrarEventoUploads({
       uploadIds: alvos,
       tipo: "lixeira",
@@ -1009,10 +1011,7 @@ export const excluirUploadsLote = defineAction(
     const alvos = expandirSelecao(uploads.map((u) => u.id), documentosInteiros, irmaosPorDocumento);
     await exigirExclusaoNoCiclo(user, alvos, input.motivo);
 
-    await prisma.upload.updateMany({
-      where: { id: { in: alvos } },
-      data: { excluidoEm: new Date(), excluidoPorId: user.id },
-    });
+    await prisma.$transaction((tx) => levarParaLixeiraNoTx(tx, { uploadIds: alvos, userId: user.id, motivo: input.motivo }));
     await registrarEventoUploads({
       uploadIds: alvos,
       tipo: "lixeira",
@@ -1394,10 +1393,7 @@ export const aprovarSolicitacaoExclusao = defineAction(
     await prisma.$transaction(async (tx) => {
       // Já na lixeira (admin excluiu por fora): só encerra o pedido, sem re-datar.
       if (!solicitacao.upload.excluidoEm) {
-        await tx.upload.update({
-          where: { id: solicitacao.uploadId },
-          data: { excluidoEm: new Date(), excluidoPorId: user.id },
-        });
+        await levarParaLixeiraNoTx(tx, { uploadIds: [solicitacao.uploadId], userId: user.id, motivo: solicitacao.justificativa });
       }
       await tx.solicitacaoExclusaoUpload.update({
         where: { id: solicitacao.id },

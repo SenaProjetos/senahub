@@ -218,7 +218,7 @@ export function complementoEvento(tipo: TipoEvento, detalhe: unknown): string | 
     case "pendencia_dispensada":
     case "pendencia_dispensa_desfeita": {
       const pendencia = typeof d.pendencia === "string" ? ROTULO_PENDENCIA[d.pendencia as keyof typeof ROTULO_PENDENCIA] ?? d.pendencia : null;
-      const partes = [pendencia, texto("motivo")].filter(Boolean);
+      const partes = [pendencia, texto("motivo"), d.automatico === true ? "junto com a exclusão" : null].filter(Boolean);
       return partes.length ? partes.join(" · ") : null;
     }
     case "envio_sem_carimbo":

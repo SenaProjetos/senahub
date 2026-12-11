@@ -112,6 +112,33 @@ export function dispensasObsoletas(violacoes: readonly Violacao[], dispensas: re
   return dispensas.filter((d) => !vivas.has(`${chaveDoPar(d.tipo, d.alvoId)}|${d.chave}`));
 }
 
+/**
+ * Lixeira feita por administrador com motivo (I6, D5-b): o motivo já é a justificativa, então a pendência
+ * "arquivo de revisão publicada/arquivada na lixeira" que a própria exclusão cria nasce dispensada — sem
+ * isso o administrador explicava a mesma coisa duas vezes.
+ *
+ * Só para a revisão que estava QUIETA antes (sem pendência, ou com a dispensa ativa na mesma assinatura):
+ * uma pendência que já estava aberta continua aberta, para o motivo desta exclusão não calar uma lixeira
+ * anterior que ninguém justificou. Devolve as violações de `depois` a dispensar.
+ */
+export function pendenciasDispensadasPelaExclusao(p: {
+  revisaoIds: readonly string[];
+  antes: readonly Violacao[];
+  dispensas: readonly DispensaAtiva[];
+  depois: readonly Violacao[];
+}): Extract<Violacao, { tipo: "publicada_com_lixeira" }>[] {
+  const quietas = new Set(p.revisaoIds);
+  for (const v of p.antes) {
+    if (v.tipo !== "publicada_com_lixeira") continue;
+    const d = p.dispensas.find((x) => x.tipo === v.tipo && x.alvoId === v.revisaoId);
+    if (!d || d.chave !== assinaturaDaViolacao(v)) quietas.delete(v.revisaoId);
+  }
+  return p.depois.filter(
+    (v): v is Extract<Violacao, { tipo: "publicada_com_lixeira" }> =>
+      v.tipo === "publicada_com_lixeira" && quietas.has(v.revisaoId),
+  );
+}
+
 /** Corpo da notificação diária (A7). `null` = nada a avisar. */
 export function resumoDoAviso(p: { abertas: readonly ItemPendencia[]; corrigidas: number }): string | null {
   const partes: string[] = [];

@@ -680,11 +680,13 @@ export function ArquivosExplorer({
             ? await excluirUpload({
                 uploadId: escolha.uploadIds[0],
                 escopo: escolha.documentosInteiros.length > 0 ? "documento" : "revisao",
+                motivo: escolha.motivo,
               })
             : await excluirUploadsLote({
                 projetoId: projeto.id,
                 uploadIds: escolha.uploadIds,
                 documentosInteiros: escolha.documentosInteiros,
+                motivo: escolha.motivo,
               });
         if (r.ok) {
           toast.success(

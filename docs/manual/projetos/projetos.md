@@ -740,8 +740,10 @@ ajustes (veja abaixo), e o projetista pode mandar a correção.
 - **Bloqueado** — impede baixar, atualizar ou excluir (você escolhe) e também impede mudar o estado.
 - **Com restrição** — a revisão não pode ser liberada para obra enquanto a restrição existir.
 
-Revisão **publicada** ou **arquivada** não vai para a lixeira: só um administrador, informando o motivo.
-O selo **Novo** marca a revisão que outra pessoa enviou e você ainda não abriu.
+Revisão **publicada** ou **arquivada** não vai para a lixeira: só um administrador, informando o motivo no
+próprio diálogo de exclusão. Esse motivo já dispensa o aviso de "arquivo na lixeira" em Pendências. Mandar uma
+revisão para a lixeira não muda o estado das outras: a anterior arquivada continua arquivada e o que o
+cliente recebe não muda. O selo **Novo** marca a revisão que outra pessoa enviou e você ainda não abriu.
 
 Toda mudança de estado e todo controle aplicado ou removido fica no **Histórico** do documento, com quem
 fez e o motivo ("automático" quando foi o sistema). Os administradores configuram o ciclo de cada projeto

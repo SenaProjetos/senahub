@@ -92,6 +92,7 @@ export function HistoricoRevisoesDialog({ uploadId, nomeDocumento, open, onOpenC
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-medium">{rotuloRevisao(r.numero)}</span>
                     {r.atual && <Badge>atual</Badge>}
+                    {r.naLixeira && <Badge variant="destructive">na lixeira</Badge>}
                     <span className="text-xs text-muted-foreground tabular-nums">{formatarDataHora(r.criadoEm)}</span>
                   </div>
                   <p className="mt-0.5 text-xs text-muted-foreground">Enviado por {r.autor ?? "—"}</p>

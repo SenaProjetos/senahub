@@ -233,6 +233,7 @@ export function useAcoesSelecaoDocumentos({
         projetoId,
         uploadIds: escolha.uploadIds,
         documentosInteiros: escolha.documentosInteiros,
+        motivo: escolha.motivo,
       });
       if (r.ok) {
         toast.success(

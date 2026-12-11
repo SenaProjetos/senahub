@@ -4,6 +4,8 @@ import { diasRestantesLixeira, DIAS_LIXEIRA } from "./lixeira";
 import { agruparPorDocumento } from "./exclusao-escopo";
 import type { PranchaNavegavel } from "./pranchas-navegacao";
 import { ordenarPorFormato } from "./ordem-formato";
+import { participaDoCiclo } from "./ciclo/escopo";
+import { numeroDaRevisaoAtual, revisaoNaLixeira } from "./historico-revisoes";
 
 export async function listarUploadsDisciplina(disciplinaId: string) {
   const uploads = await prisma.upload.findMany({
@@ -576,7 +578,19 @@ export type LinhaEscopoExclusao = {
   versao: number;
   /** `true` quando a linha já veio marcada pela pessoa (vs. irmã trazida junto). */
   selecionada: boolean;
+  /**
+   * Revisão publicada ou arquivada (I6, D5-b): só um admin manda para a lixeira, e com motivo.
+   * O diálogo lê isto para pedir o motivo ANTES de confirmar — a mesma regra de
+   * `motivoExclusaoProtegida`, que continua sendo quem decide no servidor.
+   */
+  congelada: "publicada" | "arquivada" | null;
 };
+
+function congeladaDe(revisao: { estado: string } | null): LinhaEscopoExclusao["congelada"] {
+  if (revisao?.estado === "publicado") return "publicada";
+  if (revisao?.estado === "arquivado") return "arquivada";
+  return null;
+}
 
 /** Um documento afetado pela operação, com as linhas marcadas e as irmãs que existem. */
 export type CasoEscopoExclusao = {
@@ -584,6 +598,12 @@ export type CasoEscopoExclusao = {
   documentoId: string | null;
   /** Rótulo do grupo na UI — nome do arquivo marcado mais recente. */
   rotulo: string;
+  /**
+   * Documento do ciclo documental (`participaDoCiclo`): lá a lixeira não mexe no estado das revisões —
+   * a anterior arquivada continua arquivada e as pastas do cliente não mudam. O diálogo troca a ajuda
+   * de "só as marcadas", que no fluxo antigo promete a anterior voltando a valer.
+   */
+  noCiclo: boolean;
   linhas: LinhaEscopoExclusao[];
 };
 
@@ -604,10 +624,11 @@ export async function casosEscopoExclusao(
 
   const selecionados = await prisma.upload.findMany({
     where: { id: { in: uploadIds }, excluidoEm: naLixeira ? { not: null } : null },
-    select: { id: true, nomeArquivo: true, versao: true, documentoId: true },
+    select: { id: true, nomeArquivo: true, versao: true, documentoId: true, revisao: { select: { estado: true } } },
     orderBy: [{ nomeArquivo: "asc" }, { versao: "desc" }],
   });
   if (selecionados.length === 0) return [];
+  const congeladaPorId = new Map(selecionados.map((s) => [s.id, congeladaDe(s.revisao)]));
 
   // Resolve o canônico UMA vez por documentoId distinto (a cadeia é I/O por salto).
   const canonicoPorDocumento = new Map<string, string>();
@@ -628,12 +649,25 @@ export async function casosEscopoExclusao(
     })),
   );
 
+  const chaves = await prisma.documentoDisciplina.findMany({
+    where: { id: { in: grupos.map((g) => g.documentoId).filter((d): d is string => d !== null) } },
+    select: { id: true, chave: true },
+  });
+  const noCicloPorDocumento = new Map(chaves.map((d) => [d.id, participaDoCiclo({ chave: d.chave, extensoes: [] })]));
+
   const casos = new Map<string, CasoEscopoExclusao>();
   for (const grupo of grupos) {
     casos.set(grupo.chave, {
       documentoId: grupo.documentoId,
       rotulo: grupo.linhas[0].nome,
-      linhas: grupo.linhas.map((l) => ({ id: l.id, nome: l.nome, versao: l.versao, selecionada: true })),
+      noCiclo: grupo.documentoId ? (noCicloPorDocumento.get(grupo.documentoId) ?? false) : false,
+      linhas: grupo.linhas.map((l) => ({
+        id: l.id,
+        nome: l.nome,
+        versao: l.versao,
+        selecionada: true,
+        congelada: congeladaPorId.get(l.id) ?? null,
+      })),
     });
   }
 
@@ -645,12 +679,18 @@ export async function casosEscopoExclusao(
         excluidoEm: naLixeira ? { not: null } : null,
         OR: [{ documentoId: caso.documentoId }, { documento: { substituidoPorId: caso.documentoId } }],
       },
-      select: { id: true, nomeArquivo: true, versao: true },
+      select: { id: true, nomeArquivo: true, versao: true, revisao: { select: { estado: true } } },
       orderBy: [{ nomeArquivo: "asc" }, { versao: "desc" }],
     });
     for (const irmao of irmaos) {
       if (marcados.has(irmao.id)) continue;
-      caso.linhas.push({ id: irmao.id, nome: irmao.nomeArquivo, versao: irmao.versao, selecionada: false });
+      caso.linhas.push({
+        id: irmao.id,
+        nome: irmao.nomeArquivo,
+        versao: irmao.versao,
+        selecionada: false,
+        congelada: congeladaDe(irmao.revisao),
+      });
     }
   }
 
@@ -674,8 +714,10 @@ export type HistoricoRevisao = {
   /** ISO — atravessa a fronteira Server Action → cliente como string, não `Date`. */
   criadoEm: string;
   autor: string | null;
-  /** `true` na revisão de maior número (a lista já vem ordenada da mais recente pra mais antiga). */
+  /** `true` na revisão de maior número com arquivo fora da lixeira (`numeroDaRevisaoAtual`). */
   atual: boolean;
+  /** Todos os arquivos desta revisão estão na lixeira. */
+  naLixeira: boolean;
   pendenciasCriadas: number;
   pendenciasResolvidas: number;
   arquivos: ArquivoHistoricoRevisao[];
@@ -720,13 +762,15 @@ export async function historicoRevisoesDocumento(uploadId: string): Promise<Hist
     },
   });
 
-  const maiorNumero = revisoes[0]?.numero;
+  const comMarca = revisoes.map((r) => ({ numero: r.numero, arquivos: r.uploads.map((u) => ({ excluido: u.excluidoEm != null })) }));
+  const numeroAtual = numeroDaRevisaoAtual(comMarca);
 
-  return revisoes.map((r) => ({
+  return revisoes.map((r, i) => ({
     numero: r.numero,
     criadoEm: r.createdAt.toISOString(),
     autor: r.createdBy?.name ?? null,
-    atual: r.numero === maiorNumero,
+    atual: r.numero === numeroAtual,
+    naLixeira: revisaoNaLixeira(comMarca[i]),
     pendenciasCriadas: r._count.pendenciasOrigem,
     pendenciasResolvidas: r._count.pendenciasResolucao,
     arquivos: ordenarPorFormato(r.uploads, (u) => u.nomeArquivo).map((u) => ({

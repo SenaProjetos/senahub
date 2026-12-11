@@ -213,6 +213,7 @@ export function useAcoesDocumento({
         excluirUpload({
           uploadId: escolha.uploadIds[0],
           escopo: escolha.documentosInteiros.length > 0 ? "documento" : "revisao",
+          motivo: escolha.motivo,
         }),
       "Arquivo enviado para a lixeira.",
     );

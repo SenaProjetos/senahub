@@ -7,6 +7,7 @@ import {
   detalheDaViolacao,
   dispensasObsoletas,
   ehDispensavel,
+  pendenciasDispensadasPelaExclusao,
   resumoDoAviso,
   type DispensaAtiva,
   type ItemPendencia,
@@ -181,5 +182,38 @@ describe("texto da tela (revisão final)", () => {
   it("nenhum texto fala de banco ou índice", () => {
     const textos = [lixeira(), parada(), dupla()].map((v) => Object.values(detalheDaViolacao(v)).join(" "));
     for (const t of textos) expect(t).not.toMatch(/banco|índice/i);
+  });
+});
+
+describe("pendenciasDispensadasPelaExclusao", () => {
+  it("revisão sem pendência antes: a criada pela exclusão nasce dispensada", () => {
+    const depois = [lixeira({ idsNaLixeira: ["u1"] })];
+    expect(pendenciasDispensadasPelaExclusao({ revisaoIds: ["r1"], antes: [], dispensas: [], depois })).toEqual(depois);
+  });
+
+  it("pendência já dispensada na mesma assinatura: a nova também", () => {
+    const antes = lixeira({ idsNaLixeira: ["u1"] });
+    const depois = [lixeira({ idsNaLixeira: ["u1", "u2"], qtdNaLixeira: 2 })];
+    expect(
+      pendenciasDispensadasPelaExclusao({ revisaoIds: ["r1"], antes: [antes], dispensas: [dispensa(antes)], depois }),
+    ).toEqual(depois);
+  });
+
+  it("pendência aberta antes continua aberta: o motivo não cala lixeira anterior", () => {
+    const antes = lixeira({ idsNaLixeira: ["u1"] });
+    const depois = [lixeira({ idsNaLixeira: ["u1", "u2"], qtdNaLixeira: 2 })];
+    expect(pendenciasDispensadasPelaExclusao({ revisaoIds: ["r1"], antes: [antes], dispensas: [], depois })).toEqual([]);
+  });
+
+  it("dispensa ativa de assinatura velha não conta como quieta", () => {
+    const antes = lixeira({ idsNaLixeira: ["u1"] });
+    const velha = dispensa(antes, { chave: "lix:arquivado:u0" });
+    const depois = [lixeira({ idsNaLixeira: ["u1", "u2"], qtdNaLixeira: 2 })];
+    expect(pendenciasDispensadasPelaExclusao({ revisaoIds: ["r1"], antes: [antes], dispensas: [velha], depois })).toEqual([]);
+  });
+
+  it("só as revisões da exclusão e só pendência de lixeira", () => {
+    const depois = [lixeira(), lixeira({ revisaoId: "r9" }), parada({ revisaoId: "r1" })];
+    expect(pendenciasDispensadasPelaExclusao({ revisaoIds: ["r1"], antes: [], dispensas: [], depois })).toEqual([lixeira()]);
   });
 });
