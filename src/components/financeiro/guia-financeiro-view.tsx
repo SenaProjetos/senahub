@@ -77,7 +77,7 @@ const VOCABULARIO: readonly TermoGuia[] = [
   {
     termo: "Data de competência",
     definicao:
-      "O mês a que o valor pertence. Sem ela, vale a data do lançamento. É por ela que a DRE por competência e os Indicadores em competência agrupam.",
+      "O mês a que o valor pertence. Sem ela, vale a data do lançamento. É por ela que a DRE, os Indicadores e a Rentabilidade por projeto agrupam quando o regime é competência.",
   },
   {
     termo: "Data do pagamento",
@@ -148,11 +148,10 @@ const ARMADILHAS: readonly ArmadilhaGuia[] = [
     titulo: "Caixa e competência dão números diferentes — e os dois estão certos",
     texto: (
       <>
-        Em <strong>Relatórios</strong> e em <strong>Indicadores</strong> há a escolha{" "}
-        <strong>Caixa / Competência</strong>. Caixa conta só o que foi <strong>pago</strong>, pela data
-        do pagamento. Competência conta o pago <strong>e o que está em aberto</strong>, no mês a que
-        pertence. O painel do Financeiro, o fluxo de caixa, o DFC, o balanço e a rentabilidade seguem
-        sempre caixa.
+        Em <strong>Relatórios</strong>, <strong>Indicadores</strong> e <strong>Rentabilidade</strong> há a
+        escolha <strong>Caixa / Competência</strong>. Caixa conta só o que foi <strong>pago</strong>, pela
+        data do pagamento. Competência conta o pago <strong>e o que está em aberto</strong>, no mês a que
+        pertence. O painel do Financeiro, o fluxo de caixa, o DFC e o balanço seguem sempre caixa.
       </>
     ),
   },

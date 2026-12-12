@@ -372,18 +372,24 @@ export async function despesasPorCategoria(de: Date, ate: Date, limite = 6) {
 
 export type MargemMensal = { mes: number; rotulo: string; receita: number; resultado: number; margem: number | null };
 
-/** Série mensal (12 meses) de receita/resultado/margem% realizados — evolução da margem. */
-export async function evolucaoMargemMensal(ano: number): Promise<MargemMensal[]> {
+/**
+ * Série mensal (12 meses) de receita/resultado/margem% — evolução da margem, na base escolhida pela regra única
+ * `whereDRE` (caixa = realizado pelo pagamento; competência = pago e em aberto pelo mês a que pertence).
+ */
+export async function evolucaoMargemMensal(ano: number, base: BaseDRE = "caixa"): Promise<MargemMensal[]> {
+  // natureza-ok: `whereDRE` leva SO_RESULTADO nas duas bases.
   const lancs = await prisma.lancamento.findMany({
-    where: { status: "confirmado", dataConfirmacao: { gte: utcInicioDoDia(ano, 0), lte: utcFimDoDia(ano, 11, 31) }, ...SO_RESULTADO },
-    select: { tipo: true, valor: true, valorEfetivo: true, dataConfirmacao: true },
+    where: whereDRE(utcInicioDoDia(ano, 0), utcFimDoDia(ano, 11, 31), base),
+    select: { tipo: true, valor: true, valorEfetivo: true, dataConfirmacao: true, dataCompetencia: true, data: true },
   });
   const acc = Array.from({ length: 12 }, () => ({ receita: 0, despesa: 0 }));
   for (const l of lancs) {
-    if (!l.dataConfirmacao) continue;
+    const dia = diaDaDRE(l, base);
+    if (!dia) continue;
+    const m = dia.getUTCMonth();
     const v = valorPagoReais(l);
-    if (l.tipo === "receita") acc[l.dataConfirmacao.getUTCMonth()].receita = somarReais(acc[l.dataConfirmacao.getUTCMonth()].receita, v);
-    else acc[l.dataConfirmacao.getUTCMonth()].despesa = somarReais(acc[l.dataConfirmacao.getUTCMonth()].despesa, v);
+    if (l.tipo === "receita") acc[m].receita = somarReais(acc[m].receita, v);
+    else acc[m].despesa = somarReais(acc[m].despesa, v);
   }
   return acc.map((m, i) => {
     const resultado = m.receita - m.despesa;
@@ -482,11 +488,13 @@ export async function resultadoPorProjeto(de: Date, ate: Date): Promise<Resultad
 /**
  * Rentabilidade (DRE) por projeto no período: receita e custos diretos por projeto,
  * custos indiretos (despesas sem projeto) rateados pela receita, lucro/margem/ROI,
- * ranking de clientes e alertas de margem abaixo do mínimo.
+ * ranking de clientes e alertas de margem abaixo do mínimo. A `base` segue a regra única da DRE (`whereDRE`):
+ * caixa = só o pago, pela data do pagamento; competência = pago e em aberto, no mês a que pertence (issue #4).
  */
-export async function rentabilidadePorProjeto(de: Date, ate: Date, margemMinima = 0) {
+export async function rentabilidadePorProjeto(de: Date, ate: Date, margemMinima = 0, base: BaseDRE = "caixa") {
+  // natureza-ok: `whereDRE` leva SO_RESULTADO nas duas bases.
   const lancs = await prisma.lancamento.findMany({
-    where: { status: "confirmado", dataConfirmacao: { gte: de, lte: ate }, ...SO_RESULTADO },
+    where: whereDRE(de, ate, base),
     include: { projeto: { select: { id: true, codigo: true, nome: true, cliente: { select: { nome: true } } } } },
   });
 
@@ -518,6 +526,7 @@ export async function rentabilidadePorProjeto(de: Date, ate: Date, margemMinima 
     de: de.toISOString().slice(0, 10),
     ate: ate.toISOString().slice(0, 10),
     margemMinima,
+    base,
     ...resultado,
     clientes: rentabilidadePorCliente(resultado.projetos),
   };

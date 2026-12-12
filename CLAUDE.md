@@ -539,8 +539,9 @@ Contract: `docs/superpowers/specs/2026-09-30-planejador-financeiro.md` (wins ove
   mod-11 DV, alphanumeric CNPJ allowed — `lib/campos/chave-nfe.ts` `modeloDaChave`; a receivable only takes an NFS-e key, owner
   2026-10-16: the company issues service invoices — `motivoChaveDoTipo`). Retentions on the NF (ISS, IRRF, INSS…) wait for the accountant (owner decision 5).
 - **DRE base, Indicadores and relatório por dimensão** (M6 + review 2026-10-03, `financeiro/relatorios/`): `whereDRE(de, ate,
-  base)` is the ONE rule for what enters a DRE period — DRE comparativo, `relatorioDRE` (Excel export, takes `base`) and
-  Indicadores. **Caixa** = realized by `dataConfirmacao`; **Competência = pago E em aberto** (`confirmado|previsto|
+  base)` is the ONE rule for what enters a DRE period — DRE comparativo, `relatorioDRE` (Excel export, takes `base`),
+  Indicadores and Rentabilidade por projeto (`rentabilidadePorProjeto` + `evolucaoMargemMensal`, `?base=`, issue #4; default
+  caixa; Custo por disciplina stays by payment). DFC, balanço and the other cards of Relatórios stay caixa. **Caixa** = realized by `dataConfirmacao`; **Competência = pago E em aberto** (`confirmado|previsto|
   aguardando_aprovacao`) by `dataCompetencia ?? data`, open rows by title value (owner decision 4, 2026-10-02 — it sat
   unimplemented until this review). Indicadores (mock "Indicadores") has the Caixa|Competência switch and the period
   switch (mês anterior · mês atual · Trimestre · 12 meses, `?periodo=&base=`); cards and the 6-month evolution table use

@@ -20,6 +20,13 @@ funcionalidade, veja a seção correspondente no [manual](README.md).
 > automaticamente a partir dos commits a cada publicação e lista *todas* as mudanças —
 > inclusive as internas. Esta aqui é a leitura em linguagem do dia a dia.
 
+## Rentabilidade em competência (dezembro/2026)
+
+- **Rentabilidade por projeto** ganhou o seletor **Regime**: **Caixa** (como sempre foi, só o pago, pela data do
+  pagamento) ou **Competência** (o pago e o que está em aberto, no mês a que pertence — mesma regra da DRE e dos
+  Indicadores). A evolução da margem e a exportação seguem o regime escolhido.
+- A **data de competência** do lançamento agora vale também nessa tela. Sem ela, vale a data do lançamento.
+
 ## Fases da disciplina andam sozinhas (dezembro/2026)
 
 - **A fase começa quando o trabalho começa:** mover o card para Em andamento, apontar hora no ponto, informar início

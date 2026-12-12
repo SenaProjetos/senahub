@@ -822,20 +822,19 @@ export function LancamentoForm({
                     Competência
                     <SeloLido c={preenchidos.dataCompetencia} />
                   </Label>
-                  {/* Issue #4 do plano de Guias de uso: este campo só é lido pelo comparativo de
-                      Relatórios (seletor Caixa/Competência) — todo o resto do Financeiro (painel, fluxo
-                      de caixa, DFC, balanço, série mensal, rentabilidade) usa a data de confirmação. */}
+                  {/* Issue #4: lida só pelos relatórios no regime de competência (`whereDRE`: DRE, exportação,
+                      Indicadores e Rentabilidade). Caixa, fluxo, DFC e balanço seguem pela data do pagamento. */}
                   <Input
                     id="lf-competencia"
                     type="date"
                     value={dataCompetencia}
                     disabled={ehImpostoRetido}
-                    title={ehImpostoRetido ? MOTIVO_IMPOSTO_SEGUE_NOTA : "Opcional. Usada só no comparativo Caixa/Competência em Relatórios."}
+                    title={ehImpostoRetido ? MOTIVO_IMPOSTO_SEGUE_NOTA : "Opcional. Sem ela, vale a data do lançamento. Usada pela DRE, pelos Indicadores e pela Rentabilidade no regime de competência."}
                     aria-describedby="lf-competencia-dica"
                     onChange={(e) => setDataCompetencia(e.target.value)}
                   />
                   <p id="lf-competencia-dica" className="text-[11px] text-muted-foreground">
-                    Opcional · só o comparativo Caixa/Competência usa.
+                    Opcional · vale nos relatórios em competência.
                   </p>
                 </div>
               </div>

@@ -6,7 +6,8 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { AlertTriangle, TrendingUp, Users, Wallet, FileSpreadsheet, Download } from "lucide-react";
 import { EmptyState } from "@/components/ui/empty-state";
-import type { RentabilidadeRelatorio, MargemMensal, CustoDisciplina } from "@/modules/financeiro/relatorios/queries";
+import type { RentabilidadeRelatorio, MargemMensal, CustoDisciplina, BaseDRE } from "@/modules/financeiro/relatorios/queries";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { CoordenadorRentab } from "@/modules/financeiro/relatorios/dre-projeto";
 import { formatarCodigo } from "@/modules/projetos/numbering";
 import { Button } from "@/components/ui/button";
@@ -41,10 +42,12 @@ export function RentabilidadeView({
   const [de, setDe] = useState(dados.de);
   const [ate, setAte] = useState(dados.ate);
   const [margem, setMargem] = useState<number | null>(dados.margemMinima);
+  const [regime, setRegime] = useState<BaseDRE>(dados.base);
   const [exportando, startExport] = useTransition();
+  const competencia = dados.base === "competencia";
 
   function aplicar() {
-    router.push(`/financeiro/rentabilidade?de=${de}&ate=${ate}&margem=${margem ?? 0}`);
+    router.push(`/financeiro/rentabilidade?de=${de}&ate=${ate}&margem=${margem ?? 0}&base=${regime}`);
   }
 
   function exportar(formato: "xlsx" | "csv") {
@@ -52,7 +55,7 @@ export function RentabilidadeView({
       const res = await fetch("/api/financeiro/relatorios/rentabilidade/export", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ formato, de: dados.de, ate: dados.ate, margem: dados.margemMinima }),
+        body: JSON.stringify({ formato, de: dados.de, ate: dados.ate, margem: dados.margemMinima, base: dados.base }),
       });
       if (!res.ok) {
         toast.error("Falha ao exportar.");
@@ -62,7 +65,7 @@ export function RentabilidadeView({
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `rentabilidade-${dados.de}_${dados.ate}.${formato}`;
+      a.download = `rentabilidade-${dados.de}_${dados.ate}${competencia ? "_competencia" : ""}.${formato}`;
       a.click();
       URL.revokeObjectURL(url);
     });
@@ -79,16 +82,30 @@ export function RentabilidadeView({
           <>
           <div className="flex flex-wrap items-end gap-2">
             <div className="space-y-1">
-              <Label className="text-xs text-muted-foreground">De</Label>
-              <Input type="date" value={de} onChange={(e) => setDe(e.target.value)} className="w-36" />
+              <Label htmlFor="rentab-de" className="text-xs text-muted-foreground">De</Label>
+              <Input id="rentab-de" type="date" value={de} onChange={(e) => setDe(e.target.value)} className="w-36" />
             </div>
             <div className="space-y-1">
-              <Label className="text-xs text-muted-foreground">Até</Label>
-              <Input type="date" value={ate} onChange={(e) => setAte(e.target.value)} className="w-36" />
+              <Label htmlFor="rentab-ate" className="text-xs text-muted-foreground">Até</Label>
+              <Input id="rentab-ate" type="date" value={ate} onChange={(e) => setAte(e.target.value)} className="w-36" />
             </div>
             <div className="space-y-1">
               <Label className="text-xs text-muted-foreground">Margem mín. (%)</Label>
               <InputPercentual value={margem} onChange={setMargem} className="w-24" />
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="rentab-regime" className="text-xs text-muted-foreground">Regime</Label>
+              <Select
+                value={regime}
+                onValueChange={(v) => setRegime(v === "competencia" ? "competencia" : "caixa")}
+                items={{ caixa: "Caixa", competencia: "Competência" }}
+              >
+                <SelectTrigger id="rentab-regime" className="w-36"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="caixa">Caixa</SelectItem>
+                  <SelectItem value="competencia">Competência</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
             <Button onClick={aplicar}>Aplicar</Button>
             <Button variant="outline" onClick={() => exportar("xlsx")} disabled={exportando || dados.projetos.length === 0}>
@@ -102,6 +119,14 @@ export function RentabilidadeView({
         }
       />
       {subnav}
+
+      <p className="text-sm text-muted-foreground">
+        Regime:{" "}
+        <span className="font-medium text-foreground">
+          {competencia ? "competência (pago e em aberto, no mês a que pertence)" : "caixa (só o pago, pela data do pagamento)"}
+        </span>
+        {" "}· {dados.de} a {dados.ate}
+      </p>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <KpiCard variante="indicador" label="Receita" valor={<Valor valor={t.receita} />} />
@@ -139,7 +164,7 @@ export function RentabilidadeView({
         </CardHeader>
         <CardContent>
           {dados.projetos.length === 0 ? (
-            <EmptyState icon={TrendingUp} title="Sem movimento confirmado por projeto no período." />
+            <EmptyState icon={TrendingUp} title={competencia ? "Sem movimento por projeto no período." : "Sem movimento confirmado por projeto no período."} />
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
@@ -229,7 +254,7 @@ export function RentabilidadeView({
       <Card>
         <CardHeader className="pb-2">
           <CardTitle className="text-base">Custo por disciplina</CardTitle>
-          <CardDescription>Orçado (valor da disciplina) × pago aos projetistas no período.</CardDescription>
+          <CardDescription>Orçado (valor da disciplina) × pago aos projetistas no período, pela data do pagamento em qualquer regime.</CardDescription>
         </CardHeader>
         <CardContent>
           {custoDisciplina.length === 0 ? (
@@ -267,7 +292,11 @@ export function RentabilidadeView({
       <Card>
         <CardHeader className="pb-2">
           <CardTitle className="text-base">Evolução da margem — {ano}</CardTitle>
-          <CardDescription>Receita, resultado e margem líquida realizados por mês.</CardDescription>
+          <CardDescription>
+            {competencia
+              ? "Receita, resultado e margem líquida por mês de competência (pago e em aberto)."
+              : "Receita, resultado e margem líquida realizados por mês."}
+          </CardDescription>
         </CardHeader>
         <CardContent className="overflow-x-auto">
           <table className="w-full text-xs">

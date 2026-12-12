@@ -24,15 +24,16 @@ function periodoPadrao(sp: { de?: string; ate?: string }) {
 export default async function RentabilidadePage({
   searchParams,
 }: {
-  searchParams: Promise<{ de?: string; ate?: string; margem?: string }>;
+  searchParams: Promise<{ de?: string; ate?: string; margem?: string; base?: string }>;
 }) {
   await requirePermission("financeiro", "resultados");
   const sp = await searchParams;
   const { de, ate } = periodoPadrao(sp);
   const margem = sp.margem ? Number(sp.margem) : 0;
+  const base = sp.base === "competencia" ? "competencia" : "caixa";
   const [dados, evolucao, custoDisciplina] = await Promise.all([
-    rentabilidadePorProjeto(de, ate, Number.isFinite(margem) ? margem : 0),
-    evolucaoMargemMensal(ate.getUTCFullYear()),
+    rentabilidadePorProjeto(de, ate, Number.isFinite(margem) ? margem : 0, base),
+    evolucaoMargemMensal(ate.getUTCFullYear(), base),
     custoPorDisciplina(de, ate),
   ]);
   const coordMap = await coordenadoresPorProjeto(dados.projetos.map((p) => p.projetoId));

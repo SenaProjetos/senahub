@@ -48,6 +48,7 @@ const exportSchema = z
     de: dataSchema,
     ate: dataSchema,
     margem: z.number().finite(),
+    base: z.enum(["caixa", "competencia"]).default("caixa"),
   })
   .strict();
 
@@ -71,12 +72,12 @@ export async function POST(req: Request) {
   const parsed = exportSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Dados de exportação inválidos." }, { status: 400 });
 
-  const { formato, de, ate, margem } = parsed.data;
+  const { formato, de, ate, margem, base } = parsed.data;
   const inicio = new Date(`${de}T00:00:00.000Z`);
   const fim = new Date(`${ate}T23:59:59.999Z`);
   if (inicio > fim) return NextResponse.json({ error: "O início do período deve vir antes do fim." }, { status: 400 });
 
-  const dados = await rentabilidadePorProjeto(inicio, fim, margem);
+  const dados = await rentabilidadePorProjeto(inicio, fim, margem, base);
   const linhas = dados.projetos.map((projeto) => ({
     codigo: formatarCodigo(projeto.codigo),
     projeto: projeto.nome,
@@ -88,7 +89,7 @@ export async function POST(req: Request) {
     margemLiquida: projeto.margemLiquida,
     roi: projeto.roi,
   }));
-  const titulo = `Rentabilidade_${dados.de}_${dados.ate}`;
+  const titulo = `Rentabilidade_${dados.de}_${dados.ate}${base === "competencia" ? "_competencia" : ""}`;
   const arquivo = `${titulo}.${formato}`;
 
   if (formato === "csv") {

@@ -19,7 +19,7 @@ Apoiar a gestão com demonstrativos e indicadores construídos a partir dos lan�
 | --- | --- | --- |
 | **DRE** | `/financeiro/relatorios` | DRE do período (caixa ou competência) |
 | **Indicadores** | `/financeiro/indicadores` | Margem líquida, resultado operacional, dias de caixa, inadimplência (12 meses), prazo médio de recebimento/pagamento, ponto de equilíbrio, receita por projeto ativo, e a evolução receita × despesa dos últimos 6 meses |
-| **Rentabilidade** | `/financeiro/rentabilidade` | DRE e **margem por projeto** |
+| **Rentabilidade** | `/financeiro/rentabilidade` | DRE e **margem por projeto** (caixa ou competência) |
 | **DFC** | `/financeiro/dfc` | Fluxo de caixa por **atividade** |
 | **Fluxo de caixa** | `/financeiro/fluxo-caixa` | Realizado e previsto dia a dia — ver [Fluxo de caixa](fluxo-de-caixa.md) |
 | **Balanço gerencial** | `/financeiro/balanco` | Ativo, passivo e PL (**base caixa**) |
@@ -50,7 +50,10 @@ Apoiar a gestão com demonstrativos e indicadores construídos a partir dos lan�
 - **DFC** (Demonstração do Fluxo de Caixa): movimentos de caixa por atividade.
 - **Base caixa:** considera o que efetivamente entrou/saiu (confirmado), não o
   provisionado.
-- **Rentabilidade por projeto:** receita − custos atribuídos ao projeto → margem.
+- **Rentabilidade por projeto:** receita − custos atribuídos ao projeto → margem. O seletor **Regime** usa a mesma
+  regra da DRE: em **caixa**, só o pago, pela data do pagamento; em **competência**, o pago e o que está em aberto, no
+  mês a que pertence. A evolução da margem acompanha o regime escolhido; o **Custo por disciplina** é sempre pelo
+  pagamento aos projetistas. A exportação (XLSX/CSV) sai no regime da tela.
 - **Fora do resultado:** distribuição e adiantamento de lucros **saem do caixa** (aparecem no DFC, como
   financiamento) mas **não são despesa** — não entram na DRE, na margem, no orçamento nem no fechamento.
   O pró-labore, ao contrário, **é** despesa.
