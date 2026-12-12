@@ -1,6 +1,6 @@
 # Zod fora do bundle do navegador
 
-Data: 2026-12-09. Situação: passos 1 e 2 feitos em 2026-12-10; faltam 3 (ferramentas e estudos) e 4 (guarda).
+Data: 2026-12-09. Situação: concluído. Passos 1 e 2 em 2026-12-10; 3 (ferramentas e estudos ficam como exceção) e 4 (guarda) em 2026-12-11.
 
 ## Problema
 
@@ -74,10 +74,17 @@ Ordem: quantos componentes de cliente alcançam o módulo.
    (`estudos/conteudo.ts`, `estudos/cargas-demanda/conteudo.ts`) usam o motor `electrical-demand` e entram junto. Fazer o mesmo
    corte (`calc/<motor>-schema.ts`) ou deixar como exceção, porque a página já é dinâmica por chave. Decidir na hora
    pelo tamanho medido da página.
+   **Decidido em 2026-12-11: ficam como exceção.** Cada motor chama `entradaSchema.parse(input)` dentro de `calcular`
+   (valida e completa os padrões, como `gamaF = 1.4`) e a conta roda no navegador a cada digitação, também no estudo de
+   cargas. Tirar o Zod daqui é reescrever a validação dos 25 motores à mão, com risco de mudar o resultado de uma
+   calculadora de norma, para 3 páginas pouco visitadas. Não vale; a exceção está na guarda com o motivo.
 4. **Guarda.** Um teste no estilo dos guardas existentes (`lib/campos/guarda-campos.test.ts`,
    `natureza-nas-consultas.test.ts`): parte de cada arquivo `"use client"` e falha se o grafo de imports chegar a
    `zod`. Ele não segue `"use server"` nem `import type`. A lista de exceções fica no próprio teste, com o motivo
    de cada uma. Sem a guarda, o primeiro `schemas.ts` novo traz o Zod de volta.
+   **Feito em 2026-12-11:** `src/lib/zod-fora-do-cliente.test.ts`. Também ignora `import()` (chunk à parte) e falha se
+   uma exceção deixar de ser usada. Conferida ao contrário: um `import { z } from "zod"` posto em
+   `planejamento/anotacao.ts` faz o teste falhar com o caminho `anotacao-secao.tsx → anotacao.ts`.
 
 ## Como conferir
 

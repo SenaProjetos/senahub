@@ -1150,6 +1150,10 @@ a calculadora. A memória exportada (`/api/estudos/[id]/memoria?formato=pdf|docx
 - **No `Promise.all` on a transaction client:** a `$transaction` has ONE connection; `Promise.all([tx.a…, tx.b…])`
   fires concurrent queries on it (deprecated in `pg`, breaks in pg@9). Await them one by one. A guard test
   (`lib/promise-all-em-transacao.test.ts`) scans `src/`.
+- **No Zod in the browser** (2026-12-10, plan `docs/superpowers/plans/2026-12-09-zod-fora-do-bundle-cliente.md`): Zod 4 does not
+  tree-shake, so a pure module that a `"use client"` component imports must not import `zod` — put the schema in a sibling
+  (`*-schema.ts`, `constantes.ts` for the screen's constants) and, where the browser really validates, load it with `import()`.
+  Guard: `src/lib/zod-fora-do-cliente.test.ts` (exceptions with a reason: the ferramentas engines and estudos).
 - **No nested relation `select`/`include` inside a `$transaction` either** (Prisma 7 + adapter-pg): Prisma resolves the
   relations with parallel queries on the transaction's one connection — the same problem as `Promise.all`. Inside a
   transaction read flat (one model per query) and sequentially; see `assinarVersaoNoTx`.
