@@ -1,7 +1,8 @@
 import "dotenv/config";
 import { prisma } from "../src/lib/prisma";
 import { auth } from "../src/lib/auth";
-import { docVazio, novoId, type DocSchema } from "../src/modules/documentos/schema";
+import type { DocSchema } from "../src/modules/documentos/schema";
+import { docVazio, novoId } from "../src/modules/documentos/doc-base";
 import { modelosDeFabrica } from "../src/modules/documentos/modelos-fabrica-contrato";
 import { MODALIDADES_PADRAO } from "../src/modules/licitacoes/modalidade";
 import { semearEscalaContratacaoPadrao } from "./escalas-padrao";

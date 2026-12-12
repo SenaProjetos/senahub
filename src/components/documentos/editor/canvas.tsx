@@ -3,7 +3,8 @@
 import { useRef, useState } from "react";
 import type { Dispatch } from "react";
 import { cn } from "@/lib/utils";
-import { BANDA_LABEL, MM_TO_PX, type Banda, type DocSchema, type Elemento } from "@/modules/documentos/schema";
+import type { Banda, DocSchema, Elemento } from "@/modules/documentos/schema";
+import { BANDA_LABEL, MM_TO_PX } from "@/modules/documentos/doc-base";
 import { snap, snapGuia, type EditorAction, type Guias, type Selecao } from "./estado";
 import { ElementoView } from "./elemento-view";
 

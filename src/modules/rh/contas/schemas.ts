@@ -1,9 +1,7 @@
 import { z } from "zod";
 import { campo } from "@/lib/campos/zod";
 import { TIPOS_PIX } from "./pix";
-
-/** Tipos de conta aceitos — mesma lista que existia em `User.tipoContaBancaria`. */
-export const TIPOS_CONTA = ["corrente", "poupanca", "salario", "pagamento"] as const;
+import { TIPOS_CONTA } from "./constantes";
 
 const texto = (max: number) => z.string().trim().max(max).optional().or(z.literal(""));
 

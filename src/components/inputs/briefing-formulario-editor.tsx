@@ -8,8 +8,7 @@ import { incluirNoProjeto, rotuloDasDisciplinas, secoesForaDoProjeto } from "@/m
 import { salvarFormularioDoProjeto, voltarAoModeloDoBriefing } from "@/modules/inputs/modelo-actions";
 import { filtrarSecoes, type CampoTipo, type OcultosBriefing, type SecaoBriefing } from "@/modules/inputs/briefing-schema";
 import { comOrigens, esquemaParaGravar, renomeiosDoRascunho } from "@/modules/inputs/modelo-editor";
-import { validarEsquema } from "@/modules/inputs/modelo-schema";
-import { impressaoDoFormulario } from "@/modules/inputs/formulario-proprio";
+import { impressaoDoFormulario } from "@/modules/inputs/formulario-impressao";
 import { EditorDeSecoes } from "@/components/configuracoes/editor-secoes";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { Button } from "@/components/ui/button";
@@ -71,14 +70,16 @@ export function BriefingFormularioEditor({
 
   function salvar() {
     const esquema = esquemaParaGravar(secoes);
-    const v = validarEsquema(esquema);
-    if (!v.ok) {
-      toast.error(v.erro);
-      return;
-    }
     const renomeios = renomeiosDoRascunho(secoes);
     start(async () => {
       try {
+        // A validação usa o Zod: só carrega ao salvar, para não ir no carregamento da tela.
+        const { validarEsquema } = await import("@/modules/inputs/modelo-schema");
+        const v = validarEsquema(esquema);
+        if (!v.ok) {
+          toast.error(v.erro);
+          return;
+        }
         const r = await salvarFormularioDoProjeto({ projetoId, versao, base: inicial.base, esquema, renomeios });
         if (r.ok) {
           toast.success("Perguntas deste projeto salvas.");

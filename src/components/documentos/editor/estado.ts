@@ -1,4 +1,5 @@
-import type { DocSchema, Elemento, TipoBanda } from "@/modules/documentos/schema";
+import type { DocSchema, Elemento } from "@/modules/documentos/schema";
+import type { TipoBanda } from "@/modules/documentos/doc-base";
 
 /**
  * Estado do editor com undo/redo.

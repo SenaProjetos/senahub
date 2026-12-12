@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { defineAction } from "@/lib/with-action";
 import { prisma } from "@/lib/prisma";
-import { anotacaoSchema } from "./anotacao";
+import { anotacaoSchema } from "./anotacao-schema";
 import { salvarAnotacaoNoBanco } from "./anotacao-service";
 import { projetoDaLinha } from "./desfazer/passo";
 import { noEscopoDoProjeto } from "./escopo";

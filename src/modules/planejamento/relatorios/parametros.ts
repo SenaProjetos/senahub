@@ -1,9 +1,9 @@
 /**
  * Os parâmetros da página de relatórios — a "visão" (spec §5.9). Só este arquivo lê e escreve o endereço, e a visão
  * salva guarda este mesmo objeto. Valor inválido cai no padrão daquele campo, nunca em erro (link antigo, visão salva
- * de versão anterior). PURO.
+ * de versão anterior). PURO, e sem Zod de propósito (a tela importa este arquivo): o schema da visão salva vive em
+ * `parametros-schema.ts`.
  */
-import { z } from "zod";
 import { primeiroDiaDoMes, somarMeses } from "@/lib/dias-iso";
 import type { Dimensao, Unidade } from "./tipos";
 
@@ -66,9 +66,9 @@ export type ParametrosRelatorio = {
   serie: string | null;
 };
 
-const DIA = /^\d{4}-\d{2}-\d{2}$/;
+export const DIA = /^\d{4}-\d{2}-\d{2}$/;
 /** Dia que existe no calendário (2026-13-01 e 2026-02-30 não). Nunca lança. */
-const diaValido = (s: unknown): s is string => {
+export const diaValido = (s: unknown): s is string => {
   if (typeof s !== "string" || !DIA.test(s)) return false;
   const t = Date.parse(`${s}T00:00:00Z`);
   return !Number.isNaN(t) && new Date(t).toISOString().slice(0, 10) === s;
@@ -79,49 +79,19 @@ const diaValido = (s: unknown): s is string => {
  * primeiro desses meses.
  */
 export const MESES_MAX_PERIODO = 120;
-const inicioMinimo = (ate: string) => primeiroDiaDoMes(somarMeses(ate, -(MESES_MAX_PERIODO - 1)));
-
-const ID = z.string().min(1).max(64);
+export const inicioMinimo = (ate: string) => primeiroDiaDoMes(somarMeses(ate, -(MESES_MAX_PERIODO - 1)));
 
 /** Teto de chaves em `graficos`/`agrupamentos`: a tela tem menos gráficos que isso; o resto é lixo de endereço. */
 export const CHAVES_POR_MAPA_MAX = 12;
 
-/** Valida o objeto inteiro (visão salva): dias que existem, início até o fim e no máximo 10 anos. */
-export const parametrosSchema = z
-  .object({
-  visao: z.enum(VISOES),
-  de: z.string().regex(DIA),
-  ate: z.string().regex(DIA),
-  unidade: z.enum(UNIDADES),
-  agrupar: z.enum(DIMENSOES),
-  criterio: z.enum(CRITERIOS),
-  comparar: z.enum(COMPARAR).nullable(),
-  incluirAndamento: z.boolean(),
-  top: z.union([z.literal(5), z.literal(10), z.literal(20)]),
-  ordem: z.enum(ORDENS),
-  filtros: z.object(Object.fromEntries(CHAVES_FILTRO.map((k) => [k, z.array(ID).max(200)])) as Record<ChaveFiltro, z.ZodArray<typeof ID>>),
-  graficos: z
-    .record(z.string().max(32), z.enum(TIPOS_GRAFICO))
-    .refine((r) => Object.keys(r).length <= CHAVES_POR_MAPA_MAX, "Gráficos demais."),
-  agrupamentos: z
-    .record(z.string().max(32), z.enum(DIMENSOES))
-    .refine((r) => Object.keys(r).length <= CHAVES_POR_MAPA_MAX, "Agrupamentos demais.")
-    .default({}),
-  serie: ID.nullable().default(null),
-  })
-  .superRefine((v, ctx) => {
-    if (!diaValido(v.de)) ctx.addIssue({ code: "custom", path: ["de"], message: "Dia inválido." });
-    if (!diaValido(v.ate)) ctx.addIssue({ code: "custom", path: ["ate"], message: "Dia inválido." });
-    if (!diaValido(v.de) || !diaValido(v.ate)) return;
-    if (v.de > v.ate) ctx.addIssue({ code: "custom", path: ["de"], message: "O início vem depois do fim." });
-    else if (v.de < inicioMinimo(v.ate)) ctx.addIssue({ code: "custom", path: ["de"], message: "O período passa de 10 anos." });
-  });
+/** Identificador de filtro ou de série: 1 a 64 caracteres (o mesmo `ID` do `parametrosSchema`). */
+export const idValido = (s: unknown): s is string => typeof s === "string" && s.length >= 1 && s.length <= 64;
 
 type Busca = Record<string, string | string[] | undefined>;
 
 const um = (v: string | string[] | undefined): string | undefined => (Array.isArray(v) ? v[0] : v);
 const lista = (v: string | string[] | undefined): string[] =>
-  (v === undefined ? [] : Array.isArray(v) ? v : [v]).filter((s) => ID.safeParse(s).success).slice(0, 200);
+  (v === undefined ? [] : Array.isArray(v) ? v : [v]).filter(idValido).slice(0, 200);
 
 function escolha<T extends string>(opcoes: readonly T[], v: string | undefined, padrao: T): T {
   return v !== undefined && (opcoes as readonly string[]).includes(v) ? (v as T) : padrao;
@@ -173,7 +143,7 @@ export function lerParametros(busca: Busca, hoje: string): ParametrosRelatorio {
     filtros: Object.fromEntries(CHAVES_FILTRO.map((k) => [k, lista(busca[k])])) as Record<ChaveFiltro, string[]>,
     graficos,
     agrupamentos,
-    serie: serie !== undefined && ID.safeParse(serie).success ? serie : null,
+    serie: serie !== undefined && idValido(serie) ? serie : null,
   };
 }
 

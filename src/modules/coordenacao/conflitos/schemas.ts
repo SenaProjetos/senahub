@@ -1,7 +1,5 @@
 import { z } from "zod";
-
-/** Teto de conflitos por execução: acima disso a regra é ampla demais para tratar um a um (e o envio fica pesado). */
-export const MAXIMO_CONFLITOS_POR_EXECUCAO = 5000;
+import { MAXIMO_CONFLITOS_POR_EXECUCAO } from "./constantes";
 
 const id = z.string().min(1).max(64);
 const texto = (max: number) => z.string().trim().max(max, `Use até ${max.toLocaleString("pt-BR")} caracteres.`);

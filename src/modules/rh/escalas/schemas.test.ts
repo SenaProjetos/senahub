@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { excessoJornadaEstagio, salvarEscalaContratacaoSchema } from "./schemas";
+import { salvarEscalaContratacaoSchema } from "./schemas";
+import { excessoJornadaEstagio } from "./regras";
 
 function semana(horasUtil: number, extra?: { diaSemana: number; horasDia: number }) {
   return Array.from({ length: 7 }, (_, diaSemana) => {

@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { ehContaPrincipal } from "@/lib/conta-principal";
 import { prisma } from "@/lib/prisma";
 import { defineAction } from "@/lib/with-action";
-import { parametrosSchema } from "../parametros";
+import { parametrosSchema } from "../parametros-schema";
 import { NOME_VISAO_MAX } from "./regras";
 import { atualizarVisao, compartilharVisao, criarVisao, excluirVisao, renomearVisao } from "./service";
 

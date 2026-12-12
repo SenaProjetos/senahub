@@ -7,7 +7,8 @@ import { prisma } from "@/lib/prisma";
 import { escalaresDaProposta, tokensNaoResolvidosProposta } from "./campos";
 import { mensagemTokensNaoResolvidos } from "@/modules/juridico/contrato/campos";
 import { calcularParcelas } from "./parcelas";
-import { SECOES_ORDEM, pagamentoDoModeloSchema, secoesDoModeloSchema } from "./modelos";
+import { pagamentoDoModeloSchema, secoesDoModeloSchema } from "./modelos";
+import { SECOES_ORDEM } from "./secoes";
 import { criarPropostaComposta, salvarPropostaComposta } from "./service";
 import type { SecaoProposta } from "@/generated/prisma/client";
 

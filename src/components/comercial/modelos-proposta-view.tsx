@@ -11,7 +11,7 @@ import {
   criarClausula,
   editarClausula,
 } from "@/modules/comercial/proposta-composta/actions";
-import { ROTULO_SECAO, SECOES_ORDEM } from "@/modules/comercial/proposta-composta/modelos";
+import { ROTULO_SECAO, SECOES_ORDEM } from "@/modules/comercial/proposta-composta/secoes";
 import { CAMPOS_PROPOSTA } from "@/modules/comercial/proposta-composta/campos";
 import type { ClausulaDaLista, ModeloDaLista } from "@/modules/comercial/proposta-composta/queries";
 import { Button } from "@/components/ui/button";

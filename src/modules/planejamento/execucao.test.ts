@@ -7,10 +7,12 @@ import {
   MOTIVO_APAGAR_INICIO_COM_TERMINO,
   MOTIVO_REABRIR_NA_CELULA,
   fotoDaExecucao,
-  registrarExecucaoSchema,
   statusAoDesbloquear,
   type LinhaParaExecucao,
 } from "./execucao";
+import {
+  registrarExecucaoSchema,
+} from "./execucao-schema";
 
 const HOJE = "2026-10-20";
 const atv = (extra: Partial<LinhaParaExecucao> = {}): LinhaParaExecucao => ({

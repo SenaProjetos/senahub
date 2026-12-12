@@ -1,17 +1,5 @@
 import { z } from "zod";
-
-export const ALVO_TIPOS = [
-  "todos",
-  "categoria",
-  "usuarios",
-  "setor",
-  "contratacao",
-  "perfil",
-] as const;
-export type AvisoAlvoTipo = (typeof ALVO_TIPOS)[number];
-
-export const SETORES = ["diretoria", "administrativo", "juridico", "engenharia", "ti"] as const;
-export const CONTRATACOES = ["clt", "estagio", "pj", "autonomo_rpa", "pro_labore"] as const;
+import { ALVO_TIPOS, CONTRATACOES, SETORES } from "./constantes";
 
 /**
  * Criação de aviso geral. Alvo (o `alvoTipo` é o discriminador — um aviso mira UM eixo):

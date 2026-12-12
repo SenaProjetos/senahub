@@ -1,8 +1,7 @@
-import { z } from "zod";
-
 /**
  * Capítulos de um vídeo, colados no formato da descrição do YouTube (`0:00 Abertura`, uma linha por capítulo — D6 da
- * spec). Linhas sem tempo são ignoradas, para quem colar a descrição inteira. Puro.
+ * spec). Linhas sem tempo são ignoradas, para quem colar a descrição inteira. Puro, e sem Zod
+ * de propósito (a tela importa este arquivo): a leitura do JSON gravado vive em `capitulos-banco.ts`.
  */
 export type Capitulo = { inicioSeg: number; titulo: string };
 
@@ -49,16 +48,6 @@ export function lerCapitulos(
 
 export function capitulosParaTexto(capitulos: Capitulo[]): string {
   return capitulos.map((c) => `${formatarTempo(c.inicioSeg)} ${c.titulo}`).join("\n");
-}
-
-const capitulosSchema = z.array(
-  z.object({ inicioSeg: z.number().int().min(0), titulo: z.string().min(1).max(MAX_TITULO_CAPITULO) }),
-);
-
-/** O JSON gravado em `VideoTreinamento.capitulos`. Ilegível = sem capítulos (nunca derruba a tela). */
-export function capitulosDoBanco(json: unknown): Capitulo[] {
-  const r = capitulosSchema.safeParse(json);
-  return r.success ? r.data : [];
 }
 
 /** Índice do capítulo em que o tempo está (o último já começado), ou -1. */

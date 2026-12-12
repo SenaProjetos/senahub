@@ -24,7 +24,8 @@ import { definirInicioDaLinha, definirTerminoDaLinha } from "./datas-linha-servi
 import { aposMudarEap } from "./pos-eap";
 import { fotoDoPlano, voltarAFoto } from "./desfazer/service";
 import { definirPausasDaLinha, MOTIVO_PAUSA_MUDOU } from "./pausas-service";
-import { lerPausas, mesmasPausas, motivoParaGravarPausas, motivoPausasNaDuracaoNova, type Pausa } from "./pausas";
+import { mesmasPausas, motivoParaGravarPausas, motivoPausasNaDuracaoNova, type Pausa } from "./pausas";
+import { lerPausas } from "./pausas-schema";
 import type { Vinculo } from "./gantt-linhas";
 import { iniciarFasePelaLinhaEap } from "@/modules/projetos/fase-pela-tarefa-service";
 

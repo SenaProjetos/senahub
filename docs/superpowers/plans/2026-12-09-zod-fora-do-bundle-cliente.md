@@ -1,6 +1,6 @@
 # Zod fora do bundle do navegador
 
-Data: 2026-12-09. Situação: plano, nada implementado.
+Data: 2026-12-09. Situação: passos 1 e 2 feitos em 2026-12-10; faltam 3 (ferramentas e estudos) e 4 (guarda).
 
 ## Problema
 
@@ -59,7 +59,19 @@ Ordem: quantos componentes de cliente alcançam o módulo.
    Cuidado: onde o NAVEGADOR valida de verdade (rascunho do planejador no `localStorage`, esquema do modelo de
    briefing no editor), o Zod continua necessário no cliente. Esses casos passam para `zod/mini`, que tem
    tree-shaking, ou ficam como exceção na guarda com o motivo escrito.
-3. **Ferramentas.** São 25 motores com `entradaSchema` e uma só página (`/ferramentas/[key]`). Fazer o mesmo
+   **Feito em 2026-12-10.** Os dois casos em que o navegador valida carregam o Zod com `import()` em vez de `zod/mini`
+   (não duplica o schema): o planejador lê o rascunho por `planejador/rascunho-leitura.ts` depois da hidratação, e os
+   editores de formulário do briefing importam `validarEsquema` só ao clicar em Salvar. Arquivos novos sem Zod:
+   `constantes.ts` (acessos, avisos, clientes, conflitos, engenharia, referências, patrimônio, catálogos, contas),
+   `rh/escalas/regras.ts`, `proposta-composta/secoes.ts`, `documentos/doc-base.ts` (o estilo padrão virou
+   `ESTILO_PADRAO`, conferido contra o `estiloSchema` em `doc-base.test.ts`), `inputs/modelo-campos.ts` e
+   `inputs/formulario-impressao.ts`. Arquivos novos com o Zod: `pausas-schema.ts`, `anotacao-schema.ts`,
+   `execucao-schema.ts`, `relatorios/parametros-schema.ts`, `treinamentos/capitulos-banco.ts`,
+   `relatorio/ajustes-schema.ts`, `config/liquidez-schema.ts`, `liquidez/ajustes-schema.ts` e
+   `planejador/rascunho-leitura.ts`. Medido no build: **3 de 223** páginas levam o Zod no carregamento
+   (`/ferramentas/[key]` e as duas de estudos, que dependem dos motores das ferramentas — passo 3).
+3. **Ferramentas e estudos.** São 25 motores com `entradaSchema` e uma só página (`/ferramentas/[key]`); os estudos
+   (`estudos/conteudo.ts`, `estudos/cargas-demanda/conteudo.ts`) usam o motor `electrical-demand` e entram junto. Fazer o mesmo
    corte (`calc/<motor>-schema.ts`) ou deixar como exceção, porque a página já é dinâmica por chave. Decidir na hora
    pelo tamanho medido da página.
 4. **Guarda.** Um teste no estilo dos guardas existentes (`lib/campos/guarda-campos.test.ts`,

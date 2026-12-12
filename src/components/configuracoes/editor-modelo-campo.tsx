@@ -26,7 +26,7 @@ import {
   TIPOS_DE_CAMPO,
   grupoDoTipo,
   tipoUsaOpcoes,
-} from "@/modules/inputs/modelo-schema";
+} from "@/modules/inputs/modelo-campos";
 import { itensDaPerguntaDoModelo, type EscopoDoEditor } from "@/modules/inputs/acoes-modelo";
 import type { AcaoItemAcao } from "@/components/ui/acoes";
 import { BotaoAcoes } from "@/components/ui/acoes-menu";

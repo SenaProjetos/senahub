@@ -20,7 +20,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { criarCredencial, atualizarCredencial } from "@/modules/acessos/actions";
-import { ESTADOS, UFS } from "@/modules/acessos/schemas";
+import { ESTADOS, UFS } from "@/modules/acessos/constantes";
 import { STATUS_CREDENCIAL } from "@/modules/acessos/service";
 import { STATUS_LABEL } from "@/modules/acessos/labels";
 import type { OpcoesFormulario } from "@/modules/acessos/queries";

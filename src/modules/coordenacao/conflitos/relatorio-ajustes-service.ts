@@ -3,9 +3,11 @@ import "server-only";
 import { prisma } from "@/lib/prisma";
 import {
   CHAVE_AJUSTES_RELATORIO,
-  lerAjustes,
   type AjustesRelatorio,
 } from "@/modules/coordenacao/conflitos/relatorio/ajustes";
+import {
+  lerAjustes,
+} from "@/modules/coordenacao/conflitos/relatorio/ajustes-schema";
 
 /** Ajustes do relatório de conflitos (`ConfigSistema`); sem config ou ilegível = o padrão. */
 export async function ajustesDoRelatorio(): Promise<AjustesRelatorio> {

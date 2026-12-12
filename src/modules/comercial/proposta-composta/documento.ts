@@ -3,7 +3,7 @@ import { extrairTokens, splitFormato } from "@/modules/documentos/tokens";
 import type { DocSchema } from "@/modules/documentos/schema";
 import { brl } from "@/lib/utils";
 import { calcularParcelas, rotuloPercentual, type ParcelaEntrada } from "./parcelas";
-import { ROTULO_SECAO } from "./modelos";
+import { ROTULO_SECAO } from "./secoes";
 import type { SecaoProposta } from "@/generated/prisma/client";
 
 /**

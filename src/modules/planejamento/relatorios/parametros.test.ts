@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { compararEfetivo, criterioEfetivo, lerParametros, mudancaDeVisao, paraBusca, parametrosSchema, saidasDoVazio } from "./parametros";
+import { compararEfetivo, criterioEfetivo, lerParametros, mudancaDeVisao, paraBusca, saidasDoVazio } from "./parametros";
+import { parametrosSchema } from "./parametros-schema";
 
 const HOJE = "2026-12-04";
 

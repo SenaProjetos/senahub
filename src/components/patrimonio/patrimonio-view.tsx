@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Plus, Pencil, Trash2, Package, Download, Search } from "lucide-react";
 import { criarAtivo, editarAtivo, excluirAtivo } from "@/modules/patrimonio/actions";
-import { STATUS_ATIVO, STATUS_ATIVO_LABEL } from "@/modules/patrimonio/schemas";
+import { STATUS_ATIVO, STATUS_ATIVO_LABEL } from "@/modules/patrimonio/constantes";
 import type { AtivoListItem } from "@/modules/patrimonio/queries";
 import { brl, formatarData } from "@/lib/utils";
 import { Button } from "@/components/ui/button";

@@ -15,7 +15,7 @@ import { proximoCodigoProjeto } from "../src/modules/projetos/numbering";
 import { resolverModelo, resolverModeloDoProjeto } from "../src/modules/inputs/modelo-queries";
 import { salvarFormularioProprioNoBanco, voltarAoModeloNoBanco } from "../src/modules/inputs/formulario-proprio-service";
 import { salvarModeloNoBanco } from "../src/modules/inputs/modelo-service";
-import { impressaoDoFormulario } from "../src/modules/inputs/formulario-proprio";
+import { impressaoDoFormulario } from "../src/modules/inputs/formulario-impressao";
 import { inputsPorToken } from "../src/modules/inputs/queries";
 import { PUT as putBriefing } from "../src/app/api/p/inputs/[token]/briefing/route";
 import type { Prisma } from "../src/generated/prisma/client";

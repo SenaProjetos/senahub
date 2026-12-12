@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Plus, Search, Download, Eye, Trash2, FileText, Library } from "lucide-react";
 import { criarPadrao, excluirPadrao } from "@/modules/engenharia/actions";
-import { TIPOS_PADRAO, TIPO_PADRAO_LABEL } from "@/modules/engenharia/schemas";
+import { TIPOS_PADRAO, TIPO_PADRAO_LABEL } from "@/modules/engenharia/constantes";
 import type { GrupoPadroes } from "@/modules/engenharia/queries";
 import { iconeDisciplina } from "@/lib/disciplinas";
 import { useConfirm } from "@/components/ui/confirm-dialog";

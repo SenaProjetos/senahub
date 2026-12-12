@@ -8,16 +8,18 @@
  * Módulo PURO (sem "use server", sem Prisma): só monta o schema.
  */
 
+import type {
+  DocSchema,
+  Elemento,
+  Estilo,
+} from "./schema";
 import {
   dimensoesPx,
   margemAbntPx,
   novoElemento,
   novoId,
-  type DocSchema,
-  type Elemento,
-  type Estilo,
   type TipoElemento,
-} from "./schema";
+} from "./doc-base";
 
 /** Formatos suportados pelo gerador de carimbos. */
 export type FormatoCarimbo = "A4" | "A3" | "A2" | "A1" | "A0";

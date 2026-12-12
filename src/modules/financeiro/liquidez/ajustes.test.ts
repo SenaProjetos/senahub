@@ -1,13 +1,15 @@
 import { describe, expect, it } from "vitest";
 import {
-  ajusteSchema,
   atualizarAntes,
-  daLinha,
   diferencasObservadas,
   estadoDoAjuste,
   paraLinha,
   type AjusteSimulado,
 } from "@/modules/financeiro/liquidez/ajustes";
+import {
+  ajusteSchema,
+  daLinha,
+} from "@/modules/financeiro/liquidez/ajustes-schema";
 import { observadoDe } from "@/modules/financeiro/liquidez/eventos";
 import { aplicarSimulacao } from "@/modules/financeiro/liquidez/simulacao";
 import { dia, evento, HOJE, reais } from "@/modules/financeiro/liquidez/fixtures";

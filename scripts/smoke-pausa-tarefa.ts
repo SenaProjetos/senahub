@@ -30,9 +30,11 @@ import {
   MOTIVO_PAUSA_CONCLUIDA,
   MOTIVO_PAUSA_FEITO,
   MOTIVO_PAUSA_MARCO,
-  lerPausas,
   type Pausa,
 } from "../src/modules/planejamento/pausas";
+import {
+  lerPausas,
+} from "../src/modules/planejamento/pausas-schema";
 import { MOTIVO_PAUSA_MUDOU, definirPausasDaLinha, gravarPausas } from "../src/modules/planejamento/pausas-service";
 import { avisarCascata, fotoAntesDaPausa } from "../src/modules/planejamento/cascata-service";
 import { avisarCoordenacaoDaMudanca } from "../src/modules/planejamento/planejador-service";

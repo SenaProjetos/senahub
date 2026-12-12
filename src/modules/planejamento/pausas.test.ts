@@ -11,11 +11,8 @@ import {
   MOTIVO_PAUSA_MAX,
   MOTIVO_PAUSA_ORDEM,
   diaNosTrechos,
-  lerPausas,
-  lerTrechos,
   motivoPausasInvalidas,
   motivoParaNaoPausarLinha,
-  pausasSchema,
   textoDaPausa,
   avisosDasPausas,
   duracaoPeloTerminoComPausas,
@@ -26,9 +23,14 @@ import {
   trechosParaGravar,
   motivoParaGravarPausas,
   motivoPausasNaDuracaoNova,
-  pausasComLidas,
   MOTIVO_TERMINO_NA_PAUSA,
 } from "./pausas";
+import {
+  lerPausas,
+  lerTrechos,
+  pausasSchema,
+  pausasComLidas,
+} from "./pausas-schema";
 import { trechosDaLinha } from "./motor";
 
 const linha = (o: Partial<{ duracaoDias: number; feitos: number; antes: { aposDias: number; retomaEm: string }[] }> = {}) => ({

@@ -10,7 +10,8 @@ import {
   buscarCandidatosDuplicata,
   consultarCnpj,
 } from "@/modules/clientes/actions";
-import { CATEGORIAS_CLIENTE, type CriarClienteInput } from "@/modules/clientes/schemas";
+import type { CriarClienteInput } from "@/modules/clientes/schemas";
+import { CATEGORIAS_CLIENTE } from "@/modules/clientes/constantes";
 import { validarCNPJ } from "@/lib/documento";
 import { useFieldErrors } from "@/lib/use-field-errors";
 import { PORTES_CLIENTE } from "@/modules/clientes/porte";

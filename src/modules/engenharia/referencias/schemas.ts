@@ -1,17 +1,5 @@
 import { z } from "zod";
 
-/** Tipos de referência técnica (client-safe — usado no form e como filtro). */
-export const TIPOS_REFERENCIA = [
-  { v: "artigo", l: "Artigo" },
-  { v: "livro", l: "Livro" },
-  { v: "nota_tecnica", l: "Nota técnica" },
-  { v: "outro", l: "Outro" },
-] as const;
-
-export const TIPO_REFERENCIA_LABEL: Record<string, string> = Object.fromEntries(
-  TIPOS_REFERENCIA.map((t) => [t.v, t.l]),
-);
-
 /** Metadata devolvida pela rota de upload, persistida pela action. */
 const metaArquivo = z.object({
   caminho: z.string().min(1),

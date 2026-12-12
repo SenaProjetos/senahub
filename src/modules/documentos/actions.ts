@@ -18,9 +18,11 @@ import {
   salvarModeloSchema,
   idModeloSchema,
   restaurarVersaoSchema,
-  docVazio,
   docSchemaZ,
 } from "@/modules/documentos/schema";
+import {
+  docVazio,
+} from "@/modules/documentos/doc-base";
 import type { Prisma } from "@/generated/prisma/client";
 
 const base = { modulo: "documentos", recurso: "documentos", permissao: "gerir" } as const;

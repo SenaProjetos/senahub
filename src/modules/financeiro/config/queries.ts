@@ -2,7 +2,8 @@ import "server-only";
 import { prisma } from "@/lib/prisma";
 import type { CamposObrigatorios } from "@/modules/financeiro/config/validacao";
 import { ALIQUOTAS_ZERO, type Aliquotas } from "@/modules/financeiro/fechamento/calculo";
-import { CHAVE_CONFIG_LIQUIDEZ, normalizarConfigLiquidez, type ConfigLiquidez } from "@/modules/financeiro/config/liquidez";
+import { CHAVE_CONFIG_LIQUIDEZ, type ConfigLiquidez } from "@/modules/financeiro/config/liquidez";
+import { normalizarConfigLiquidez } from "@/modules/financeiro/config/liquidez-schema";
 
 /** Configuração do planejador de caixa (reserva mínima, horizonte padrão, dias para incerta). */
 export async function getConfigLiquidez(): Promise<ConfigLiquidez> {

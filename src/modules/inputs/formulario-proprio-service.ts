@@ -3,7 +3,8 @@ import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { ActionError } from "@/lib/action-error";
 import { calcularStatusBriefing, secoesDoProjeto, type SecaoBriefing, type StatusBriefing } from "@/modules/inputs/briefing-schema";
-import { impressaoDoFormulario, prepararFormularioProprio } from "@/modules/inputs/formulario-proprio";
+import { prepararFormularioProprio } from "@/modules/inputs/formulario-proprio";
+import { impressaoDoFormulario } from "@/modules/inputs/formulario-impressao";
 import type { Renomeio } from "@/modules/inputs/modelo-schema";
 import { resolverModeloDoProjeto } from "@/modules/inputs/modelo-queries";
 

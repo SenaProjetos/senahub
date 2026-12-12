@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { gerarDxf } from "@/modules/documentos/dxf";
-import { docVazio, novoElemento, type DocSchema } from "@/modules/documentos/schema";
+import type { DocSchema } from "@/modules/documentos/schema";
+import { docVazio, novoElemento } from "@/modules/documentos/doc-base";
 
 function schemaSimples(): DocSchema {
   const doc = docVazio();

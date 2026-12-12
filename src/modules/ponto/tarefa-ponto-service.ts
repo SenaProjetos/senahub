@@ -5,7 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { ActionError } from "@/lib/action-error";
 import { diaLocal } from "@/modules/ponto/engine";
 import type { TipoAlocacaoPonto } from "@/modules/ponto/alocacao";
-import { lerTrechos } from "@/modules/planejamento/pausas";
+import { lerTrechos } from "@/modules/planejamento/pausas-schema";
 import { listaDoPonto, motivoTarefaInvalida, sugestaoDoPonto, type TarefaCandidata } from "@/modules/ponto/tarefa-ponto";
 
 /**

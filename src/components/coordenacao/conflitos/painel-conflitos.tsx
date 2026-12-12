@@ -55,7 +55,7 @@ import {
   PREFIXO_SITUACAO,
   RESPONSAVEL_NENHUM,
 } from "@/modules/coordenacao/conflitos/acoes";
-import { MAXIMO_CONFLITOS_POR_EXECUCAO } from "@/modules/coordenacao/conflitos/schemas";
+import { MAXIMO_CONFLITOS_POR_EXECUCAO } from "@/modules/coordenacao/conflitos/constantes";
 import { emAberto, ROTULO_SITUACAO, ROTULO_SITUACAO_PLURAL, SITUACOES, type Situacao } from "@/modules/coordenacao/conflitos/situacao";
 import { ARQUIVO_LOGO, ROTULO_LOGO, type AjustesRelatorio } from "@/modules/coordenacao/conflitos/relatorio/ajustes";
 import { arquivosBcfDosConflitos, type TopicoDoConflito } from "@/modules/coordenacao/conflitos/relatorio/bcf";

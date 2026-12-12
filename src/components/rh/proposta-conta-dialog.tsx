@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { proporContaBancaria } from "@/modules/rh/contas/actions";
-import { TIPOS_CONTA } from "@/modules/rh/contas/schemas";
+import { TIPOS_CONTA } from "@/modules/rh/contas/constantes";
 import { TIPOS_PIX, TIPO_PIX_LABELS, type TipoPix } from "@/modules/rh/contas/pix";
 import type { ContaColaborador } from "@/modules/rh/contas/queries";
 import { Button } from "@/components/ui/button";

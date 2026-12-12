@@ -11,7 +11,7 @@ import type { MotivoPerdaOpcao } from "@/modules/comercial/queries";
 import { STATUS_PROPOSTA_LABEL } from "@/modules/comercial/labels";
 import { STATUS_PROPOSTA_TONE } from "./propostas-view";
 import { MotivoRecusaPropostaDialog } from "./motivo-recusa-proposta-dialog";
-import { ROTULO_SECAO, SECOES_ORDEM } from "@/modules/comercial/proposta-composta/modelos";
+import { ROTULO_SECAO, SECOES_ORDEM } from "@/modules/comercial/proposta-composta/secoes";
 import { calcularParcelas, rotuloPercentual, somaPercentuais } from "@/modules/comercial/proposta-composta/parcelas";
 import type { PropostaCompostaEditor } from "@/modules/comercial/proposta-composta/queries";
 import { extensoMoeda } from "@/lib/extenso";

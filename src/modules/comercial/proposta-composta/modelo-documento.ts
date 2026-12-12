@@ -1,4 +1,5 @@
-import { dimensoesPx, novoId, type Banda, type DocSchema, type Elemento } from "@/modules/documentos/schema";
+import type { Banda, DocSchema, Elemento } from "@/modules/documentos/schema";
+import { dimensoesPx, novoId } from "@/modules/documentos/doc-base";
 
 /**
  * Modelo do documento da proposta composta, no Estúdio (ADR-0006, G5) — puro, sem I/O.

@@ -7,7 +7,7 @@ import { Plus, Pencil, Trash2, Star, Landmark } from "lucide-react";
 import {
   adicionarContaBancaria, editarContaBancaria, removerContaBancaria, definirPrincipal,
 } from "@/modules/rh/contas/actions";
-import { TIPOS_CONTA } from "@/modules/rh/contas/schemas";
+import { TIPOS_CONTA } from "@/modules/rh/contas/constantes";
 import { TIPOS_PIX, TIPO_PIX_LABELS, type TipoPix } from "@/modules/rh/contas/pix";
 import type { ContaColaborador } from "@/modules/rh/contas/queries";
 import { useConfirm } from "@/components/ui/confirm-dialog";

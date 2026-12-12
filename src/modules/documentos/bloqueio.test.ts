@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { camposBloqueados, mensagemCamposBloqueados } from "./bloqueio";
-import { docVazio, novoId } from "./schema";
+import { docVazio, novoId } from "./doc-base";
 import type { DocSchema, Elemento } from "./schema";
 
 const estiloBase: Elemento["estilo"] = {

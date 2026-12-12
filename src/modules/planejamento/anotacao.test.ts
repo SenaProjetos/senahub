@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { ANOTACAO_MAX, anotacaoSchema, normalizarAnotacao, resumoDaAnotacao, rotuloDaAtividade } from "./anotacao";
+import { ANOTACAO_MAX, normalizarAnotacao, resumoDaAnotacao, rotuloDaAtividade } from "./anotacao";
+import { anotacaoSchema } from "./anotacao-schema";
 
 describe("normalizarAnotacao", () => {
   it("texto só com espaços e quebras vira null", () => {

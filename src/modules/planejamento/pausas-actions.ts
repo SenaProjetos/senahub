@@ -6,7 +6,7 @@ import { defineAction } from "@/lib/with-action";
 import { can } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
 import { aposMudarEap } from "./pos-eap";
-import { REFINE_PAUSAS_LIDAS, lerPausas, pausasComLidas, pausasSchema } from "./pausas";
+import { REFINE_PAUSAS_LIDAS, lerPausas, pausasComLidas, pausasSchema } from "./pausas-schema";
 import { gravarPausas } from "./pausas-service";
 import { avisarCascata, fotoAntesDaPausa } from "./cascata-service";
 import { avisarCoordenacaoDaMudanca } from "./planejador-service";

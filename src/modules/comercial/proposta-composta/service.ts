@@ -9,7 +9,8 @@ import { isoParaDataValidade } from "../validade";
 import { getConfigComercial } from "../config/queries";
 import { exigeJustificativaDesconto } from "../config/padroes";
 import { escolherClausula } from "./clausulas";
-import { lerPagamentoDoModelo, resolverSecoesDoModelo, ROTULO_SECAO } from "./modelos";
+import { lerPagamentoDoModelo, resolverSecoesDoModelo } from "./modelos";
+import { ROTULO_SECAO } from "./secoes";
 import { somaPercentuais } from "./parcelas";
 import { carregarDocumentoProposta } from "./documento-dados";
 

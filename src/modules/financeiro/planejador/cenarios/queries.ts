@@ -1,7 +1,8 @@
 import "server-only";
 import { prisma } from "@/lib/prisma";
 import { EIXOS_PADRAO } from "@/modules/financeiro/liquidez/cenario";
-import { daLinha, premissasSchema, type AjusteSimulado, type Premissas } from "@/modules/financeiro/liquidez/ajustes";
+import type { AjusteSimulado, Premissas } from "@/modules/financeiro/liquidez/ajustes";
+import { daLinha, premissasSchema } from "@/modules/financeiro/liquidez/ajustes-schema";
 
 export type SituacaoCenario = "rascunho" | "aplicado" | "arquivado";
 

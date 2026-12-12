@@ -72,7 +72,7 @@ import {
   PREFIXO_PRIORIDADE,
   ROTULOS_CONFIANCA,
 } from "@/modules/financeiro/planejador/acoes";
-import { CHAVE_RASCUNHO, escreverRascunho, lerRascunho, RASCUNHO_VAZIO } from "@/modules/financeiro/planejador/rascunho";
+import { CHAVE_RASCUNHO, escreverRascunho, RASCUNHO_VAZIO } from "@/modules/financeiro/planejador/rascunho";
 import { copiarTexto } from "@/lib/clipboard";
 import type { Centavos } from "@/modules/financeiro/liquidez/tipos";
 
@@ -139,32 +139,57 @@ export function PlanejadorView({
   const [novoAberto, setNovoAberto] = useState(false);
   const [reservaAberta, setReservaAberta] = useState(false);
   const carregou = useRef(false);
+  // A leitura do rascunho termina depois da hidratação. O estado inicial e o último visto pelo efeito de gravar dizem se
+  // a pessoa mexeu antes dela: nesse caso a mudança dela vence e o rascunho guardado não é aplicado por cima.
+  const inicial = useRef({ eixos, ajustes });
+  const ultimo = useRef({ eixos, ajustes });
 
   // Rascunho (sem cenário aberto): lido depois da hidratação (sessionStorage não existe no servidor)
   // e salvo a cada mudança. Rascunho de antes da F3 não tem a foto "antes": ela vem da base agora.
+  // A leitura valida com o Zod e por isso carrega à parte (`import()`): o Zod não vai no carregamento da página. Até ela
+  // terminar `carregou` fica falso e nada é gravado por cima do rascunho guardado; se ela falhar (rede), continua falso
+  // e o rascunho que não foi lido não é apagado.
   useEffect(() => {
     if (cenario) return;
-    try {
-      const r = lerRascunho(window.sessionStorage.getItem(CHAVE_RASCUNHO));
-      if (r) {
-        const porId = new Map(base.eventos.map((e) => [e.id, e]));
-        setEixos(r.eixos);
-        setAjustes(
-          r.ajustes.map((a) => {
-            if (a.tipo === "INCLUIR" || a.antes) return a;
-            const e = porId.get(a.eventoId);
-            return e?.observado ? { ...a, antes: e.observado, rotulo: a.rotulo ?? e.descricao } : a;
-          }),
-        );
-      }
-    } catch {
-      // Sem acesso ao armazenamento (aba privada, bloqueio): a simulação só não sobrevive ao recarregar.
-    }
-    carregou.current = true;
+    let vivo = true;
+    import("@/modules/financeiro/planejador/rascunho-leitura")
+      .then(({ lerRascunho }) => {
+        if (!vivo) return;
+        carregou.current = true;
+        const mexeu = ultimo.current.eixos !== inicial.current.eixos || ultimo.current.ajustes !== inicial.current.ajustes;
+        try {
+          if (mexeu) {
+            // A pessoa mexeu antes da leitura terminar: vale o que ela fez, gravado agora.
+            window.sessionStorage.setItem(CHAVE_RASCUNHO, escreverRascunho(ultimo.current));
+            return;
+          }
+          const r = lerRascunho(window.sessionStorage.getItem(CHAVE_RASCUNHO));
+          if (r) {
+            const porId = new Map(base.eventos.map((e) => [e.id, e]));
+            setEixos(r.eixos);
+            setAjustes(
+              r.ajustes.map((a) => {
+                if (a.tipo === "INCLUIR" || a.antes) return a;
+                const e = porId.get(a.eventoId);
+                return e?.observado ? { ...a, antes: e.observado, rotulo: a.rotulo ?? e.descricao } : a;
+              }),
+            );
+          }
+        } catch {
+          // Sem acesso ao armazenamento (aba privada, bloqueio): a simulação só não sobrevive ao recarregar.
+        }
+      })
+      .catch(() => {
+        // Falha ao carregar a leitura (rede): a simulação segue sem o rascunho e não grava por cima dele.
+      });
+    return () => {
+      vivo = false;
+    };
     // Só na montagem: a base que chega depois (outro horizonte) não reescreve o rascunho.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useEffect(() => {
+    ultimo.current = { eixos, ajustes };
     if (cenario || !carregou.current) return;
     try {
       window.sessionStorage.setItem(CHAVE_RASCUNHO, escreverRascunho({ eixos, ajustes }));

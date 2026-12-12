@@ -28,7 +28,8 @@ import {
 } from "./recursos";
 import { sugerirCorrecoes, type ContextoProjeto, type Sugestoes } from "./sugestoes-recursos";
 import { conflitosDoProjeto, semanasAteOFim, type ConflitoRecurso } from "./conflitos-recursos";
-import { lerPausas, type Pausa, type Trecho } from "./pausas";
+import type { Pausa, Trecho } from "./pausas";
+import { lerPausas } from "./pausas-schema";
 
 /**
  * Carga da equipe (F5 — D17, D18, D8): quanto cada pessoa tem de trabalho por semana,

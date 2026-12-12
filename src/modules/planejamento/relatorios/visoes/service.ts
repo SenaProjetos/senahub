@@ -3,7 +3,8 @@ import "server-only";
 import { Prisma } from "@/generated/prisma/client";
 import { ActionError } from "@/lib/action-error";
 import { prisma } from "@/lib/prisma";
-import { parametrosSchema, type ParametrosRelatorio } from "../parametros";
+import type { ParametrosRelatorio } from "../parametros";
+import { parametrosSchema } from "../parametros-schema";
 import {
   MOTIVO_NOME_REPETIDO,
   MOTIVO_NOME_VISAO,

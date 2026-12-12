@@ -1,7 +1,5 @@
 import { z } from "zod";
-
-/** Espelha o enum Prisma `Setor` (mesma lista usada em `rh/funcionarios/actions.ts`). */
-export const SETOR_VALUES = ["diretoria", "administrativo", "juridico", "engenharia", "ti"] as const;
+import { SETOR_VALUES } from "./constantes";
 
 const nome = z
   .string()

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { escreverRascunho, lerRascunho, RASCUNHO_VAZIO, type Rascunho } from "@/modules/financeiro/planejador/rascunho";
+import { escreverRascunho, RASCUNHO_VAZIO, type Rascunho } from "@/modules/financeiro/planejador/rascunho";
+import { lerRascunho } from "@/modules/financeiro/planejador/rascunho-leitura";
 
 describe("rascunho da simulação na sessão do navegador", () => {
   const r: Rascunho = {

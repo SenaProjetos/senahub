@@ -5,7 +5,8 @@ import { defineAction } from "@/lib/with-action";
 import * as svc from "@/modules/coordenacao/conflitos/service";
 import { conflitosDoTeste, conjuntosDoProjeto, testesDoProjeto } from "@/modules/coordenacao/conflitos/queries";
 import { ajustesDoRelatorio, gravarAjustesDoRelatorio } from "@/modules/coordenacao/conflitos/relatorio-ajustes-service";
-import { ajustesSchema, CHAVE_AJUSTES_RELATORIO } from "@/modules/coordenacao/conflitos/relatorio/ajustes";
+import { CHAVE_AJUSTES_RELATORIO } from "@/modules/coordenacao/conflitos/relatorio/ajustes";
+import { ajustesSchema } from "@/modules/coordenacao/conflitos/relatorio/ajustes-schema";
 import {
   atribuirSchema,
   comentarSchema,

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { capituloAtual, capitulosDoBanco, capitulosParaTexto, formatarTempo, lerCapitulos } from "./capitulos";
+import { capituloAtual, capitulosParaTexto, formatarTempo, lerCapitulos } from "./capitulos";
+import { capitulosDoBanco } from "./capitulos-banco";
 
 describe("lerCapitulos", () => {
   it("lê m:ss e h:mm:ss, com ou sem separador", () => {

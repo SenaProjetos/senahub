@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { SecaoProposta } from "@/generated/prisma/client";
+import { ROTULO_SECAO, SECOES_ORDEM } from "./secoes";
 
 /**
  * Leitura do `ModeloProposta.secoesJson` — puro, sem I/O.
@@ -10,31 +11,6 @@ import type { SecaoProposta } from "@/generated/prisma/client";
  * fallback `docVazio()` do Estúdio e o token que resolve vazio foram as outras duas —, então
  * aqui a resolução **relata** o que não resolveu, como `resolverTextoProposta` faz.
  */
-
-export const SECOES_ORDEM: SecaoProposta[] = [
-  "descricao",
-  "escopo",
-  "valor_observacao",
-  "pagamento_observacao",
-  "nao_incluso",
-  "competencia_contratada",
-  "competencia_contratante",
-  "documentos",
-  "alteracoes",
-];
-
-/** Rótulo exibido quando a seção da proposta não tem título próprio. */
-export const ROTULO_SECAO: Record<SecaoProposta, string> = {
-  descricao: "Descrição dos serviços",
-  escopo: "Escopo",
-  valor_observacao: "Observações sobre o valor",
-  pagamento_observacao: "Condições de pagamento",
-  nao_incluso: "Não estão inclusos nesta proposta",
-  competencia_contratada: "Competências da contratada",
-  competencia_contratante: "Competências da contratante",
-  documentos: "Documentos necessários",
-  alteracoes: "Alterações e revisões",
-};
 
 export const secaoDoModeloSchema = z.object({
   secao: z.enum(SECOES_ORDEM as [SecaoProposta, ...SecaoProposta[]]),

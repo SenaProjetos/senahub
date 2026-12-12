@@ -10,8 +10,10 @@ import {
   salvarEscalaUsuarioSchema,
   removerEscalaUsuarioSchema,
   diaGradeSchema,
-  excessoJornadaEstagio,
 } from "@/modules/rh/escalas/schemas";
+import {
+  excessoJornadaEstagio,
+} from "@/modules/rh/escalas/regras";
 
 const base = { modulo: "rh", recurso: "ponto", permissao: "gerir_escalas" } as const;
 const rev = () => revalidatePath("/rh/escalas");

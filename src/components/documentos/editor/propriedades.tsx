@@ -3,6 +3,12 @@
 import { useRef, useState, type Dispatch } from "react";
 import { toast } from "sonner";
 import { Trash2, Copy, Upload, Loader2, Plus } from "lucide-react";
+import type {
+  Banda,
+  ColunaTabela,
+  DocSchema,
+  Elemento,
+} from "@/modules/documentos/schema";
 import {
   BANDA_LABEL,
   FORMATOS_FOLHA,
@@ -10,12 +16,8 @@ import {
   dimensoesPx,
   margemAbntPx,
   novoId,
-  type Banda,
-  type ColunaTabela,
-  type DocSchema,
-  type Elemento,
   type Orientacao,
-} from "@/modules/documentos/schema";
+} from "@/modules/documentos/doc-base";
 import { fonteDef } from "@/modules/documentos/fontes-meta";
 import type { FonteTipografica } from "@/modules/documentos/fontes-tipograficas";
 import type { EditorAction, Selecao } from "./estado";

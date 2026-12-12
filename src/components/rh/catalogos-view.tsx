@@ -9,7 +9,7 @@ import {
   criarCargo, editarCargo, arquivarCargo, excluirCargo, reordenarCargos,
   criarDepartamento, editarDepartamento, arquivarDepartamento, excluirDepartamento, reordenarDepartamentos,
 } from "@/modules/rh/catalogos/actions";
-import { SETOR_VALUES } from "@/modules/rh/catalogos/schemas";
+import { SETOR_VALUES } from "@/modules/rh/catalogos/constantes";
 import { SETOR_LABELS } from "@/modules/usuarios/vinculo/labels";
 import type { CatalogosAdmin } from "@/modules/rh/catalogos/queries";
 import { estruturaDoDepartamento, pessoasDoCargo, type PessoaCatalogo } from "@/modules/rh/catalogos/estrutura";

@@ -6,7 +6,8 @@ import { defineAction, ActionError } from "@/lib/with-action";
 import { prisma } from "@/lib/prisma";
 import { CHAVE_CONFIG_FINANCEIRO, CHAVE_ALIQUOTAS, CHAVE_EXCLUSAO, getExclusaoCompleto } from "@/modules/financeiro/config/queries";
 import { hashSenha, verificarSenha } from "@/modules/financeiro/config/senha";
-import { CHAVE_CONFIG_LIQUIDEZ, configLiquidezSchema } from "@/modules/financeiro/config/liquidez";
+import { CHAVE_CONFIG_LIQUIDEZ } from "@/modules/financeiro/config/liquidez";
+import { configLiquidezSchema } from "@/modules/financeiro/config/liquidez-schema";
 
 /** Salva a configuração do planejador de caixa (valores em centavos). Requer financeiro:gerir. */
 export const salvarConfigLiquidez = defineAction(

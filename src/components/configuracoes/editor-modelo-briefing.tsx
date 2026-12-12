@@ -7,7 +7,6 @@ import { FileQuestion, Save } from "lucide-react";
 import { salvarModeloBriefing } from "@/modules/inputs/modelo-actions";
 import { SEM_OCULTOS, aplicarOcultos, type CampoTipo, type SecaoBriefing } from "@/modules/inputs/briefing-schema";
 import { comOrigens, esquemaParaGravar, renomeiosDoRascunho } from "@/modules/inputs/modelo-editor";
-import { validarEsquema } from "@/modules/inputs/modelo-schema";
 import { CabecalhoPagina } from "@/components/shell/cabecalho-pagina";
 import { BriefingForm } from "@/components/inputs/briefing-form";
 import { Badge } from "@/components/ui/badge";
@@ -63,14 +62,16 @@ export function EditorModeloBriefing({ modelo, catalogo }: { modelo: Modelo; cat
 
   function salvar() {
     const esquema = esquemaParaGravar(secoes);
-    const v = validarEsquema(esquema);
-    if (!v.ok) {
-      toast.error(v.erro);
-      return;
-    }
     const renomeios = renomeiosDoRascunho(secoes);
     start(async () => {
       try {
+        // A validação usa o Zod: só carrega ao salvar, para não ir no carregamento da tela.
+        const { validarEsquema } = await import("@/modules/inputs/modelo-schema");
+        const v = validarEsquema(esquema);
+        if (!v.ok) {
+          toast.error(v.erro);
+          return;
+        }
         const r = await salvarModeloBriefing({ id: modelo.id, versao, nome, descricao, esquema, renomeios });
         if (r.ok) {
           setVersao(r.data.versao);

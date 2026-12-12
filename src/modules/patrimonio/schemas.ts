@@ -41,10 +41,3 @@ export const manutencaoSchema = z.object({
 });
 
 export const idSchema = z.object({ id: z.string().min(1) });
-
-export const STATUS_ATIVO = ["ativo", "manutencao", "baixado"] as const;
-export const STATUS_ATIVO_LABEL: Record<string, string> = {
-  ativo: "Ativo",
-  manutencao: "Em manutenção",
-  baixado: "Baixado",
-};

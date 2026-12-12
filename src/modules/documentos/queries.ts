@@ -1,6 +1,7 @@
 import "server-only";
 import { prisma } from "@/lib/prisma";
-import { docSchemaZ, docVazio, type DocSchema } from "@/modules/documentos/schema";
+import { docSchemaZ, type DocSchema } from "@/modules/documentos/schema";
+import { docVazio } from "@/modules/documentos/doc-base";
 import { whereAudiencia } from "@/lib/audiencias";
 import type { Prisma } from "@/generated/prisma/client";
 import { acessoGlobal, type EscopoDeDados } from "@/lib/roles";

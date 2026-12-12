@@ -8,7 +8,8 @@ import { MOTIVO_FAIXAS_SO_CONTA_PRINCIPAL, validarLimites } from "./faixas-area"
 import { gravarFaixasArea, lerFaixasArea } from "./faixas-service";
 import { detalheConcluidas } from "./motor-concluidas";
 import { detalheHoras } from "./motor-horas";
-import { CRITERIOS, parametrosSchema } from "./parametros";
+import { CRITERIOS } from "./parametros";
+import { parametrosSchema } from "./parametros-schema";
 import { carregarRelatorio } from "./queries";
 
 const base = { modulo: "planejamento", recurso: "planejamento", permissao: "relatorios", interno: true } as const;

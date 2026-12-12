@@ -3,7 +3,8 @@ import { CLAUSULAS_INICIAIS, MODELOS_INICIAIS } from "./biblioteca-inicial";
 import { escalaresDaProposta, tokensNaoResolvidosProposta } from "./campos";
 import { calcularParcelas } from "./parcelas";
 import { escolherClausula } from "./clausulas";
-import { resolverSecoesDoModelo, ROTULO_SECAO, SECOES_ORDEM } from "./modelos";
+import { resolverSecoesDoModelo } from "./modelos";
+import { ROTULO_SECAO, SECOES_ORDEM } from "./secoes";
 
 /**
  * A semente é create-only por slug: o que entrar errado NÃO se corrige sozinho em produção — vai

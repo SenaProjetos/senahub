@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ajusteSchema, premissasSchema } from "@/modules/financeiro/liquidez/ajustes";
+import { ajusteSchema, premissasSchema } from "@/modules/financeiro/liquidez/ajustes-schema";
 
 const nome = z.string().trim().min(1, "Dê um nome ao cenário.").max(120, "Nome muito longo (até 120 caracteres).");
 const descricao = z.string().trim().max(500, "Descrição muito longa (até 500 caracteres).").optional();

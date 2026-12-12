@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { CONFIG_LIQUIDEZ_PADRAO, configLiquidezSchema, normalizarConfigLiquidez } from "@/modules/financeiro/config/liquidez";
+import { CONFIG_LIQUIDEZ_PADRAO } from "@/modules/financeiro/config/liquidez";
+import { configLiquidezSchema, normalizarConfigLiquidez } from "@/modules/financeiro/config/liquidez-schema";
 
 describe("config do planejador (financeiro.liquidez)", () => {
   it("sem nada gravado volta ao padrão: sem reserva, 30 dias, incerta após 30 dias", () => {

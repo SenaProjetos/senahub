@@ -17,7 +17,7 @@
  * Plano: docs/superpowers/plans/2026-07-27-setor-contratacao-perfil-acesso.md (§6.4)
  */
 import { prisma } from "../src/lib/prisma";
-import { HORAS_DIA_ESTAGIO } from "../src/modules/rh/escalas/schemas";
+import { HORAS_DIA_ESTAGIO } from "../src/modules/rh/escalas/regras";
 
 const DIAS_UTEIS = [1, 2, 3, 4, 5]; // segunda..sexta
 

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { ElementoView } from "./elemento-view";
-import { novoElemento } from "@/modules/documentos/schema";
+import { novoElemento } from "@/modules/documentos/doc-base";
 
 /** A Google Font carrega com o elemento que a usa (o layout do dashboard não a carrega mais). */
 function render(fontFamily: string) {

@@ -2,15 +2,13 @@
  * Anotação da linha da EAP (a aba "Anotações" do MS Project) — regras PURAS, sem I/O (spec
  * `docs/superpowers/specs/2026-12-03-anotacoes-eap-design.md`). É acompanhamento, não plano: não reagenda, não marca a
  * revisão, não entra na linha de base nem no Ctrl+Z. O escritor único é `anotacao-service.ts`.
+ * Sem Zod de propósito (a tela importa este arquivo): o schema da action vive em `anotacao-schema.ts`.
  */
-import { z } from "zod";
 
 export const ANOTACAO_MAX = 5000;
 
 export const MOTIVO_ANOTACAO_MUDOU = "Outra pessoa mudou esta anotação. Recarregue para ver a versão atual.";
 export const MOTIVO_ATIVIDADE_DE_OUTRO_PROJETO = "Atividade não encontrada neste projeto.";
-
-export const anotacaoSchema = z.string().max(ANOTACAO_MAX, "A anotação passa de 5.000 caracteres.");
 
 /** O que se grava: sem espaços nas pontas (as quebras de dentro ficam); em branco = sem anotação (`null`). */
 export function normalizarAnotacao(texto: string | null | undefined): string | null {

@@ -7,7 +7,8 @@ import { feriadosParaCalculo } from "@/modules/rh/feriados/queries";
 import { agendar, type LinhaEntrada, type ResultadoMotor } from "./motor";
 import { calcularCodigos, diferencaDeCodigos } from "./codigo-eap";
 import { ehEtapaDeTerceiro, horasDaLinha } from "./recursos";
-import { lerPausas, trechosParaGravar, type Trecho } from "./pausas";
+import { trechosParaGravar, type Trecho } from "./pausas";
+import { lerPausas } from "./pausas-schema";
 
 /**
  * Adaptador entre o motor puro e o banco.

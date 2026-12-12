@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Plus, Search, Download, Eye, Trash2, Pencil, Library, Link as LinkIcon } from "lucide-react";
 import { criarReferencia, editarReferencia, excluirReferencia } from "@/modules/engenharia/referencias/actions";
-import { TIPOS_REFERENCIA, TIPO_REFERENCIA_LABEL } from "@/modules/engenharia/referencias/schemas";
+import { TIPOS_REFERENCIA, TIPO_REFERENCIA_LABEL } from "@/modules/engenharia/referencias/constantes";
 import type { ReferenciaItem } from "@/modules/engenharia/referencias/queries";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { Button } from "@/components/ui/button";

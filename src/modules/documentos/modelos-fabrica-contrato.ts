@@ -22,7 +22,8 @@
  * posição/tamanho pelo canvas; o valor aqui é o TEXTO e os TOKENS certos, não o pixel.
  */
 
-import { novoId, dimensoesPx, type DocSchema, type Elemento } from "@/modules/documentos/schema";
+import type { DocSchema, Elemento } from "@/modules/documentos/schema";
+import { novoId, dimensoesPx } from "@/modules/documentos/doc-base";
 
 const LARGURA_TEXTO = 700;
 const MARGEM_X = 40;

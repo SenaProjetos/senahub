@@ -1,9 +1,10 @@
 /**
  * Operações do editor de modelos de formulário — puras e imutáveis (a tela guarda o rascunho em
- * estado e aplica estas funções). Chaves e ids novos vêm de `modelo-schema.ts` e nunca mudam depois.
+ * estado e aplica estas funções). Chaves e ids novos vêm de `modelo-campos.ts` e nunca mudam depois.
  */
 import { OPCOES_SIM_NAO, TIPOS_CONTROLADORES, type CampoBriefing, type CampoTipo, type SecaoBriefing } from "./briefing-schema";
-import { novaChave, novoIdSecao, tipoUsaOpcoes, type Renomeio } from "./modelo-schema";
+import type { Renomeio } from "./modelo-schema";
+import { novaChave, novoIdSecao, tipoUsaOpcoes } from "./modelo-campos";
 
 export type Esquema = readonly SecaoBriefing[];
 

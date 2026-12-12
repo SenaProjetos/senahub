@@ -14,7 +14,8 @@ import {
   MOTIVO_JA_ULTIMO,
 } from "./acoes";
 import { concluiu, contarBlocos, duracaoPlausivel, juntarBlocos, reescalarBlocos, totalDeBlocos } from "./blocos";
-import { capitulosDoBanco, lerCapitulos, type Capitulo } from "./capitulos";
+import { lerCapitulos, type Capitulo } from "./capitulos";
+import { capitulosDoBanco } from "./capitulos-banco";
 import { chavesDoLeitor } from "./leitor";
 import { chavesForaDoCatalogo, motivoPermissaoInexistente, normalizarPermissoes, podeVerVideo } from "./restricao";
 import type { EdicaoVideo, NovoVideo } from "./schemas";

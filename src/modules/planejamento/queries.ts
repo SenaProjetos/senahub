@@ -23,7 +23,8 @@ import { ehEtapaDeTerceiro, ROTULO_PAPEL } from "@/modules/planejamento/recursos
 import { percentualDaCapacidade } from "@/modules/planejamento/heatmap-recursos";
 import { projetosSemCronogramaPorPessoa } from "@/modules/planejamento/recursos-filtros";
 import { semDatasDaLinha } from "@/modules/planejamento/visao-sem-datas";
-import { lerPausas, type Trecho } from "@/modules/planejamento/pausas";
+import type { Trecho } from "@/modules/planejamento/pausas";
+import { lerPausas } from "@/modules/planejamento/pausas-schema";
 import { contextoDeArquivos, sugerirProgresso } from "@/modules/planejamento/progresso-sugerido";
 import { terminosPendentes, type PontoDaLinha, type TerminoPendente } from "@/modules/planejamento/termino-pendente";
 import { minutosSessao } from "@/modules/ponto/format";

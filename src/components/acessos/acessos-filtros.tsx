@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { STATUS_CREDENCIAL } from "@/modules/acessos/service";
 import { STATUS_LABEL, NIVEL_ACESSO_LABEL } from "@/modules/acessos/labels";
-import { UFS } from "@/modules/acessos/schemas";
+import { UFS } from "@/modules/acessos/constantes";
 
 export type FiltrosAtuais = {
   q: string;

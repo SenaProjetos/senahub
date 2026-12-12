@@ -36,16 +36,18 @@ import {
   BookmarkPlus,
   Trash2,
 } from "lucide-react";
+import type {
+  DocSchema,
+  Elemento,
+} from "@/modules/documentos/schema";
 import {
   novoElemento,
   novoId,
   TIPOS_BANDA,
   BANDA_LABEL,
-  type DocSchema,
-  type Elemento,
   type TipoBanda,
   type TipoElemento,
-} from "@/modules/documentos/schema";
+} from "@/modules/documentos/doc-base";
 import { FONTES } from "@/modules/documentos/fontes-meta";
 import type { FonteTipografica } from "@/modules/documentos/fontes-tipograficas";
 import { salvarModelo, restaurarVersao } from "@/modules/documentos/actions";

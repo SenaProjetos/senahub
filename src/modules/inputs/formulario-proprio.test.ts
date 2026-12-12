@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { SecaoBriefing } from "./briefing-schema";
 import { camposDescartadosNoEnvio, mesclarRespostasVisiveis } from "./briefing-schema";
-import { impressaoDoFormulario, lerFormularioProprio, prepararFormularioProprio } from "./formulario-proprio";
+import { lerFormularioProprio, prepararFormularioProprio } from "./formulario-proprio";
+import { impressaoDoFormulario } from "./formulario-impressao";
 
 const base: SecaoBriefing[] = [
   {

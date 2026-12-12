@@ -1,6 +1,7 @@
 import { strFromU8, unzipSync, zipSync } from "fflate";
 import { describe, expect, it } from "vitest";
-import { AJUSTES_PADRAO, ajustesSchema, lerAjustes } from "@/modules/coordenacao/conflitos/relatorio/ajustes";
+import { AJUSTES_PADRAO } from "@/modules/coordenacao/conflitos/relatorio/ajustes";
+import { ajustesSchema, lerAjustes } from "@/modules/coordenacao/conflitos/relatorio/ajustes-schema";
 import { montarFichas } from "@/modules/coordenacao/conflitos/relatorio/agrupamento";
 import { arquivosBcfDosConflitos, guidDoTexto } from "@/modules/coordenacao/conflitos/relatorio/bcf";
 import { lerElemento } from "@/modules/coordenacao/conflitos/relatorio/elemento";

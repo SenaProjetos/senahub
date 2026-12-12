@@ -35,17 +35,6 @@ const base = {
   salesNavigatorUrl: z.string().url("URL inválida.").optional().or(z.literal("")),
 };
 
-/** Opções comuns de categoria de cliente (campo livre — string?). */
-export const CATEGORIAS_CLIENTE = [
-  "Público",
-  "Privado",
-  "Construtora",
-  "Incorporadora",
-  "Franquia",
-  "Pessoa física",
-  "Outro",
-] as const;
-
 export const criarClienteSchema = z.object({ ...base, ...camposComFormato(false) });
 export const editarClienteSchema = z.object({ id: z.string().min(1), ...base, ...camposComFormato(true) });
 export const clienteIdSchema = z.object({ id: z.string().min(1) });

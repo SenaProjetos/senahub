@@ -2,7 +2,8 @@ import "server-only";
 
 import { prisma } from "@/lib/prisma";
 import type { SessionUser } from "@/lib/session";
-import { parametrosSchema, type ParametrosRelatorio } from "../parametros";
+import type { ParametrosRelatorio } from "../parametros";
+import { parametrosSchema } from "../parametros-schema";
 import type { Alcance } from "../tipos";
 import { parametrosParaQuemVe } from "./regras";
 

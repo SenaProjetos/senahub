@@ -10,7 +10,7 @@ import {
   removerEscalaUsuario,
 } from "@/modules/rh/escalas/actions";
 import type { DiaGrade } from "@/modules/rh/escalas/queries";
-import { CONTRATACOES_COM_ESCALA, type ContratacaoComEscala } from "@/modules/rh/escalas/schemas";
+import { CONTRATACOES_COM_ESCALA, type ContratacaoComEscala } from "@/modules/rh/escalas/regras";
 import { CONTRATACAO_LABELS } from "@/modules/usuarios/vinculo/labels";
 import type { Contratacao } from "@/generated/prisma/enums";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";

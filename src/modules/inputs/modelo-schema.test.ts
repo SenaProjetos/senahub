@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { BRIEFING_SCHEMA, filtrarSecoes, type SecaoBriefing } from "./briefing-schema";
-import { grupoDoTipo, novaChave, novoIdSecao, problemasDeEvolucao, validarEsquema } from "./modelo-schema";
+import { problemasDeEvolucao, validarEsquema } from "./modelo-schema";
+import { grupoDoTipo, novaChave, novoIdSecao } from "./modelo-campos";
 
 const secao = (campos: SecaoBriefing["campos"], extra: Partial<SecaoBriefing> = {}): SecaoBriefing => ({
   id: "s1",

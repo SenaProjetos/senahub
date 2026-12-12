@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { requirePermission } from "@/lib/session";
 import { escalaContratacaoGrade, escalaUsuarioGrade, usuariosParaEscala } from "@/modules/rh/escalas/queries";
-import { CONTRATACOES_COM_ESCALA } from "@/modules/rh/escalas/schemas";
+import { CONTRATACOES_COM_ESCALA } from "@/modules/rh/escalas/regras";
 import { EscalasView } from "@/components/rh/escalas-view";
 
 export const metadata: Metadata = { title: "Escalas de trabalho" };

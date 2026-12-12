@@ -3,10 +3,11 @@
  *
  * Uma pausa diz: "depois de N dias de trabalho a atividade para e só continua em `retomaEm`". O trabalho (duração, horas,
  * custo) não muda; só o calendário da barra ganha um buraco. É acompanhamento — não é plano.
+ *
+ * Sem Zod de propósito (a tela importa este arquivo): o formato vive em `pausas-schema.ts`.
  */
-import { z } from "zod";
 import { diaUtilApos, diasOcupados, diasUteisEntre, type Calendario, type Dia } from "@/lib/calendario-trabalho";
-import { duracaoPeloTermino, lerDataDigitada, moverRestricoes } from "./datas-linha";
+import { duracaoPeloTermino, moverRestricoes } from "./datas-linha";
 // Só valor do motor aqui; o motor importa daqui apenas tipos (sem ciclo em tempo de execução).
 import { diasFeitos, trechosDaLinha } from "./motor";
 
@@ -27,43 +28,6 @@ export const MOTIVO_PAUSA_SEM_DATA = "Informe o dia em que a pausa continua.";
 /** A lista gravada não é a que a tela leu (trava pelo conteúdo): a tela recarrega para mostrar a atual. */
 export const MOTIVO_PAUSA_MUDOU = "A tarefa mudou enquanto você editava. Recarregue e tente de novo.";
 export const MOTIVO_TERMINO_NA_PAUSA = "O término cai dentro de uma pausa: escolha um dia de trabalho ou mude a pausa.";
-
-const diaIso = z.string({ error: "Data inválida." }).refine((s) => /^\d{4}-\d{2}-\d{2}$/.test(s) && lerDataDigitada(s, "2000-01-01").ok, "Data inválida.");
-
-// Mensagens em pt-BR (a padrão do Zod chegaria em inglês à tela): as mesmas frases da regra da pausa.
-export const pausasSchema: z.ZodType<Pausa[]> = z
-  .array(
-    z.object({
-      aposDias: z.number({ error: MOTIVO_PAUSA_FORA }).int(MOTIVO_PAUSA_FORA).min(1, MOTIVO_PAUSA_FORA),
-      retomaEm: diaIso,
-    }),
-    { error: "Lista de pausas inválida." },
-  )
-  .max(MAX_PAUSAS, MOTIVO_PAUSA_MAX);
-
-/**
- * Toda escrita de pausas vinda da tela manda a lista que leu (`pausasLidas`): sem ela a trava pelo conteúdo não confere
- * nada e uma tela velha sobrescreveria a lista de outra pessoa. Refine dos schemas das actions (definidos FORA do
- * `defineAction`: `.refine` inline num arquivo "use server" quebra o `next build`).
- */
-export const pausasComLidas = (v: { pausas?: unknown; pausasLidas?: unknown }) => v.pausas === undefined || v.pausasLidas !== undefined;
-export const REFINE_PAUSAS_LIDAS = { message: "Recarregue a tela e tente de novo.", path: ["pausasLidas"] };
-
-/** Lê o JSON gravado: qualquer coisa fora do formato (ou `null`) vira "sem pausa". Devolve ordenado por `aposDias`. */
-export function lerPausas(json: unknown): Pausa[] {
-  const r = pausasSchema.safeParse(json);
-  if (!r.success) return [];
-  return [...r.data].sort((a, b) => a.aposDias - b.aposDias);
-}
-
-const trechosSchema = z.array(z.object({ inicio: diaIso, fim: diaIso }).refine((t) => t.inicio <= t.fim)).min(1);
-
-/** Lê `EapTarefa.trechosPrevistos`: nulo ou fora do formato = `undefined` (a linha é um pedaço só). Devolve ordenado. */
-export function lerTrechos(json: unknown): Trecho[] | undefined {
-  const r = trechosSchema.safeParse(json);
-  if (!r.success) return undefined;
-  return [...r.data].sort((a, b) => a.inicio.localeCompare(b.inicio));
-}
 
 const mesma = (a: Pausa, b: Pausa) => a.aposDias === b.aposDias && a.retomaEm === b.retomaEm;
 

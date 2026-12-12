@@ -7,7 +7,8 @@ import { diasOcupados, type Dia } from "@/lib/calendario-trabalho";
 import { paraDataUtc, paraDia, planoDoProjeto } from "./agenda";
 import { moverRestricoes } from "./datas-linha";
 import { diasFeitos } from "./motor";
-import { duracaoPeloTerminoDaLinha, lerPausas, motivoPausasInvalidas, type Pausa } from "./pausas";
+import { duracaoPeloTerminoDaLinha, motivoPausasInvalidas, type Pausa } from "./pausas";
+import { lerPausas } from "./pausas-schema";
 
 /**
  * Datas digitadas na tabela da EAP (I/O sobre `datas-linha.ts`). O INÍCIO vira a restrição "não iniciar antes de" (o

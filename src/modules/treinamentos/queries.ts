@@ -7,7 +7,8 @@ import type { SessionUser } from "@/lib/session";
 
 import { curvaDeAbandono, faixasDoVideo, percentualVisto } from "./blocos";
 import { casaBusca } from "./busca";
-import { capitulosDoBanco, type Capitulo } from "./capitulos";
+import type { Capitulo } from "./capitulos";
+import { capitulosDoBanco } from "./capitulos-banco";
 import {
   alcanceDoEngajamento,
   desdeDoPeriodo,

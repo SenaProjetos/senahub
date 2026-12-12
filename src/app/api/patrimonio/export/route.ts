@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { getSession } from "@/lib/session";
 import { can } from "@/lib/permissions";
 import { listarAtivos } from "@/modules/patrimonio/queries";
-import { STATUS_ATIVO_LABEL } from "@/modules/patrimonio/schemas";
+import { STATUS_ATIVO_LABEL } from "@/modules/patrimonio/constantes";
 
 // exceljs é CommonJS — evita problema de default export no Turbopack.
 // eslint-disable-next-line @typescript-eslint/no-require-imports

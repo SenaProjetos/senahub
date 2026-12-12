@@ -1,18 +1,5 @@
 import { z } from "zod";
 
-/** Tipos de padrão técnico (client-safe — usado no form e como validação leve). */
-export const TIPOS_PADRAO = [
-  { v: "prancha", l: "Prancha" },
-  { v: "carimbo", l: "Carimbo" },
-  { v: "detalhe", l: "Detalhe" },
-  { v: "nota", l: "Nota / memorial" },
-  { v: "outro", l: "Outro" },
-] as const;
-
-export const TIPO_PADRAO_LABEL: Record<string, string> = Object.fromEntries(
-  TIPOS_PADRAO.map((t) => [t.v, t.l]),
-);
-
 /** Metadata devolvida pela rota de upload, persistida pela action. */
 const metaArquivo = z.object({
   caminho: z.string().min(1),

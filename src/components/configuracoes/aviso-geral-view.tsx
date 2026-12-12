@@ -20,7 +20,7 @@ import {
 import { criarAviso } from "@/modules/notificacoes/avisos/actions";
 import { validarAgendamentoAviso } from "@/modules/notificacoes/avisos/agendamento";
 import { SETOR_LABELS, CONTRATACAO_LABELS } from "@/modules/usuarios/vinculo/labels";
-import { SETORES, CONTRATACOES } from "@/modules/notificacoes/avisos/schemas";
+import { SETORES, CONTRATACOES } from "@/modules/notificacoes/avisos/constantes";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";

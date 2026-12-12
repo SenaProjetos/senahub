@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { ALTURA_MAX_BANDA, FORMATOS_FOLHA, dimensoesPx, docSchemaZ, docVazio, mmToPx } from "./schema";
+import { docSchemaZ } from "./schema";
+import { ALTURA_MAX_BANDA, FORMATOS_FOLHA, dimensoesPx, docVazio, mmToPx } from "./doc-base";
 
 /**
  * Limite apertado demais em `docSchemaZ` não dá erro: o modelo salvo passa a ser recusado e, como
