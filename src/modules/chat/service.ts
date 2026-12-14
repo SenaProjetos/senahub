@@ -2,6 +2,13 @@ import "server-only";
 import { prisma } from "@/lib/prisma";
 import { whereAudiencia } from "@/lib/audiencias";
 import { nomeCanal } from "@/modules/chat/nome-canal";
+import {
+  diferencaDeMembros,
+  membrosDesejadosDoProjeto,
+  type NovoMembroCanal,
+} from "@/modules/chat/membros-canais";
+
+export type { NovoMembroCanal };
 
 /** Tipo + nome exibido do canal, levado no evento ao vivo `mensagem` — o toast diz de onde veio. */
 export async function origemDoCanal(canalId: string): Promise<{ tipo: string; nome: string } | null> {
@@ -16,9 +23,6 @@ export async function origemDoCanal(canalId: string): Promise<{ tipo: string; no
   });
   return c ? { tipo: c.tipo, nome: nomeCanal(c) } : null;
 }
-
-/** Par (canal, usuário) de um vínculo de membro recém-criado — para join ao vivo no socket. */
-export type NovoMembroCanal = { canalId: string; userId: string };
 
 /**
  * RECONCILIA os membros do canal com `desejados`: insere quem falta e **remove** quem não
@@ -146,14 +150,14 @@ export async function ensureCanaisProjeto(projetoId: string): Promise<SincroniaC
       data: { tipo: "projeto", projetoId, nome: projeto.nome },
     });
   }
-  const todosResp = projeto.disciplinas.flatMap((d) => d.responsaveis.map((r) => r.userId));
-  acumular(
-    await reconciliarMembros(canalProjeto.id, [
-      ...projeto.membros.map((m) => m.userId),
-      ...todosResp,
-      ...globais,
-    ]),
+  const desejados = membrosDesejadosDoProjeto(
+    {
+      membros: projeto.membros.map((m) => m.userId),
+      disciplinas: projeto.disciplinas.map((d) => ({ id: d.id, responsaveis: d.responsaveis.map((r) => r.userId) })),
+    },
+    globais,
   );
+  acumular(await reconciliarMembros(canalProjeto.id, [...desejados.projeto]));
 
   // Canal por disciplina
   for (const d of projeto.disciplinas) {
@@ -164,7 +168,7 @@ export async function ensureCanaisProjeto(projetoId: string): Promise<SincroniaC
         data: { tipo: "disciplina", disciplinaId: d.id, projetoId, nome: d.disciplinaTextoLegado },
       });
     }
-    acumular(await reconciliarMembros(canalDisc.id, [...d.responsaveis.map((r) => r.userId), ...globais]));
+    acumular(await reconciliarMembros(canalDisc.id, [...(desejados.disciplinas.get(d.id) ?? [])]));
   }
 
   return sincronia;
@@ -201,7 +205,85 @@ export async function sincronizarCanaisDoUsuario(): Promise<{ removidos: NovoMem
   const geral = await ensureCanalGeral();
   const socios = await ensureCanalSocios();
   const removidos = [...geral.removidos, ...socios.removidos];
-  const projetos = await prisma.projeto.findMany({ select: { id: true } });
-  for (const p of projetos) removidos.push(...(await ensureCanaisProjeto(p.id)).removidos);
+  removidos.push(...(await sincronizarCanaisDosProjetos()).removidos);
   return { removidos };
+}
+
+/**
+ * O mesmo que `ensureCanaisProjeto` para CADA projeto do sistema, sem pagar ~15 consultas por
+ * projeto: lê projetos, canais e membros de uma vez e só CONFERE em memória. Escrever continua
+ * com `ensureCanaisProjeto`, e só para o projeto que tem diferença (ou canal faltando).
+ *
+ * A conferência em lote não grava de propósito: entre a leitura dos projetos e a dos membros, uma
+ * ação pode tirar ou pôr alguém; gravar pela foto em lote devolveria um acesso recém-revogado.
+ * `ensureCanaisProjeto` relê tudo do projeto na hora, como sempre fez. Diferença que some até lá
+ * não muda nada; diferença que aparece depois fica para a próxima abertura do chat (como antes).
+ */
+export async function sincronizarCanaisDosProjetos(): Promise<SincroniaCanais> {
+  const globais = (
+    await prisma.user.findMany({ where: whereAudiencia("chat_global"), select: { id: true } })
+  ).map((u) => u.id);
+  const projetos = await prisma.projeto.findMany({
+    select: {
+      id: true,
+      membros: { select: { userId: true } },
+      disciplinas: { select: { id: true, responsaveis: { select: { userId: true } } } },
+    },
+  });
+  const canais = await prisma.canal.findMany({
+    where: { tipo: { in: ["projeto", "disciplina"] } },
+    select: { id: true, tipo: true, projetoId: true, disciplinaId: true },
+  });
+  const atuais = await prisma.canalMembro.findMany({
+    where: { canal: { tipo: { in: ["projeto", "disciplina"] } } },
+    select: { canalId: true, userId: true },
+  });
+
+  // Todos os canais de cada dono (não só o primeiro): se houver duplicado, qualquer um que
+  // destoe manda o projeto para a conferência fina.
+  const canaisDoProjeto = new Map<string, string[]>();
+  const canaisDaDisciplina = new Map<string, string[]>();
+  for (const c of canais) {
+    const [mapa, dono] = c.tipo === "projeto" ? [canaisDoProjeto, c.projetoId] : [canaisDaDisciplina, c.disciplinaId];
+    if (!dono) continue;
+    const lista = mapa.get(dono);
+    if (lista) lista.push(c.id);
+    else mapa.set(dono, [c.id]);
+  }
+  const membrosPorCanal = new Map<string, { canalId: string; userId: string }[]>();
+  for (const m of atuais) {
+    const lista = membrosPorCanal.get(m.canalId);
+    if (lista) lista.push(m);
+    else membrosPorCanal.set(m.canalId, [m]);
+  }
+
+  const sincronia: SincroniaCanais = { adicionados: [], removidos: [] };
+  for (const p of projetos) {
+    const quer = membrosDesejadosDoProjeto(
+      {
+        membros: p.membros.map((m) => m.userId),
+        disciplinas: p.disciplinas.map((d) => ({ id: d.id, responsaveis: d.responsaveis.map((r) => r.userId) })),
+      },
+      globais,
+    );
+    const desejados = new Map<string, Set<string>>();
+    let faltaCanal = false;
+    const doProjeto = canaisDoProjeto.get(p.id) ?? [];
+    if (doProjeto.length === 0) faltaCanal = true;
+    for (const id of doProjeto) desejados.set(id, quer.projeto);
+    for (const d of p.disciplinas) {
+      const daDisciplina = canaisDaDisciplina.get(d.id) ?? [];
+      if (daDisciplina.length === 0) faltaCanal = true;
+      for (const id of daDisciplina) desejados.set(id, quer.disciplinas.get(d.id) ?? new Set());
+    }
+    if (!faltaCanal) {
+      const membros = [...desejados.keys()].flatMap((id) => membrosPorCanal.get(id) ?? []);
+      const diff = diferencaDeMembros(desejados, membros);
+      if (diff.adicionados.length === 0 && diff.removidos.length === 0) continue;
+    }
+    const r = await ensureCanaisProjeto(p.id);
+    sincronia.adicionados.push(...r.adicionados);
+    sincronia.removidos.push(...r.removidos);
+  }
+  return sincronia;
 }
