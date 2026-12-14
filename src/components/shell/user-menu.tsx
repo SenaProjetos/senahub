@@ -1,15 +1,13 @@
 "use client";
 
 import { useRef, useState, useTransition } from "react";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { LogOut, KeyRound, Camera, Pencil, HelpCircle, Moon, Sun, Smartphone, IdCard, SlidersHorizontal, BookOpen, BookMarked, PlayCircle } from "lucide-react";
 import { useTheme } from "next-themes";
-import { AbrirNoCelularDialog } from "@/components/pwa/abrir-no-celular";
-import { signOut } from "@/lib/auth-client";
 import { atualizarNomeExibicao } from "@/modules/usuarios/actions";
 import { useOnboarding } from "@/components/onboarding/onboarding-provider";
-import { AvatarCropper } from "@/components/configuracoes/avatar-cropper";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -32,6 +30,20 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { LimiteCarga } from "@/components/ui/limite-carga";
+
+// Os dois diálogos só aparecem quando a pessoa pede (QR para o celular, recorte da foto): o menu
+// da conta está em toda página, então ficam fora do JS que toda página baixa.
+const AbrirNoCelularDialog = dynamic(
+  () => import("@/components/pwa/abrir-no-celular").then((m) => m.AbrirNoCelularDialog),
+  { ssr: false },
+);
+const AvatarCropper = dynamic(
+  () => import("@/components/configuracoes/avatar-cropper").then((m) => m.AvatarCropper),
+  { ssr: false },
+);
+
+const FALHA_AO_CARREGAR = "Não foi possível carregar esta parte do sistema. Recarregue a página e tente de novo.";
 
 function initials(name: string): string {
   return name
@@ -60,6 +72,9 @@ export function UserMenu({
   const [fotoParaAjustar, setFotoParaAjustar] = useState<File | null>(null);
   const [nomeAberto, setNomeAberto] = useState(false);
   const [qrAberto, setQrAberto] = useState(false);
+  // Montado na primeira abertura e mantido (a animação de fechar continua): antes disso o código
+  // do diálogo e do gerador de QR nem é baixado.
+  const [qrMontado, setQrMontado] = useState(false);
   const [nome, setNome] = useState(user.name);
   const [salvando, startSalvar] = useTransition();
 
@@ -82,7 +97,16 @@ export function UserMenu({
   }
 
   async function logout() {
-    await signOut();
+    // O cliente do better-auth só serve para sair: carregado na hora, fora do JS de toda página.
+    try {
+      const { signOut } = await import("@/lib/auth-client");
+      await signOut();
+    } catch {
+      // Sem o código de sair (aba de antes de um deploy, rede caída): recarregar busca a versão
+      // nova; sair pela segunda vez funciona.
+      toast.error(FALHA_AO_CARREGAR);
+      return;
+    }
     router.push("/login");
     router.refresh();
   }
@@ -118,11 +142,13 @@ export function UserMenu({
     <>
       <input ref={fileRef} type="file" accept="image/*" hidden onChange={onArquivo} />
       {fotoParaAjustar && (
-        <AvatarCropper
-          file={fotoParaAjustar}
-          onConfirmar={(recortada) => void enviarFoto(recortada)}
-          onFechar={() => setFotoParaAjustar(null)}
-        />
+        <LimiteCarga onErro={() => toast.error(FALHA_AO_CARREGAR)}>
+          <AvatarCropper
+            file={fotoParaAjustar}
+            onConfirmar={(recortada) => void enviarFoto(recortada)}
+            onFechar={() => setFotoParaAjustar(null)}
+          />
+        </LimiteCarga>
       )}
       <DropdownMenu>
       <DropdownMenuTrigger
@@ -198,7 +224,14 @@ export function UserMenu({
             Rever guia da tela
           </DropdownMenuItem>
         )}
-        <DropdownMenuItem className="hidden md:flex" onClick={() => setQrAberto(true)}>
+        <DropdownMenuItem
+          className="hidden md:flex"
+          onPointerEnter={() => import("@/components/pwa/abrir-no-celular").catch(() => {})}
+          onClick={() => {
+            setQrMontado(true);
+            setQrAberto(true);
+          }}
+        >
           <Smartphone className="size-4" />
           Abrir no celular
         </DropdownMenuItem>
@@ -213,7 +246,11 @@ export function UserMenu({
       </DropdownMenuContent>
       </DropdownMenu>
 
-      <AbrirNoCelularDialog aberto={qrAberto} onOpenChange={setQrAberto} />
+      {qrMontado && (
+        <LimiteCarga onErro={() => toast.error(FALHA_AO_CARREGAR)}>
+          <AbrirNoCelularDialog aberto={qrAberto} onOpenChange={setQrAberto} />
+        </LimiteCarga>
+      )}
 
       <Dialog open={nomeAberto} onOpenChange={setNomeAberto}>
         <DialogContent className="sm:max-w-sm">

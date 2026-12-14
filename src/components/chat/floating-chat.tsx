@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
-import { ChatView } from "@/components/chat/chat-view";
 import type { CanalListItem } from "@/modules/chat/queries";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { LimiteCarga } from "@/components/ui/limite-carga";
 import type { ModeradorChat } from "@/modules/chat/acesso";
 import type { Contratacao } from "@/generated/prisma/enums";
 
@@ -18,6 +19,20 @@ type Bootstrap = {
   somChat: boolean;
   mostrarRecibos: boolean;
 };
+
+// A janela de conversa (ChatView, com emojis, formatação e gravação de áudio) é carregada só quando
+// a pessoa abre o chat: o FloatingChat está no layout, e o import estático punha ~33 KB gz em
+// TODA página.
+const carregarChatView = () => import("@/components/chat/chat-view");
+const ChatView = dynamic(() => carregarChatView().then((m) => m.ChatView), {
+  ssr: false,
+  // Os dados podem chegar antes do código: sem isto o diálogo ficava vazio nesse intervalo.
+  loading: () => <Aviso texto="Carregando chat…" />,
+});
+
+function Aviso({ texto }: { texto: string }) {
+  return <div className="flex h-full items-center justify-center text-sm text-muted-foreground">{texto}</div>;
+}
 
 /** Evento que o ícone de chat da barra do topo dispara para abrir a janelinha de conversa. */
 export const ABRIR_CHAT = "senahub:abrir-chat";
@@ -48,6 +63,8 @@ export function FloatingChat() {
 
   async function abrir() {
     setOpen(true);
+    // Baixa o código junto com os dados, não depois deles. Falha aqui fica para o limite da janela.
+    carregarChatView().catch(() => {});
     if (carregando) return;
     setCarregando(true);
     try {
@@ -66,21 +83,21 @@ export function FloatingChat() {
             <DialogTitle>Chat</DialogTitle>
           </DialogHeader>
           {data ? (
-            <ChatView
-              canais={data.canais}
-              usuarios={data.usuarios}
-              meId={data.meId}
-              meTipo={data.meTipo}
-              meModerador={data.meModerador}
-              status={data.status}
-              somChat={data.somChat}
-              mostrarRecibos={data.mostrarRecibos}
-              alturaClasse="h-[calc(85vh-2rem)]"
-            />
+            <LimiteCarga fallback={<Aviso texto="Não foi possível abrir o chat. Recarregue a página." />}>
+              <ChatView
+                canais={data.canais}
+                usuarios={data.usuarios}
+                meId={data.meId}
+                meTipo={data.meTipo}
+                meModerador={data.meModerador}
+                status={data.status}
+                somChat={data.somChat}
+                mostrarRecibos={data.mostrarRecibos}
+                alturaClasse="h-[calc(85vh-2rem)]"
+              />
+            </LimiteCarga>
           ) : (
-            <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
-              {carregando ? "Carregando chat…" : "—"}
-            </div>
+            <Aviso texto={carregando ? "Carregando chat…" : "—"} />
           )}
         </DialogContent>
       </Dialog>
