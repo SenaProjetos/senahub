@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { ZG } from "./tabelas";
+import type { Categoria } from "./tipos";
 import {
   classePelaDimensao,
   periodoFundamental,
@@ -18,6 +20,7 @@ describe("S2 (Tabela 3 da NBR 6123:2023)", () => {
   it("abaixo de 5 m vale o valor de 5 m", () => {
     expect(s2(3, "I", "A")).toBeCloseTo(1.06, 2);
     expect(s2(4, "IV", "A")).toBeCloseTo(0.79, 2);
+    expect(s2(3, "I", "A")).toBe(s2(5, "I", "A"));
   });
 
   it("categoria V é constante até 10 m", () => {
@@ -27,6 +30,9 @@ describe("S2 (Tabela 3 da NBR 6123:2023)", () => {
 
   it("acima de zg usa zg", () => {
     expect(s2(500, "II", "A")).toBe(s2(300, "II", "A"));
+    for (const cat of ["I", "II", "III", "IV", "V"] as Categoria[]) {
+      expect(s2(ZG[cat] + 100, cat, "B")).toBe(s2(ZG[cat], cat, "B"));
+    }
   });
 });
 

@@ -35,12 +35,15 @@ export const ROTULO_CATEGORIA: Record<Categoria, string> = {
 };
 
 export const ROTULO_GRUPO_S3: Record<GrupoS3, string> = {
-  "1": "Grupo 1 — edificações essenciais: hospitais, quartéis, comunicações (S3 = 1,11)",
-  "2": "Grupo 2 — edificações de ocupação elevada: escolas, teatros, centros de reunião (S3 = 1,06)",
-  "3": "Grupo 3 — residências, hotéis, comércio, indústria (S3 = 1,00)",
-  "4": "Grupo 4 — edificações de baixa ocupação: depósitos, silos, construções rurais (S3 = 0,95)",
-  "5": "Grupo 5 — edificações temporárias e estruturas em construção (S3 = 0,83)",
+  "1": "Grupo 1 (S3 = 1,11) — estruturas cuja ruína total ou parcial pode afetar a segurança ou a possibilidade de socorro a pessoas após uma tempestade destrutiva (hospitais, quartéis de bombeiros e de forças de segurança, edifícios de centrais de controle); pontes rodoviárias e ferroviárias; estruturas que abrigam substâncias inflamáveis, tóxicas e/ou explosivas",
+  "2": "Grupo 2 (S3 = 1,06) — estruturas cuja ruína represente substancial risco à vida humana, particularmente a pessoas em aglomerações, crianças e jovens: edificações com capacidade de aglomeração de mais de 300 pessoas em um mesmo ambiente (centros de convenções, ginásios, estádios), creches com capacidade maior que 150 pessoas, escolas com capacidade maior que 250 pessoas",
+  "3": "Grupo 3 (S3 = 1,00) — edificações para residências, hotéis, comércio e indústrias; estruturas ou elementos estruturais desmontáveis com vistas a reutilização",
+  "4": "Grupo 4 (S3 = 0,95) — edificações não destinadas à ocupação humana (depósitos, silos) e sem circulação de pessoas no entorno",
+  "5": "Grupo 5 (S3 = 0,83) — edificações temporárias não reutilizáveis; estruturas dos Grupos 1 a 4 durante a construção (prazo máximo de 2 anos)",
 };
+
+/** Nota da Tabela 4: vale para os cinco grupos. */
+export const NOTA_GRUPO_S3 = "Cada grupo inclui as vedações das suas edificações.";
 
 export const ROTULO_SISTEMA: Record<SistemaEstrutural, string> = {
   concreto_sem_cortinas: "Concreto aporticado sem cortinas",
