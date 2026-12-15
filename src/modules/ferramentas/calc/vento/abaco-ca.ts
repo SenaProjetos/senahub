@@ -14,13 +14,17 @@ export const CURVAS_CA: Record<Turbulencia, Curva[]> = {
   alta: CURVAS_CA_ALTA,
 };
 
-/** Domínio de leitura de cada figura, pelos eixos rotulados. */
+/**
+ * Domínio de leitura de cada figura: h/ℓ1 pelos eixos rotulados; ℓ1/ℓ2 só onde há curva desenhada
+ * (o eixo vai a 0,2, mas as curvas param em 0,25 na Figura 4; na Figura 5 só a 0,7 passa de 0,25 e
+ * para em ≈ 0,24, então o limite fica na linha de 0,25). Abaixo disso o Ca é manual.
+ */
 const DOMINIO: Record<
   Turbulencia,
   { figura: number; hMin: number; hMax: number; lMin: number; lMax: number }
 > = {
-  baixa: { figura: 4, hMin: 0.5, hMax: 40, lMin: 0.2, lMax: 4 },
-  alta: { figura: 5, hMin: 0.5, hMax: 6, lMin: 0.2, lMax: 4 },
+  baixa: { figura: 4, hMin: 0.5, hMax: 40, lMin: 0.25, lMax: 4 },
+  alta: { figura: 5, hMin: 0.5, hMax: 6, lMin: 0.25, lMax: 4 },
 };
 
 /** Espaçamento entre as curvas dos ábacos. */

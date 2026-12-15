@@ -58,25 +58,29 @@ describe("caDoAbaco", () => {
     expect(caDoAbaco("baixa", 0.25, 2)).toEqual({
       ok: false,
       motivo:
-        "h/ℓ1 = 0,25 e ℓ1/ℓ2 = 2,00 ficam fora do ábaco da Figura 4 (h/ℓ1 de 0,5 a 40; ℓ1/ℓ2 de 0,2 a 4). Informe o Ca manual com a justificativa.",
+        "h/ℓ1 = 0,25 e ℓ1/ℓ2 = 2,00 ficam fora do ábaco da Figura 4 (h/ℓ1 de 0,5 a 40; ℓ1/ℓ2 de 0,25 a 4). Informe o Ca manual com a justificativa.",
     });
     expect(caDoAbaco("baixa", 5, 5)).toEqual({ ok: false, motivo: MOTIVO_CA_FORA_DO_ABACO(5, 5) });
     expect(caDoAbaco("baixa", 41, 1).ok).toBe(false);
-    expect(caDoAbaco("baixa", 2, 0.19).ok).toBe(false);
     expect(caDoAbaco("baixa", Number.NaN, 1).ok).toBe(false);
+  });
+
+  it("não lê onde não há curva desenhada (ℓ1/ℓ2 abaixo de 0,25)", () => {
+    expect(caDoAbaco("baixa", 2, 0.22)).toEqual({ ok: false, motivo: MOTIVO_CA_FORA_DO_ABACO(2, 0.22) });
+    expect(caDoAbaco("alta", 2, 0.22)).toEqual({ ok: false, motivo: MOTIVO_CA_FORA_DO_ABACO(2, 0.22, "alta") });
   });
 
   it("os limites do domínio ainda são lidos", () => {
     expect(caDoAbaco("baixa", 0.5, 4).ok).toBe(true);
-    expect(caDoAbaco("baixa", 40, 0.2).ok).toBe(true);
-    expect(caDoAbaco("alta", 6, 0.2).ok).toBe(true);
+    expect(caDoAbaco("baixa", 40, 0.25).ok).toBe(true);
+    expect(caDoAbaco("alta", 6, 0.25).ok).toBe(true);
   });
 
   it("alta turbulência usa a Figura 5 (h/ℓ1 até 6)", () => {
     expect(caDoAbaco("alta", 10, 1)).toEqual({
       ok: false,
       motivo:
-        "h/ℓ1 = 10,00 e ℓ1/ℓ2 = 1,00 ficam fora do ábaco da Figura 5 (h/ℓ1 de 0,5 a 6; ℓ1/ℓ2 de 0,2 a 4). Informe o Ca manual com a justificativa.",
+        "h/ℓ1 = 10,00 e ℓ1/ℓ2 = 1,00 ficam fora do ábaco da Figura 5 (h/ℓ1 de 0,5 a 6; ℓ1/ℓ2 de 0,25 a 4). Informe o Ca manual com a justificativa.",
     });
   });
 
