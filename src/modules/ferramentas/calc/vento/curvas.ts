@@ -37,6 +37,11 @@ function noNivel(p: Ponto, curvas: Curva[]): MaisProximo {
   return melhor;
 }
 
+/** Menor distância de `p` às polilinhas dadas (Infinity se não houver nenhuma). */
+export function distanciaAsCurvas(p: Ponto, curvas: Curva[]): number {
+  return noNivel(p, curvas).d;
+}
+
 /**
  * Valor no ponto `p` interpolado entre curvas de nível espaçadas de `passo`.
  * c* = nível mais próximo; vizinho = nível c* ± passo do lado em que `p` está (afastar-se de c* na

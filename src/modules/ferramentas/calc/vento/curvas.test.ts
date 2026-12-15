@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { valorEntreCurvas, type Curva } from "./curvas";
+import { distanciaAsCurvas, valorEntreCurvas, type Curva } from "./curvas";
 
 /** Duas retas horizontais: y = 0 (nível 1) e y = 1 (nível 2). */
 const DUAS_RETAS: Curva[] = [
@@ -59,5 +59,13 @@ describe("valorEntreCurvas", () => {
       { valor: 0.8, pontos: [[0, 1], [1, 1]] },
     ];
     expect(valorEntreCurvas([0.5, 0.5], curvas, 0.1)!.valor).toBeCloseTo(0.75, 10);
+  });
+});
+
+describe("distanciaAsCurvas", () => {
+  it("menor distância às polilinhas; sem curva, Infinity", () => {
+    expect(distanciaAsCurvas([0.5, 0.25], DUAS_RETAS)).toBeCloseTo(0.25, 10);
+    expect(distanciaAsCurvas([3, 0], DUAS_RETAS)).toBeCloseTo(1, 10);
+    expect(distanciaAsCurvas([0, 0], [])).toBe(Infinity);
   });
 });
