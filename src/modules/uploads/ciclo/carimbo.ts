@@ -61,6 +61,27 @@ function revisaoDoValor(texto: string): number | null {
   return m ? Number(m[1]) : null;
 }
 
+/**
+ * O texto da célula em volta de `alvo`: itens curtos (até 2 caracteres) da mesma linha e mesmo giro, colados a
+ * ele pela POSIÇÃO, não pela ordem no PDF. Carimbo que grava o valor um caractere por item com algo no meio
+ * (marca de fim de linha, outro campo) chegava aqui como "0" e "1" soltos, e o "0", mais perto do rótulo, virava
+ * R00 — prancha 260048-SENA-ELE-EXE-001-PLB, 2026-12-15.
+ */
+function valorDaCelula(alvo: ItemLeitura, itens: ItemLeitura[]): string {
+  if (alvo.str.trim().length > 2) return alvo.str;
+  const h = alvo.h > 0 ? alvo.h : 6;
+  const daLinha = itens
+    .filter((it) => it.giro === alvo.giro && it.str.trim().length <= 2 && Math.abs(it.y - alvo.y) <= h * 0.3)
+    .sort((a, b) => a.x - b.x);
+  const i = daLinha.indexOf(alvo);
+  const colado = (a: ItemLeitura, b: ItemLeitura) => Math.abs(b.x - (a.x + a.w)) <= h * 0.6;
+  let ini = i;
+  while (ini > 0 && colado(daLinha[ini - 1], daLinha[ini])) ini--;
+  let fim = i;
+  while (fim < daLinha.length - 1 && colado(daLinha[fim], daLinha[fim + 1])) fim++;
+  return daLinha.slice(ini, fim + 1).map((it) => it.str.trim()).join("");
+}
+
 /** Valor do rótulo "REVISÃO:": no próprio item, ou o item mais perto à direita/abaixo com cara de revisão. */
 function revisaoDoCampo(itens: ItemLeitura[]): number | null {
   for (const rotulo of itens) {
@@ -75,7 +96,10 @@ function revisaoDoCampo(itens: ItemLeitura[]): number | null {
       // à direita na mesma linha (até ~12 alturas), ou logo abaixo na mesma coluna
       .filter(({ dx, dy }) => (dx >= -h && dx <= h * 12 && Math.abs(dy) <= h * 1.5) || (dy > 0 && dy <= h * 4 && Math.abs(dx) <= h * 6))
       .sort((a, b) => Math.hypot(a.dx, a.dy) - Math.hypot(b.dx, b.dy));
-    if (candidatos.length > 0) return revisaoDoValor(candidatos[0].it.str);
+    if (candidatos.length > 0) {
+      const alvo = candidatos[0].it;
+      return revisaoDoValor(valorDaCelula(alvo, itens)) ?? revisaoDoValor(alvo.str);
+    }
   }
   return null;
 }
@@ -89,28 +113,35 @@ function revisaoDoCampo(itens: ItemLeitura[]): number | null {
 export function juntarCaracteres(itens: readonly ItemTextoPdf[]): ItemTextoPdf[] {
   const saida: ItemTextoPdf[] = [];
   let corrida: ItemTextoPdf | null = null;
+  // Linha e colagem medidas no espaço de LEITURA: no carimbo deitado (270°) a linha é o `x` do PDF, não o `y` —
+  // medindo no `y`, o "0" e o "1" da revisão nunca se juntavam (prancha 260048-SENA-ELE-EXE-001-PLB, 2026-12-15).
+  let inicio = 0;
   for (const it of itens) {
     const solto = it.str.length <= 1;
+    const pos = paraEspacoDeLeitura(it);
     // Mesma linha E colado: o valor de OUTRO campo na mesma altura (a revisão ao lado do código) não entra na junção.
     const mesmaLinha =
       corrida !== null &&
       corrida.pagina === it.pagina &&
       (corrida.giro ?? 0) === (it.giro ?? 0) &&
-      Math.abs(corrida.y - it.y) <= 0.5 &&
-      Math.abs(it.x - (corrida.x + corrida.w)) <= 2 * Math.max(corrida.h, it.h, 6);
+      Math.abs(paraEspacoDeLeitura(corrida).y - pos.y) <= 0.5 &&
+      Math.abs(pos.x - (inicio + corrida.w)) <= 2 * Math.max(corrida.h, it.h, 6);
     if (solto && corrida && mesmaLinha) {
       corrida.str += it.str;
-      corrida.w = Math.max(corrida.w, it.x + it.w - corrida.x);
+      corrida.w = Math.max(corrida.w, pos.x + it.w - inicio);
       continue;
     }
     corrida = solto ? { ...it } : null;
+    inicio = pos.x;
     saida.push(corrida ?? it);
   }
   return saida;
 }
 
 export function lerCarimbo(itens: readonly ItemTextoPdf[]): LeituraCarimbo {
-  const daPrimeira = juntarCaracteres(itens.filter((it) => it.pagina === 1)).filter((it) => it.str.trim() !== "");
+  // A marca de fim de linha do pdfjs (texto vazio, em outra posição) sai antes da junção: no meio de um valor
+  // gravado um caractere por item, ela partia o valor em dois.
+  const daPrimeira = juntarCaracteres(itens.filter((it) => it.pagina === 1 && it.str !== "")).filter((it) => it.str.trim() !== "");
   if (daPrimeira.length === 0) return LEITURA_VAZIA;
   const brutos = new Set<string>();
   for (const it of daPrimeira) for (const m of it.str.matchAll(CODIGO)) brutos.add(m[0].toUpperCase());
@@ -154,7 +185,9 @@ export function conferirCarimbo(
     problemas.push(`O carimbo indica o código ${codigos[0]}, mas o arquivo se chama ${base}.`);
   }
   if (esperado.conferirRevisao !== false && leitura.revisao !== null && leitura.revisao !== esperado.numero - 1) {
-    problemas.push(`O carimbo indica R${String(leitura.revisao).padStart(2, "0")}, mas o sistema espera ${rotuloRevisao(esperado.numero)}.`);
+    problemas.push(
+      `O carimbo do PDF ${esperado.nomeArquivo} indica R${String(leitura.revisao).padStart(2, "0")}, mas o sistema espera ${rotuloRevisao(esperado.numero)}.`,
+    );
   }
   return { problemas, leituraFalhou };
 }

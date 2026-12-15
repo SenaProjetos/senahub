@@ -104,7 +104,7 @@ describe("conferirCarimbo", () => {
 
   it("revisão do carimbo diferente da esperada bloqueia", () => {
     const r = conferirCarimbo(lerCarimbo(SENA_NOVO), { nomeArquivo: "260029-HDR-BS-6001-DE.pdf", numero: 2 });
-    expect(r.problemas).toEqual(["O carimbo indica R00, mas o sistema espera R01."]);
+    expect(r.problemas).toEqual(["O carimbo do PDF 260029-HDR-BS-6001-DE.pdf indica R00, mas o sistema espera R01."]);
   });
 
   it("nomenclatura livre: a revisão do carimbo não é conferida, o código continua", () => {
@@ -187,7 +187,7 @@ describe("código separado por sublinhado", () => {
 
   it("confere com o nome do arquivo: código igual, revisão diferente aponta só a revisão", () => {
     const r = conferirCarimbo(lerCarimbo(SUBLINHADO), { nomeArquivo: "2558_HDR_EX_6001_DTC_R01.pdf", numero: 2 });
-    expect(r.problemas).toEqual(["O carimbo indica R00, mas o sistema espera R01."]);
+    expect(r.problemas).toEqual(["O carimbo do PDF 2558_HDR_EX_6001_DTC_R01.pdf indica R00, mas o sistema espera R01."]);
   });
 
   it("código sem _Rnn é lido e a revisão fica em aberto", () => {
@@ -231,5 +231,69 @@ describe("texto um caractere por item (260030-SENA-AGF-BAS-001-PLB)", () => {
   it("não junta palavras inteiras nem linhas diferentes", () => {
     const juntado = juntarCaracteres([it_("AB", 0, 10), it_("C", 5, 10), it_("D", 6, 10), it_("E", 6, 20), it_("FG", 6, 20)]);
     expect(juntado.map((i) => i.str)).toEqual(["AB", "CD", "E", "FG"]);
+  });
+});
+
+describe("carimbo deitado gravado um caractere por item (260048-SENA-ELE-EXE-001-PLB, 2026-12-15)", () => {
+  // Texto real da 1ª página do PDF (só os itens do código e da revisão, posições do pdfjs). A 270° a linha é o `x`
+  // do PDF; a junção media o `y` e deixava "0" e "1" soltos: o "0", mais perto do rótulo, virava R00.
+  const g = { giro: 270 };
+  const porCaractere270 = (letras: [string, number, number][], x: number, h: number) =>
+    letras.map(([c, y, w]) => it_(c, x, y, { w, h, ...g }));
+  const REAL = [
+    it_("FOLHAS:", 55.08, 153.6, { w: 16.94, h: 3.96, ...g }),
+    it_("CÓDIGO:", 54.84, 417.42, { w: 17.16, h: 3.96, ...g }),
+    it_("", 54.6, 92.16, { w: 0, h: 0, ...g }),
+    it_("REVISÃO:", 54.6, 92.16, { w: 18.71, h: 3.96, ...g }),
+    ...porCaractere270(
+      [
+        ["2", 389.4, 3.3], ["6", 387.62, 3.3], ["0", 385.84, 3.3], ["0", 384.06, 3.3], ["4", 382.29, 3.3], ["8", 380.51, 3.3],
+        ["-", 378.73, 1.98], ["S", 378.27, 3.96], ["E", 375.84, 3.96], ["N", 373.4, 4.29], ["A", 370.63, 3.96],
+        ["-", 368.2, 1.98], ["E", 367.74, 3.96], ["L", 365.3, 3.3], ["E", 363.53, 3.96],
+        ["-", 361.09, 1.98], ["E", 360.63, 3.96], ["X", 358.2, 3.96], ["E", 355.76, 3.96],
+        ["-", 353.32, 1.98], ["0", 352.87, 3.3], ["0", 351.09, 3.3], ["1", 349.31, 3.3],
+        ["-", 347.53, 1.98], ["P", 347.08, 3.96], ["L", 344.64, 3.3], ["B", 342.86, 3.96],
+      ],
+      49.44,
+      5.94,
+    ),
+    ...porCaractere270([["0", 72.9, 3.3], ["1", 71.12, 3.3]], 48.9, 5.94),
+  ];
+
+  it("lê o código e a revisão 01 do PDF real", () => {
+    const leitura = lerCarimbo(REAL);
+    expect(leitura.codigos).toEqual(["260048-SENA-ELE-EXE-001-PLB"]);
+    expect(leitura.revisao).toBe(1);
+    expect(conferirCarimbo(leitura, { nomeArquivo: "260048-SENA-ELE-EXE-001-PLB.pdf", numero: 2 }).problemas).toEqual([]);
+  });
+});
+
+describe("valor da revisão um caractere por item, fora de ordem no PDF", () => {
+  // "REVISÃO:" pequeno no canto da célula, valor logo abaixo e à direita; "FOLHAS: 01/04" na célula ao lado.
+  const rotulos = [
+    it_("FOLHAS:", 1960, 152, { h: 1.6, w: 9 }),
+    it_("01/04", 1975, 149, { h: 3, w: 10 }),
+    it_("REVISÃO:", 2100, 152, { h: 1.6, w: 10 }),
+  ];
+  const zero = it_("0", 2110.2, 149, { h: 3, w: 1.7 });
+  const um = it_("1", 2111.9, 149, { h: 3, w: 1.7 });
+
+  it("marca de fim de linha vazia entre os dígitos não separa o valor", () => {
+    const fimDeLinha = it_("", 0, 0, { h: 0, w: 0 });
+    expect(lerCarimbo([...rotulos, zero, fimDeLinha, um]).revisao).toBe(1);
+  });
+
+  it("dígitos fora de ordem no PDF são lidos pela posição", () => {
+    expect(lerCarimbo([...rotulos, um, it_("X", 500, 500), zero]).revisao).toBe(1);
+  });
+
+  it("R, 0 e 1 separados viram R01", () => {
+    const r = it_("R", 2108.5, 149, { h: 3, w: 1.7 });
+    expect(lerCarimbo([...rotulos, zero, it_("X", 500, 500), r, it_("Y", 600, 600), um]).revisao).toBe(1);
+  });
+
+  it("valor inteiro num item só continua igual, e a célula vizinha (FOLHAS 01/04) não entra", () => {
+    expect(lerCarimbo([...rotulos, it_("00", 2110.2, 149, { h: 3, w: 3.4 })]).revisao).toBe(0);
+    expect(lerCarimbo([...rotulos, it_("01", 2110.2, 149, { h: 3, w: 3.4 })]).revisao).toBe(1);
   });
 });
