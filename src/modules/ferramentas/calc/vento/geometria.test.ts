@@ -178,16 +178,25 @@ describe("influencias", () => {
     expect(r.map((x) => x.z)).toEqual([0, 3, 6]);
   });
 
-  it("a parte de baixo do 1º pavimento da torre é do embasamento; a de cima, da torre", () => {
+  it("cada vão é da faixa do pavimento de cima (Ruling 9)", () => {
     const faixas = [
-      { nome: "Embasamento", primeiro: 0, ultimo: 1, larguraU: 40, larguraV: 30 },
-      { nome: "Torre", primeiro: 2, ultimo: 3, larguraU: 20, larguraV: 15 },
+      { nome: "Embasamento", primeiro: 0, ultimo: 2, larguraU: 40, larguraV: 30 },
+      { nome: "Torre", primeiro: 3, ultimo: 4, larguraU: 20, larguraV: 15 },
     ];
-    const r = influencias([0, 3, 6, 9], 0, 12, faixas);
-    expect(r[1].acima?.faixa).toBe(0);
-    expect(r[2].abaixo).toEqual({ faixa: 0, altura: 1.5 });
+    const r = influencias([4.5, 8, 11.5, 14.5, 17.5], 0, 19, faixas);
+    // Do terreno ao meio do 1º vão: faixa do 1º pavimento.
+    expect(r[0].abaixo).toEqual({ faixa: 0, altura: 4.5 });
+    expect(r[0].acima).toEqual({ faixa: 0, altura: 1.75 });
+    // Lazer (11,5): metade de baixo do vão 8 → 11,5 é do embasamento; o vão até 14,5 é da torre.
+    expect(r[2].abaixo).toEqual({ faixa: 0, altura: 1.75 });
     expect(r[2].acima).toEqual({ faixa: 1, altura: 1.5 });
-    expect(r[3].abaixo?.faixa).toBe(1);
+    // Tipo 1 (14,5): a parte de baixo já é fachada da torre.
+    expect(r[3].abaixo).toEqual({ faixa: 1, altura: 1.5 });
+    expect(r[3].acima).toEqual({ faixa: 1, altura: 1.5 });
+    // O último pavimento usa a própria faixa e vai até o topo.
+    expect(r[4].acima).toEqual({ faixa: 1, altura: 1.5 });
+    const soma = r.reduce((t, x) => t + (x.abaixo?.altura ?? 0) + (x.acima?.altura ?? 0), 0);
+    expect(soma).toBeCloseTo(19, 9);
   });
 
   it("topo abaixo do último pavimento zera a parte de cima, sem altura negativa", () => {
@@ -208,14 +217,22 @@ describe("alturaDaFaixa", () => {
     { nome: "Torre", primeiro: 2, ultimo: 4, larguraU: 20, larguraV: 15 },
   ];
 
-  it("embasamento vai até a cota do 1º pavimento da torre; a torre até o topo", () => {
-    expect(alturaDaFaixa(0, faixas, cotas, 0, 15)).toBe(6);
+  it("embasamento vai até a cota do seu último pavimento; a torre até o topo", () => {
+    expect(alturaDaFaixa(0, faixas, cotas, 0, 15)).toBe(3);
     expect(alturaDaFaixa(1, faixas, cotas, 0, 15)).toBe(15);
   });
 
+  it("exemplo da Ruling 9: embasamento até o Lazer (11,5)", () => {
+    const fx = [
+      { nome: "Embasamento", primeiro: 0, ultimo: 2, larguraU: 40, larguraV: 30 },
+      { nome: "Torre", primeiro: 3, ultimo: 4, larguraU: 20, larguraV: 15 },
+    ];
+    expect(alturaDaFaixa(0, fx, [4.5, 8, 11.5, 14.5, 17.5], 0, 19)).toBe(11.5);
+  });
+
   it("desconta a cota do terreno", () => {
-    expect(alturaDaFaixa(0, faixas, cotas, 3, 15)).toBe(3);
-    expect(alturaDaFaixa(1, faixas, cotas, 3, 15)).toBe(12);
+    expect(alturaDaFaixa(0, faixas, cotas, 1, 15)).toBe(2);
+    expect(alturaDaFaixa(1, faixas, cotas, 1, 15)).toBe(14);
   });
 
   it("índice inexistente devolve 0", () => {

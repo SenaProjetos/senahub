@@ -146,8 +146,8 @@ function areaDoPoligono(contorno: Ponto2[]): number {
 /**
  * Área da planta ÷ área do retângulo envolvente (1 = retangular). Abaixo de
  * `APROVEITAMENTO_MINIMO` a tela e a memória avisam "planta não retangular: usado o
- * retângulo envolvente". Usa a área do contorno (um L tem fecho convexo quase cheio e
- * passaria despercebido). Retângulo de área zero (contorno degenerado) devolve 1.
+ * retângulo envolvente". Usa a área do contorno, que deve ser um polígono simples e em ordem
+ * (um L tem fecho convexo quase cheio e passaria despercebido). Retângulo de área zero (contorno degenerado) devolve 1.
  */
 export function aproveitamentoDoRetangulo(contorno: Ponto2[], ret: RetanguloMinimo): number {
   const areaRet = ret.larguraU * ret.larguraV;
@@ -214,12 +214,13 @@ function faixaDoPavimento(indice: number, faixas: Faixa[]): number {
 /**
  * Altura de influência de cada pavimento acima do terreno. A fachada de `cotaTerreno` a
  * `topo` é dividida nos pontos médios entre pavimentos consecutivos: o primeiro leva do
- * terreno até o meio, o último do meio até o topo. A parte de cima é da faixa do próprio
- * pavimento; a de baixo, da faixa da laje de baixo do vão (no 1º pavimento de uma faixa
- * nova, a faixa anterior — o embasamento vai até a laje da torre, como em `alturaDaFaixa`).
+ * terreno até o meio, o último do meio até o topo. Cada vão entre dois pavimentos é da
+ * faixa do pavimento de CIMA (a fachada naquela altura é a dele): `abaixo` é da faixa do
+ * próprio pavimento; `acima`, da do pavimento seguinte acima do terreno (o último usa a
+ * própria). O trecho do terreno ao meio do 1º vão é da faixa do 1º pavimento.
  * `cotas` em ordem crescente; cota < `cotaTerreno` (subsolo) não gera linha; `pavimento`
  * é o índice no array recebido. Altura ≤ 0 vira null; pavimento fora de qualquer faixa
- * (ou sem faixas) também dá null nas duas partes.
+ * (ou sem faixas) também dá null.
  */
 export function influencias(
   cotas: number[],
@@ -231,27 +232,26 @@ export function influencias(
   return indices.map((i, k) => {
     const cota = cotas[i];
     const inferior = k === 0 ? cotaTerreno : (cotas[indices[k - 1]] + cota) / 2;
-    const superior = k === indices.length - 1 ? topo : (cota + cotas[indices[k + 1]]) / 2;
+    const ultimo = k === indices.length - 1;
+    const superior = ultimo ? topo : (cota + cotas[indices[k + 1]]) / 2;
 
     const propria = faixaDoPavimento(i, faixas);
-    const daLajeDeBaixo = k === 0 ? propria : faixaDoPavimento(indices[k - 1], faixas);
-    // Só o 1º pavimento de uma faixa nova olha para a de baixo; no resto é a própria.
-    const faixaAbaixo = daLajeDeBaixo >= 0 && daLajeDeBaixo < propria ? daLajeDeBaixo : propria;
+    const doSeguinte = ultimo ? propria : faixaDoPavimento(indices[k + 1], faixas);
 
     const alturaAbaixo = cota - inferior;
     const alturaAcima = superior - cota;
     return {
       pavimento: i,
       z: cota - cotaTerreno,
-      abaixo: alturaAbaixo > 0 && faixaAbaixo >= 0 ? { faixa: faixaAbaixo, altura: alturaAbaixo } : null,
-      acima: alturaAcima > 0 && propria >= 0 ? { faixa: propria, altura: alturaAcima } : null,
+      abaixo: alturaAbaixo > 0 && propria >= 0 ? { faixa: propria, altura: alturaAbaixo } : null,
+      acima: alturaAcima > 0 && doSeguinte >= 0 ? { faixa: doSeguinte, altura: alturaAcima } : null,
     };
   });
 }
 
 /**
  * Altura da faixa desde o terreno: a de cima vai até `topo`; as outras até a cota do
- * primeiro pavimento da faixa seguinte. Índice de faixa inexistente devolve 0.
+ * ÚLTIMO pavimento da própria faixa (a laje de cobertura do embasamento). Índice de faixa inexistente devolve 0.
  */
 export function alturaDaFaixa(
   faixaIndex: number,
@@ -262,5 +262,5 @@ export function alturaDaFaixa(
 ): number {
   if (faixaIndex < 0 || faixaIndex >= faixas.length) return 0;
   if (faixaIndex === faixas.length - 1) return topo - cotaTerreno;
-  return cotas[faixas[faixaIndex + 1].primeiro] - cotaTerreno;
+  return cotas[faixas[faixaIndex].ultimo] - cotaTerreno;
 }
