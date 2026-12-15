@@ -1,0 +1,58 @@
+/**
+ * Coeficiente de arrasto Ca de edificações paralelepipédicas pelos ábacos da NBR 6123:2023
+ * (Figura 4, baixa turbulência; Figura 5, alta turbulência — 6.1.2 e 6.1.3). Puro: sem I/O.
+ */
+
+import { CURVAS_CA_ALTA, CURVAS_CA_BAIXA } from "./abaco-ca-dados";
+import { valorEntreCurvas, type Curva } from "./curvas";
+
+export type Turbulencia = "baixa" | "alta";
+
+/** Curvas de nível em [log10(ℓ1/ℓ2), log10(h/ℓ1)] (também para o desenho na memória). */
+export const CURVAS_CA: Record<Turbulencia, Curva[]> = {
+  baixa: CURVAS_CA_BAIXA,
+  alta: CURVAS_CA_ALTA,
+};
+
+/** Domínio de leitura de cada figura, pelos eixos rotulados. */
+const DOMINIO: Record<
+  Turbulencia,
+  { figura: number; hMin: number; hMax: number; lMin: number; lMax: number }
+> = {
+  baixa: { figura: 4, hMin: 0.5, hMax: 40, lMin: 0.2, lMax: 4 },
+  alta: { figura: 5, hMin: 0.5, hMax: 6, lMin: 0.2, lMax: 4 },
+};
+
+/** Espaçamento entre as curvas dos ábacos. */
+const PASSO = 0.1;
+
+const comVirgula = (n: number) => String(n).replace(".", ",");
+const duasCasas = (n: number) => n.toFixed(2).replace(".", ",");
+
+export function MOTIVO_CA_FORA_DO_ABACO(
+  hSobreL1: number,
+  l1SobreL2: number,
+  turbulencia: Turbulencia = "baixa",
+): string {
+  const { figura, hMin, hMax, lMin, lMax } = DOMINIO[turbulencia];
+  return (
+    `h/ℓ1 = ${duasCasas(hSobreL1)} e ℓ1/ℓ2 = ${duasCasas(l1SobreL2)} ficam fora do ábaco da Figura ${figura} ` +
+    `(h/ℓ1 de ${comVirgula(hMin)} a ${comVirgula(hMax)}; ℓ1/ℓ2 de ${comVirgula(lMin)} a ${comVirgula(lMax)}). ` +
+    "Informe o Ca manual com a justificativa."
+  );
+}
+
+/** Ca lido no ábaco, arredondado a 0,01; fora do domínio da figura devolve o motivo. */
+export function caDoAbaco(
+  turbulencia: Turbulencia,
+  hSobreL1: number,
+  l1SobreL2: number,
+): { ok: true; ca: number } | { ok: false; motivo: string } {
+  const { hMin, hMax, lMin, lMax } = DOMINIO[turbulencia];
+  const dentro = hSobreL1 >= hMin && hSobreL1 <= hMax && l1SobreL2 >= lMin && l1SobreL2 <= lMax;
+  const lido = dentro
+    ? valorEntreCurvas([Math.log10(l1SobreL2), Math.log10(hSobreL1)], CURVAS_CA[turbulencia], PASSO)
+    : null;
+  if (!lido) return { ok: false, motivo: MOTIVO_CA_FORA_DO_ABACO(hSobreL1, l1SobreL2, turbulencia) };
+  return { ok: true, ca: Math.round(lido.valor * 100) / 100 };
+}
