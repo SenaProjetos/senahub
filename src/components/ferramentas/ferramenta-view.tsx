@@ -20,7 +20,6 @@ import { PileSptForm } from "./pile-spt-form";
 import { SapataSptForm } from "./sapata-spt-form";
 import { SettlementForm } from "./settlement-form";
 import { LoadDescentForm } from "./load-descent-form";
-import { WindForceForm } from "./wind-force-form";
 import { ActionCombosForm } from "./action-combos-form";
 import { ConcreteColumnForm } from "./concrete-column-form";
 import { SlabBaresForm } from "./slab-bares-form";
@@ -64,8 +63,6 @@ function renderForm(key: string, initialEntradas: Record<string, unknown> | unde
       return <SettlementForm initialEntradas={initialEntradas} onSalvo={onSalvo} />;
     case "descida-cargas":
       return <LoadDescentForm initialEntradas={initialEntradas} onSalvo={onSalvo} />;
-    case "acao-vento":
-      return <WindForceForm initialEntradas={initialEntradas} onSalvo={onSalvo} />;
     case "combinacoes-acoes":
       return <ActionCombosForm initialEntradas={initialEntradas} onSalvo={onSalvo} />;
     case "pilar-concreto":

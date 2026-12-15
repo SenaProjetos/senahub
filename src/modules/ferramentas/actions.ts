@@ -10,7 +10,7 @@ import type { Prisma } from "@/generated/prisma/client";
 import { escopoProjeto } from "@/modules/projetos/queries";
 import { formatarRegistro } from "@/modules/usuarios/registro";
 import { calcular, snapshotParaSalvar } from "./service";
-import { ferramentaVisivel, getFerramenta, situacaoValidacao, versaoCalcDe } from "./registry";
+import { ferramentaRemovida, ferramentaVisivel, getFerramenta, MOTIVO_CALCULADORA_REMOVIDA, situacaoValidacao, versaoCalcDe } from "./registry";
 import { autoStore } from "./auto-store";
 
 const base = { modulo: "ferramentas", interno: true, recurso: "ferramentas" } as const;
@@ -165,6 +165,7 @@ export const buscarCalculo = defineAction(
     if (!registro) throw new ActionError("Cálculo não encontrado.");
     const podeGerir = await can(user, "ferramentas", "gerir");
     if (registro.autorId !== user.id && !podeGerir) throw new ActionError("Sem permissão.");
+    if (ferramentaRemovida(registro.ferramenta)) throw new ActionError(MOTIVO_CALCULADORA_REMOVIDA);
     const meta = getFerramenta(registro.ferramenta);
     if (meta && !ferramentaVisivel(meta, podeGerir)) throw new ActionError("Esta calculadora ainda não foi validada por um engenheiro.");
     return {

@@ -5,7 +5,14 @@ import { requirePermission } from "@/lib/session";
 import { can } from "@/lib/permissions";
 import { parseListParams } from "@/lib/list-params";
 import { montarMemoria } from "./service";
-import { FERRAMENTAS, ferramentaVisivel, getFerramenta, situacaoValidacao } from "./registry";
+import {
+  FERRAMENTAS,
+  ferramentaRemovida,
+  ferramentaVisivel,
+  getFerramenta,
+  rotuloCalculadoraRemovida,
+  situacaoValidacao,
+} from "./registry";
 
 type RawParams = Record<string, string | string[] | undefined>;
 
@@ -43,6 +50,8 @@ export async function abrirCalculo(id: string) {
   });
 
   if (!registro) return null;
+  // Calculadora removida: o cálculo fica guardado, mas não abre nem exporta (as rotas de export respondem 404).
+  if (ferramentaRemovida(registro.ferramenta)) return null;
 
   const podeGerir = await can(user, "ferramentas", "gerir");
   if (registro.autorId !== user.id && !podeGerir) return null;
@@ -129,5 +138,12 @@ export async function listarCalculos(params: RawParams, ferramenta?: string) {
     prisma.calculoFerramenta.count({ where }),
   ]);
 
-  return { itens, total };
+  // Cálculo de calculadora removida continua na lista, sem nome e sem abrir/exportar (`removida` traz o rótulo).
+  return {
+    itens: itens.map((c) => {
+      const removida = ferramentaRemovida(c.ferramenta);
+      return { ...c, removida: removida ? rotuloCalculadoraRemovida(removida) : null };
+    }),
+    total,
+  };
 }

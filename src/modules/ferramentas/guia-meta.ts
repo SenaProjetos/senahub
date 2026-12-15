@@ -241,20 +241,6 @@ export const GUIAS: Record<string, GuiaMeta> = {
     ],
     dica: "O peso por metro de cada bitola segue a NBR 7480. O total com perda inclui o acréscimo informado.",
   },
-  "acao-vento": {
-    subtitulo: "Guia dos dados de entrada para a velocidade, pressão e força do vento.",
-    grupos: [
-      { n: 1, titulo: "Velocidade básica", descricao: "Velocidade básica do vento (V0) da isopleta e fator topográfico S1." },
-      { n: 2, titulo: "Terreno e edificação", descricao: "Categoria de rugosidade do terreno, classe (dimensões da edificação) e cota z considerada." },
-      { n: 3, titulo: "Fator estatístico", descricao: "Grupo S3 conforme a importância e a vida útil da edificação." },
-      { n: 4, titulo: "Força de arrasto (opcional)", descricao: "Dimensões em planta (l1, l2), altura (h) e coeficiente de arrasto (Ca) para a força global." },
-    ],
-    unidades: [
-      "Velocidade: m/s · Comprimentos: m",
-      "Pressão: kN/m² · Força: kN",
-    ],
-    dica: "S2 é calculado a partir de categoria, classe e cota z. A força de arrasto é opcional: preencha l1, l2, h e Ca apenas se quiser a força global.",
-  },
   "combinacoes-acoes": {
     subtitulo: "Guia dos dados de entrada para as combinações de ações (ELU e ELS).",
     grupos: [

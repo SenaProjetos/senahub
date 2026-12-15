@@ -13,7 +13,6 @@ import {
   Table2,
   Layers,
   ArrowDownToLine,
-  Wind,
   Sigma,
   RectangleVertical,
   Grid2x2,
@@ -192,16 +191,6 @@ export const FERRAMENTAS: FerramentaMeta[] = [
     icon: ArrowDownToLine,
   },
   {
-    key: "acao-vento",
-    nome: "Ação do Vento",
-    descricao: "Velocidade característica e pressão dinâmica do vento (Vk, q) e força de arrasto global (F = Ca·q·Ae), com fatores S1, S2 e S3.",
-    disciplina: "Estrutural",
-    tipo: "rapida",
-    norma: "NBR 6123:1988",
-    exportaveis: ["pdf"],
-    icon: Wind,
-  },
-  {
     key: "combinacoes-acoes",
     nome: "Combinações de Ações",
     descricao: "Combinações últimas (normal, especial, excepcional) e de serviço (quase-permanente, frequente, rara) a partir das ações permanentes e variáveis.",
@@ -349,6 +338,25 @@ export const FERRAMENTAS: FerramentaMeta[] = [
     icon: PlugZap,
   },
 ];
+
+/**
+ * Calculadoras que saíram do SenaHub. Os cálculos já salvos com essas chaves continuam guardados, mas não
+ * abrem mais. A chave removida NUNCA é reaproveitada por uma calculadora nova.
+ */
+export const FERRAMENTAS_REMOVIDAS: { key: string; nome: string; norma?: string }[] = [
+  { key: "acao-vento", nome: "Ação do Vento", norma: "NBR 6123:1988" },
+];
+
+export const MOTIVO_CALCULADORA_REMOVIDA = "Esta calculadora foi removida do SenaHub. O cálculo continua guardado, mas não abre mais.";
+
+export function ferramentaRemovida(key: string): { key: string; nome: string; norma?: string } | undefined {
+  return FERRAMENTAS_REMOVIDAS.find((f) => f.key === key);
+}
+
+/** Rótulo do cálculo salvo cuja calculadora foi removida, no lugar do nome (ex.: "Calculadora removida — NBR 6123:1988"). */
+export function rotuloCalculadoraRemovida(r: { norma?: string }): string {
+  return r.norma ? `Calculadora removida — ${r.norma}` : "Calculadora removida";
+}
 
 export function getFerramenta(key: string): FerramentaMeta | undefined {
   return FERRAMENTAS.find((f) => f.key === key);

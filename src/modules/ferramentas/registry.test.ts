@@ -1,6 +1,16 @@
 import { describe, it, expect } from "vitest";
 import { Square } from "lucide-react";
-import { FERRAMENTAS, ferramentaVisivel, porDisciplina, situacaoValidacao, type FerramentaMeta } from "./registry";
+import {
+  FERRAMENTAS,
+  FERRAMENTAS_REMOVIDAS,
+  ferramentaRemovida,
+  ferramentaVisivel,
+  getFerramenta,
+  porDisciplina,
+  rotuloCalculadoraRemovida,
+  situacaoValidacao,
+  type FerramentaMeta,
+} from "./registry";
 
 const base: FerramentaMeta = {
   key: "x",
@@ -82,5 +92,19 @@ describe("catálogo", () => {
   it("as duas bombas usam o mesmo calc/hidraulica.ts: mudou um, as duas sobem juntas de versão", () => {
     const versao = (key: string) => FERRAMENTAS.find((x) => x.key === key)?.versaoCalc ?? 1;
     expect(versao("bomba-recalque")).toBe(versao("bomba-piscina"));
+  });
+});
+
+describe("calculadoras removidas", () => {
+  it("a calculadora de vento de 1988 saiu do catálogo e fica como removida", () => {
+    expect(getFerramenta("acao-vento")).toBeUndefined();
+    expect(ferramentaRemovida("acao-vento")).toEqual({ key: "acao-vento", nome: "Ação do Vento", norma: "NBR 6123:1988" });
+    expect(ferramentaRemovida("viga-concreto")).toBeUndefined();
+    expect(rotuloCalculadoraRemovida(ferramentaRemovida("acao-vento")!)).toBe("Calculadora removida — NBR 6123:1988");
+  });
+
+  it("nenhuma chave do catálogo aparece entre as removidas (chave removida nunca é reaproveitada)", () => {
+    const removidas = new Set(FERRAMENTAS_REMOVIDAS.map((f) => f.key));
+    for (const f of FERRAMENTAS) expect(removidas.has(f.key), f.key).toBe(false);
   });
 });

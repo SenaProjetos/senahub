@@ -11,7 +11,6 @@ import { entradaSchema as anchorageSchema } from "./calc/rebar-anchorage";
 import { entradaSchema as steelSummarySchema } from "./calc/steel-summary";
 import { entradaSchema as pileSptSchema } from "./calc/pile-spt";
 import { entradaSchema as loadDescentSchema } from "./calc/load-descent";
-import { entradaSchema as windForceSchema } from "./calc/wind-force";
 import { entradaSchema as actionCombosSchema } from "./calc/action-combos";
 import { entradaSchema as concreteColumnSchema } from "./calc/concrete-column";
 import { entradaSchema as slabBaresSchema } from "./calc/slab-bares";
@@ -55,7 +54,6 @@ const ENTRADAS_SCHEMAS: Record<string, z.ZodTypeAny> = {
   "ancoragem": anchorageSchema,
   "resumo-aco": steelSummarySchema,
   "descida-cargas": loadDescentSchema,
-  "acao-vento": windForceSchema,
   "combinacoes-acoes": actionCombosSchema,
   "estaca-spt": pileSptSchema,
   "sapata-spt": sapataSptSchema,

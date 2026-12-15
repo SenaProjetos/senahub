@@ -2,8 +2,8 @@
 titulo: Ferramentas de Engenharia
 descricao: Galeria de calculadoras de engenharia (normas NBR) com geração de memória de cálculo, desenho e exportação.
 resumo: 16 ferramentas por disciplina (Universal, Estrutural, Fundações) para dimensionar e verificar elementos conforme NBR, com exportação em PDF/DOCX/XLSX/DXF.
-tags: [ferramentas, engenharia, cálculo, nbr, viga, pilar, laje, sapata, estaca, vento, dxf, memória de cálculo]
-palavras-chave: [ferramenta, cálculo, dimensionamento, nbr 6118, viga, pilar, laje, punção, escada, ancoragem, sapata, estaca spt, vento, conversor, exportar]
+tags: [ferramentas, engenharia, cálculo, nbr, viga, pilar, laje, sapata, estaca, dxf, memória de cálculo]
+palavras-chave: [ferramenta, cálculo, dimensionamento, nbr 6118, viga, pilar, laje, punção, escada, ancoragem, sapata, estaca spt, conversor, exportar]
 sinonimos: [calculadoras, dimensionamento estrutural, ferramentas técnicas]
 ---
 
@@ -56,7 +56,6 @@ exportação.
 | **Ancoragem e Traspasse** | NBR 6118:2023 | PDF |
 | **Resumo de Aço** (corte e dobra) | NBR 7480 | XLSX, PDF |
 | **Descida de Cargas** | NBR 6120:2019 | PDF, XLSX |
-| **Ação do Vento** | NBR 6123:1988 | PDF |
 | **Combinações de Ações** | NBR 8681:2003 | PDF, XLSX |
 
 ### Fundações
