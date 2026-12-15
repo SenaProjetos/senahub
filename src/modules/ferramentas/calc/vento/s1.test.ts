@@ -52,7 +52,7 @@ describe("s1NoPonto — fora do topo", () => {
     expect(s1NoPonto(talude(100), 10)).toBe(1);
   });
   it("morro a sotavento mantém o valor de B", () => {
-    const morro: ParametrosS1 = { ...emB(10, "morro"), distanciaDeB: 40 };
+    const morro: ParametrosS1 = { tipo: "morro", dt: 20, thetaGraus: 10, distanciaAB: 100, distanciaDeB: 40 };
     expect(s1NoPonto(morro, 10)).toBeCloseTo(1.2456, 3);
   });
 });
