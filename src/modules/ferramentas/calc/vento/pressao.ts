@@ -6,7 +6,12 @@
 import type { Turbulencia } from "./abaco-ca";
 import { lerCa, type CaDaFaixa, type CaManual } from "./edificio";
 import { pressaoDinamica, s2, s3, vk } from "./fatores";
-import type { Pendencia } from "./pendencias";
+import {
+  LIMITE_ALTURA,
+  pendenciaAltaTurbulenciaAvulsa,
+  pendenciaAltura,
+  type Pendencia,
+} from "./pendencias";
 import { s1NoPonto, type ParametrosS1 } from "./s1";
 import type { Categoria, Classe, GrupoS3 } from "./tipos";
 
@@ -46,6 +51,10 @@ export function calcularPressao(e: EntradaPressao): ResultadoPressao {
     const { l1, l2, h, turbulencia, caManual } = e.forca;
     const { ca, motivo } = lerCa(0, 0, l1, l2, h, turbulencia, caManual ?? null);
     if (motivo) pendencias.push({ codigo: "ca_fora_do_abaco", mensagem: motivo });
+    if (h > LIMITE_ALTURA) pendencias.push(pendenciaAltura(h));
+    if (turbulencia === "alta" && l2 <= l1 / 3 + 1e-9) {
+      pendencias.push(pendenciaAltaTurbulenciaAvulsa(l2 / l1));
+    }
     if (ca.ca !== null) forca = { ca, f: (ca.ca * q * l1 * h) / 1000 };
   }
   return { s1: s1z, s2: s2z, s3: s3z, vk: vkz, q, forca, pendencias };

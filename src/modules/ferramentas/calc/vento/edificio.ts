@@ -7,6 +7,7 @@
 
 import { caDoAbaco, type Turbulencia } from "./abaco-ca";
 import { classePelaDimensao, periodoFundamental, pressaoDinamica, s2, s3, vk } from "./fatores";
+import { fmtFixo } from "../../memoria";
 import { alturaDaFaixa, influencias, type Faixa } from "./geometria";
 import {
   LIMITE_ALTURA,
@@ -15,7 +16,6 @@ import {
   pendenciaAltura,
   pendenciaCaForaDoAbaco,
   pendenciaT1,
-  virgula,
   type Pendencia,
 } from "./pendencias";
 import { s1NoPonto, type ParametrosS1 } from "./s1";
@@ -247,7 +247,7 @@ export function calcularEdificio(e: EntradaEdificio): ResultadoEdificio {
       const { l1 } = ladosDaDirecao(eixo, torre);
       if (l1 > 0 && h / l1 >= LIMITE_VORTICES) {
         avisos.push(
-          `Vento a ${eixo}°: h/d0 = ${virgula(h / l1)} (≥ 6). Investigar o desprendimento de vórtices (10.2).`,
+          `Vento a ${eixo}°: h/d0 = ${fmtFixo(h / l1, 2)} (≥ 6). Investigar o desprendimento de vórtices (10.2).`,
         );
       }
     }

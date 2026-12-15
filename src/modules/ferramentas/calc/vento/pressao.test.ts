@@ -48,6 +48,20 @@ describe("calcularPressao", () => {
     expect(r.pendencias[0].mensagem).toContain("Ca manual");
   });
 
+  it("h > 80 m vira pendência, e a força continua calculada", () => {
+    const r = calcularPressao({ ...base, forca: { l1: 30, l2: 30, h: 85, turbulencia: "baixa" } });
+    expect(r.pendencias.map((p) => p.codigo)).toEqual(["altura_acima_de_80m"]);
+    expect(r.forca).not.toBeNull();
+  });
+
+  it("alta turbulência com ℓ2/ℓ1 ≤ 1/3 vira pendência; com ℓ2/ℓ1 maior, não", () => {
+    const r = calcularPressao({ ...base, forca: { l1: 30, l2: 10, h: 30, turbulencia: "alta" } });
+    expect(r.pendencias.map((p) => p.codigo)).toContain("alta_turbulencia_invalida");
+    expect(r.pendencias.find((p) => p.codigo === "alta_turbulencia_invalida")?.mensagem).toMatch(/^Com alta turbulência/);
+    const ok = calcularPressao({ ...base, forca: { l1: 30, l2: 20, h: 30, turbulencia: "alta" } });
+    expect(ok.pendencias).toEqual([]);
+  });
+
   it("S1 entra no Vk", () => {
     const r = calcularPressao({ ...base, s1: { tipo: "direto", valor: 1.1 } });
     expect(r.vk).toBeCloseTo(35 * 1.1 * r.s2, 9);
