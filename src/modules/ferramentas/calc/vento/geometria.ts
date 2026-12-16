@@ -46,7 +46,7 @@ const EPS = 1e-9;
 const rad = (graus: number) => (graus * Math.PI) / 180;
 
 /** Fecho convexo (monotone chain), sentido anti-horário, sem pontos repetidos. */
-function fechoConvexo(pontos: Ponto2[]): Ponto2[] {
+export function fechoConvexo(pontos: Ponto2[]): Ponto2[] {
   const ordenados = [...pontos].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
   const unicos = ordenados.filter(
     (p, i) => i === 0 || p[0] !== ordenados[i - 1][0] || p[1] !== ordenados[i - 1][1],

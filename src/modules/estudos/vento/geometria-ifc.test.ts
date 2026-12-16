@@ -1,0 +1,124 @@
+import { describe, expect, it } from "vitest";
+
+import type { Ponto2 } from "@/modules/ferramentas/calc/vento/geometria";
+
+import {
+  MOTIVO_ORIGENS_DIFERENTES,
+  geometriaDoEstudo,
+  origensDiferentes,
+  parearPorCota,
+  type PavimentoIfc,
+  type PredioIfc,
+} from "./geometria-ifc";
+
+const RET_EST: Ponto2[] = [
+  [0, 0],
+  [20, 0],
+  [20, 10],
+  [0, 10],
+];
+const RET_ARQ: Ponto2[] = [
+  [-0.2, -0.2],
+  [20.2, -0.2],
+  [20.2, 10.2],
+  [-0.2, 10.2],
+];
+
+function pav(nome: string, cota: number, contorno: Ponto2[] = RET_EST, avisos: string[] = []): PavimentoIfc {
+  return { globalId: `g-${nome}`, nome, cota, contorno, zMin: cota, zMax: cota + 3, avisos };
+}
+
+function predio(pavimentos: PavimentoIfc[], topo: number): PredioIfc {
+  return { globalId: "b", nome: "Edifício", pavimentos, topo };
+}
+
+describe("parearPorCota", () => {
+  it("estrutura [0; 3; 6] × arquitetura [0,05; 3,05; 6,05]: três pares", () => {
+    const p = parearPorCota([pav("E0", 0), pav("E1", 3), pav("E2", 6)], [pav("A0", 0.05), pav("A1", 3.05), pav("A2", 6.05)]);
+    expect(p.map((x) => x.arquitetura)).toEqual([0, 1, 2]);
+    expect(p.map((x) => x.estrutural)).toEqual([0, 1, 2]);
+    for (const x of p) expect(x.diferenca).toBeCloseTo(0.05, 9);
+    expect(origensDiferentes(p)).toBe(false);
+  });
+
+  it("arquitetura [100; 103]: nenhum par e origens diferentes", () => {
+    const p = parearPorCota([pav("E0", 0), pav("E1", 3), pav("E2", 6)], [pav("A0", 100), pav("A1", 103)]);
+    expect(p.every((x) => x.arquitetura === null && x.diferenca === null)).toBe(true);
+    expect(origensDiferentes(p)).toBe(true);
+  });
+
+  it("um pavimento da arquitetura serve a um só da estrutura (o mais próximo)", () => {
+    const p = parearPorCota([pav("E0", 0), pav("E1", 0.1)], [pav("A0", 0.08)]);
+    expect(p.map((x) => x.arquitetura)).toEqual([null, 0]);
+  });
+
+  it("tolerância de 0,2 m por padrão; aceita outra", () => {
+    expect(parearPorCota([pav("E0", 0)], [pav("A0", 0.25)])[0].arquitetura).toBeNull();
+    expect(parearPorCota([pav("E0", 0)], [pav("A0", 0.25)], 0.3)[0].arquitetura).toBe(0);
+  });
+
+  it("metade exata dos pavimentos pareados não é origem diferente; menos da metade é", () => {
+    const est = [pav("E0", 0), pav("E1", 3), pav("E2", 6), pav("E3", 9)];
+    expect(origensDiferentes(parearPorCota(est, [pav("A0", 0), pav("A1", 3)]))).toBe(false);
+    expect(origensDiferentes(parearPorCota(est, [pav("A0", 0)]))).toBe(true);
+  });
+});
+
+describe("geometriaDoEstudo", () => {
+  it("cota da estrutura, contorno da arquitetura pareada; sem par: contorno da estrutura e aviso", () => {
+    const est = predio([pav("Térreo", 0), pav("Tipo", 3), pav("Cobertura", 6)], 8);
+    const arq = predio([pav("A Térreo", 0.05, RET_ARQ), pav("A Tipo", 3.05, RET_ARQ)], 7);
+    const p = parearPorCota(est.pavimentos, arq.pavimentos);
+    const g = geometriaDoEstudo(est, arq, p);
+
+    expect(g.pavimentos.map((x) => x.cota)).toEqual([0, 3, 6]);
+    expect(g.pavimentos.map((x) => x.nome)).toEqual(["Térreo", "Tipo", "Cobertura"]);
+    expect(g.pavimentos[0].contorno).toEqual(RET_ARQ);
+    expect(g.pavimentos[1].contorno).toEqual(RET_ARQ);
+    expect(g.pavimentos[2].contorno).toEqual(RET_EST);
+    expect(g.avisos).toHaveLength(1);
+    expect(g.avisos[0]).toContain("Cobertura");
+    expect(g.avisos[0]).toContain("platibanda e reservatório podem faltar");
+  });
+
+  it("topo = o maior zMax dos dois modelos", () => {
+    const est = predio([pav("Térreo", 0), pav("Tipo", 3)], 6);
+    const arq = predio([pav("A Térreo", 0, RET_ARQ), pav("A Tipo", 3, RET_ARQ)], 7.4);
+    expect(geometriaDoEstudo(est, arq, parearPorCota(est.pavimentos, arq.pavimentos)).topo).toBe(7.4);
+    const arqBaixa = predio(arq.pavimentos, 5);
+    expect(geometriaDoEstudo(est, arqBaixa, parearPorCota(est.pavimentos, arqBaixa.pavimentos)).topo).toBe(6);
+  });
+
+  it("sem arquitetura: contornos da estrutura, um aviso só, topo da estrutura", () => {
+    const est = predio([pav("Térreo", 0), pav("Tipo", 3)], 6);
+    const g = geometriaDoEstudo(est, null, parearPorCota(est.pavimentos, []));
+    expect(g.pavimentos.map((x) => x.contorno)).toEqual([RET_EST, RET_EST]);
+    expect(g.topo).toBe(6);
+    expect(g.avisos).toHaveLength(1);
+    expect(g.avisos[0]).toContain("platibanda e reservatório podem faltar");
+  });
+
+  it("origens diferentes: a arquitetura não entra (nem no topo) e o motivo vira aviso", () => {
+    const est = predio([pav("Térreo", 0), pav("Tipo", 3), pav("Cobertura", 6)], 8);
+    const arq = predio([pav("A0", 100, RET_ARQ), pav("A1", 103, RET_ARQ)], 106);
+    const g = geometriaDoEstudo(est, arq, parearPorCota(est.pavimentos, arq.pavimentos));
+    expect(g.topo).toBe(8);
+    expect(g.pavimentos.map((x) => x.contorno)).toEqual([RET_EST, RET_EST, RET_EST]);
+    expect(g.avisos).toContain(MOTIVO_ORIGENS_DIFERENTES);
+  });
+
+  it("pavimento da arquitetura sem elementos: contorno da estrutura e aviso", () => {
+    const est = predio([pav("Térreo", 0)], 3);
+    const arq = predio([pav("A Térreo", 0, [])], 3);
+    const g = geometriaDoEstudo(est, arq, parearPorCota(est.pavimentos, arq.pavimentos));
+    expect(g.pavimentos[0].contorno).toEqual(RET_EST);
+    expect(g.avisos[0]).toContain("platibanda e reservatório podem faltar");
+  });
+
+  it("avisos da extração do pavimento usado seguem para o estudo, com o nome do pavimento", () => {
+    const est = predio([pav("Térreo", 0)], 3);
+    const arq = predio([pav("A Térreo", 0, RET_ARQ, ["contorno aproximado pelo fecho convexo"])], 3);
+    const g = geometriaDoEstudo(est, arq, parearPorCota(est.pavimentos, arq.pavimentos));
+    expect(g.avisos).toEqual(["Térreo (arquitetura): contorno aproximado pelo fecho convexo"]);
+  });
+});
