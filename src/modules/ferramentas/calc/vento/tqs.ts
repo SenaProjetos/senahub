@@ -2,8 +2,8 @@
  * Bloco "Lançar no TQS" (pedido do dono, 2026-12-15): os valores na ordem da tela Dados do edifício › Cargas › Vento
  * do TQS. Puro: sem I/O.
  *
- * A semântica de "Def Cot" / "Cot ini" (faixa de cima com cota inicial no topo da de baixo) ainda espera a
- * confirmação do dono (Ruling 7): fica isolada nesta função.
+ * Convenção confirmada pelo dono em 2026-12-16 (Ruling 17): o embasamento leva o C.A. desde a cota 0; a torre leva
+ * "Def Cot" = Sim e "Cot ini" = topo do embasamento, medido do terreno. 0° = vento no sentido +X do modelo.
  */
 
 import type { Turbulencia } from "./abaco-ca";
@@ -31,6 +31,9 @@ export type BlocoTqs = {
 
 /** Ordem dos ângulos na tabela do TQS. */
 export const ANGULOS_TQS = [90, 270, 0, 180] as const;
+
+/** Nota da tabela do TQS (memória, planilha e tela usam esta mesma frase). */
+export const NOTA_COT_INI_TQS = "Cot ini das faixas de cima = topo da faixa de baixo, medido do terreno.";
 
 const EPS = 1e-9;
 const ORDEM_CLASSE: Record<Classe, number> = { A: 0, B: 1, C: 2 };

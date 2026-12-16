@@ -8,7 +8,7 @@ import type ExcelJS from "exceljs";
 import type { EntradaEdificio, ResultadoEdificio } from "../calc/vento/edificio";
 import { esforcosAcumulados } from "../calc/vento/esforcos";
 import { ROTULO_CATEGORIA, ROTULO_SISTEMA } from "../calc/vento/tabelas";
-import { blocoTqs } from "../calc/vento/tqs";
+import { blocoTqs, NOTA_COT_INI_TQS } from "../calc/vento/tqs";
 import { DIRECOES } from "../calc/vento/tipos";
 
 const NEGRITO = { bold: true } as const;
@@ -99,8 +99,8 @@ export function preencherAbaForcas(
       r2(c.h),
       r2(c.hSobreL1),
       r2(c.l1SobreL2),
-      c.abaco,
-      c.ca,
+      c.abaco === null ? null : r2(c.abaco),
+      c.ca === null ? null : r2(c.ca),
       c.manual?.justificativa ?? "",
     ]);
   }
@@ -121,7 +121,8 @@ export function preencherAbaForcas(
   tq.addRow(["Cálculo automático de CA", "Desmarcado"]);
   tq.addRow([]);
   tq.addRow(["Ângulo", "C.A.", "Def Cot", "Cot ini"]).font = NEGRITO;
-  for (const l of b.linhas) tq.addRow([l.angulo, l.ca, l.defCot ? "Sim" : "Não", r2(l.cotIni)]);
+  for (const l of b.linhas) tq.addRow([l.angulo, l.ca === null ? null : r2(l.ca), l.defCot ? "Sim" : "Não", r2(l.cotIni)]);
+  tq.addRow([NOTA_COT_INI_TQS]);
   if (b.avisos.length > 0) {
     tq.addRow([]);
     for (const aviso of b.avisos) tq.addRow([`Aviso: ${aviso}`]);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ISOPLETAS } from "../../calc/vento/isopletas";
+import { dentroDoPoligono, ISOPLETAS } from "../../calc/vento/isopletas";
 import { CONTORNO_BRASIL } from "./brasil-contorno";
 import { coresForaDaPaleta } from "./vento-comum";
 import { projetarMapa, svgMapa } from "./vento-mapa";
@@ -51,6 +51,27 @@ describe("svgMapa", () => {
     expect(svg).toContain("data-contorno");
     expect(svg).toContain(">35°<");
     expect(coresForaDaPaleta(svg)).toEqual([]);
+  });
+
+  it("as isopletas ficam recortadas pelo contorno do Brasil, com o rótulo dentro do país", () => {
+    const svg = svgMapa(RECIFE, null);
+    const grupo = /<g clip-path="url\(#mapa-brasil\)">((?:<path data-isopleta[^>]*\/>)+)<\/g>/.exec(svg);
+    expect(grupo).not.toBeNull();
+    expect(grupo![1].match(/data-isopleta=/g)).toHaveLength(ISOPLETAS.length);
+    expect(svg.match(/data-isopleta=/g)).toHaveLength(ISOPLETAS.length);
+    const rotulos = [...svg.matchAll(/<text x="([\d.]+)" y="([\d.]+)" text-anchor="middle" font-size="11"[^>]*>(\d+)<\/text>/g)];
+    expect(rotulos).toHaveLength(ISOPLETAS.length);
+    ISOPLETAS.forEach((curva, i) => {
+      const m = rotulos[i];
+      expect(m[3]).toBe(String(curva.valor));
+      const [x, y] = [Number(m![1]), Number(m![2]) - 4];
+      const ancora = curva.pontos.find((p) => {
+        const [px, py] = projetarMapa(p[0], p[1]);
+        return Math.abs(px - x) < 0.11 && Math.abs(py - y) < 0.11;
+      });
+      expect(ancora, `rótulo ${curva.valor} sobre a curva`).toBeDefined();
+      expect(dentroDoPoligono(ancora!, CONTORNO_BRASIL), `rótulo ${curva.valor} dentro do país`).toBe(true);
+    });
   });
 });
 

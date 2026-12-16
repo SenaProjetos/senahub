@@ -35,7 +35,7 @@ const LACOS = ISOPLETAS.filter(ehLaco);
 const ABERTAS = ISOPLETAS.filter((c) => !ehLaco(c));
 
 /** Ponto dentro do polígono (raio cruzando as arestas), em [lat, lon]. */
-function dentroDoPoligono([lat, lon]: Ponto, poligono: Ponto[]): boolean {
+export function dentroDoPoligono([lat, lon]: Ponto, poligono: Ponto[]): boolean {
   let dentro = false;
   for (let i = 0, j = poligono.length - 1; i < poligono.length; j = i++) {
     const [latI, lonI] = poligono[i];

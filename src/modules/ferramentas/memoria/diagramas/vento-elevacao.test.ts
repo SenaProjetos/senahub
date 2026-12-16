@@ -4,8 +4,8 @@ import { esforcosAcumulados } from "../../calc/vento/esforcos";
 import { pavimentosDe, predioComEmbasamento, predioDeReferencia } from "../../calc/vento/predio-de-teste";
 import { DIRECOES } from "../../calc/vento/tipos";
 import { fmtNum } from "../index";
-import { coresForaDaPaleta } from "./vento-comum";
-import { svgElevacao } from "./vento-elevacao";
+import { coresForaDaPaleta, larguraDoTexto } from "./vento-comum";
+import { LARGURA_ELEVACAO, svgElevacao } from "./vento-elevacao";
 
 /** Comprimento da seta de cada `<g data-pavimento>`: a linha da seta tem `data-seta`. */
 function setas(svg: string): Map<number, number> {
@@ -92,5 +92,45 @@ describe("svgElevacao — direção sem tabela", () => {
     expect(svg).toContain("data-faixa=");
     expect(svg).not.toContain("data-pavimento=");
     expect(svg).not.toMatch(/NaN|Infinity/);
+  });
+});
+
+describe("svgElevacao — torre alta (h = 76 m, pé-direito de 3 m)", () => {
+  const e = predioDeReferencia({
+    pavimentos: pavimentosDe(25).map((p, i) => ({ ...p, nome: i === 0 ? "Térreo" : `Pavimento tipo ${i}` })),
+    topo: 76,
+    faixas: [{ nome: "Torre", primeiro: 0, ultimo: 24, larguraU: 30, larguraV: 18 }],
+  });
+  const r = calcularEdificio(e);
+  const svg = svgElevacao(e, r, 0);
+  const yBase = Number(/<line x1="16" y1="([\d.]+)"/.exec(svg)![1]);
+
+  it("o momento na base passa de 10⁴ e o cabeçalho dos gráficos cabe na largura do desenho", () => {
+    const base = esforcosAcumulados(r.porDirecao[0]!).at(-1)!;
+    expect(base.momento).toBeGreaterThan(1e4);
+    const cabecalhos = [...svg.matchAll(/<text x="([\d.]+)" y="52" font-size="10"[^>]*>([^<]*)<\/text>/g)];
+    expect(cabecalhos.filter(([, x]) => Number(x) > 500)).toHaveLength(3);
+    for (const [, x, texto] of cabecalhos) {
+      expect(Number(x) + larguraDoTexto(texto.replace(/&[a-z]+;/g, "x"), 10), texto).toBeLessThanOrEqual(LARGURA_ELEVACAO);
+    }
+  });
+
+  it("rótulos dos pavimentos e valores das setas não se sobrepõem", () => {
+    const ysRotulos = [...svg.matchAll(/<text x="([\d.]+)" y="([\d.]+)" font-size="10.5" fill="#1c2d58">[^<]*<tspan/g)].map((m) => Number(m[2]));
+    const ysValores = [...svg.matchAll(/<text x="[\d.]+" y="([\d.]+)" text-anchor="end" font-size="10.5"/g)].map((m) => Number(m[1]));
+    expect(ysRotulos.length).toBeGreaterThan(10);
+    expect(ysValores.length).toBeGreaterThan(10);
+    for (const ys of [ysRotulos, ysValores]) {
+      const ordenados = [...ys].sort((a, b) => a - b);
+      for (let i = 1; i < ordenados.length; i++) expect(ordenados[i] - ordenados[i - 1]).toBeGreaterThanOrEqual(10.5);
+    }
+    expect(svg).toContain("Térreo");
+  });
+
+  it("a seta do térreo fica acima da hachura do terreno", () => {
+    const grupo = /<g data-pavimento="0"[^>]*>([\s\S]*?)<\/g>/.exec(svg)![1];
+    const ponta = /<polygon points="([^"]+)"/.exec(grupo)![1];
+    const ys = ponta.split(" ").map((p) => Number(p.split(",")[1]));
+    expect(Math.max(...ys)).toBeLessThanOrEqual(yBase);
   });
 });

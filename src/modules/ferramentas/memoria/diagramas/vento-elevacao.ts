@@ -10,11 +10,13 @@ import { esforcosAcumulados } from "../../calc/vento/esforcos";
 import { alturaDaFaixa } from "../../calc/vento/geometria";
 import type { Direcao } from "../../calc/vento/tipos";
 import { fmtFixo, fmtNum } from "../index";
-import { abrirSvg, c, corDaSerie, escSvg, PALETA_VENTO, quebrarTexto, textoEmLinhas } from "./vento-comum";
+import { abrirSvg, c, corDaSerie, escSvg, larguraDoTexto, PALETA_VENTO, quebrarTexto, textoEmLinhas } from "./vento-comum";
 
 export type OpcoesElevacao = { destacar?: number };
 
-const L = 880;
+/** Largura do desenho (o teste confere que os cabeçalhos cabem nela). */
+export const LARGURA_ELEVACAO = 880;
+const L = LARGURA_ELEVACAO;
 const Y_TOPO = 62;
 const Y_BASE = 452;
 /** Centro da silhueta e meia-largura máxima na tela. */
@@ -27,6 +29,31 @@ const VAO_GRAFICOS = 18;
 
 /** Texto de uma linha na altura y: centrado nela, ou logo acima quando ela é a do terreno. */
 const yTexto = (y: number) => (Math.abs(y - Y_BASE) < 6 ? y - 5 : y + 3.5);
+/** A seta da laje no terreno sobe um pouco, para a ponta não entrar na hachura. */
+const ySeta = (y: number) => Math.min(y, Y_BASE - 5);
+/** Distância mínima entre dois textos de 10,5 px empilhados (rótulos dos pavimentos e valores das setas). */
+const VAO_TEXTO = 11.5;
+
+/**
+ * Quais textos escrever: do mais baixo para cima, entra o que fica a pelo menos `vao` de todos os já escritos; os de
+ * `sempre` (o destacado) entram antes. Evita textos encavalados quando o pé-direito fica pequeno na escala.
+ */
+function quaisCabem(ys: number[], vao: number, sempre: (i: number) => boolean = () => false): Set<number> {
+  const escritos: number[] = [];
+  const saida = new Set<number>();
+  ys.forEach((y, i) => {
+    if (!sempre(i)) return;
+    saida.add(i);
+    escritos.push(y);
+  });
+  const deBaixoParaCima = ys.map((y, i) => ({ y, i })).sort((a, b) => b.y - a.y);
+  for (const { y, i } of deBaixoParaCima) {
+    if (saida.has(i) || escritos.some((outro) => Math.abs(outro - y) < vao)) continue;
+    saida.add(i);
+    escritos.push(y);
+  }
+  return saida;
+}
 
 const encurtar = (texto: string, max: number) => (texto.length > max ? `${texto.slice(0, max - 1)}…` : texto);
 
@@ -54,12 +81,16 @@ function grafico(
 ): string {
   const max = Math.max(1e-9, ...pontos.map(([v]) => v));
   const px = (v: number) => x0 + (v / max) * LARG_GRAFICO;
+  // O momento de prédio alto passa de 10⁴: o cabeçalho encurta até caber na largura do desenho.
+  const maximo = fmtFixo(max, casas);
+  const cabecalho =
+    [`${unidade} — máx. ${maximo}`, `máx. ${maximo}`].find((t) => x0 + larguraDoTexto(t, 10) <= L - 2) ?? maximo;
   const linha = pontos.map(([v, z]) => `${c(px(v))},${c(py(z))}`).join(" ");
   const area = `${c(x0)},${c(py(pontos[0][1]))} ${linha} ${c(x0)},${c(py(pontos[pontos.length - 1][1]))}`;
   return (
     `<g>` +
     `<text x="${c(x0)}" y="${Y_TOPO - 22}" font-size="11.5" font-weight="700" fill="${PALETA_VENTO.texto}">${escSvg(titulo)}</text>` +
-    `<text x="${c(x0)}" y="${Y_TOPO - 10}" font-size="10" fill="${PALETA_VENTO.suave}">${escSvg(unidade)} — máx. ${fmtNum(max, 1)}</text>` +
+    `<text x="${c(x0)}" y="${Y_TOPO - 10}" font-size="10" fill="${PALETA_VENTO.suave}">${escSvg(cabecalho)}</text>` +
     `<line x1="${c(x0)}" y1="${Y_TOPO}" x2="${c(x0)}" y2="${Y_BASE}" stroke="${PALETA_VENTO.suave}" stroke-width="1"/>` +
     `<line x1="${c(x0)}" y1="${Y_BASE}" x2="${c(x0 + LARG_GRAFICO)}" y2="${Y_BASE}" stroke="${PALETA_VENTO.suave}" stroke-width="1"/>` +
     `<line x1="${c(x0 + LARG_GRAFICO)}" y1="${Y_TOPO}" x2="${c(x0 + LARG_GRAFICO)}" y2="${Y_BASE}" stroke="${PALETA_VENTO.borda}" stroke-width="0.6" stroke-dasharray="3 3"/>` +
@@ -127,8 +158,10 @@ export function svgElevacao(
 
   // Pavimentos acima do terreno: linha da laje e o rótulo à direita da silhueta.
   const acima = e.pavimentos.map((p, i) => ({ ...p, i })).filter((p) => p.cota >= e.cotaTerreno);
-  const espaco = acima.length > 1 ? Math.min(...acima.slice(1).map((p, k) => (p.cota - acima[k].cota) * sv)) : 99;
-  const cadaRotulo = Math.max(1, Math.ceil(12 / Math.max(espaco, 1e-9)));
+  const rotulosQueCabem = quaisCabem(
+    acima.map((p) => yTexto(py(p.cota - e.cotaTerreno))),
+    VAO_TEXTO,
+  );
   const faixaDoPavimento = (i: number) => Math.max(0, e.faixas.findIndex((f) => i >= f.primeiro && i <= f.ultimo));
   const meiaDoPavimento = (i: number) => (faixas[faixaDoPavimento(i)]?.l1 ?? 0) * sh * 0.5;
   const xRotulos = X_PREDIO + MEIA_LARGURA_MAX + 10;
@@ -138,8 +171,7 @@ export function svgElevacao(
     partes.push(
       `<line x1="${c(X_PREDIO - meia)}" y1="${c(y)}" x2="${c(X_PREDIO + meia)}" y2="${c(y)}" stroke="${PALETA_VENTO.texto}" stroke-width="0.7" stroke-opacity="0.55"/>`,
     );
-    const mostra = (acima.length - 1 - k) % cadaRotulo === 0;
-    if (mostra) {
+    if (rotulosQueCabem.has(k)) {
       partes.push(
         `<line x1="${c(X_PREDIO + meia)}" y1="${c(y)}" x2="${c(xRotulos - 3)}" y2="${c(y)}" stroke="${PALETA_VENTO.borda}" stroke-width="0.6"/>`,
         `<text x="${c(xRotulos)}" y="${c(yTexto(y))}" font-size="10.5" fill="${PALETA_VENTO.texto}">${escSvg(encurtar(p.nome, 22))}` +
@@ -182,20 +214,23 @@ export function svgElevacao(
 
   // Setas: uma por pavimento, do comprimento proporcional à força, encostando na fachada da faixa do pavimento.
   const fMax = Math.max(1e-9, ...linhas.map((l) => l.forca));
-  const espacoSetas = linhas.length > 1 ? Math.min(...linhas.slice(1).map((l, k) => (l.z - linhas[k].z) * sv)) : 99;
-  const cadaValor = Math.max(1, Math.ceil(11 / Math.max(espacoSetas, 1e-9)));
+  const valoresQueCabem = quaisCabem(
+    linhas.map((l) => ySeta(py(l.z))),
+    VAO_TEXTO,
+    (k) => opcoes.destacar === linhas[k].pavimento,
+  );
   linhas.forEach((l: LinhaPavimento, k) => {
-    const y = py(l.z);
+    const y = ySeta(py(l.z));
     const ponta = X_PREDIO - meiaDoPavimento(l.pavimento) - 4;
     const comprimento = Math.max(2, (l.forca / fMax) * SETA_MAX);
     const destaque = opcoes.destacar === l.pavimento;
     const cor = destaque ? PALETA_VENTO.destaque : PALETA_VENTO.texto;
-    const mostraValor = destaque || (linhas.length - 1 - k) % cadaValor === 0;
+    const mostraValor = valoresQueCabem.has(k);
     partes.push(
       `<g data-pavimento="${l.pavimento}"${destaque ? " data-destaque" : ""}>` +
         setaHorizontal(ponta - comprimento, ponta, y, cor, destaque ? 2.6 : 1.8) +
         (mostraValor
-          ? `<text x="${c(ponta - comprimento - 5)}" y="${c(yTexto(y))}" text-anchor="end" font-size="10.5"${destaque ? ' font-weight="700"' : ""} fill="${cor}">${fmtFixo(l.forca, 1)}</text>`
+          ? `<text x="${c(ponta - comprimento - 5)}" y="${c(y + 3.5)}" text-anchor="end" font-size="10.5"${destaque ? ' font-weight="700"' : ""} fill="${cor}">${fmtFixo(l.forca, 1)}</text>`
           : "") +
         `</g>`,
     );

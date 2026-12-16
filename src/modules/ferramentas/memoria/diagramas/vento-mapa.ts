@@ -6,7 +6,7 @@
 
 import type { Ponto } from "../../calc/vento/curvas";
 import { AREA_HACHURADA } from "../../calc/vento/isopletas-dados";
-import { ISOPLETAS } from "../../calc/vento/isopletas";
+import { dentroDoPoligono, ISOPLETAS } from "../../calc/vento/isopletas";
 import { DIRECOES, type Direcao } from "../../calc/vento/tipos";
 import { CONTORNO_BRASIL } from "./brasil-contorno";
 import { abrirSvg, c, escSvg, PALETA_VENTO } from "./vento-comum";
@@ -53,11 +53,16 @@ const caixa = (pts: Ponto[]) => ({
 const LACOS = ISOPLETAS.filter((curva) => ehLaco(curva.pontos)).map((curva) => caixa(curva.pontos));
 
 /**
- * Onde escrever o valor da isopleta: no meio de uma curva aberta; num laço, no ponto mais ao norte — ou no mais ao
- * sul quando o laço envolve outro (os rótulos dos dois laços em volta da mesma estação não se sobrepõem).
+ * Onde escrever o valor da isopleta: numa curva aberta, no meio do trecho dela dentro do país (o resto é recortado pelo
+ * contorno); num laço, no ponto mais ao norte — ou no mais ao sul quando o laço envolve outro (os rótulos dos dois
+ * laços em volta da mesma estação não se sobrepõem).
  */
 function pontoDoRotulo(pts: Ponto[]): Ponto {
-  if (!ehLaco(pts)) return pts[Math.floor(pts.length / 2)];
+  if (!ehLaco(pts)) {
+    const noBrasil = pts.filter((p) => dentroDoPoligono(p, CONTORNO_BRASIL));
+    const lista = noBrasil.length > 0 ? noBrasil : pts;
+    return lista[Math.floor(lista.length / 2)];
+  }
   const cx = caixa(pts);
   const envolve = LACOS.some(
     (o) =>
@@ -131,7 +136,8 @@ export function svgMapa(ponto: { lat: number; lon: number }, azimutes: Record<Di
       `<text x="${c(x)}" y="${c(y + 4)}" text-anchor="middle" font-size="11" font-weight="600" fill="${PALETA_VENTO.series[1]}" stroke="${PALETA_VENTO.fundo}" stroke-width="3" paint-order="stroke">${curva.valor}</text>`,
     );
   }
-  partes.push(`<g clip-path="url(#mapa-quadro)">${isopletas.join("")}${rotulos.join("")}</g>`);
+  // As isopletas são recortadas pelo contorno do país; os rótulos, só pelo quadro.
+  partes.push(`<g clip-path="url(#mapa-brasil)">${isopletas.join("")}</g>`, `<g clip-path="url(#mapa-quadro)">${rotulos.join("")}</g>`);
 
   // Norte.
   partes.push(

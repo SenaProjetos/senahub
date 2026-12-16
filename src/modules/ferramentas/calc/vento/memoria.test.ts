@@ -3,6 +3,7 @@ import type { MemoriaDoc, MemoriaSecao } from "../../memoria";
 import { calcularEdificio, type EntradaEdificio } from "./edificio";
 import { memoriaEdificio, memoriaPressao, type ContextoMemoriaVento } from "./memoria";
 import { predioComEmbasamento, predioDeReferencia } from "./predio-de-teste";
+import { NOTA_COT_INI_TQS } from "./tqs";
 import { DIRECOES } from "./tipos";
 
 const BASE = {
@@ -168,11 +169,13 @@ describe("memoriaEdificio — variações", () => {
     expect(texto(secao(doc, "Fator topográfico"))).toMatch(/azimute/i);
   });
 
-  it("embasamento e torre: o TQS tem a torre com Def Cot Sim e Cot ini no topo do embasamento", () => {
+  it("embasamento e torre: o TQS tem a torre com Def Cot Sim e Cot ini no topo do embasamento (convenção confirmada)", () => {
     const s = secao(memoria(predioComEmbasamento()), "Lançar no TQS");
     const tabela = s.tabelas!.find((t) => t.colunas.includes("Cot ini"))!;
     expect(tabela.linhas).toHaveLength(8);
     expect(tabela.linhas[1]).toEqual(["90", expect.any(String), "Sim", "12"]);
+    expect(s.notas).toContain(NOTA_COT_INI_TQS);
+    expect(texto(s)).not.toMatch(/em confirmação/);
   });
 
   it("direção sem Ca: a tabela dela sai com o motivo, sem quebrar", () => {

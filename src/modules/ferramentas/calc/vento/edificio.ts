@@ -99,7 +99,7 @@ const EXCENTRICIDADE_VIZINHANCA = 0.15;
 const LIMITE_VORTICES = 6;
 
 /**
- * ÚNICO ponto da convenção de direção (dono, 2026-12-15, a do TQS): 0° = vento no sentido +U
+ * ÚNICO ponto da convenção de direção (a do TQS, confirmada pelo dono em 2026-12-16): 0° = vento no sentido +U
  * (≈ +X do modelo), 90° = +V, 180° = −U, 270° = −V. A face exposta a 0°/180° tem a largura de V
  * (ℓ1 = larguraV, ℓ2 = larguraU); a 90°/270°, a de U. Trocar a convenção é trocar só esta função.
  */

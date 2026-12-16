@@ -38,3 +38,22 @@ describe("svgAbaco", () => {
     expect(coresForaDaPaleta(svgAbaco("baixa", pontos))).toEqual([]);
   });
 });
+
+describe("svgAbaco — rótulos das curvas", () => {
+  it("nenhum rótulo de curva encavala noutro (Figura 5: 1,6 e 1,5 no canto de cima)", () => {
+    for (const t of ["baixa", "alta"] as const) {
+      const svg = svgAbaco(t, []);
+      const rotulos = [...svg.matchAll(/<text x="([\d.]+)" y="([\d.]+)" text-anchor="(middle|end)" font-size="9.5"[^>]*>([\d,]+)<\/text>/g)].map(
+        (m) => ({ x: Number(m[1]) - (m[3] === "end" ? 8 : 0), y: Number(m[2]), valor: m[4] }),
+      );
+      expect(rotulos).toHaveLength(CURVAS_CA[t].length);
+      for (let i = 0; i < rotulos.length; i++) {
+        for (let j = i + 1; j < rotulos.length; j++) {
+          const [a, b] = [rotulos[i], rotulos[j]];
+          const encavala = Math.abs(a.x - b.x) < 20 && Math.abs(a.y - b.y) < 12;
+          expect(encavala, `${t}: ${a.valor} × ${b.valor}`).toBe(false);
+        }
+      }
+    }
+  });
+});

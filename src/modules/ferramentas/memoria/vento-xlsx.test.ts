@@ -3,6 +3,7 @@ import type ExcelJS from "exceljs";
 import { describe, expect, it } from "vitest";
 import { calcularEdificio } from "../calc/vento/edificio";
 import { predioComEmbasamento, predioDeReferencia } from "../calc/vento/predio-de-teste";
+import { NOTA_COT_INI_TQS } from "../calc/vento/tqs";
 import { preencherAbaForcas } from "./vento-xlsx";
 
 const require_ = createRequire(import.meta.url);
@@ -51,5 +52,27 @@ describe("preencherAbaForcas", () => {
     const linhas = tqs.filter((l) => /^(90|270|0|180) \|/.test(l));
     expect(linhas.map((l) => l.split(" | ")[0])).toEqual(["90", "90", "270", "270", "0", "0", "180", "180"]);
     expect(linhas[1].split(" | ").slice(2)).toEqual(["Sim", "12"]);
+  });
+});
+
+describe("preencherAbaForcas — arredondamento e nota do TQS", () => {
+  const duasCasas = (v: unknown) => typeof v === "number" && Math.abs(v * 100 - Math.round(v * 100)) < 1e-9;
+
+  it("Ca do ábaco, Ca usado e o C.A. do TQS com 2 casas; a aba TQS traz a nota da Cot ini", () => {
+    const e = predioComEmbasamento();
+    const wb = new Excel.Workbook();
+    preencherAbaForcas(wb, e, calcularEdificio(e));
+    const resumo = wb.getWorksheet("Resumo")!;
+    const linhasCa = resumo.getRows(1, resumo.rowCount)!.filter((row) => /° e \d+°$/.test(String(row.getCell(2).value)));
+    expect(linhasCa).toHaveLength(4);
+    for (const row of linhasCa) {
+      expect(duasCasas(row.getCell(8).value), String(row.getCell(8).value)).toBe(true);
+      expect(duasCasas(row.getCell(9).value), String(row.getCell(9).value)).toBe(true);
+    }
+    const tqs = wb.getWorksheet("TQS")!;
+    const linhasTqs = tqs.getRows(1, tqs.rowCount)!.filter((row) => [90, 270, 0, 180].includes(row.getCell(1).value as number));
+    expect(linhasTqs).toHaveLength(8);
+    for (const row of linhasTqs) expect(duasCasas(row.getCell(2).value), String(row.getCell(2).value)).toBe(true);
+    expect(textoDaAba(tqs)).toContain(NOTA_COT_INI_TQS);
   });
 });

@@ -48,6 +48,12 @@ export function escSvg(texto: string): string {
 /** Coordenada com uma casa (ponto decimal, que é o do SVG). */
 export const c = (n: number): string => (Math.round(n * 10) / 10).toFixed(1);
 
+/**
+ * Largura estimada de um texto (px) na fonte dos desenhos: 0,6 da altura por caractere, a favor de caber (a Segoe UI e
+ * a Arial ficam perto de 0,5 nos números).
+ */
+export const larguraDoTexto = (texto: string, fonte: number): number => texto.length * fonte * 0.6;
+
 /** Quebra o texto em linhas de até `largura` caracteres, por palavra. */
 export function quebrarTexto(texto: string, largura: number): string[] {
   const linhas: string[] = [];

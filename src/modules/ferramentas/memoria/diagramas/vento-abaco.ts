@@ -40,6 +40,18 @@ const LARG = 330;
 const ALT = 400;
 const LEGENDA_Y = TOPO + ALT + 44;
 
+/** Pontos ao longo da poligonal, a cada `passo` px no máximo (os vértices entram). */
+function amostrar(pts: (readonly [number, number])[], passo: number): [number, number][] {
+  const saida: [number, number][] = pts.length > 0 ? [[pts[0][0], pts[0][1]]] : [];
+  for (let i = 1; i < pts.length; i++) {
+    const [x1, y1] = pts[i - 1];
+    const [x2, y2] = pts[i];
+    const n = Math.max(1, Math.ceil(Math.hypot(x2 - x1, y2 - y1) / passo));
+    for (let k = 1; k <= n; k++) saida.push([x1 + ((x2 - x1) * k) / n, y1 + ((y2 - y1) * k) / n]);
+  }
+  return saida;
+}
+
 export function svgAbaco(turbulencia: Turbulencia, pontos: PontoAbaco[]): string {
   const f = FAIXA[turbulencia];
   const lx = (v: number) => Math.log10(v);
@@ -80,31 +92,44 @@ export function svgAbaco(turbulencia: Turbulencia, pontos: PontoAbaco[]): string
     return null;
   };
 
-  // Curvas: uma `<path>` por curva; o valor escrito no meio dela, com fundo branco.
-  const curvas = CURVAS_CA[turbulencia]
-    .map((curva) => {
-      const pts = curva.pontos.map(([lxl, lyh]) => [px(10 ** lxl), py(10 ** lyh)] as const);
-      const d = pts.map(([x, y], i) => `${i === 0 ? "M" : "L"}${c(x)} ${c(y)}`).join(" ");
-      const dentro = ([x, y]: readonly [number, number]) =>
-        x >= ESQ + 14 && x <= ESQ + LARG - 14 && y >= TOPO + 10 && y <= TOPO + ALT - 8;
-      const alvo = cruzaDiagonal(pts) ?? pts[Math.floor(pts.length / 2)];
-      // Rótulo sempre dentro da área: senão, o ponto da curva dentro dela mais perto do alvo.
-      const perto = pts
-        .filter(dentro)
-        .sort((p1, p2) => Math.hypot(p1[0] - alvo[0], p1[1] - alvo[1]) - Math.hypot(p2[0] - alvo[0], p2[1] - alvo[1]))[0];
-      const preso = [
-        Math.min(ESQ + LARG - 14, Math.max(ESQ + 14, alvo[0])),
-        Math.min(TOPO + ALT - 8, Math.max(TOPO + 10, alvo[1])),
-      ] as const;
-      const [mx, my] = dentro(alvo) ? alvo : (perto ?? preso);
-      return (
-        `<path d="${d}" fill="none" stroke="${PALETA_VENTO.texto}" stroke-width="1.3"/>` +
-        `<text x="${c(mx)}" y="${c(my + 3.5)}" text-anchor="middle" font-size="9.5" font-weight="600" ` +
-        `fill="${PALETA_VENTO.texto}" stroke="${PALETA_VENTO.fundo}" stroke-width="3" paint-order="stroke">` +
-        `${fmtFixo(curva.valor, 1)}</text>`
-      );
-    })
-    .join("");
+  // Curvas: uma `<path>` por curva (recortada pela área); o valor escrito sobre ela, com fundo branco. O rótulo fica
+  // dentro da área, no ponto da curva (amostrada a cada ~4 px) mais perto do alvo que não encosta noutro rótulo. A curva
+  // colada na borda esquerda (1,5 e 1,6 da Figura 5) leva o rótulo do lado de fora, rente à borda, na altura dela.
+  const escritos: [number, number][] = [];
+  const livre = ([x, y]: readonly [number, number]) => escritos.every(([ox, oy]) => Math.abs(ox - x) >= 22 || Math.abs(oy - y) >= 12);
+  const caminhos: string[] = [];
+  const rotulos: string[] = [];
+  for (const curva of CURVAS_CA[turbulencia]) {
+    const pts = curva.pontos.map(([lxl, lyh]) => [px(10 ** lxl), py(10 ** lyh)] as const);
+    caminhos.push(
+      `<path d="${pts.map(([x, y], i) => `${i === 0 ? "M" : "L"}${c(x)} ${c(y)}`).join(" ")}" fill="none" stroke="${PALETA_VENTO.texto}" stroke-width="1.3"/>`,
+    );
+    const naAltura = (y: number) => y >= TOPO + 10 && y <= TOPO + ALT - 8;
+    const dentro = ([x, y]: readonly [number, number]) => x >= ESQ + 14 && x <= ESQ + LARG - 14 && naAltura(y);
+    const alvo = cruzaDiagonal(pts) ?? pts[Math.floor(pts.length / 2)];
+    const distAlvo = (p: readonly [number, number]) => Math.hypot(p[0] - alvo[0], p[1] - alvo[1]);
+    const amostra = amostrar(pts, 4);
+    const candidatos = [alvo, ...amostra].filter(dentro).sort((p1, p2) => distAlvo(p1) - distAlvo(p2));
+    const lugar = candidatos.find(livre);
+    const naBorda = lugar
+      ? undefined
+      : amostra
+          .filter(([x, y]) => x >= ESQ - 0.5 && x < ESQ + 14 && naAltura(y))
+          .map(([, y]) => [ESQ - 11, y] as const)
+          .sort((p1, p2) => distAlvo(p1) - distAlvo(p2))
+          .find(livre);
+    const preso = [
+      Math.min(ESQ + LARG - 14, Math.max(ESQ + 14, alvo[0])),
+      Math.min(TOPO + ALT - 8, Math.max(TOPO + 10, alvo[1])),
+    ] as const;
+    const [mx, my] = lugar ?? naBorda ?? candidatos[0] ?? preso;
+    escritos.push([mx, my]);
+    rotulos.push(
+      `<text x="${c(naBorda ? ESQ - 3 : mx)}" y="${c(my + 3.5)}" text-anchor="${naBorda ? "end" : "middle"}" font-size="9.5" ` +
+        `font-weight="600" fill="${PALETA_VENTO.texto}" stroke="${PALETA_VENTO.fundo}" stroke-width="3" paint-order="stroke">` +
+        `${fmtFixo(curva.valor, 1)}</text>`,
+    );
+  }
 
   // Pontos: um círculo por ponto; fora do ábaco, vazado na borda e com o aviso.
   const marcas = pontos
@@ -147,7 +172,8 @@ export function svgAbaco(turbulencia: Turbulencia, pontos: PontoAbaco[]): string
     `<text x="${ESQ + LARG / 2}" y="${TOPO + ALT + 30}" text-anchor="middle" font-size="11" font-style="italic" fill="${PALETA_VENTO.texto}">ℓ1/ℓ2</text>` +
     `<text x="${ESQ + LARG + 34}" y="${TOPO + ALT / 2}" font-size="11" font-style="italic" fill="${PALETA_VENTO.texto}">h/ℓ1</text>` +
     `<clipPath id="abaco-area-${turbulencia}"><rect x="${ESQ}" y="${TOPO}" width="${LARG}" height="${ALT}"/></clipPath>` +
-    `<g clip-path="url(#abaco-area-${turbulencia})">${curvas}</g>` +
+    `<g clip-path="url(#abaco-area-${turbulencia})">${caminhos.join("")}</g>` +
+    rotulos.join("") +
     marcas +
     `</svg>`
   );

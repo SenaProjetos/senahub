@@ -45,7 +45,7 @@ import { LIMITE_ALTURA, LIMITE_T1 } from "./pendencias";
 import { calcularPressao, type EntradaPressao } from "./pressao";
 import { s1NoPonto, type ParametrosS1 } from "./s1";
 import { FR, PARAMS_S2, ROTULO_CATEGORIA, ROTULO_GRUPO_S3, ROTULO_SISTEMA, ZG } from "./tabelas";
-import { blocoTqs } from "./tqs";
+import { blocoTqs, NOTA_COT_INI_TQS } from "./tqs";
 import { DIRECOES, type Categoria, type Classe, type Direcao } from "./tipos";
 
 export type ContextoMemoriaVento = {
@@ -656,8 +656,7 @@ function secaoTqs(e: EntradaEdificio, r: ResultadoEdificio, ctx: ContextoMemoria
     ],
     notas: [
       ...b.avisos,
-      "Cot ini das faixas de cima = topo da faixa de baixo, medido do terreno. O significado de Def Cot e Cot ini no TQS " +
-        "ainda está em confirmação.",
+      NOTA_COT_INI_TQS,
     ],
   };
 }

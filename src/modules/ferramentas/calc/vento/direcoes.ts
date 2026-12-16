@@ -1,5 +1,6 @@
 /**
- * Direções do vento no plano do modelo e no mapa (Ruling 11, convenção do TQS): 0° = vento no SENTIDO +U, 90° = +V,
+ * Direções do vento no plano do modelo e no mapa (convenção do TQS, confirmada pelo dono em 2026-12-16): 0° = vento
+ * no SENTIDO +U (≈ +X do modelo), 90° = +V,
  * 180° = −U, 270° = −V. O eixo U faz `anguloEixoUGraus` com o +X do modelo (anti-horário) e V é U girado 90° no
  * mesmo sentido. `norteGraus` = ângulo do +Y do modelo até o norte verdadeiro, horário (mesma convenção de
  * `coordenacao/viewer/sol.ts`). Puro.
