@@ -12,6 +12,7 @@ import {
   gerarPavimentos,
   idCampo,
   linhasCaDoEdificio,
+  novaChave,
   num,
   pendenciasDoCaManual,
   pendenciasDoMotor,
@@ -43,6 +44,28 @@ describe("vento-tela — estado e entrada", () => {
       forca: { l1: 10, l2: 20, h: 12, turbulencia: "alta", caManual: { valor: 1.2, justificativa: "x" } },
     };
     expect(entradaDaTela(estadoDeEntradas(salvo))).toEqual(salvo);
+  });
+
+  it("as chaves e os ids do estado inicial não dependem de quantas vezes ele foi montado (hidratação)", () => {
+    const idsDe = (st: ReturnType<typeof estadoInicialVento>) => ({
+      faixas: st.faixas.map((f) => [f.chave, idCampo.faixa(f.chave, "larguraU"), f.ate]),
+      pavimentos: st.pavimentos.map((p) => [p.chave, idCampo.pavimento(p.chave, "cota")]),
+      ca: Object.keys(st.caManual),
+    });
+    expect(idsDe(estadoInicialVento())).toEqual(idsDe(estadoInicialVento()));
+    expect(estadoInicialVento().faixas[0].chave).toBe(0);
+    const salvo = {
+      modo: "edificio",
+      ...predioComEmbasamento({ caManual: { "1:90": { valor: 1.3, justificativa: "Túnel de vento" } } }),
+    };
+    expect(idsDe(estadoDeEntradas(salvo))).toEqual(idsDe(estadoDeEntradas(salvo)));
+    expect(gerarPavimentos(3, 3, 0)!.pavimentos.map((p) => p.chave)).toEqual(gerarPavimentos(3, 3, 0)!.pavimentos.map((p) => p.chave));
+  });
+
+  it("a chave de uma linha criada na tela nunca repete uma do estado inicial", () => {
+    const st = estadoDeEntradas({ modo: "edificio", ...predioComEmbasamento() });
+    const usadas = new Set([...st.faixas.map((f) => f.chave), ...st.pavimentos.map((p) => p.chave)]);
+    expect(usadas.has(novaChave())).toBe(false);
   });
 
   it("campo vazio vira NaN e a validação diz o que falta", () => {

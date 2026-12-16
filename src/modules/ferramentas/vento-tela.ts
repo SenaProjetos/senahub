@@ -72,8 +72,13 @@ export function num(texto: string): number {
 /** Número para o campo de texto, com vírgula. */
 const texto = (n: unknown): string => (typeof n === "number" && Number.isFinite(n) ? String(n).replace(".", ",") : "");
 
-let proximaChave = 1;
-/** Chave estável de linha (pavimento, faixa), só da tela. */
+/**
+ * Chave de linha (pavimento, faixa) criada pela pessoa na tela, depois da carga. As chaves do estado inicial são pela
+ * posição (0, 1, 2…), iguais no servidor e no navegador: os ids dos campos saem delas, e um contador de módulo daria
+ * números diferentes nos dois lados (o do servidor só sobe entre requisições) e quebraria a hidratação. Este contador
+ * começa longe das posições para nunca repetir uma chave do estado inicial.
+ */
+let proximaChave = 1_000_000;
 export const novaChave = () => proximaChave++;
 
 const S1_PLANO: EstadoS1 = { tipo: "plano", valor: "", dt: "", theta: "", distanciaAB: "", distanciaDeB: "" };
@@ -92,7 +97,7 @@ export function estadoInicialVento(): EstadoVento {
     cotaTerreno: "0",
     topo: "",
     pavimentos: [],
-    faixas: [{ chave: novaChave(), nome: "Torre", ate: null, larguraU: "", larguraV: "" }],
+    faixas: [{ chave: 0, nome: "Torre", ate: null, larguraU: "", larguraV: "" }],
     s1: { 0: { ...S1_PLANO }, 90: { ...S1_PLANO }, 180: { ...S1_PLANO }, 270: { ...S1_PLANO } },
     caManual: {},
     z: "",
@@ -151,14 +156,14 @@ export function estadoDeEntradas(e?: Record<string, unknown>): EstadoVento {
       caManualFace: caManualDaEntrada(forca?.caManual),
     };
   }
-  const pavimentos: PavimentoTela[] = (Array.isArray(e.pavimentos) ? e.pavimentos : []).filter(ehObjeto).map((p) => ({
-    chave: novaChave(),
+  const pavimentos: PavimentoTela[] = (Array.isArray(e.pavimentos) ? e.pavimentos : []).filter(ehObjeto).map((p, i) => ({
+    chave: i,
     nome: typeof p.nome === "string" ? p.nome : "",
     cota: texto(p.cota),
   }));
   const faixasEntrada = (Array.isArray(e.faixas) ? e.faixas : []).filter(ehObjeto);
-  const faixas: FaixaTela[] = faixasEntrada.map((f) => ({
-    chave: novaChave(),
+  const faixas: FaixaTela[] = faixasEntrada.map((f, k) => ({
+    chave: k,
     nome: typeof f.nome === "string" ? f.nome : "",
     ate: typeof f.ultimo === "number" ? (pavimentos[f.ultimo]?.chave ?? null) : null,
     larguraU: texto(f.larguraU),
@@ -198,7 +203,7 @@ export function gerarPavimentos(
   if (!Number.isInteger(n) || n < 1 || n > 200 || !(peDireito > 0) || !Number.isFinite(cotaInicial)) return null;
   const cota = (i: number) => Math.round((cotaInicial + i * peDireito) * 1000) / 1000;
   const pavimentos = Array.from({ length: n }, (_, i) => ({
-    chave: novaChave(),
+    chave: i,
     nome: i === 0 ? "Térreo" : `Pavimento ${i}`,
     cota: texto(cota(i)),
   }));

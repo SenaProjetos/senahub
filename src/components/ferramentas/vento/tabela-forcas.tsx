@@ -34,6 +34,7 @@ export function TabelaForcas({
           <tr>
             <th className="px-2.5 py-2 text-left">Pavimento</th>
             <th className={CAB}>Cota (m)</th>
+            <th className={CAB}>z (m)</th>
             <th className="px-2.5 py-2 text-left">Faixa</th>
             <th className={CAB}>S1</th>
             <th className={CAB}>S2</th>
@@ -61,6 +62,7 @@ export function TabelaForcas({
                   </button>
                 </td>
                 <td className={NUM}>{fmtTela(l.cota, 2)}</td>
+                <td className={NUM}>{fmtTela(l.z, 2)}</td>
                 <td className="px-2.5 py-1.5 whitespace-nowrap">{faixaDaLinha(entrada, l.pavimento)}</td>
                 <td className={NUM}>{fmtTela(l.s1, 3)}</td>
                 <td className={NUM}>{fmtTela(l.s2, 3)}</td>
@@ -68,7 +70,7 @@ export function TabelaForcas({
                 <td className={NUM}>{fmtTela(l.q, 1)}</td>
                 <td className={NUM}>{fmtTela(l.area, 2)}</td>
                 <td className={cn(NUM, "font-semibold")}>{fmtTela(l.forca, 2)}</td>
-                <td className={NUM}>{fmtTela(l.excentricidade, 2)}</td>
+                <td className={NUM}>{fmtTela(l.excentricidade, 3)}</td>
                 <td className={NUM}>±{fmtTela(l.momento, 2)}</td>
               </tr>
             );
@@ -76,7 +78,7 @@ export function TabelaForcas({
         </tbody>
         <tfoot className="border-t bg-muted/40 font-semibold">
           <tr>
-            <td className="px-2.5 py-2" colSpan={8}>
+            <td className="px-2.5 py-2" colSpan={9}>
               Total
             </td>
             <td className={NUM}>{fmtTela(totalF, 2)}</td>
