@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { azimuteDaDirecao } from "@/modules/ferramentas/calc/vento/direcoes";
 import {
+  amostrasDaDirecao,
   caminhoDaFolha,
   folhaDoPonto,
   folhasValidas,
@@ -96,5 +97,61 @@ describe("direção → azimute do perfil (reaproveita calc/vento/direcoes, conv
   });
   it("norte 30: dir 0 → 240", () => {
     expect(azimuteDaDirecao(0, 0, 30)).toBe(240);
+  });
+});
+
+describe("amostrasDaDirecao (sinal do barlavento)", () => {
+  const LAT = -8.29;
+  const LON = -35.03;
+  const DIST = [-3000, -30, 0, 30, 990];
+  /** Rumo (graus do norte, horário) do prédio até o ponto. */
+  const rumo = (lat: number, lon: number) => {
+    const f1 = (LAT * Math.PI) / 180;
+    const f2 = (lat * Math.PI) / 180;
+    const dl = ((lon - LON) * Math.PI) / 180;
+    const y = Math.sin(dl) * Math.cos(f2);
+    const x = Math.cos(f1) * Math.sin(f2) - Math.sin(f1) * Math.cos(f2) * Math.cos(dl);
+    return (((Math.atan2(y, x) * 180) / Math.PI) % 360 + 360) % 360;
+  };
+  const difAngulo = (a: number, b: number) => Math.abs(((a - b + 540) % 360) - 180);
+
+  it("eixo U = +X, norte 0: dir 0 vem de oeste — barlavento a oeste, sotavento a leste", () => {
+    const a = amostrasDaDirecao(LAT, LON, 0, 0, 0, DIST);
+    expect(a.map(([x]) => x)).toEqual(DIST);
+    const [[, la1, lo1], , [, la0, lo0], , [, la9, lo9]] = a;
+    expect([la0, lo0]).toEqual([LAT, LON]);
+    expect(lo1).toBeLessThan(LON);
+    expect(lo9).toBeGreaterThan(LON);
+    expect(la1).toBeCloseTo(LAT, 4);
+    expect(la9).toBeCloseTo(LAT, 4);
+  });
+
+  it("dir 90 vem do sul — barlavento ao sul (lat menor), sotavento ao norte", () => {
+    const [[, la1, lo1], , , , [, la9]] = amostrasDaDirecao(LAT, LON, 90, 0, 0, DIST);
+    expect(la1).toBeLessThan(LAT);
+    expect(la9).toBeGreaterThan(LAT);
+    expect(lo1).toBeCloseTo(LON, 4);
+  });
+
+  it("norte 90 gira tudo: dir 0 passa a vir do sul, dir 180 do norte", () => {
+    const [[, laS]] = amostrasDaDirecao(LAT, LON, 0, 0, 90, DIST);
+    const [[, laN]] = amostrasDaDirecao(LAT, LON, 180, 0, 90, DIST);
+    expect(laS).toBeLessThan(LAT);
+    expect(laN).toBeGreaterThan(LAT);
+  });
+
+  it("em qualquer giro, x < 0 anda no azimute de onde o vento vem e x > 0 no oposto", () => {
+    for (const [dir, eixo, norte] of [
+      [0, 25, 40],
+      [90, 25, 40],
+      [180, -60, 200],
+      [270, 10, 315],
+    ] as const) {
+      const az = azimuteDaDirecao(dir, eixo, norte);
+      for (const [x, la, lo] of amostrasDaDirecao(LAT, LON, dir, eixo, norte, DIST)) {
+        if (x === 0) continue;
+        expect(difAngulo(rumo(la, lo), x < 0 ? az : az + 180)).toBeLessThan(0.1);
+      }
+    }
   });
 });

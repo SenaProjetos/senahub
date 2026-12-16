@@ -17,6 +17,7 @@ export type AmostraPerfil = { distancia: number; cota: number };
 
 /** Valor de "sem dado" do ANADEM. */
 export const SEM_DADO = -9999;
+const semDado = (c: number) => !Number.isFinite(c) || c <= SEM_DADO;
 
 const INICIO = -3000;
 const FIM = 1000;
@@ -71,8 +72,35 @@ export function montarPerfil(
   if (cotas.length !== distancias.length) {
     throw new RangeError(`Perfil com ${cotas.length} cotas para ${distancias.length} distâncias.`);
   }
-  if (cotas.some((c) => !Number.isFinite(c) || c <= SEM_DADO)) return { ok: false };
+  if (cotas.some(semDado)) return { ok: false };
   return { ok: true, perfil: suavizarPerfil(distancias.map((distancia, i) => ({ distancia, cota: cotas[i] }))) };
+}
+
+/** Aviso da direção cujo perfil tinha trecho sem dado (o ANADEM marca o mar como −9999). */
+export const AVISO_MAR = "trecho sem dado tratado como mar (cota 0 m)";
+
+/**
+ * Perfil do terreno de uma direção a partir das cotas BRUTAS lidas: o ANADEM marca o mar como −9999, então a amostra
+ * sem dado vira cota 0 m (nível do mar) e a direção leva o aviso `AVISO_MAR`. Só vale com o próprio prédio em terra:
+ * sem dado na distância 0 (cota bruta, antes da média) → `ok: false`.
+ */
+export function montarPerfilDoTerreno(
+  cotasBrutas: readonly number[],
+  distancias: readonly number[] = DISTANCIAS_PERFIL,
+): { ok: true; perfil: AmostraPerfil[]; aviso: string | null } | { ok: false } {
+  const i0 = distancias.indexOf(0);
+  if (i0 < 0) throw new RangeError("Distâncias sem a amostra do prédio (0).");
+  if (cotasBrutas.length !== distancias.length) {
+    throw new RangeError(`Perfil com ${cotasBrutas.length} cotas para ${distancias.length} distâncias.`);
+  }
+  if (semDado(cotasBrutas[i0])) return { ok: false };
+  const temMar = cotasBrutas.some(semDado);
+  const r = montarPerfil(
+    cotasBrutas.map((c) => (semDado(c) ? 0 : c)),
+    distancias,
+  );
+  if (!r.ok) return { ok: false };
+  return { ok: true, perfil: r.perfil, aviso: temMar ? AVISO_MAR : null };
 }
 
 const fmt = (n: number, casas = 1) =>
@@ -91,6 +119,58 @@ function cruzamento(p: readonly AmostraPerfil[], ini: number, fim: number, nivel
   return p[fim].distancia;
 }
 
+/** Primeira distância (interpolada) em que o perfil, descendo de `ini`, chega a `nivel`. */
+function descida(p: readonly AmostraPerfil[], ini: number, fim: number, nivel: number): number {
+  for (let j = ini; j < fim; j++) {
+    const a = p[j];
+    const b = p[j + 1];
+    if (a.cota > nivel && b.cota <= nivel) {
+      return a.distancia + ((a.cota - nivel) / (a.cota - b.cota)) * (b.distancia - a.distancia);
+    }
+  }
+  return p[fim].distancia;
+}
+
+/**
+ * Até quanto (m por unidade de soma das inclinações) a média de 90 m sobre amostras de 30 m baixa um pico em quina:
+ * com o pico entre duas amostras, 25·s de cada lado — metade disso por encosta.
+ */
+const PERDA_DA_MEDIA = 12.5;
+
+/**
+ * Morro: a média de 90 m achata o pico, e o dt medido fica abaixo da altura real (o d da norma). Quando o terreno desce
+ * depois do topo pelo menos metade do desnível, o topo é refeito pelo encontro das duas encostas — cada uma pela reta da
+ * sua metade central —, sem passar do que a média pode ter tirado. Devolve o dt e a posição de B refeitos, ou `null`.
+ */
+function picoRefeito(
+  p: readonly AmostraPerfil[],
+  iTopo: number,
+  base: number,
+  desnivel: number,
+  x50: number,
+  meio: number,
+): { dt: number; xB: number } | null {
+  let iPe = iTopo;
+  while (iPe + 1 < p.length && p[iPe + 1].cota < p[iPe].cota) iPe += 1;
+  const topo = p[iTopo].cota;
+  const pe = p[iPe].cota;
+  const queda = topo - pe;
+  if (!(meio > 0) || queda < desnivel / 2) return null;
+  const xd75 = descida(p, iTopo, iPe, pe + 0.75 * queda);
+  const xd50 = descida(p, iTopo, iPe, pe + 0.5 * queda);
+  const xd25 = descida(p, iTopo, iPe, pe + 0.25 * queda);
+  const meioSotavento = xd25 - xd75;
+  if (!(meioSotavento > 0)) return null;
+  const s1 = (0.5 * desnivel) / meio;
+  const s2 = (0.5 * queda) / meioSotavento;
+  // Barlavento: y = base + desnivel/2 + s1·(x − x50); sotavento: y = pe + queda/2 − s2·(x − xd50).
+  const x = (pe + 0.5 * queda - base - 0.5 * desnivel + s1 * x50 + s2 * xd50) / (s1 + s2);
+  const altura = 0.5 * desnivel + s1 * (x - x50);
+  if (!(altura > desnivel)) return null;
+  const dt = Math.min(altura, desnivel + PERDA_DA_MEDIA * (s1 + s2));
+  return { dt, xB: x50 + (dt - 0.5 * desnivel) / s1 };
+}
+
 function maiorCota(p: readonly AmostraPerfil[], filtro: (d: number) => boolean): number | null {
   const cotas = p.filter((a) => filtro(a.distancia)).map((a) => a.cota);
   return cotas.length > 0 ? Math.max(...cotas) : null;
@@ -99,14 +179,19 @@ function maiorCota(p: readonly AmostraPerfil[], filtro: (d: number) => boolean):
 /**
  * Sugestão de S1 para o perfil (prédio em 0): plano, talude ou morro, com dt, θ e a posição do prédio.
  *
- * 1. Base = a menor cota a barlavento até −2000 m (a mais próxima do prédio, se repetir); dt = cota do prédio − base;
- *    dt < 10 m → plano.
- * 2. Crista = primeiro ponto, vindo da base, a até 0,5 m da maior cota entre a base e o prédio. A encosta é lida pela
- *    sua metade central (onde passa por 25% e 75% da altura): a inclinação dessa metade dá o comprimento A–B, centrado
- *    onde ela passa por 50%, sem passar da base nem da crista. Assim a amostragem de 30 m e a média de 90 m, que
- *    arredondam o pé e o topo, não alongam a encosta nem baixam θ. θ = atan(dt / AB); θ ≤ 3° → plano.
- * 3. A sotavento, o terreno cai mais de dt/2 em até 4·dt do prédio → morro; senão talude.
- * 4. Prédio no fundo (mais de 20 m abaixo dos dois lados, até 500 m) → plano, com a sugestão de conferir vale profundo
+ * 1. Base = a menor cota a barlavento até −2000 m (a mais próxima do prédio, se repetir).
+ * 2. Topo = a maior cota da base até o prédio e, se o terreno continua subindo depois dele (prédio na encosta a
+ *    barlavento), até o primeiro máximo a sotavento. dt = topo − base, a diferença de nível da norma (5.2); dt < 10 m →
+ *    plano. Crista = primeiro ponto, vindo da base, a até 0,5 m do topo.
+ * 3. A encosta é lida pela sua metade central (onde passa por 25% e 75% de dt): a inclinação dessa metade dá o
+ *    comprimento A–B, centrado onde ela passa por 50%, sem passar da base nem da crista. Assim a amostragem de 30 m e a
+ *    média de 90 m, que arredondam o pé e o topo, não alongam a encosta nem baixam θ. θ = atan(dt / AB); θ ≤ 3° →
+ *    plano. O prédio fica antes de B (`distanciaDeB` < 0, na encosta), em B ou depois. Num pico em quina (o terreno
+ *    desce ao menos dt/2 depois do topo) a média baixa o topo: dt e B são refeitos pelo encontro das duas encostas
+ *    (`picoRefeito`), sem mudar θ.
+ * 4. O terreno cai mais de dt/2 depois da crista, até 4·dt dela ou do prédio (o que vier depois) → morro; senão
+ *    talude. A sotavento do morro o motor mantém o S1 de B, a favor da segurança.
+ * 5. Prédio no fundo (mais de 20 m abaixo dos dois lados, até 500 m) → plano, com a sugestão de conferir vale profundo
  *    (o vale só é escolhido à mão).
  */
 export function classificarPerfil(perfil: readonly AmostraPerfil[]): { params: ParametrosS1; descricao: string } {
@@ -137,33 +222,43 @@ export function classificarPerfil(perfil: readonly AmostraPerfil[]): { params: P
   }
   if (iBase < 0) return plano("Terreno plano: perfil sem amostras a barlavento.");
   const base = p[iBase].cota;
-  const dt = cotaPredio - base;
-  if (dt < DESNIVEL_MINIMO) {
+
+  // Prédio na encosta a barlavento: o topo está adiante, enquanto o terreno sobe.
+  let iFim = i0;
+  while (iFim + 1 < p.length && p[iFim + 1].cota > p[iFim].cota) iFim += 1;
+  let topo = -Infinity;
+  for (let j = iBase; j <= iFim; j++) topo = Math.max(topo, p[j].cota);
+  const desnivel = topo - base;
+  if (desnivel < DESNIVEL_MINIMO) {
     return plano(
-      `Terreno plano: o prédio fica ${fmt(Math.max(0, dt))} m acima da base a barlavento (até ${ALCANCE_BASE} m), ` +
+      `Terreno plano: desnível de ${fmt(Math.max(0, desnivel))} m da base a barlavento (até ${ALCANCE_BASE} m) ao topo, ` +
         `menos de ${DESNIVEL_MINIMO} m.`,
     );
   }
-
-  let topo = -Infinity;
-  for (let j = iBase; j <= i0; j++) topo = Math.max(topo, p[j].cota);
-  let iCrista = i0;
-  for (let j = iBase; j <= i0; j++) {
+  let iCrista = iFim;
+  for (let j = iBase; j <= iFim; j++) {
     if (p[j].cota >= topo - TOLERANCIA_CRISTA) {
       iCrista = j;
       break;
     }
   }
-  const altura = topo - base;
-  const x25 = cruzamento(p, iBase, iCrista, base + 0.25 * altura);
-  const x50 = cruzamento(p, iBase, iCrista, base + 0.5 * altura);
-  const x75 = cruzamento(p, iBase, iCrista, base + 0.75 * altura);
+  const x25 = cruzamento(p, iBase, iCrista, base + 0.25 * desnivel);
+  const x50 = cruzamento(p, iBase, iCrista, base + 0.5 * desnivel);
+  const x75 = cruzamento(p, iBase, iCrista, base + 0.75 * desnivel);
   const meio = x75 - x25;
   let xA = Math.max(x50 - meio, p[iBase].distancia);
   let xB = Math.min(x50 + meio, p[iCrista].distancia);
   if (!(xB > xA)) {
     xA = p[iBase].distancia;
     xB = p[iCrista].distancia;
+  }
+  let dt = desnivel;
+  let iTopo = iBase;
+  for (let j = iBase; j <= iFim; j++) if (p[j].cota > p[iTopo].cota) iTopo = j;
+  const pico = picoRefeito(p, iTopo, base, desnivel, x50, meio);
+  if (pico && pico.xB > xA) {
+    dt = pico.dt;
+    xB = pico.xB;
   }
   const distanciaAB = xB - xA;
   const thetaGraus = graus(Math.atan(dt / distanciaAB));
@@ -173,15 +268,20 @@ export function classificarPerfil(perfil: readonly AmostraPerfil[]): { params: P
     );
   }
 
-  const quedaMorro = cotaPredio - dt / 2;
-  const morro = p.some((a) => a.distancia > 0 && a.distancia <= 4 * dt && a.cota < quedaMorro);
+  const xCrista = p[iCrista].distancia;
+  const fimQueda = Math.max(xCrista, 0) + 4 * dt;
+  const morro = p.some((a) => a.distancia > xCrista && a.distancia <= fimQueda && a.cota < topo - desnivel / 2);
   const distanciaDeB = 0 - xB;
   const params: ParametrosS1 = { tipo: morro ? "morro" : "talude", dt, thetaGraus, distanciaAB, distanciaDeB };
   const posicao =
-    Math.abs(distanciaDeB) < 1 ? "prédio no topo (B)" : `prédio a ${fmt(distanciaDeB, 0)} m a sotavento do topo (B)`;
+    Math.abs(distanciaDeB) < 1
+      ? "prédio no topo (B)"
+      : distanciaDeB < 0
+        ? `prédio na encosta, a ${fmt(-distanciaDeB, 0)} m a barlavento do topo (B)`
+        : `prédio a ${fmt(distanciaDeB, 0)} m a sotavento do topo (B)`;
   const descricao = morro
     ? `Morro: dt = ${fmt(dt)} m, θ = ${fmt(thetaGraus)}°, de A a B ${fmt(distanciaAB, 0)} m; ${posicao}; ` +
-      `o terreno cai mais de dt/2 em até 4·dt a sotavento.`
+      `o terreno cai mais de dt/2 depois do topo.`
     : `Talude: dt = ${fmt(dt)} m, θ = ${fmt(thetaGraus)}°, de A a B ${fmt(distanciaAB, 0)} m; ${posicao}.`;
   return { params, descricao };
 }

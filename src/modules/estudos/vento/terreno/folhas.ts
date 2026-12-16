@@ -10,6 +10,9 @@
  * (−8,05°) fica na 25M, não na 25L. A tabela abaixo é o índice oficial (`anadem_mgrs.zip` da UFRGS/HGE, 52 folhas).
  */
 
+import { azimuteDaDirecao } from "@/modules/ferramentas/calc/vento/direcoes";
+import type { Direcao } from "@/modules/ferramentas/calc/vento/tipos";
+
 /** Fila do pg-boss que baixa uma folha sob demanda (reserva do script `terreno:baixar`). */
 export const FILA_BAIXAR_FOLHA_TERRENO = "baixar-folha-terreno";
 
@@ -181,4 +184,24 @@ export function pontoNaDirecao(lat: number, lon: number, azimuteGraus: number, d
   const f2 = Math.asin(sinF2);
   const l2 = rad(lon) + Math.atan2(Math.sin(az) * Math.sin(d) * Math.cos(f1), Math.cos(d) - Math.sin(f1) * sinF2);
   return [graus(f2), ((graus(l2) + 540) % 360) - 180];
+}
+
+/**
+ * Pontos de amostragem do perfil de uma direção do vento: [distância, lat, lon] para cada distância. Distância negativa
+ * = barlavento, no azimute de onde o vento VEM (`azimuteDaDirecao`, convenção do TQS); positiva = sotavento, no azimute
+ * oposto; 0 = o próprio prédio.
+ */
+export function amostrasDaDirecao(
+  lat: number,
+  lon: number,
+  direcao: Direcao,
+  anguloEixoUGraus: number,
+  norteGraus: number,
+  distancias: readonly number[],
+): [number, number, number][] {
+  const az = azimuteDaDirecao(direcao, anguloEixoUGraus, norteGraus);
+  return distancias.map((x) => {
+    const [la, lo] = x < 0 ? pontoNaDirecao(lat, lon, az, -x) : pontoNaDirecao(lat, lon, az + 180, x);
+    return [x, la, lo];
+  });
 }

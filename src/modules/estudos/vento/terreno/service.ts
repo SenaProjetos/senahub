@@ -8,18 +8,17 @@ import { pipeline } from "node:stream/promises";
 import type { ReadableStream as ReadableStreamWeb } from "node:stream/web";
 import type { PgBoss } from "pg-boss";
 import { resolverCaminho } from "@/lib/storage";
-import { azimuteDaDirecao } from "@/modules/ferramentas/calc/vento/direcoes";
 import { DIRECOES, type Direcao } from "@/modules/ferramentas/calc/vento/tipos";
 import {
+  amostrasDaDirecao,
   caminhoDaFolha,
   FILA_BAIXAR_FOLHA_TERRENO,
   folhaDoPonto,
   folhasValidas,
-  pontoNaDirecao,
   urlDaFolha,
 } from "./folhas";
 import { cotasNaFolha } from "./leitor";
-import { type AmostraPerfil, DISTANCIAS_PERFIL, montarPerfil } from "./perfil";
+import { type AmostraPerfil, DISTANCIAS_PERFIL, montarPerfilDoTerreno } from "./perfil";
 
 /**
  * Terreno do estudo de vento (spec §5.8): perfis das quatro direções lidos das folhas do ANADEM em disco e a baixa das
@@ -28,10 +27,11 @@ import { type AmostraPerfil, DISTANCIAS_PERFIL, montarPerfil } from "./perfil";
  */
 
 export type PerfisDoTerreno =
-  | { ok: true; perfis: Record<Direcao, AmostraPerfil[]> }
+  /** `avisos`: direções com trecho sem dado (mar, no ANADEM) tratado como cota 0 m (`AVISO_MAR`). */
+  | { ok: true; perfis: Record<Direcao, AmostraPerfil[]>; avisos: Partial<Record<Direcao, string>> }
   /**
-   * `faltam` = folhas que ainda não estão em disco (nada é lido); `semDado` = direções com alguma amostra sem dado
-   * (−9999 — o mar, no ANADEM — ou fora da cobertura), que ficam de fora de `perfis`; as outras direções vêm prontas.
+   * `faltam` = folhas que ainda não estão em disco (nada é lido); `semDado` = direções sem perfil porque o próprio
+   * prédio caiu sem dado (fora da cobertura ou num vazio do ANADEM) — na prática as quatro, que partem do mesmo ponto.
    */
   | { ok: false; faltam: string[]; semDado: Direcao[]; perfis: Partial<Record<Direcao, AmostraPerfil[]>> };
 
@@ -52,8 +52,8 @@ export async function folhaEmDisco(folha: string): Promise<boolean> {
 /**
  * Perfis do terreno nas quatro direções do vento (−3000 a +1000 m, suavizados): cada direção olha a barlavento no
  * azimute de onde o vento vem (`azimuteDaDirecao`) e a sotavento no oposto. Pode precisar de mais de uma folha (prédio
- * perto da borda): faltando alguma, devolve `ok: false` com as folhas a baixar (`pedirFolhas`). Ponto fora da cobertura
- * do ANADEM conta como sem dado.
+ * perto da borda): faltando alguma, devolve `ok: false` com as folhas a baixar (`pedirFolhas`). Amostra sem dado (mar,
+ * ou fora da cobertura) vira cota 0 m com aviso, desde que o prédio tenha dado (`montarPerfilDoTerreno`).
  */
 export async function perfisDoTerreno(
   lat: number,
@@ -61,12 +61,11 @@ export async function perfisDoTerreno(
   anguloEixoUGraus: number,
   norteGraus: number,
 ): Promise<PerfisDoTerreno> {
-  const pontos = DIRECOES.map((direcao) => {
-    const az = azimuteDaDirecao(direcao, anguloEixoUGraus, norteGraus);
-    return DISTANCIAS_PERFIL.map((x) =>
-      x < 0 ? pontoNaDirecao(lat, lon, az, -x) : pontoNaDirecao(lat, lon, az + 180, x),
-    );
-  });
+  const pontos = DIRECOES.map((direcao) =>
+    amostrasDaDirecao(lat, lon, direcao, anguloEixoUGraus, norteGraus, DISTANCIAS_PERFIL).map(
+      ([, la, lo]): [number, number] => [la, lo],
+    ),
+  );
 
   // Agrupa os pontos por folha (índice da direção e da amostra).
   const porFolha = new Map<string, { d: number; i: number; ponto: [number, number] }[]>();
@@ -98,14 +97,19 @@ export async function perfisDoTerreno(
   }
 
   const perfis: Partial<Record<Direcao, AmostraPerfil[]>> = {};
+  const avisos: Partial<Record<Direcao, string>> = {};
   const semDado: Direcao[] = [];
   DIRECOES.forEach((direcao, d) => {
-    const r = montarPerfil(cotas[d]);
-    if (r.ok) perfis[direcao] = r.perfil;
-    else semDado.push(direcao);
+    const r = montarPerfilDoTerreno(cotas[d]);
+    if (!r.ok) {
+      semDado.push(direcao);
+      return;
+    }
+    perfis[direcao] = r.perfil;
+    if (r.aviso) avisos[direcao] = r.aviso;
   });
   if (semDado.length > 0) return { ok: false, faltam: [], semDado, perfis };
-  return { ok: true, perfis: perfis as Record<Direcao, AmostraPerfil[]> };
+  return { ok: true, perfis: perfis as Record<Direcao, AmostraPerfil[]>, avisos };
 }
 
 /** pg-boss vivo pelo `globalThis` (mesma ponte de `lib/jobs.ts`); null em `npm run dev`, sem worker. */
