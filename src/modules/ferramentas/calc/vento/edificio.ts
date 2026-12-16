@@ -96,7 +96,7 @@ export type ResultadoEdificio = {
 const EXCENTRICIDADE = 0.075;
 const EXCENTRICIDADE_VIZINHANCA = 0.15;
 /** Acima de h/d0 = 6 a norma manda investigar o desprendimento de vórtices (10.2). */
-const LIMITE_VORTICES = 6;
+export const LIMITE_VORTICES = 6;
 
 /**
  * ÚNICO ponto da convenção de direção (a do TQS, confirmada pelo dono em 2026-12-16): 0° = vento no sentido +U

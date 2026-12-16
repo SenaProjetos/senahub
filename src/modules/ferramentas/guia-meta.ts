@@ -327,6 +327,22 @@ export const GUIAS: Record<string, GuiaMeta> = {
     ],
     dica: "A NBR 7229 e a NBR 13969 foram substituídas pela NBR 17076:2024: a curva de Ci, os 1,5 m ao lençol e o uso só da parede lateral vêm das normas antigas e da prática, e o engenheiro confere na norma nova. Vala, filtro e distâncias a poços e divisas ficam de fora.",
   },
+  "vento-nbr6123-2023": {
+    subtitulo: "Guia dos dados de entrada para as forças do vento (NBR 6123:2023).",
+    grupos: [
+      { n: 1, titulo: "Vento e terreno", descricao: "V0 pela isopleta da Figura 1, categoria de rugosidade (S2), grupo do S3 (Tabela 4), turbulência, efeitos de vizinhança (excentricidade de 15 %) e o fator FV." },
+      { n: 2, titulo: "Pavimentos e altura", descricao: "Cota do terreno, cota do topo e um pavimento por laje (nome e cota), digitados ou gerados por n pavimentos × pé-direito. Pavimento abaixo do terreno (subsolo) não leva vento." },
+      { n: 3, titulo: "Faixas", descricao: "Trechos de planta parecida (embasamento, torre), em sequência, com as larguras em U (≈ X do modelo) e em V (≈ Y). A face exposta a 0°/180° tem a largura em V; a 90°/270°, a em U." },
+      { n: 4, titulo: "S1 por direção", descricao: "Terreno de onde o vento vem: plano (1,0), talude ou morro (dt, θ, distância A–B e posição do prédio em relação a B; varia com a altura), vale profundo (0,9) ou o valor direto." },
+      { n: 5, titulo: "Coeficiente de arrasto", descricao: "Ca pelo ábaco (Figura 4 ou 5) a partir de h/ℓ1 e ℓ1/ℓ2 de cada faixa. Fora do ábaco, ou por escolha do engenheiro, o Ca manual com a justificativa, que sai na memória ao lado do valor do ábaco." },
+    ],
+    unidades: [
+      "Cotas, larguras e distâncias: m · Ângulos: graus",
+      "V0 e Vk: m/s · q: N/m²",
+      "Forças: kN · Momentos: kN·m",
+    ],
+    dica: "0° = vento no sentido +X do modelo (como no TQS), 90° = +Y. Cálculo estático: vale com T1 ≤ 1 s e altura até 80 m. A memória só exporta sem pendências.",
+  },
 };
 
 export function getGuia(slug: string): GuiaMeta | undefined {

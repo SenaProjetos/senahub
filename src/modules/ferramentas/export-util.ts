@@ -2,11 +2,15 @@ import { ZodError } from "zod";
 
 /** Utilidades compartilhadas pelas rotas de export. */
 
+/** O cálculo salvo não pode virar memória ainda (ex.: vento com pendências); a mensagem é para a pessoa. */
+export class MemoriaBloqueadaError extends Error {}
+
 /**
- * Resposta para uma exceção numa rota de exportação: entrada gravada que o motor não aceita mais é
- * 422 com a explicação; sessão/permissão (os `redirect`/`notFound` do Next) é 401; o resto é 500 com log.
+ * Resposta para uma exceção numa rota de exportação: entrada gravada que o motor não aceita mais, ou memória
+ * bloqueada, é 422 com a explicação; sessão/permissão (os `redirect`/`notFound` do Next) é 401; o resto é 500 com log.
  */
 export function respostaDeErroDeExportacao(e: unknown): Response {
+  if (e instanceof MemoriaBloqueadaError) return new Response(e.message, { status: 422 });
   if (e instanceof ZodError) {
     return new Response(`Os dados salvos deste cálculo não permitem gerar o arquivo: ${e.issues[0]?.message ?? "confira os campos."}`, { status: 422 });
   }

@@ -79,3 +79,6 @@ export function pendenciaAltaTurbulenciaAvulsa(l2SobreL1: number): Pendencia {
     mensagem: t.charAt(0).toUpperCase() + t.slice(1),
   };
 }
+
+/** Frase do botão de exportar desabilitado e da recusa do servidor enquanto há pendência. */
+export const MOTIVO_EXPORTAR_COM_PENDENCIAS = "Resolva as pendências para exportar a memória.";

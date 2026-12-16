@@ -57,6 +57,7 @@ exportação.
 | **Resumo de Aço** (corte e dobra) | NBR 7480 | XLSX, PDF |
 | **Descida de Cargas** | NBR 6120:2019 | PDF, XLSX |
 | **Combinações de Ações** | NBR 8681:2003 | PDF, XLSX |
+| **Ação do Vento** (pressão numa altura ou forças por pavimento) | NBR 6123:2023 | PDF, DOCX, XLSX |
 
 ### Fundações
 | Ferramenta | Norma | Exporta |
@@ -64,6 +65,25 @@ exportação.
 | **Sapata Isolada** | NBR 6118/6122 | PDF, DOCX, XLSX, DXF |
 | **Sapatas Excêntricas** (e de divisa) | NBR 6118/6122 | PDF, DOCX, XLSX, DXF |
 | **Estaca por SPT** (Aoki-Velloso, Décourt-Quaresma) | NBR 6122 | PDF, XLSX |
+
+### Ação do Vento (NBR 6123:2023)
+
+Dois modos, escolhidos no alto da tela:
+
+- **Pressão numa altura:** V0, S1, S3, categoria, classe e a altura z dão S2, Vk e q. Marque
+  "Calcular a força numa face" para ter também a força numa face de largura ℓ1 e altura h.
+- **Edifício por pavimento:** informe os pavimentos (digitados um a um ou gerados por "n pavimentos ×
+  pé-direito"), a cota do terreno e a do topo, as faixas (torre, embasamento) com a largura em X e em Y, e o
+  S1 de cada direção (plano, talude, morro, vale ou valor direto). A tela mostra o Ca de cada faixa pelo
+  ábaco, as forças por pavimento nas quatro direções (0° = vento no sentido +X do modelo, como no TQS),
+  a elevação com uma seta por pavimento e o quadro **Lançar no TQS**, com o botão **Copiar valores**.
+
+Quando o ábaco não cobre uma faixa, informe o **Ca manual** com a justificativa (ela sai na memória). As
+**pendências** aparecem acima do resultado, com "Ir para o campo"; enquanto houver alguma, a memória não
+exporta. Para exportar, salve o cálculo e use **Exportar memória** (PDF, Word ou Excel; o Excel traz também
+as abas de forças e do TQS). A calculadora está **em validação**: só quem gere as ferramentas a vê, e a
+memória sai marcada "não usar em projeto". O período fundamental T1 precisa ficar até 1 s e a altura até
+80 m; acima disso a conta estática não vale.
 
 ## Tipos de ferramenta
 

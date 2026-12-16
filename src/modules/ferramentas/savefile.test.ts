@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+import { predioComEmbasamento } from "./calc/vento/predio-de-teste";
 import { serializar, parse } from "./savefile";
 
 const entradasValidas = { dimensao: "forca", valor: 1, de: "tf", para: "kN" };
@@ -88,5 +89,27 @@ describe("savefile — round-trip e validações", () => {
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.data.norma).toBe("NBR 6118:2023");
+  });
+});
+
+describe("savefile — vento-nbr6123-2023", () => {
+  const edificio = { modo: "edificio", ...predioComEmbasamento({ caManual: { "0:0": { valor: 1.3, justificativa: "Fora do ábaco." } } }) };
+
+  it("serializar + parse de uma entrada do modo edifício volta igual", () => {
+    const json = serializar({ ferramenta: "vento-nbr6123-2023", versaoCalc: 1, titulo: "Vento", norma: "NBR 6123:2023", entradas: edificio });
+    const r = parse(json, "vento-nbr6123-2023");
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.data.entradas).toEqual(edificio);
+  });
+
+  it("entrada sem modo é recusada, com a mensagem do que falta", () => {
+    const { modo: _modo, ...semModo } = edificio;
+    const json = serializar({ ferramenta: "vento-nbr6123-2023", versaoCalc: 1, titulo: "Vento", entradas: semModo });
+    const r = parse(json);
+    expect(r.ok).toBe(false);
+    if (r.ok) return;
+    expect(r.erro).toMatch(/incompatíveis/i);
+    expect(r.erro).toContain("Escolha o modo de cálculo");
   });
 });

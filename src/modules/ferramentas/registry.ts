@@ -25,6 +25,7 @@ import {
   ArrowUpFromLine,
   Waves,
   Shovel,
+  Wind,
   type LucideIcon,
 } from "lucide-react";
 
@@ -189,6 +190,20 @@ export const FERRAMENTAS: FerramentaMeta[] = [
     norma: "NBR 6120:2019",
     exportaveis: ["pdf", "xlsx"],
     icon: ArrowDownToLine,
+  },
+  {
+    // Chave nova: a "acao-vento" (NBR 6123:1988) foi removida e nunca é reaproveitada.
+    key: "vento-nbr6123-2023",
+    nome: "Ação do Vento — NBR 6123:2023",
+    descricao:
+      "Pressão do vento numa altura ou forças por pavimento de um edifício (torre e embasamento), com Ca pelo ábaco, excentricidade, verificações e os valores para lançar no TQS.",
+    disciplina: "Estrutural",
+    tipo: "completa",
+    norma: "NBR 6123:2023",
+    exportaveis: ["pdf", "docx", "xlsx"],
+    versaoCalc: 1,
+    exigeValidacao: true,
+    icon: Wind,
   },
   {
     key: "combinacoes-acoes",

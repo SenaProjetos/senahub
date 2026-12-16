@@ -61,6 +61,14 @@ import {
   ORIGENS_CI,
 } from "./calc/soil-infiltration";
 import type { DimensionamentoMotor, TrechoResultado } from "./calc/hidraulica";
+import { calcularEdificio, type EntradaEdificio, type ResultadoEdificio } from "./calc/vento/edificio";
+import { entradaFerramentaSchema as ventoSchema } from "./calc/vento/entrada";
+import { esforcosAcumulados } from "./calc/vento/esforcos";
+import { memoriaEdificio, memoriaPressao } from "./calc/vento/memoria";
+import { MOTIVO_EXPORTAR_COM_PENDENCIAS } from "./calc/vento/pendencias";
+import { calcularPressao, type EntradaPressao } from "./calc/vento/pressao";
+import { DIRECOES } from "./calc/vento/tipos";
+import { MemoriaBloqueadaError } from "./export-util";
 import { getFerramenta, situacaoValidacao } from "./registry";
 
 /** Largura da alma (bw) usada no cisalhamento: b (retangular) ou bw (T). */
@@ -397,9 +405,81 @@ export function calcular(ferramenta: string, entradas: Record<string, unknown>):
         alertas: r.alertas,
       };
     }
+    case "vento-nbr6123-2023":
+      return resultadoVento(entradas);
     default:
       throw new Error(`Ferramenta desconhecida: "${ferramenta}"`);
   }
+}
+
+/** Entrada do vento já validada, separada pelo modo (lança ZodError com a frase para o engenheiro). */
+export function entradaVento(
+  entradas: Record<string, unknown>,
+): { modo: "pressao"; e: EntradaPressao } | { modo: "edificio"; e: EntradaEdificio } {
+  const v = ventoSchema.parse(entradas);
+  if (v.modo === "pressao") {
+    const { modo, ...e } = v;
+    return { modo, e };
+  }
+  const { modo, ...e } = v;
+  return { modo, e };
+}
+
+/** Edifício do vento calculado (rota do Excel: aba de forças). Nulo no modo pressão. */
+export function edificioVento(entradas: Record<string, unknown>): { e: EntradaEdificio; r: ResultadoEdificio } | null {
+  const v = entradaVento(entradas);
+  return v.modo === "edificio" ? { e: v.e, r: calcularEdificio(v.e) } : null;
+}
+
+function resultadoVento(entradas: Record<string, unknown>): ResultadoBase {
+  const v = entradaVento(entradas);
+  if (v.modo === "pressao") {
+    const r = calcularPressao(v.e);
+    const campos: Record<string, string | number> = {
+      S1: fmtNum(r.s1, 3),
+      S2: fmtNum(r.s2, 3),
+      S3: fmtNum(r.s3, 2),
+      "Vk (m/s)": fmtNum(r.vk, 2),
+      "q (N/m²)": fmtNum(r.q, 1),
+    };
+    if (r.forca) campos["F (kN)"] = fmtNum(r.forca.f, 2);
+    return { campos, alertas: r.pendencias.map((p) => p.mensagem) };
+  }
+  const r = calcularEdificio(v.e);
+  const campos: Record<string, string | number> = { "h (m)": fmtNum(r.h, 2), "T1 (s)": fmtNum(r.t1, 2), S3: fmtNum(r.s3, 2) };
+  for (const d of DIRECOES) {
+    const linhas = r.porDirecao[d];
+    campos[`Cortante na base ${d}° (kN)`] = linhas ? fmtNum(esforcosAcumulados(linhas).at(-1)!.cortante, 1) : "—";
+  }
+  return { campos, alertas: [...r.pendencias.map((p) => p.mensagem), ...r.avisos] };
+}
+
+/**
+ * Memória do vento: a do edifício ou a da pressão. Com pendência não sai (spec 5.6: exportar exige zero pendências);
+ * a recusa diz quais são.
+ */
+function memoriaVento(entradas: Record<string, unknown>, base: BaseArgs, aviso: string): MemoriaDoc {
+  const v = entradaVento(entradas);
+  const baseVento = {
+    ferramenta: base.ferramenta,
+    titulo: base.titulo,
+    geradoEm: base.geradoEm ?? new Date().toISOString(),
+    autor: base.autor,
+    projeto: base.projeto,
+    identificacao: base.identificacao,
+  };
+  let doc: MemoriaDoc;
+  if (v.modo === "pressao") {
+    const pendencias = calcularPressao(v.e).pendencias;
+    if (pendencias.length > 0) throw new MemoriaBloqueadaError(`${MOTIVO_EXPORTAR_COM_PENDENCIAS} ${pendencias.map((p) => p.mensagem).join(" ")}`);
+    doc = memoriaPressao(v.e, baseVento);
+  } else {
+    const r = calcularEdificio(v.e);
+    if (r.pendencias.length > 0) throw new MemoriaBloqueadaError(`${MOTIVO_EXPORTAR_COM_PENDENCIAS} ${r.pendencias.map((p) => p.mensagem).join(" ")}`);
+    doc = memoriaEdificio(v.e, r, { origem: {}, confirmacoes: [] }, baseVento);
+  }
+  // A memória do vento tem o próprio subtítulo; a marca de "em validação" e a de "refeito" vão junto dele.
+  return aviso ? { ...doc, subtitulo: `${doc.subtitulo ?? ""}${aviso}` } : doc;
 }
 
 /** Monta o snapshot pronto para persistir em CalculoFerramenta. */
@@ -505,6 +585,8 @@ export function montarMemoria(
       return memoriaSapataIsolada(entradas, base);
     case "sapata-excentrica":
       return memoriaSapataExcentrica(entradas, base);
+    case "vento-nbr6123-2023":
+      return memoriaVento(entradas, base, `${emValidacao ? " — EM VALIDAÇÃO, não usar em projeto" : ""}${refeito}`);
     default:
       throw new Error(`Ferramenta sem memória: "${ferramenta}"`);
   }
