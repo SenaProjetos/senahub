@@ -4,7 +4,7 @@
  */
 
 import { AREA_HACHURADA, ISOPLETAS } from "./isopletas-dados";
-import { distanciaAsCurvas, valorEntreCurvas, type Curva, type Ponto } from "./curvas";
+import { maisProximoNasCurvas, type Curva, type Ponto } from "./curvas";
 
 /** Isopletas em [latitude, longitude] (também para o desenho na memória). */
 export { ISOPLETAS };
@@ -50,44 +50,73 @@ const lacoDentroDe = (interno: Curva, externo: Curva) =>
   interno !== externo && dentroDoPoligono(interno.pontos[0], externo.pontos);
 const LACOS_DE_FORA = LACOS.filter((l) => !LACOS.some((outro) => lacoDentroDe(l, outro)));
 
-/** O segmento ab cruza o segmento cd (os dois em [lat, lon]). */
-function segmentosCruzam(a: Ponto, b: Ponto, c: Ponto, d: Ponto): boolean {
-  const lado = (p: Ponto, q: Ponto, r: Ponto) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]);
-  const d1 = lado(c, d, a);
-  const d2 = lado(c, d, b);
-  const d3 = lado(a, b, c);
-  const d4 = lado(a, b, d);
-  return d1 * d2 < 0 && d3 * d4 < 0;
-}
-
-/** Alguma curva aberta passa entre `a` e `b` (aí os dois estão em faixas diferentes do mapa). */
-function abertaEntre(a: Ponto, b: Ponto): boolean {
-  return ABERTAS.some((c) => c.pontos.some((q, i) => i > 0 && segmentosCruzam(a, b, c.pontos[i - 1], q)));
-}
-
-/** Ponto do laço mais próximo de `p` (pelos vértices, em km). */
-function verticeMaisProximo(laco: Curva, pKm: Ponto, cosLat: number): Ponto {
-  let melhor = laco.pontos[0];
-  let dMelhor = Infinity;
-  for (const q of laco.pontos) {
-    const [x, y] = paraKm(q, cosLat);
-    const d = Math.hypot(x - pKm[0], y - pKm[1]);
-    if (d < dMelhor) {
-      dMelhor = d;
-      melhor = q;
-    }
-  }
-  return melhor;
-}
-
 /** [lat, lon] → [x, y] em km, equiretangular com o cosseno da latitude do ponto consultado. */
 function paraKm([lat, lon]: Ponto, cosLat: number): Ponto {
   return [lon * KM_POR_GRAU_LON_NO_EQUADOR * cosLat, lat * KM_POR_GRAU_LAT];
 }
 
 /**
- * V0 entre as isopletas, num ponto fora da área hachurada. As curvas abertas vão a `valorEntreCurvas`. Os laços
- * fechados marcam um topo local, então são tratados à parte:
+ * O segmento ab atravessa o trecho cd da curva: a e b em lados opostos de cd, e c e d em lados opostos de ab. Um
+ * vértice exatamente sobre a reta de ab conta como do lado positivo (meio-aberto): a reta que passa por um vértice
+ * conta uma travessia, nem zero nem duas, e a que só encosta num bico da curva conta duas.
+ */
+function segmentosCruzam(a: Ponto, b: Ponto, c: Ponto, d: Ponto): boolean {
+  const lado = (p: Ponto, q: Ponto, r: Ponto) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]);
+  return lado(c, d, a) * lado(c, d, b) < 0 && lado(a, b, c) >= 0 !== lado(a, b, d) >= 0;
+}
+
+/**
+ * Alguma curva aberta separa `p` de `q`, sendo `q` um ponto sobre uma curva: aí `q` está noutra faixa do mapa.
+ * Separa = o segmento atravessa a curva um número ímpar de vezes. Pela paridade, a reta que passa rente a um bico da
+ * curva (entra e sai) não troca o resultado de um lado para o outro do bico, o que faria um salto no V0.
+ * O segmento para um pouco antes de `q`, para não contar a própria curva em que `q` está.
+ */
+function abertaEntre(p: Ponto, q: Ponto, abertas: Curva[]): boolean {
+  const fim: Ponto = [p[0] + (q[0] - p[0]) * (1 - 1e-7), p[1] + (q[1] - p[1]) * (1 - 1e-7)];
+  return abertas.some(
+    (c) => c.pontos.filter((r, i) => i > 0 && segmentosCruzam(p, fim, c.pontos[i - 1], r)).length % 2 === 1,
+  );
+}
+
+/**
+ * V0 pelas curvas abertas, com o vizinho decidido pela faixa. c* = nível da curva mais próxima; o vizinho é o nível
+ * c* ± passo cuja curva mais próxima se alcança em linha reta sem atravessar outra curva aberta (o mais perto, se os
+ * dois). Assim o interior do gancho da isopleta de 45 (RS/SC), aberto para a de 40, fica entre 40 e 45 — a regra só
+ * de distância (`valorEntreCurvas`) achava ali o 50 do outro lado da perna do gancho. Sem vizinho alcançável (além da
+ * 30 ou da 50, ou entre duas curvas do mesmo nível), devolve c*.
+ */
+function v0PelasAbertas(pKm: Ponto, abertasKm: Curva[]): { valor: number; d: number } {
+  const porNivel = new Map<number, Curva[]>();
+  for (const c of abertasKm) porNivel.set(c.valor, [...(porNivel.get(c.valor) ?? []), c]);
+  const maisProximo = new Map<number, { d: number; q: Ponto }>();
+  for (const [nivel, lista] of porNivel) maisProximo.set(nivel, maisProximoNasCurvas(pKm, lista));
+
+  let cEstrela = V0_MINIMO;
+  let dEstrela = Infinity;
+  for (const [nivel, { d }] of maisProximo) {
+    if (d < dEstrela) {
+      cEstrela = nivel;
+      dEstrela = d;
+    }
+  }
+  if (dEstrela === 0) return { valor: cEstrela, d: 0 };
+
+  let dVizinho = Infinity;
+  let vizinho = cEstrela;
+  for (const nivel of [cEstrela - PASSO, cEstrela + PASSO]) {
+    const r = maisProximo.get(nivel);
+    if (r && r.d < dVizinho && !abertaEntre(pKm, r.q, abertasKm)) {
+      vizinho = nivel;
+      dVizinho = r.d;
+    }
+  }
+  if (vizinho === cEstrela) return { valor: cEstrela, d: dEstrela };
+  return { valor: cEstrela + ((vizinho - cEstrela) * dEstrela) / (dEstrela + dVizinho), d: dEstrela };
+}
+
+/**
+ * V0 entre as isopletas, num ponto fora da área hachurada. Curvas abertas por `v0PelasAbertas`. Os laços fechados
+ * marcam um topo local, então são tratados à parte:
  * - dentro do laço mais interno, o valor dele (nada desenhado acima);
  * - dentro de um laço que contém outro, entre os dois, pela distância a cada um;
  * - fora dos laços, o valor das curvas abertas puxado para o do laço mais próximo da mesma faixa (sem curva aberta
@@ -98,24 +127,26 @@ function v0EntreCurvas(p: Ponto): number {
   const cosLat = Math.cos((p[0] * Math.PI) / 180);
   const km = (c: Curva): Curva => ({ valor: c.valor, pontos: c.pontos.map((q) => paraKm(q, cosLat)) });
   const pKm = paraKm(p, cosLat);
-  const distancia = (c: Curva) => distanciaAsCurvas(pKm, [km(c)]);
+  const maisPerto = (c: Curva) => maisProximoNasCurvas(pKm, [km(c)]);
 
   const contem = LACOS.filter((l) => dentroDoPoligono(p, l.pontos));
   const maisInterno = contem.find((l) => !contem.some((outro) => lacoDentroDe(outro, l)));
   if (maisInterno) {
     const filhos = LACOS.filter((l) => lacoDentroDe(l, maisInterno));
     if (filhos.length === 0) return maisInterno.valor;
-    const dFora = distancia(maisInterno);
-    const [dFilho, filho] = filhos.map((f) => [distancia(f), f] as const).sort((a, b) => a[0] - b[0])[0];
+    const dFora = maisPerto(maisInterno).d;
+    const [dFilho, filho] = filhos.map((f) => [maisPerto(f).d, f] as const).sort((a, b) => a[0] - b[0])[0];
     return maisInterno.valor + ((filho.valor - maisInterno.valor) * dFora) / (dFora + dFilho);
   }
 
   const abertasKm = ABERTAS.map(km);
-  const vAbertas = valorEntreCurvas(pKm, abertasKm, PASSO)?.valor ?? V0_MINIMO;
-  const dAbertas = distanciaAsCurvas(pKm, abertasKm);
-  const naMesmaFaixa = LACOS_DE_FORA.filter((l) => !abertaEntre(p, verticeMaisProximo(l, pKm, cosLat)));
-  if (dAbertas === 0 || naMesmaFaixa.length === 0) return vAbertas;
-  const [dLaco, laco] = naMesmaFaixa.map((l) => [distancia(l), l] as const).sort((a, b) => a[0] - b[0])[0];
+  const { valor: vAbertas, d: dAbertas } = v0PelasAbertas(pKm, abertasKm);
+  if (dAbertas === 0) return vAbertas;
+  const lacos = LACOS_DE_FORA.map((l) => ({ laco: l, ...maisPerto(l) }))
+    .filter((l) => !abertaEntre(pKm, l.q, abertasKm))
+    .sort((a, b) => a.d - b.d);
+  if (lacos.length === 0) return vAbertas;
+  const { laco, d: dLaco } = lacos[0];
   return (laco.valor * dAbertas + vAbertas * dLaco) / (dAbertas + dLaco);
 }
 

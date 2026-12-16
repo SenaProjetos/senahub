@@ -37,9 +37,9 @@ function noNivel(p: Ponto, curvas: Curva[]): MaisProximo {
   return melhor;
 }
 
-/** Menor distância de `p` às polilinhas dadas (Infinity se não houver nenhuma). */
-export function distanciaAsCurvas(p: Ponto, curvas: Curva[]): number {
-  return noNivel(p, curvas).d;
+/** Ponto das polilinhas dadas mais próximo de `p` e a distância até ele (d = Infinity se não houver nenhuma). */
+export function maisProximoNasCurvas(p: Ponto, curvas: Curva[]): { d: number; q: Ponto } {
+  return noNivel(p, curvas);
 }
 
 /**

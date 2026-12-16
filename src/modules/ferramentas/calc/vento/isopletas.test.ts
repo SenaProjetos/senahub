@@ -61,6 +61,57 @@ describe("v0NoPonto", () => {
     expect(r).toBeLessThanOrEqual(45);
   });
 
+  it("dentro do gancho da isopleta de 45 (RS/SC) fica entre 40 e 45, aberto para a de 40", () => {
+    for (const [lat, lon] of [
+      [-29.17, -51.18], // Caxias do Sul
+      [-28.51, -50.93], // Vacaria
+      [-27.3, -50.64], // perto de Curitibanos
+      [-29.69, -53.81], // Santa Maria
+    ]) {
+      const r = v0(lat, lon);
+      expect(r).toBeGreaterThan(40);
+      expect(r).toBeLessThan(45);
+    }
+  });
+
+  it("sem salto no perfil da latitude −27,3 (de −52 a −49)", () => {
+    let anterior = v0(-27.3, -52);
+    let maiorSalto = 0;
+    for (let lon = -52 + 0.0025; lon <= -49; lon += 0.0025) {
+      const atual = v0(-27.3, lon);
+      maiorSalto = Math.max(maiorSalto, Math.abs(atual - anterior));
+      anterior = atual;
+    }
+    expect(maiorSalto).toBeLessThanOrEqual(0.1);
+  });
+
+  it("sem salto na reta que passa exatamente por um vértice da isopleta de 35 (lon −47,25)", () => {
+    let anterior = v0(-20.4, -47.25);
+    let maiorSalto = 0;
+    for (let lat = -20.4 + 0.0025; lat <= -18; lat += 0.0025) {
+      const atual = v0(lat, -47.25);
+      maiorSalto = Math.max(maiorSalto, Math.abs(atual - anterior));
+      anterior = atual;
+    }
+    expect(maiorSalto).toBeLessThanOrEqual(0.1);
+  });
+
+  it("sem salto onde a reta até a curva só encosta num bico de outra (lat −21,5 no RJ e −31,6 no RS)", () => {
+    for (const [lat, de, ate] of [
+      [-21.5, -42, -40.9],
+      [-31.6, -53.6, -52.8],
+    ]) {
+      let anterior = v0(lat, de);
+      let maiorSalto = 0;
+      for (let lon = de + 0.0025; lon <= ate; lon += 0.0025) {
+        const atual = v0(lat, lon);
+        maiorSalto = Math.max(maiorSalto, Math.abs(atual - anterior));
+        anterior = atual;
+      }
+      expect(maiorSalto).toBeLessThanOrEqual(0.1);
+    }
+  });
+
   it("Lisboa fica fora do Brasil", () => {
     expect(v0NoPonto(38.7, -9.1).foraDoBrasil).toBe(true);
     expect(v0NoPonto(-15.79, -47.88).foraDoBrasil).toBe(false);
