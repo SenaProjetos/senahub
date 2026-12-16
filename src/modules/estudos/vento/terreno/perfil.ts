@@ -38,7 +38,7 @@ const ALCANCE_BASE = 2000;
 const DESNIVEL_MINIMO = 10;
 /** Até 3° o S1 é 1,0 (5.2). */
 const THETA_PLANO = 3;
-/** Tolerância (m) para a crista: primeiro ponto a até 0,5 m da maior cota. */
+/** Tolerância (m) do topo refeito diante da maior cota lida antes dele. */
 const TOLERANCIA_CRISTA = 0.5;
 /** Vale: prédio mais de 20 m abaixo dos dois lados, olhando até 500 m. */
 const VALE_DESNIVEL = 20;
@@ -112,6 +112,11 @@ const graus = (r: number) => (r * 180) / Math.PI;
 const RAMPA_3_GRAUS = Math.tan((THETA_PLANO * Math.PI) / 180);
 /** Trecho (m) em que a encosta é conferida: em 90 m, 3° são ≈ 4,7 m. */
 const TRECHO_ENCOSTA = 90;
+/** Encosta mais curta que isto (m de A a B, até três amostras de 30 m) leva `AVISO_ENCOSTA_CURTA`. */
+const ENCOSTA_CURTA = 100;
+/** Frase da descrição da encosta curta: θ e B saem de duas ou três amostras. */
+export const AVISO_ENCOSTA_CURTA =
+  "Encosta curta para a resolução de 30 m do terreno: confira θ e B no perfil";
 /** Folga (m) para dizer que a amostra saiu da reta da encosta a barlavento. */
 const FOLGA_RETA = 1;
 
@@ -142,6 +147,24 @@ function peDaSubida(p: readonly AmostraPerfil[], i: number, iMin: number): numbe
     else break;
   }
   return i;
+}
+
+/**
+ * Crista da encosta que fica a barlavento de `i` (ou nela): anda a barlavento atravessando o trecho que não sobe mais
+ * que 3° (o platô, mesmo em leve subida, ou a outra encosta de um morro) até a primeira amostra que fecha uma subida de
+ * mais de 3° — o mesmo critério de `fimDaSubida`/`peDaSubida` —, e devolve a maior cota entre o começo desse trecho de
+ * 90 m e o fim da subida (a amostra que fecha a subida pode já estar descendo a outra face). Sem encosta até `iMin`,
+ * devolve `iMin`.
+ */
+function cristaAntes(p: readonly AmostraPerfil[], i: number, iMin: number): number {
+  let j = i;
+  while (j > iMin) {
+    let k = j - 1;
+    while (k - 1 >= iMin && p[j].distancia - p[k - 1].distancia <= TRECHO_ENCOSTA + 1e-9) k -= 1;
+    if (subida3(p, k, j) || subida3(p, j - 1, j)) return indiceDoMaximo(p, k, fimDaSubida(p, j));
+    j -= 1;
+  }
+  return iMin;
 }
 
 /** Primeira distância (interpolada) em que o perfil, subindo de `ini`, alcança `nivel`. */
@@ -202,7 +225,9 @@ function topoPelasAmostras(
       const topo = w.cota(x);
       let antes = -Infinity;
       for (let j = i25; j < jd; j++) antes = Math.max(antes, r[j].cota);
-      if (x >= r[jd - 1].distancia - 1 && x <= xd + 1 && topo >= antes - TOLERANCIA_CRISTA) {
+      // O topo pode cair antes da última amostra "na reta": ela já está no outro lado, mas a menos de 1 m da reta.
+      const desde = r[Math.max(i25, jd - 2)].distancia;
+      if (x >= desde - 1 && x <= xd + 1 && topo >= antes - TOLERANCIA_CRISTA) {
         return { topo, xB: x, thetaPelaReta: false };
       }
     }
@@ -223,13 +248,15 @@ function topoPelasAmostras(
  *
  * 1. Subida a sotavento: se o terreno continua subindo depois do prédio (prédio na encosta a barlavento), o topo está
  *    adiante, até onde a subida passa de 3° (em 90 m ou na amostra seguinte). Um platô que sobe de leve não é encosta.
- * 2. Crista = a maior cota da menor cota a barlavento (até −2000 m) ao fim dessa subida — o primeiro ponto a até 0,5 m
- *    dela. Pé = descendo da crista a barlavento enquanto a encosta passa de 3°; base = a menor cota lida em volta do pé.
- *    Uma aproximação suave (até 3°) antes da encosta não entra no desnível.
+ * 2. Crista = do fim dessa subida a barlavento, atravessando o que não sobe mais que 3° (o platô, mesmo subindo de
+ *    leve até o prédio), o fim da primeira subida de mais de 3° (`cristaAntes`). Pé = descendo da crista a barlavento
+ *    enquanto a encosta passa de 3°, até −2000 m; base = a menor cota lida em volta do pé. Uma aproximação suave (até
+ *    3°) antes da encosta não entra no desnível.
  * 3. A encosta é lida pela sua metade central (onde passa por 25% e 75% do desnível): a reta dessa metade dá o ponto A
  *    (onde ela passa pela base, sem passar do pé) e, nas amostras brutas, o topo e B (`topoPelasAmostras`). dt = topo −
- *    base, a diferença de nível da norma (5.2); dt < 10 m → plano. θ = atan(dt / AB) (ou o da reta, quando o topo cai
+ *    base, a diferença de nível da norma (5.2); dt < 10 m (já com o topo refeito) → plano. θ = atan(dt / AB) (ou o da reta, quando o topo cai
  *    entre duas amostras); θ ≤ 3° → plano. O prédio fica antes de B (`distanciaDeB` < 0, na encosta), em B ou depois.
+ *    Encosta com AB < 100 m (até três amostras de 30 m) leva na descrição o aviso de conferir θ e B no perfil.
  * 4. O terreno cai mais de dt/2 depois de B, até 4·dt dele ou do prédio (o que vier depois) → morro; senão talude. A
  *    sotavento do morro o motor mantém o S1 de B, a favor da segurança.
  * 5. Prédio no fundo (mais de 20 m abaixo dos dois lados, até 500 m) → plano, com a sugestão de conferir vale profundo
@@ -259,31 +286,24 @@ export function classificarPerfil(perfil: readonly AmostraPerfil[]): { params: P
 
   const iMin = s.findIndex((a) => a.distancia >= -ALCANCE_BASE);
   if (iMin < 0 || iMin >= i0) return plano("Terreno plano: perfil sem amostras a barlavento.");
-  let iRef = iMin;
-  for (let j = iMin; j < i0; j++) if (s[j].cota <= s[iRef].cota) iRef = j;
-
   const iFim = fimDaSubida(s, i0);
-  const topoMedio = s[indiceDoMaximo(s, iRef, iFim)].cota;
-  let iCrista = iFim;
-  for (let j = iRef; j <= iFim; j++) {
-    if (s[j].cota >= topoMedio - TOLERANCIA_CRISTA) {
-      iCrista = j;
-      break;
-    }
-  }
+  const iCrista = cristaAntes(s, iFim, iMin);
+  const topoMedio = s[iCrista].cota;
   const iBase = peDaSubida(s, iCrista, iMin);
   let base = s[iBase].cota;
   for (let j = Math.max(iMin, iBase - 1); j <= Math.min(iBase + 1, r.length - 1); j++) base = Math.min(base, r[j].cota);
   const xBase = r[iBase].distancia;
 
-  const lidaNoTopo = r[indiceDoMaximo(r, iBase, Math.min(iFim + 1, r.length - 1))].cota;
+  const lidaNoTopo = r[indiceDoMaximo(r, iBase, Math.min(iCrista + 1, r.length - 1))].cota;
   const planoPorDesnivel = (d: number) =>
     plano(
       `Terreno plano: desnível de ${fmt(Math.max(0, d))} m do pé da encosta (onde a inclinação passa de ` +
         `${THETA_PLANO}°, até ${ALCANCE_BASE} m a barlavento) ao topo, menos de ${DESNIVEL_MINIMO} m.`,
     );
   const desnivelMedio = topoMedio - base;
-  if (lidaNoTopo - base < DESNIVEL_MINIMO || !(desnivelMedio > 0)) return planoPorDesnivel(lidaNoTopo - base);
+  // O limiar de 10 m vale para o dt refeito (um pico agudo lido 15 m ao lado da crista perde metros); aqui só se
+  // descarta o que nem com o topo refeito chegaria lá.
+  if (lidaNoTopo - base < DESNIVEL_MINIMO / 2 || !(desnivelMedio > 0)) return planoPorDesnivel(lidaNoTopo - base);
 
   const x25 = cruzamento(r, iBase, iCrista, base + 0.25 * desnivelMedio);
   const x50 = cruzamento(r, iBase, iCrista, base + 0.5 * desnivelMedio);
@@ -307,7 +327,7 @@ export function classificarPerfil(perfil: readonly AmostraPerfil[]): { params: P
     xB = t.xB;
     thetaGraus = t.thetaPelaReta ? graus(Math.atan(inclinacao)) : graus(Math.atan(dt / (xB - xA)));
   } else {
-    const iTopo = indiceDoMaximo(r, iBase, Math.min(iFim + 1, r.length - 1));
+    const iTopo = indiceDoMaximo(r, iBase, Math.min(iCrista + 1, r.length - 1));
     dt = r[iTopo].cota - base;
     xA = xBase;
     xB = r[iTopo].distancia;
@@ -343,9 +363,10 @@ export function classificarPerfil(perfil: readonly AmostraPerfil[]): { params: P
       : distanciaDeB < 0
         ? `prédio na encosta, a ${fmt(-distanciaDeB, 0)} m a barlavento do topo (B)`
         : `prédio a ${fmt(distanciaDeB, 0)} m a sotavento do topo (B)`;
+  const curta = distanciaAB < ENCOSTA_CURTA ? ` ${AVISO_ENCOSTA_CURTA}.` : "";
   const descricao = morro
     ? `Morro: dt = ${fmt(dt)} m, θ = ${fmt(thetaGraus)}°, de A a B ${fmt(distanciaAB, 0)} m; ${posicao}; ` +
-      `o terreno cai mais de dt/2 depois do topo.`
-    : `Talude: dt = ${fmt(dt)} m, θ = ${fmt(thetaGraus)}°, de A a B ${fmt(distanciaAB, 0)} m; ${posicao}.`;
+      `o terreno cai mais de dt/2 depois do topo.${curta}`
+    : `Talude: dt = ${fmt(dt)} m, θ = ${fmt(thetaGraus)}°, de A a B ${fmt(distanciaAB, 0)} m; ${posicao}.${curta}`;
   return { params, descricao };
 }

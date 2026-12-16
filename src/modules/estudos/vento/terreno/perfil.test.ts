@@ -3,6 +3,7 @@ import { s1NoPonto } from "@/modules/ferramentas/calc/vento/s1";
 import { svgPerfil } from "@/modules/ferramentas/memoria/diagramas/vento-perfil";
 import {
   type AmostraPerfil,
+  AVISO_ENCOSTA_CURTA,
   AVISO_MAR,
   classificarPerfil,
   DISTANCIAS_PERFIL,
@@ -156,6 +157,11 @@ const escarpa = (xB: number, subida: number) => (x: number) =>
 /** Rampa suave de 30 m em ~1,9 km (0,9°) a barlavento e, no fim dela, a escarpa de 20 m (θ = 10°) até o prédio. */
 const aproximacaoSuave = (x: number) =>
   x <= -2000 ? 0 : x <= -L20 ? (30 * (x + 2000)) / (2000 - L20) : x <= 0 ? 30 + (20 * (x + L20)) / L20 : 50;
+/** Talude H 40, θ = 10°, com B em `xB` e depois um platô que sobe com `graus` de inclinação até o fim do perfil. */
+const taludeComPlato = (xB: number, graus: number) => (x: number) =>
+  x <= xB - 40 / tg(10) ? 0 : x <= xB ? 40 + (x - xB) * tg(10) : 40 + (x - xB) * tg(graus);
+/** Pico agudo de 13 m, θ = 15° dos dois lados, com o topo em −15: as amostras de 30 m caem 15 m de cada lado (≈ 9 m). */
+const picoAgudo = (x: number) => Math.max(0, 13 - Math.abs(x + 15) * tg(15));
 /** Cuesta: encosta a barlavento com θ até a crista em `c` (quina), face de 45° a sotavento até o pé. */
 const cuesta = (c: number, theta: number, H: number) => (x: number) => {
   const L = H / tg(theta);
@@ -274,6 +280,29 @@ describe("S1 sugerido × 5.2 (nunca abaixo da norma)", () => {
       x: 0,
       zs: [0, 30, 60, 90],
     },
+    // Prédio no platô que sobe devagar além da escarpa (Rodada 3): B fora da grade, prédio a 107 e 137 m dele.
+    ...[1, 2].flatMap((graus) =>
+      [107, 137].map((depois) => ({
+        nome: `talude H 40, θ 10°, platô de ${graus}° depois de B: prédio a ${depois} m de B`,
+        f: taludeComPlato(-depois, graus),
+        H: 40,
+        theta: 10,
+        AB: 40 / tg(10),
+        sotavento: 160,
+        x: depois,
+        zs: [0, 30, 60, 90],
+      })),
+    ),
+    {
+      nome: "pico agudo de 13 m (θ 15°) com as amostras 15 m ao lado do topo: prédio 15 m depois de B",
+      f: picoAgudo,
+      H: 13,
+      theta: 15,
+      AB: 13 / tg(15),
+      sotavento: 13 / tg(15),
+      x: 15,
+      zs: [0, 30, 60, 90],
+    },
     // Cuestas (face de 45° a sotavento) em quatro posições do prédio na encosta a barlavento.
     ...([
       [8, 70],
@@ -322,6 +351,31 @@ describe("S1 sugerido × 5.2 (nunca abaixo da norma)", () => {
       expect(Math.abs(r.params.distanciaDeB)).toBeLessThan(1);
       expect(r.descricao).toMatch(/prédio no topo/);
     }
+  });
+
+  it("prédio longe de B num platô que sobe 1° ou 2°: a crista é o fim da escarpa, não o prédio", () => {
+    for (const graus of [1, 2]) {
+      for (const depois of [107, 137]) {
+        const r = classificarPerfil(perfilDe(taludeComPlato(-depois, graus)));
+        expect(r.params.tipo).toBe("talude");
+        if (r.params.tipo !== "talude") return;
+        expect(r.params.dt).toBeCloseTo(40, 0);
+        expect(Math.abs(r.params.thetaGraus - 10)).toBeLessThanOrEqual(0.5);
+        expect(Math.abs(r.params.distanciaDeB - depois)).toBeLessThanOrEqual(2);
+      }
+    }
+  });
+
+  it("pico agudo de 13 m lido abaixo de 10 m: o limiar vale para o dt refeito, não sai plano", () => {
+    const r = classificarPerfil(perfilDe(picoAgudo));
+    expect(r.params.tipo).toBe("morro");
+    if (r.params.tipo !== "morro") return;
+    expect(r.params.dt).toBeGreaterThanOrEqual(13);
+  });
+
+  it("encosta curta (AB < 100 m) leva o aviso de conferir θ e B; encosta longa não", () => {
+    expect(classificarPerfil(perfilDe(picoAgudo)).descricao).toContain(AVISO_ENCOSTA_CURTA);
+    expect(classificarPerfil(perfilDe(talude)).descricao).not.toContain(AVISO_ENCOSTA_CURTA);
   });
 
   it("aproximação suave a barlavento não entra no desnível: a base é o pé da escarpa", () => {
