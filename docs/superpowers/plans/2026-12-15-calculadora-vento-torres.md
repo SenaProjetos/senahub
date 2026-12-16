@@ -239,10 +239,11 @@ Digitalização: renderizar a página 23 do PDF (Figura 1); georreferenciar pela
 
 **Files:**
 - Create: `src/modules/ferramentas/calc/vento/memoria.ts` (monta `MemoriaDoc`)
-- Create: `src/modules/ferramentas/memoria/diagramas/vento-abaco.ts`, `vento-perfil.ts`, `vento-planta.ts`
+- Create: `src/modules/ferramentas/memoria/diagramas/vento-abaco.ts`, `vento-perfil.ts`, `vento-planta.ts`, `vento-elevacao.ts`, `vento-mapa.ts`, `brasil-contorno.ts` (contorno simplificado do Brasil, Natural Earth 1:50m, domínio público, ~300 pontos, fonte no cabeçalho)
+- Create: `src/modules/ferramentas/calc/vento/esforcos.ts` (puro: cortante e momento acumulados) e `tqs.ts` (puro: bloco "Lançar no TQS", spec §5.7)
 - Create: `src/modules/ferramentas/memoria/vento-xlsx.ts` (aba "Forças" — `import type` do exceljs, como `render-xlsx.ts`)
 - Create: `src/modules/ferramentas/calc/vento/confirmacoes.ts`
-- Test: `memoria.test.ts`, `confirmacoes.test.ts`, `src/modules/ferramentas/memoria/diagramas/vento-abaco.test.ts`
+- Test: `memoria.test.ts`, `confirmacoes.test.ts`, `esforcos.test.ts`, `tqs.test.ts`, `src/modules/ferramentas/memoria/diagramas/vento-abaco.test.ts`, `vento-elevacao.test.ts`, `vento-mapa.test.ts`
 
 **Interfaces:**
 - Consumes: `ResultadoEdificio`, `EntradaEdificio`, `calcularPressao` (Task 6); `CURVAS_CA` (Task 3); `MemoriaDoc`, `montarMemoriaBase`, `fmtNum` de `modules/ferramentas/memoria`.
@@ -251,7 +252,11 @@ Digitalização: renderizar a página 23 do PDF (Figura 1); georreferenciar pela
   - `memoriaEdificio(e: EntradaEdificio, r: ResultadoEdificio, ctx: ContextoMemoriaVento, base: Pick<MemoriaDoc, "ferramenta" | "titulo" | "geradoEm" | "autor" | "projeto" | "identificacao">): MemoriaDoc`
   - `memoriaPressao(e: EntradaPressao, base): MemoriaDoc`
   - `svgAbaco(turbulencia: Turbulencia, pontos: { hSobreL1: number; l1SobreL2: number; rotulo: string }[]): string`, `svgPerfil(perfil, dt, theta, posicaoX): string`, `svgPlanta(contorno, anguloGraus, norteGraus): string`
-  - `preencherAbaForcas(wb: ExcelJS.Workbook, e: EntradaEdificio, r: ResultadoEdificio): void` (aba "Forças": uma linha por pavimento com cota, z, e para cada direção força e momento ±; aba "Resumo": V0, categoria, grupo e S3, Ca por faixa e direção)
+  - `preencherAbaForcas(wb: ExcelJS.Workbook, e: EntradaEdificio, r: ResultadoEdificio): void` (aba "Forças": uma linha por pavimento com cota, z, e para cada direção força e momento ±; aba "Resumo": V0, categoria, grupo e S3, Ca por faixa e direção; aba "TQS": o bloco de `blocoTqs`)
+  - `esforcosAcumulados(linhas: LinhaPavimento[]): { pavimento: number; cota: number; cortante: number; momento: number }[]` — cortante no pavimento = soma das forças dele e dos de cima; momento na cota do pavimento = Σ F_i·(cota_i − cota) dos de cima; a última linha (mais baixa) dá a cortante e o momento na base (em relação à cota do terreno).
+  - `type BlocoTqs = { v0: number; s1: number; s1VariaComAltura: boolean; categoria: Categoria; classe: Classe; s3: number; fv: number; excentricidadePercent: 7.5 | 15; turbulencia: Turbulencia; linhas: { angulo: 90 | 270 | 0 | 180; ca: number | null; defCot: boolean; cotIni: number }[]; avisos: string[] }`; `blocoTqs(e: EntradaEdificio, r: ResultadoEdificio, anguloEixoUGraus = 0): BlocoTqs` — S1 = o maior entre direções e pavimentos; classe = a maior das direções; linhas na ordem 90, 270, 0, 180, uma por faixa (a de baixo com `defCot: false, cotIni: 0`; as de cima `defCot: true`, `cotIni` = `alturaDaFaixa` da faixa de baixo, ou seja, o topo do embasamento acima do terreno — Ruling 9); `anguloEixoUGraus ≠ 0` → aviso "Os eixos usados (U/V) estão girados X° em relação ao X/Y do modelo: no TQS, o 0° é o +X do modelo." A semântica de Def Cot/Cot ini está pendente de confirmação do dono (ledger Ruling 7) — fica isolada nesta função.
+  - `svgElevacao(e: EntradaEdificio, r: ResultadoEdificio, direcao: Direcao, opcoes?: { destacar?: number }): string` — silhueta lateral (largura = ℓ1 de cada faixa na direção, escala única), linhas dos pavimentos com nome e cota, faixas em cores distintas pelos tokens `--color-chart-*` (nunca cor fixa), seta horizontal por laje com comprimento proporcional à força e o valor em kN; à direita, três gráficos pequenos lado a lado em z: q(z), cortante acumulada e momento acumulado (valores da base escritos). Cada seta é um `<g data-pavimento="i">` para a tela destacar a linha. Direção sem tabela (`porDirecao[d] = null`) → SVG com a silhueta e a frase do motivo.
+  - `svgMapa(ponto: { lat: number; lon: number }, azimutes: Record<Direcao, number> | null): string` — contorno do Brasil, graticula de 5°, isopletas (`ISOPLETAS`, Task 7) com o valor, ponto da obra e, com azimutes, as 4 linhas de perfil (comprimento fixo na tela) com o rótulo da direção.
   - `type ItemConfirmavel = "v0" | "s1_0" | "s1_90" | "s1_180" | "s1_270" | "pareamento" | "faixas" | "eixos" | "cota_terreno"`
   - `type Confirmacao = { assinatura: string; por: string; em: string }`
   - `assinaturaDoItem(item: ItemConfirmavel, valor: unknown): string` (JSON estável com chaves ordenadas)
@@ -263,6 +268,11 @@ Seções da memória (nesta ordem, cada valor com fórmula e substituição; tí
   - `memoria.test.ts`: para o prédio de referência da Task 6, as seções saem na ordem acima; a tabela da seção 7 tem 10 linhas por direção; com `caManual` a seção 6 mostra o valor manual, o do ábaco e a justificativa; sem atrito não há seção 8; com faixa de atrito há.
   - `confirmacoes.test.ts`: confirmar V0 30 e depois mudar para 35 → "v0" volta em `pendentesDeConfirmacao`; reordenar chaves de um objeto não muda a assinatura.
   - `vento-abaco.test.ts`: o SVG começa com `<svg`, tem um `<path` por curva e um círculo por ponto; um rótulo com `<` sai escapado.
+  - `esforcos.test.ts`: três pavimentos em 3, 6, 9 com forças 10, 10, 5 → cortantes 25, 15, 5; momento na cota 3 = 10·3 + 5·6 = 60; base (terreno 0) = 10·3 + 10·6 + 5·9 = 135.
+  - `tqs.test.ts`: prédio de referência da Task 6 → uma linha por ângulo na ordem 90, 270, 0, 180, `excentricidadePercent` 7,5 (15 com vizinhança); com embasamento + torre → duas linhas por ângulo, a da torre com `defCot: true` e `cotIni` = topo do embasamento; S1 de talude que varia → `s1` = o maior e `s1VariaComAltura` true; `anguloEixoUGraus = 20` → aviso.
+  - `vento-elevacao.test.ts`: um `<g data-pavimento=` por linha da direção; a maior seta é a da maior força; sem tabela na direção → contém a frase do motivo; nenhuma cor `#` fixa fora de `var(--color-chart-`.
+  - `vento-mapa.test.ts`: contém o ponto; com azimutes, 4 linhas rotuladas 0°, 90°, 180° e 270°; sem azimutes, nenhuma.
+  - `memoria.test.ts` também: a seção 7 traz a elevação de cada direção e a seção "Lançar no TQS" vem logo depois dela.
 - [ ] **Step 2:** Rodar → FAIL. **Step 3:** Implementar. **Step 4:** Rodar → PASS.
 - [ ] **Step 5:** Commit `feat(vento): memória de cálculo com ábaco, perfis, planta e aba de forças`.
 
@@ -280,7 +290,7 @@ Seções da memória (nesta ordem, cada valor com fórmula e substituição; tí
 - Consumes: `entradaFerramentaSchema`, `calcularEdificio`, `calcularPressao`, `memoriaEdificio`, `memoriaPressao`.
 - Produces: registro `{ key: "vento-nbr6123-2023", nome: "Ação do Vento — NBR 6123:2023", disciplina: "Estrutural", tipo: "completa", norma: "NBR 6123:2023", exportaveis: ["pdf", "docx", "xlsx"], versaoCalc: 1, exigeValidacao: true, icon: Wind }` (sem `validacao` até a ficha); componentes `TabelaForcas`, `PainelCa`, `CamposS1`, `ListaPendencias` reaproveitados pela Task 12.
 
-Tela: dois modos ("Pressão numa altura" e "Edifício por pavimento", `Segmentado` já existente). Edifício: pavimentos digitados (lista) ou gerador "n pavimentos × pé-direito"; faixas editáveis; ℓ por faixa; S1 por direção com `CamposS1` (plano / talude / morro / vale / valor direto); Ca do ábaco mostrado em `PainelCa` com o campo "Ca manual" + justificativa obrigatória. Pendências listadas acima do resultado; exportar desabilitado com a frase "Resolva as pendências para exportar a memória." enquanto houver alguma. O gate de validação já existente esconde a ferramenta de quem não gere Ferramentas.
+Tela (prévia aprovada pelo dono: https://claude.ai/artifact/CKsZZnh554gTYtkBbznsBp): dois modos ("Pressão numa altura" e "Edifício por pavimento", `Segmentado` já existente). Edifício: pavimentos digitados (lista) ou gerador "n pavimentos × pé-direito"; faixas editáveis; ℓ por faixa; S1 por direção com `CamposS1` (plano / talude / morro / vale / valor direto); Ca do ábaco mostrado em `PainelCa` com o campo "Ca manual" + justificativa obrigatória e o ábaco com o ponto (`svgAbaco`); cartão "Lançar no TQS" (`blocoTqs`, com "Copiar valores"); cartão de verificações; elevação (`svgElevacao`) ao lado da `TabelaForcas`, com as mesmas abas de direção — clicar numa seta destaca a linha da tabela e vice-versa. Os SVG vêm dos builders puros (um só código com a memória). Pendências listadas acima do resultado; exportar desabilitado com a frase "Resolva as pendências para exportar a memória." enquanto houver alguma. O gate de validação já existente esconde a ferramenta de quem não gere Ferramentas.
 
 - [ ] **Step 1: Testes que falham:** registro existe, `situacaoValidacao` = "em_validacao", `exportaveis` = pdf/docx/xlsx; `serializar` + `parse` de uma entrada do modo edifício volta igual; uma entrada sem `modo` é recusada com mensagem.
 - [ ] **Step 2:** Rodar → FAIL. **Step 3:** Implementar registro, service, savefile, guia e tela. **Step 4:** Rodar `npx vitest run src/modules/ferramentas` → PASS.
@@ -365,7 +375,7 @@ Amostragem: de −3000 m (barlavento) a +1000 m a cada 30 m; média móvel de 90
   - Actions (`defineAction`, `modulo: "estudos"`, mesmas permissões de escrita do Estudos, cada uma chama `exigirAcesso(user, projetoId, true, "vento")`): `lerModelosVentoAction({ estudoId, estruturalUploadId, arquiteturaUploadId })` → `{ geometrias: GeometriaIfc[] }` (não grava; a tela guarda no documento e salva pelo `salvarEstudoAction`); `lerTerrenoVentoAction({ estudoId, latitude, longitude, anguloEixoUGraus, norteGraus })` → perfis ou `{ faltam, pedido: boolean }` (quem tem `ferramentas:gerir` dispara `pedirFolhas`); `salvarMemoriaVentoNosArquivosAction({ estudoId })` → cria o `Documento` (Geral do projeto, `origem: "interno"`, `categoria: "Memórias de cálculo"`, nome "Memória de vento — <nome do estudo>", versão 1 com o PDF) e recusa com `MOTIVO_PENDENCIAS_NA_MEMORIA = "Resolva as pendências do estudo antes de gerar a memória."` se houver pendência.
   - `modeloMudou(doc, vigentes: { estrutural: string | null; arquitetura: string | null }): boolean` (o upload lido não é mais o vigente da série) — a tela mostra "O modelo mudou desde a leitura" com o botão "Ler de novo".
 
-Tela (etapas na mesma página, uma seção cada, no padrão do editor de cargas e demanda): Local (coordenadas do projeto ou digitadas, V0 sugerido + confirmar) → Modelos (escolha do IFC estrutural e de arquitetura pré-selecionados pela disciplina do arquivo; prédio, se houver vários; tabela do pareamento; desenho da planta com os eixos e o giro; faixas editáveis; cota do terreno; confirmar cada um) → Terreno (perfil desenhado por direção, parâmetros sugeridos editáveis, confirmar por direção) → Escolhas (categoria, S3, turbulência com a lista de 6.1.3.1, vizinhança, fv, Ct, sistema) → Resultado (`PainelCa`, `TabelaForcas`, `ListaPendencias`, exportar e "Salvar nos arquivos do projeto"). Confirmar grava `{ assinatura, por, em }` do valor atual.
+Tela (etapas na mesma página, uma seção cada, no padrão do editor de cargas e demanda): Local (coordenadas do projeto ou digitadas, mapa `svgMapa` com as isopletas e as 4 linhas de perfil, V0 sugerido + confirmar) → Modelos (escolha do IFC estrutural e de arquitetura pré-selecionados pela disciplina do arquivo; prédio, se houver vários; tabela do pareamento; desenho da planta com os eixos e o giro; faixas editáveis; cota do terreno; confirmar cada um) → Terreno (perfil desenhado por direção, parâmetros sugeridos editáveis, confirmar por direção) → Escolhas (categoria, S3, turbulência com a lista de 6.1.3.1, vizinhança, fv, Ct, sistema) → Resultado (`PainelCa`, `TabelaForcas`, `ListaPendencias`, exportar e "Salvar nos arquivos do projeto"). Confirmar grava `{ assinatura, por, em }` do valor atual.
 
 - [ ] **Step 1: Testes que falham:**
   - `conteudo.test.ts`: `conteudoVazio()` passa no esquema; documento de outro tipo (com `ambientes`) é recusado por `validarConteudoDoTipo("vento", …)` com `MOTIVO_CONTEUDO_DE_OUTRO_TIPO`.
@@ -374,11 +384,31 @@ Tela (etapas na mesma página, uma seção cada, no padrão do editor de cargas 
 - [ ] **Step 2:** Rodar → FAIL. **Step 3:** Implementar módulo, actions, rota e telas. **Step 4:** Rodar `npx vitest run src/modules/estudos` → PASS (inclui `pureza.test.ts`).
 - [ ] **Step 5:** Commit `feat(estudos): estudo de vento do projeto lendo IFCs, localização e terreno`.
 
+### Task 12B: Vista 3D do estudo de vento
+
+**Files:**
+- Modify: `src/modules/coordenacao/viewer/engine.ts` (camada de sobreposição: `desenharSobreposicaoVento(s: SobreposicaoVento)` e `limparSobreposicaoVento()`; tudo three.js fica no engine, como manda a contenção)
+- Create: `src/modules/coordenacao/viewer/vento-sobreposicao.ts` (puro: monta as primitivas no espaço IFC Z-up — caixas das faixas, setas por laje, eixos U/V, Norte, rosa — a partir da entrada e do resultado; converte para a cena com `viewer/coords.ts`)
+- Create: `src/components/estudos/vento/vista-3d.tsx` (`next/dynamic({ ssr: false })`, mesmo padrão de `viewer-3d.tsx`)
+- Modify: `src/components/estudos/vento/etapa-resultado.tsx` (aba "3D" ao lado da elevação)
+- Test: `src/modules/coordenacao/viewer/vento-sobreposicao.test.ts`
+
+**Interfaces:**
+- Consumes: `EntradaEdificio`, `ResultadoEdificio` (Task 6), `Faixa`, `retanguloMinimo` (Task 5), os uploads lidos do documento do estudo (Task 12) e a conversão `.frag` existente (`ConversaoModelo`, rota `/api/coordenacao/frag/[uploadId]`).
+- Produces: `type SobreposicaoVento = { caixas: { min: [number, number, number]; max: [number, number, number]; anguloGraus: number; cor: string; rotulo: string }[]; setas: { origem: [number, number, number]; direcao: [number, number, number]; comprimento: number; rotulo: string; pavimento: number }[]; eixos: { origem: [number, number, number]; u: [number, number, number]; v: [number, number, number] }; norte: [number, number, number] }`; `sobreposicaoVento(e, r, direcao, geometria: { centro: Ponto2; anguloGraus: number }): SobreposicaoVento`.
+
+Regras: setas na cota de cada laje, saindo da face de barlavento para dentro, comprimento proporcional à força (a maior = 30% da maior dimensão do prédio); modelo em modo fantasma (o existente); a vista abre na direção perpendicular ao vento; sem `.frag` convertido → a vista mostra só as caixas e as setas, com a frase "O modelo ainda não foi convertido para o visualizador." ; "Baixar imagem" exporta o canvas em PNG (com `preserveDrawingBuffer` só no quadro da captura, como `fotoDoConflito`). A vista 3D não entra no PDF.
+
+- [ ] **Step 1: Testes que falham** (`vento-sobreposicao.test.ts`): prédio de referência da Task 6, direção 0 → 10 setas com direção ±U (no espaço IFC), comprimentos proporcionais às forças, a maior = 0,3·30; uma caixa por faixa com min/max nas cotas certas; direção 90 → setas em +V.
+- [ ] **Step 2:** Rodar → FAIL. **Step 3:** Implementar puro, engine e componente. **Step 4:** Rodar → PASS.
+- [ ] **Step 5:** Verificação em tela com um IFC de teste convertido (`npm run dev:server`): setas nas lajes, troca de direção, imagem baixada.
+- [ ] **Step 6:** Commit `feat(estudos): vista 3D do estudo de vento com as forças por laje`.
+
 ### Task 13: Smoke, documentação e ficha de validação
 
 **Files:**
 - Create: `scripts/smoke-vento.ts`; Modify: `package.json` (`"smoke:vento"`, `"terreno:baixar"`)
-- Create: `docs/engenharia/validacao/vento-nbr6123-2023.md` (ficha a assinar: casos — torre simples, torre com embasamento, terreno em talude — com os valores do SenaHub e colunas em branco para a conta à mão, quem validou, data, `versaoCalc` 1)
+- Create: `docs/engenharia/validacao/vento-nbr6123-2023.md` (ficha a assinar: casos — torre simples, torre com embasamento, terreno em talude — com os valores do SenaHub, a cortante e o momento na base de cada direção (para conferir com o TQS) e colunas em branco para a conta à mão, quem validou, data, `versaoCalc` 1)
 - Modify: `docs/manual/engenharia/ferramentas.md`, criar a seção do estudo de vento no manual dos Estudos (`docs/manual/**`, ao lado da de cargas), `docs/manual/novidades.md`, `CLAUDE.md` (linhas dos dois comandos novos, no bloco de comandos)
 
 `smoke-vento.ts` (dev DB, dentro de uma transação desfeita no fim, padrão dos outros smokes): cria projeto + estudo de vento; grava a fixture IFC (Task 10) como upload estrutural e de arquitetura; roda `extrairGeometria` de verdade; monta o documento com terreno plano, confirma tudo e confere: forças batem com `calcularEdificio`; mudar V0 depois de confirmar bloqueia `salvarMemoriaVentoNosArquivos`; `salvarEstudo` com versão velha recusa com `MOTIVO_ALTERADO_POR_OUTRA_PESSOA`; um usuário sem responsabilidade de disciplina não grava; cálculo salvo com a chave `acao-vento` não abre (`abrirCalculo` = null).

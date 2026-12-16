@@ -189,6 +189,25 @@ metálicas e de madeira (galpões, quadras, pórticos, pergolados) — etapas 2 
   h/ℓ1 × ℓ1/ℓ2 marcado, forças, excentricidade, verificações com a seção da norma, itens confirmados pelo engenheiro.
   Desenhos em SVG pelos builders de `memoria/diagramas/` (no DOCX/XLSX, onde o renderizador ignora imagem, vão as
   tabelas).
+- **Bloco "Lançar no TQS"** (pedido do dono, 2026-12-15, com a tela Dados do edifício › Cargas › Vento): na tela, no
+  XLSX e na memória, na ordem do TQS — V0, S1 (um só: quando S1 varia com a altura, o maior, com aviso de que o S1
+  de cada altura só entra lançando as forças da tabela), categoria, classe, S3, FV, excentricidade em % (7,5 ou 15),
+  turbulência, "Cálculo automático de CA" desmarcado e a tabela Ângulo | C.A. | Def Cot | Cot ini na ordem 90, 270,
+  0, 180 (embasamento a partir da cota 0; torre com Def Cot "Sim" e Cot ini = topo do embasamento). Convenção de
+  direção do TQS: 0° = vento no sentido +X do modelo (+U), 90° = +Y (+V). Eixos U/V girados em relação ao X/Y do
+  modelo geram aviso.
+- **Visualização** (pedido do dono, 2026-12-16 — "faz todos"):
+  - **Elevação com as forças** (avulsa e estudo, e na memória): silhueta lateral com os pavimentos nas cotas, faixas
+    em cores, uma seta por laje proporcional à força da direção escolhida, com o valor; ao lado o perfil q(z) e os
+    diagramas de cortante e momento acumulados até a base. Na tela, clicar numa seta destaca a linha da tabela.
+  - **Mapa** (estudo e memória): ponto da obra sobre o contorno do Brasil com as isopletas digitalizadas e as 4
+    linhas de perfil saindo do prédio, giradas pelo Norte; abaixo, o perfil do terreno de cada direção com dt, θ e
+    A/B/C.
+  - **Ábaco de Ca com o ponto marcado** (já previsto).
+  - **Vista 3D** (só no estudo): o modelo IFC lido no visualizador da Coordenação, fantasma, com as faixas em caixas
+    translúcidas, uma seta por laje na direção escolhida, eixos U/V, Norte e rosa das 4 direções; "Baixar imagem".
+    A memória usa a elevação 2D (a vista 3D não entra no PDF).
+  - Os desenhos 2D são **um só código** (builders SVG puros em `memoria/diagramas/`), usado pela tela e pela memória.
 - Itens automáticos ainda **não confirmados** (V0, S1, pareamento, faixas, eixos) bloqueiam a exportação da memória,
   com a lista do que falta confirmar.
 
