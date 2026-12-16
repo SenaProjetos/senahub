@@ -9,6 +9,7 @@ import { FILA_CONVERTER_DWG } from "@/modules/dwg/conversao-estado";
 import { FILA_TAMANHO_PAPEL_PDF, processarLeituraTamanhoPapel } from "@/modules/uploads/tamanho-papel-pdf";
 import { FILA_MENSAGEM_AGENDADA } from "@/modules/chat/agendamento";
 import { FILA_IMPORTAR_CUSTOS } from "@/modules/custos/composicoes/service";
+import { FILA_BAIXAR_FOLHA_TERRENO } from "@/modules/estudos/vento/terreno/folhas";
 import { verificarIntegridadeCiclo } from "@/modules/uploads/ciclo/integridade-service";
 import { avisarEtapasProximas } from "@/modules/planejamento/etapa-proxima-service";
 import { limparComprovantesNaoUsados } from "@/modules/portal/aprovacao-entrega/service";
@@ -25,6 +26,7 @@ import {
   lembreteDataStatus,
   processarMensagemAgendada,
   processarImportacaoCusto,
+  processarBaixaFolhaTerreno,
   alertasPrazoApontamento,
   dispararAvisosAgendados,
   resumoDiarioPortal,
@@ -203,6 +205,15 @@ export async function startJobs(): Promise<PgBoss> {
   await boss.work(FILA_IMPORTAR_CUSTOS, async ([job]) => {
     const { importacaoId } = job.data as { importacaoId: string };
     await processarImportacaoCusto(importacaoId);
+  });
+
+  // ── Estudo de vento: baixa de uma folha do terreno ANADEM (ON-DEMAND) ──────
+  // Reserva do script `terreno:baixar`: a folha inteira (25L = 58 MB, 25M = 133 MB) em stream para o disco.
+  // Concorrência-1 padrão do pg-boss: uma folha por vez; `singletonKey` = folha no envio (`pedirFolhas`).
+  await boss.createQueue(FILA_BAIXAR_FOLHA_TERRENO);
+  await boss.work(FILA_BAIXAR_FOLHA_TERRENO, async ([job]) => {
+    const { folha } = job.data as { folha: string };
+    await processarBaixaFolhaTerreno(folha);
   });
 
   // ── Automações (Onda 5g) ───────────────────────────────────

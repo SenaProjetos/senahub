@@ -4,12 +4,10 @@
  * talude), dt e θ. Puro: devolve o `<svg>` (tela e memória usam o mesmo).
  */
 
+import type { AmostraPerfil } from "@/modules/estudos/vento/terreno/perfil";
 import type { ParametrosS1 } from "../../calc/vento/s1";
 import { fmtNum } from "../index";
 import { abrirSvg, c, escSvg, PALETA_VENTO } from "./vento-comum";
-
-/** Uma amostra do perfil: distância ao prédio (m; negativa a barlavento) e cota do terreno (m). */
-export type AmostraPerfilDesenho = { distancia: number; cota: number };
 
 export type OpcoesPerfil = {
   /** Título (ex.: "Vento a 0° — vem de 270°"). */
@@ -35,7 +33,7 @@ function passoRedondo(intervalo: number, alvo: number): number {
 }
 
 /** Cota do terreno na distância x, por interpolação linear (fora da amostra, a ponta mais próxima). */
-function cotaEm(perfil: AmostraPerfilDesenho[], x: number): number {
+function cotaEm(perfil: AmostraPerfil[], x: number): number {
   if (perfil.length === 0) return 0;
   if (x <= perfil[0].distancia) return perfil[0].cota;
   for (let i = 1; i < perfil.length; i++) {
@@ -68,7 +66,7 @@ function legendaDoS1(s1: ParametrosS1): string {
   }
 }
 
-export function svgPerfil(perfil: AmostraPerfilDesenho[], s1: ParametrosS1, opcoes: OpcoesPerfil = {}): string {
+export function svgPerfil(perfil: AmostraPerfil[], s1: ParametrosS1, opcoes: OpcoesPerfil = {}): string {
   const pts = perfil
     .filter((p) => Number.isFinite(p.distancia) && Number.isFinite(p.cota))
     .sort((a, b) => a.distancia - b.distancia);

@@ -61,6 +61,7 @@ import { removerArquivoDeUploadSemDono } from "@/modules/uploads/arquivo-fisico"
 import { apagarCopiasQr } from "@/modules/uploads/qr-prancha/limpeza";
 import { devolverRevisoesSemArquivo } from "@/modules/uploads/ciclo/service";
 import { executarImportacaoCusto } from "@/modules/custos/composicoes/service";
+import { baixarFolha } from "@/modules/estudos/vento/terreno/service";
 import { dispatcharAviso } from "@/modules/notificacoes/avisos/service";
 import { Prisma } from "@/generated/prisma/client";
 import { executarAutomacoesComerciais } from "@/modules/comercial/automacoes";
@@ -1886,6 +1887,21 @@ export async function processarMensagemAgendada(data: unknown): Promise<void> {
  */
 export async function processarImportacaoCusto(importacaoId: string): Promise<void> {
   await executarImportacaoCusto(importacaoId);
+}
+
+// ── Estudo de vento: folha do terreno (ANADEM) ──────────────────
+
+/**
+ * Handler da fila on-demand `baixar-folha-terreno` (lib/jobs.ts): o mesmo código do script `terreno:baixar`.
+ * Idempotente pela existência do arquivo (folha já em disco não é baixada de novo). Erros propagam para o pg-boss.
+ */
+export async function processarBaixaFolhaTerreno(folha: string): Promise<void> {
+  const r = await baixarFolha(folha);
+  console.log(
+    r.situacao === "ja_existia"
+      ? `[terreno] folha ${r.folha} já estava em disco.`
+      : `[terreno] folha ${r.folha} baixada: ${(r.bytes / 1e6).toFixed(1)} MB em ${(r.ms / 1000).toFixed(0)} s.`,
+  );
 }
 
 // ── Apontamentos: prazo/SLA (item 18) ───────────────────────────
