@@ -24,8 +24,22 @@ const RET_ARQ: Ponto2[] = [
   [-0.2, 10.2],
 ];
 
-function pav(nome: string, cota: number, contorno: Ponto2[] = RET_EST, avisos: string[] = []): PavimentoIfc {
-  return { globalId: `g-${nome}`, nome, cota, contorno, zMin: cota, zMax: cota + 3, avisos };
+function pav(
+  nome: string,
+  cota: number,
+  contorno: Ponto2[] = RET_EST,
+  avisos: { cota?: string[]; contorno?: string[] } = {},
+): PavimentoIfc {
+  return {
+    globalId: `g-${nome}`,
+    nome,
+    cota,
+    contorno,
+    zMin: cota,
+    zMax: cota + 3,
+    avisosCota: avisos.cota ?? [],
+    avisosContorno: avisos.contorno ?? [],
+  };
 }
 
 function predio(pavimentos: PavimentoIfc[], topo: number): PredioIfc {
@@ -115,10 +129,31 @@ describe("geometriaDoEstudo", () => {
     expect(g.avisos[0]).toContain("platibanda e reservatório podem faltar");
   });
 
-  it("avisos da extração do pavimento usado seguem para o estudo, com o nome do pavimento", () => {
+  it("contorno da arquitetura: só os avisos de contorno dela seguem, com o nome do pavimento", () => {
     const est = predio([pav("Térreo", 0)], 3);
-    const arq = predio([pav("A Térreo", 0, RET_ARQ, ["contorno aproximado pelo fecho convexo"])], 3);
+    const arq = predio(
+      [pav("A Térreo", 0, RET_ARQ, { contorno: ["contorno aproximado pelo fecho convexo"], cota: ["cota da arquitetura"] })],
+      3,
+    );
     const g = geometriaDoEstudo(est, arq, parearPorCota(est.pavimentos, arq.pavimentos));
     expect(g.avisos).toEqual(["Térreo (arquitetura): contorno aproximado pelo fecho convexo"]);
+  });
+
+  it("estrutura sem Elevation + arquitetura pareada: o aviso de cota da estrutura aparece, o da arquitetura não", () => {
+    const est = predio(
+      [pav("Térreo", 0, RET_EST, { cota: ["pavimento sem Elevation: cota pelo elemento mais baixo"], contorno: ["grade"] })],
+      3,
+    );
+    const arq = predio([pav("A Térreo", 0.05, RET_ARQ, { cota: ["pavimento sem Elevation: cota pelo elemento mais baixo"] })], 3);
+    const g = geometriaDoEstudo(est, arq, parearPorCota(est.pavimentos, arq.pavimentos));
+    expect(g.pavimentos[0].contorno).toEqual(RET_ARQ);
+    expect(g.avisos).toEqual(["Térreo (estrutura): pavimento sem Elevation: cota pelo elemento mais baixo"]);
+  });
+
+  it("contorno da estrutura (sem par): avisos de cota e de contorno da estrutura seguem", () => {
+    const est = predio([pav("Térreo", 0, RET_EST, { cota: ["c1"], contorno: ["k1"] })], 3);
+    const g = geometriaDoEstudo(est, null, parearPorCota(est.pavimentos, []));
+    expect(g.avisos).toContain("Térreo (estrutura): c1");
+    expect(g.avisos).toContain("Térreo (estrutura): k1");
   });
 });

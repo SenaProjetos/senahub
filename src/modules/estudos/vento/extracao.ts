@@ -12,37 +12,66 @@ import { MOTIVO_LEITURA_IFC, type GeometriaIfc, type PredioIfc } from "./geometr
  * Orquestrador da leitura de pavimentos e contornos de um IFC para o estudo de vento. O web-ifc (WASM) é pesado e
  * CPU-bound: roda em child process (`scripts/extrair-geometria-vento.ts`), no mesmo padrão de spawn injetável de
  * `coordenacao/georreferenciamento.ts`. Só lê: nada é gravado.
+ *
+ * Tempo esgotado mata a ÁRVORE do processo: o processo aberto é o CLI do tsx, que abre outro `node` (o leitor, com
+ * o web-ifc) com `stdio: inherit`. No Windows o `kill()` é um TerminateProcess só do tsx e o leitor ficaria órfão,
+ * segurando CPU e memória; por isso `taskkill /T /F` (ver `comandoParaEncerrarArvore`).
  */
 export type SaidaExtracao = { code: number | null; stdout: string; stderr: string };
-/** Roda o script com `args`; quando `sinal` aborta (tempo esgotado), o processo deve ser encerrado. */
-export type SpawnExtracao = (args: string[], sinal: AbortSignal) => Promise<SaidaExtracao>;
+/** Processo aberto: o pid (para matar a árvore no tempo esgotado) e a saída quando ele terminar. */
+export type ProcessoExtracao = { pid: number | undefined; saida: Promise<SaidaExtracao> };
+export type SpawnExtracao = (args: string[]) => ProcessoExtracao;
+/** Mata o processo `pid` e os filhos dele. Não lança. */
+export type EncerrarProcesso = (pid: number) => void;
+export type OpcoesExtracao = { encerrar?: EncerrarProcesso; tempoLimiteMs?: number };
 
 export const TEMPO_LIMITE_MS = 10 * 60 * 1000;
 export { MOTIVO_LEITURA_IFC };
 
-const spawnExtracaoReal: SpawnExtracao = (args, sinal) =>
-  new Promise<SaidaExtracao>((resolve, reject) => {
-    const tsxCli = path.resolve("node_modules/tsx/dist/cli.mjs");
-    const proc = spawn(
-      process.execPath,
-      [tsxCli, "--tsconfig", "tsconfig.server.json", "scripts/extrair-geometria-vento.ts", ...args],
-      { cwd: process.cwd(), windowsHide: true },
-    );
+/**
+ * Comando que mata a árvore de `pid` na `plataforma`, ou null quando basta o sinal ao próprio processo (fora do
+ * Windows o CLI do tsx repassa o SIGTERM ao filho).
+ */
+export function comandoParaEncerrarArvore(
+  pid: number,
+  plataforma: NodeJS.Platform,
+): { comando: string; args: string[] } | null {
+  if (plataforma === "win32") return { comando: "taskkill", args: ["/PID", String(pid), "/T", "/F"] };
+  return null;
+}
+
+export const encerrarArvore: EncerrarProcesso = (pid) => {
+  const cmd = comandoParaEncerrarArvore(pid, process.platform);
+  if (cmd) {
+    // Sem shell; processo já encerrado faz o taskkill sair com erro, que não interessa.
+    const p = spawn(cmd.comando, cmd.args, { windowsHide: true, stdio: "ignore" });
+    p.on("error", () => {});
+    return;
+  }
+  try {
+    process.kill(pid, "SIGTERM");
+  } catch {
+    /* já encerrado */
+  }
+};
+
+const spawnExtracaoReal: SpawnExtracao = (args) => {
+  const tsxCli = path.resolve("node_modules/tsx/dist/cli.mjs");
+  const proc = spawn(
+    process.execPath,
+    [tsxCli, "--tsconfig", "tsconfig.server.json", "scripts/extrair-geometria-vento.ts", ...args],
+    { cwd: process.cwd(), windowsHide: true },
+  );
+  const saida = new Promise<SaidaExtracao>((resolve, reject) => {
     let stdout = "";
     let stderr = "";
-    const encerrar = () => proc.kill();
-    sinal.addEventListener("abort", encerrar, { once: true });
     proc.stdout.on("data", (d) => (stdout += d.toString()));
     proc.stderr.on("data", (d) => (stderr += d.toString()));
-    proc.on("error", (err) => {
-      sinal.removeEventListener("abort", encerrar);
-      reject(err);
-    });
-    proc.on("close", (code) => {
-      sinal.removeEventListener("abort", encerrar);
-      resolve({ code, stdout, stderr });
-    });
+    proc.on("error", reject);
+    proc.on("close", (code) => resolve({ code, stdout, stderr }));
   });
+  return { pid: proc.pid, saida };
+};
 
 /** Última linha JSON do stdout com o campo `ok` (mesmo parser tolerante de `georreferenciamento.ts`). */
 function ultimaLinhaJson(stdout: string): Record<string, unknown> | null {
@@ -64,6 +93,7 @@ const ESGOTADO = Symbol("esgotado");
 export async function extrairGeometria(
   uploadId: string,
   spawnFn: SpawnExtracao = spawnExtracaoReal,
+  opcoes: OpcoesExtracao = {},
 ): Promise<GeometriaIfc> {
   const upload = await prisma.upload.findUnique({
     where: { id: uploadId },
@@ -71,16 +101,32 @@ export async function extrairGeometria(
   });
   if (!upload) throw new ActionError("Arquivo não encontrado.");
   if (!/\.ifc$/i.test(upload.nomeArquivo)) throw new ActionError("O arquivo não é um modelo IFC.");
+  return lerGeometriaDoArquivo(upload.caminho, uploadId, spawnFn, opcoes);
+}
 
-  const controle = new AbortController();
+/** Roda o leitor sobre `caminho` (relativo ao storage). Separado do banco para a verificação manual do tempo-limite. */
+export async function lerGeometriaDoArquivo(
+  caminho: string,
+  uploadId: string,
+  spawnFn: SpawnExtracao = spawnExtracaoReal,
+  { encerrar = encerrarArvore, tempoLimiteMs = TEMPO_LIMITE_MS }: OpcoesExtracao = {},
+): Promise<GeometriaIfc> {
+  let processo: ProcessoExtracao;
+  try {
+    processo = spawnFn([caminho]);
+  } catch (err) {
+    console.error(`[estudos/vento] leitura do IFC ${uploadId} não iniciou:`, err);
+    throw new ActionError(MOTIVO_LEITURA_IFC);
+  }
+
   let timer: ReturnType<typeof setTimeout> | undefined;
   const limite = new Promise<typeof ESGOTADO>((resolve) => {
-    timer = setTimeout(() => resolve(ESGOTADO), TEMPO_LIMITE_MS);
+    timer = setTimeout(() => resolve(ESGOTADO), tempoLimiteMs);
   });
 
   let saida: SaidaExtracao | typeof ESGOTADO;
   try {
-    saida = await Promise.race([spawnFn([upload.caminho], controle.signal), limite]);
+    saida = await Promise.race([processo.saida, limite]);
   } catch (err) {
     console.error(`[estudos/vento] leitura do IFC ${uploadId} não iniciou:`, err);
     throw new ActionError(MOTIVO_LEITURA_IFC);
@@ -88,8 +134,9 @@ export async function extrairGeometria(
     clearTimeout(timer);
   }
   if (saida === ESGOTADO) {
-    controle.abort();
-    console.error(`[estudos/vento] leitura do IFC ${uploadId} passou de ${TEMPO_LIMITE_MS / 60000} min e foi abortada.`);
+    processo.saida.catch(() => {}); // a saída do processo morto chega depois e não interessa
+    if (processo.pid != null) encerrar(processo.pid);
+    console.error(`[estudos/vento] leitura do IFC ${uploadId} passou de ${tempoLimiteMs / 1000} s e foi abortada.`);
     throw new ActionError(MOTIVO_LEITURA_IFC);
   }
 

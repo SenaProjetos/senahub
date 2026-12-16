@@ -384,7 +384,9 @@ async function main() {
         const linha = api.GetLine(modelo, pv);
         const nome = txt(linha?.Name) || txt(linha?.LongName) || `Pavimento ${pavimentos.length + 1}`;
         const ac = acumulados.get(pv);
-        const avisos: string[] = [];
+        // Separados na origem: o estudo usa a cota da estrutura e o contorno da arquitetura (geometriaDoEstudo).
+        const avisosCota: string[] = [];
+        const avisosContorno: string[] = [];
         const temElementos = !!ac && ac.zMin <= ac.zMax;
 
         const mPav = placementAbsoluto(refId(linha?.ObjectPlacement));
@@ -394,27 +396,27 @@ async function main() {
         if (elevacao != null) {
           cota = zEdificio + elevacao * fator;
           if (zPlacement != null && Math.abs(zPlacement - cota) > LIMITE_DIVERGENCIA_COTA) {
-            avisos.push(
+            avisosCota.push(
               `a cota pela Elevation (${virgula(cota)} m) difere da posição do pavimento no modelo (${virgula(zPlacement)} m); usada a Elevation`,
             );
           }
         } else if (temElementos) {
           cota = ac!.zMin;
-          avisos.push("pavimento sem Elevation: cota pelo elemento mais baixo");
+          avisosCota.push("pavimento sem Elevation: cota pelo elemento mais baixo");
         } else {
           cota = zPlacement ?? zEdificio;
-          avisos.push("pavimento sem Elevation e sem elementos: cota pela posição do pavimento");
+          avisosCota.push("pavimento sem Elevation e sem elementos: cota pela posição do pavimento");
         }
 
         let contorno: PavimentoIfc["contorno"] = [];
         if (temElementos) {
           const r = contornoDaPlanta(ac!.triangulos.vista());
           contorno = r.contorno;
-          avisos.push(...r.avisos);
-          if (contorno.length < 3) avisos.push("os elementos do pavimento não têm área em planta");
+          avisosContorno.push(...r.avisos);
+          if (contorno.length < 3) avisosContorno.push("os elementos do pavimento não têm área em planta");
           topo = Math.max(topo, ac!.zMax);
         } else {
-          avisos.push("pavimento sem elementos de fachada");
+          avisosContorno.push("pavimento sem elementos de fachada");
         }
         pavimentos.push({
           globalId: txt(linha?.GlobalId) ?? String(pv),
@@ -423,7 +425,8 @@ async function main() {
           contorno,
           zMin: temElementos ? ac!.zMin : cota,
           zMax: temElementos ? ac!.zMax : cota,
-          avisos,
+          avisosCota,
+          avisosContorno,
         });
       }
       pavimentos.sort((a, b) => a.cota - b.cota);

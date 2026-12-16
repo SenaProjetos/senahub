@@ -14,8 +14,10 @@ export type PavimentoIfc = {
   contorno: Ponto2[];
   zMin: number;
   zMax: number;
-  /** Avisos da extração deste pavimento (grade aumentada, contorno pelo fecho convexo, cota divergente…). */
-  avisos: string[];
+  /** Avisos sobre a COTA (sem Elevation, Elevation diferente da posição no modelo…). */
+  avisosCota: string[];
+  /** Avisos sobre o CONTORNO (grade aumentada, fecho convexo, partes separadas, sem elementos…). */
+  avisosContorno: string[];
 };
 
 export type PredioIfc = { globalId: string; nome: string; pavimentos: PavimentoIfc[]; topo: number };
@@ -86,8 +88,10 @@ export function geometriaDoEstudo(
   }
 
   const pavimentos = est.pavimentos.map((pe, e): PavimentoGeo => {
+    // A cota é sempre da estrutura: os avisos de cota dela valem com qualquer contorno; os da arquitetura nunca.
+    for (const a of pe.avisosCota) avisos.push(`${pe.nome} (estrutura): ${a}`);
     const doEstrutural = () => {
-      for (const a of pe.avisos) avisos.push(`${pe.nome} (estrutura): ${a}`);
+      for (const a of pe.avisosContorno) avisos.push(`${pe.nome} (estrutura): ${a}`);
       return { nome: pe.nome, cota: pe.cota, contorno: pe.contorno };
     };
     if (!arqUsada) return doEstrutural();
@@ -106,7 +110,7 @@ export function geometriaDoEstudo(
       );
       return doEstrutural();
     }
-    for (const a of pa.avisos) avisos.push(`${pe.nome} (arquitetura): ${a}`);
+    for (const a of pa.avisosContorno) avisos.push(`${pe.nome} (arquitetura): ${a}`);
     return { nome: pe.nome, cota: pe.cota, contorno: pa.contorno };
   });
 
