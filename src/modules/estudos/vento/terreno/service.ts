@@ -17,7 +17,7 @@ import {
   folhasValidas,
   urlDaFolha,
 } from "./folhas";
-import { cotasNaFolha } from "./leitor";
+import { cotasNaFolha, RAIO_CELULA_DO_PREDIO } from "./leitor";
 import { type AmostraPerfil, DISTANCIAS_PERFIL, montarPerfilDoTerreno } from "./perfil";
 
 /**
@@ -50,7 +50,7 @@ export async function folhaEmDisco(folha: string): Promise<boolean> {
 }
 
 /**
- * Perfis do terreno nas quatro direções do vento (−3000 a +1000 m, suavizados): cada direção olha a barlavento no
+ * Perfis do terreno nas quatro direções do vento (−3000 a +1000 m, cotas lidas): cada direção olha a barlavento no
  * azimute de onde o vento vem (`azimuteDaDirecao`) e a sotavento no oposto. Pode precisar de mais de uma folha (prédio
  * perto da borda): faltando alguma, devolve `ok: false` com as folhas a baixar (`pedirFolhas`). Amostra sem dado (mar,
  * ou fora da cobertura) vira cota 0 m com aviso, desde que o prédio tenha dado (`montarPerfilDoTerreno`).
@@ -87,9 +87,11 @@ export async function perfisDoTerreno(
 
   const cotas = DIRECOES.map(() => DISTANCIAS_PERFIL.map(() => Number.NaN));
   for (const [folha, grupo] of porFolha) {
+    // O prédio (distância 0) junto ao mar: interpolação no mar → a célula com dado mais próxima, a até 2 células.
     const lidas = await cotasNaFolha(
       resolverCaminho(caminhoDaFolha(folha)),
       grupo.map((g) => g.ponto),
+      grupo.map((g) => (DISTANCIAS_PERFIL[g.i] === 0 ? RAIO_CELULA_DO_PREDIO : 0)),
     );
     grupo.forEach((g, k) => {
       cotas[g.d][g.i] = lidas[k];

@@ -3,8 +3,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { writeArrayBuffer } from "geotiff";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { cotasNaFolha } from "./leitor";
-import { DISTANCIAS_PERFIL, montarPerfil, SEM_DADO } from "./perfil";
+import { cotasNaFolha, RAIO_CELULA_DO_PREDIO } from "./leitor";
+import { AVISO_MAR, DISTANCIAS_PERFIL, montarPerfil, montarPerfilDoTerreno, SEM_DADO } from "./perfil";
 
 /**
  * Folha sintética 10 × 10 em lat/lon (EPSG:4326, pixel-is-area): canto em (−8, −35), célula de 0,001°. Cota da célula
@@ -63,5 +63,58 @@ describe("cotasNaFolha (GeoTIFF local, janela)", () => {
 
   it("nenhum ponto → nada para ler", async () => {
     expect(await cotasNaFolha(arquivo, [])).toEqual([]);
+  });
+});
+
+/**
+ * Folha com mar: a mesma grade, mas as colunas 5 a 9 sem dado (−9999), como o ANADEM marca o mar. A célula de terra
+ * mais a leste de cada linha é a coluna 4 (cota 4 + 10·r).
+ */
+describe("prédio junto ao mar (Ruling 26b)", () => {
+  let arquivoMar = "";
+  beforeAll(() => {
+    const valores = new Float32Array(100);
+    for (let r = 0; r < 10; r++) for (let c = 0; c < 10; c++) valores[r * 10 + c] = c >= 5 ? SEM_DADO : c + 10 * r;
+    const buffer = writeArrayBuffer(valores, {
+      width: 10,
+      height: 10,
+      ModelPixelScale: [RES, RES, 0],
+      ModelTiepoint: [0, 0, 0, OX, OY, 0],
+      GTModelTypeGeoKey: 2,
+      GTRasterTypeGeoKey: 1,
+      GeographicTypeGeoKey: 4326,
+    });
+    arquivoMar = join(pasta, "folha-mar.tif");
+    writeFileSync(arquivoMar, Buffer.from(buffer));
+  });
+
+  it("sem raio, o ponto que interpola com o mar dá NaN (as outras amostras seguem a Ruling 24)", async () => {
+    const [lat, lon] = centro(4, 3);
+    const cotas = await cotasNaFolha(arquivoMar, [[lat, lon + RES / 2], centro(5, 3)]);
+    expect(cotas.every(Number.isNaN)).toBe(true);
+  });
+
+  it("com raio de 2 células, o prédio fica com a célula com dado mais próxima", async () => {
+    const [lat, lon] = centro(4, 3);
+    const cotas = await cotasNaFolha(
+      arquivoMar,
+      [[lat, lon + RES / 2], centro(5, 3), centro(6, 3), centro(7, 3), centro(2, 2)],
+      [RAIO_CELULA_DO_PREDIO, RAIO_CELULA_DO_PREDIO, RAIO_CELULA_DO_PREDIO, RAIO_CELULA_DO_PREDIO, RAIO_CELULA_DO_PREDIO],
+    );
+    expect(cotas[0]).toBeCloseTo(34, 4); // meia célula do mar: a terra vizinha
+    expect(cotas[1]).toBeCloseTo(34, 4); // uma célula no mar
+    expect(cotas[2]).toBeCloseTo(34, 4); // duas células no mar
+    expect(Number.isNaN(cotas[3])).toBe(true); // três células: aí sim sem dado
+    expect(cotas[4]).toBeCloseTo(22, 4); // em terra, a interpolação de sempre
+  });
+
+  it("o perfil do prédio na beira sai (mar a sotavento vira 0 com aviso); três células no mar → ok: false", async () => {
+    const [predio] = await cotasNaFolha(arquivoMar, [centro(5, 3)], [RAIO_CELULA_DO_PREDIO]);
+    const cotas = DISTANCIAS_PERFIL.map((x) => (x < 0 ? 34 : x === 0 ? predio : SEM_DADO));
+    expect(montarPerfilDoTerreno(cotas)).toMatchObject({ ok: true, aviso: AVISO_MAR });
+
+    const [longe] = await cotasNaFolha(arquivoMar, [centro(7, 3)], [RAIO_CELULA_DO_PREDIO]);
+    const cotasLonge = DISTANCIAS_PERFIL.map((x) => (x < 0 ? 34 : x === 0 ? longe : SEM_DADO));
+    expect(montarPerfilDoTerreno(cotasLonge)).toEqual({ ok: false });
   });
 });

@@ -12,7 +12,7 @@ import {
   suavizarPerfil,
 } from "./perfil";
 
-/** O perfil como o serviço monta: cotas nas distâncias de amostragem (30 em 30 m), depois a média móvel de 90 m. */
+/** O perfil como o serviço monta: as cotas lidas nas distâncias de amostragem (30 em 30 m). */
 function perfilDe(cota: (x: number) => number): AmostraPerfil[] {
   const r = montarPerfil(DISTANCIAS_PERFIL.map(cota));
   if (!r.ok) throw new Error("perfil sem dado");
@@ -148,6 +148,19 @@ const rampa = (x0: number, L: number, H: number) => (x: number) => (x <= x0 ? 0 
 /** Morro simétrico de 40 m, θ = 10°: pé a barlavento em −400, topo em −173, pé a sotavento em +54 (antes do deslocamento). */
 const morro = (x: number) =>
   x <= -400 ? 0 : x <= -173 ? (40 * (x + 400)) / 227 : x <= 54 ? 40 - (40 * (x + 173)) / 227 : 0;
+/** Escarpa de 20 m com θ = 10° (comprimento ≈ 113 m). */
+const L20 = 20 / tg(10);
+/** Escarpa de 20 m, θ = 10°, com o topo (B) em `xB`; depois um platô que sobe `subida` m em 990 m. */
+const escarpa = (xB: number, subida: number) => (x: number) =>
+  x <= xB - L20 ? 0 : x <= xB ? (20 * (x - xB + L20)) / L20 : 20 + (subida * (x - xB)) / 990;
+/** Rampa suave de 30 m em ~1,9 km (0,9°) a barlavento e, no fim dela, a escarpa de 20 m (θ = 10°) até o prédio. */
+const aproximacaoSuave = (x: number) =>
+  x <= -2000 ? 0 : x <= -L20 ? (30 * (x + 2000)) / (2000 - L20) : x <= 0 ? 30 + (20 * (x + L20)) / L20 : 50;
+/** Cuesta: encosta a barlavento com θ até a crista em `c` (quina), face de 45° a sotavento até o pé. */
+const cuesta = (c: number, theta: number, H: number) => (x: number) => {
+  const L = H / tg(theta);
+  return x <= c - L ? 0 : x <= c ? (H * (x - (c - L))) / L : x <= c + H ? H - (x - c) : 0;
+};
 
 describe("S1 sugerido × 5.2 (nunca abaixo da norma)", () => {
   const casos: {
@@ -211,7 +224,7 @@ describe("S1 sugerido × 5.2 (nunca abaixo da norma)", () => {
       zs: [0, 30, 60, 90],
     },
     {
-      // Pico em quina: a média de 90 m o baixa ~4 m; o topo é refeito pelo encontro das encostas.
+      // Pico em quina: a média de 90 m o baixaria ~4 m; o topo sai das amostras lidas, no encontro das encostas.
       nome: "morro H 40, θ 10°: prédio no meio da encosta a barlavento",
       f: (x) => morro(x - 286.5),
       H: 40,
@@ -221,6 +234,63 @@ describe("S1 sugerido × 5.2 (nunca abaixo da norma)", () => {
       x: -113.5,
       zs: [0, 30, 60, 90],
     },
+    {
+      nome: "escarpa H 20, θ 10°, prédio no topo; platô que sobe 10 m em 990 m (0,6°)",
+      f: escarpa(0, 10),
+      H: 20,
+      theta: 10,
+      AB: L20,
+      sotavento: 80,
+      x: 0,
+      zs: [0, 30, 60, 90],
+    },
+    {
+      nome: "escarpa H 20, θ 10°, prédio no topo; platô que sobe 30 m em 990 m (1,7°)",
+      f: escarpa(0, 30),
+      H: 20,
+      theta: 10,
+      AB: L20,
+      sotavento: 80,
+      x: 0,
+      zs: [0, 30, 60, 90],
+    },
+    {
+      nome: "escarpa H 20, θ 10°, prédio 50 m depois de B no platô de 1,7°",
+      f: escarpa(-50, 30),
+      H: 20,
+      theta: 10,
+      AB: L20,
+      sotavento: 80,
+      x: 50,
+      zs: [0, 30, 60, 90],
+    },
+    {
+      nome: "aproximação suave (30 m em 1,9 km) e escarpa H 20, θ 10°: prédio no topo",
+      f: aproximacaoSuave,
+      H: 20,
+      theta: 10,
+      AB: L20,
+      sotavento: 80,
+      x: 0,
+      zs: [0, 30, 60, 90],
+    },
+    // Cuestas (face de 45° a sotavento) em quatro posições do prédio na encosta a barlavento.
+    ...([
+      [8, 70],
+      [6.5, 40],
+      [10, 40],
+    ] as const).flatMap(([theta, H]) =>
+      [0.8, 0.5, 0.2, 0.05].map((antes) => ({
+        nome: `cuesta H ${H}, θ ${theta}°, face de 45°: prédio a ${antes}·AB antes da crista`,
+        f: cuesta(antes * (H / tg(theta)), theta, H),
+        H,
+        theta,
+        AB: H / tg(theta),
+        sotavento: H,
+        x: -antes * (H / tg(theta)),
+        zs: [0, 30, 60, 90],
+      })),
+    ),
   ];
   for (const c of casos) {
     it(c.nome, () => {
@@ -240,6 +310,36 @@ describe("S1 sugerido × 5.2 (nunca abaixo da norma)", () => {
     expect(r.params.distanciaDeB).toBeLessThan(-80);
     expect(r.descricao).toMatch(/na encosta/);
     expect(r.descricao).not.toMatch(/prédio no topo/);
+  });
+
+  it("platô em leve subida depois da escarpa não entra na encosta: dt e θ são os da escarpa", () => {
+    for (const subida of [10, 30]) {
+      const r = classificarPerfil(perfilDe(escarpa(0, subida)));
+      expect(r.params.tipo).toBe("talude");
+      if (r.params.tipo !== "talude") return;
+      expect(r.params.dt).toBeCloseTo(20, 0);
+      expect(Math.abs(r.params.thetaGraus - 10)).toBeLessThanOrEqual(0.5);
+      expect(Math.abs(r.params.distanciaDeB)).toBeLessThan(1);
+      expect(r.descricao).toMatch(/prédio no topo/);
+    }
+  });
+
+  it("aproximação suave a barlavento não entra no desnível: a base é o pé da escarpa", () => {
+    const r = classificarPerfil(perfilDe(aproximacaoSuave));
+    expect(r.params.tipo).toBe("talude");
+    if (r.params.tipo !== "talude") return;
+    expect(r.params.dt).toBeGreaterThanOrEqual(19.5);
+    expect(r.params.dt).toBeLessThanOrEqual(22);
+    expect(Math.abs(r.params.thetaGraus - 10)).toBeLessThanOrEqual(0.5);
+  });
+
+  it("cuesta: a face íngreme a sotavento não baixa o topo (dt ≥ H)", () => {
+    const r = classificarPerfil(perfilDe(cuesta(0.2 * (40 / tg(10)), 10, 40)));
+    expect(r.params.tipo).toBe("morro");
+    if (r.params.tipo !== "morro") return;
+    expect(r.params.dt).toBeGreaterThanOrEqual(40);
+    expect(Math.abs(r.params.thetaGraus - 10)).toBeLessThanOrEqual(0.5);
+    expect(r.params.distanciaDeB).toBeLessThan(0);
   });
 
   it("prédio na encosta a sotavento de um morro: dt é a altura do morro", () => {
