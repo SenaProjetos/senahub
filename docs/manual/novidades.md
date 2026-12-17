@@ -20,6 +20,18 @@ funcionalidade, veja a seção correspondente no [manual](README.md).
 > automaticamente a partir dos commits a cada publicação e lista *todas* as mudanças —
 > inclusive as internas. Esta aqui é a leitura em linguagem do dia a dia.
 
+## Vento pela NBR 6123:2023 (dezembro/2026)
+
+- **Estudo de vento no projeto:** aba **Estudos** → **Novo estudo** → **Vento (NBR 6123:2023)**. Lê as cotas e as larguras dos IFC da estrutura e da
+  arquitetura, sugere o V0 pelo mapa e o S1 pelo relevo do terreno, e calcula as forças por pavimento nas quatro direções.
+- **Nada vale sem conferência:** cada valor é confirmado pelo engenheiro. Se algo de que ele depende mudar, o estudo pede de novo.
+- **Lançar no TQS:** um quadro com os valores na ordem da tela do TQS. A memória sai em PDF, Word e Excel, ou vai direto para os
+  arquivos do projeto.
+- **Vista 3D** com as faixas do prédio e a força em cada laje.
+- A calculadora **Ação do Vento** também passou para a norma de 2023. A antiga, de 1988, saiu, e os cálculos salvos nela não abrem mais.
+- Os dois estão **em validação**: por enquanto só quem gere as ferramentas vê. Veja
+  [Estudo de vento](projetos/estudo-de-vento.md).
+
 ## Rentabilidade em competência (dezembro/2026)
 
 - **Rentabilidade por projeto** ganhou o seletor **Regime**: **Caixa** (como sempre foi, só o pago, pela data do

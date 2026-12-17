@@ -3400,6 +3400,52 @@
       ]
     },
     {
+      "titulo": "Estudo de vento (NBR 6123:2023)",
+      "path": "projetos/estudo-de-vento.md",
+      "descricao": "Forças do vento por pavimento de um edifício, lidas dos modelos IFC e do terreno do projeto, com os valores prontos para o TQS.",
+      "resumo": "Os cinco passos do estudo (Local, Modelos, Terreno, Escolhas, Resultado), o que cada confirmação significa, como lançar no TQS, a vista 3D e os limites conhecidos.",
+      "tags": [
+        "estudos",
+        "vento",
+        "estrutural",
+        "nbr 6123",
+        "tqs",
+        "ifc",
+        "terreno",
+        "memória de cálculo"
+      ],
+      "palavrasChave": [
+        "vento",
+        "nbr 6123",
+        "força do vento",
+        "arrasto",
+        "ca",
+        "s1",
+        "s2",
+        "s3",
+        "v0",
+        "isopletas",
+        "talude",
+        "morro",
+        "embasamento",
+        "torre",
+        "tqs",
+        "def cot",
+        "cot ini",
+        "cortante na base",
+        "momento na base",
+        "excentricidade",
+        "t1"
+      ],
+      "sinonimos": [
+        "carga de vento",
+        "ação do vento",
+        "cálculo de vento",
+        "vento na estrutura",
+        "vento no tqs"
+      ]
+    },
+    {
       "titulo": "Treinamentos (vídeos)",
       "path": "sistema/treinamentos.md",
       "descricao": "Vídeos curtos que mostram como usar o SenaHub, e como publicá-los.",

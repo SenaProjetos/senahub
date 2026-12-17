@@ -27,6 +27,7 @@ Documentação de projetos e do trabalho operacional.
 | [Compatibilização (modelo federado)](compatibilizacao.md) | `/projetos/{projeto}/coordenacao` | ✅ documentado |
 | [Sobreposição 2D (plantas das disciplinas)](sobreposicao-2d.md) | `/projetos/{projeto}/coordenacao/sobreposicao` | ✅ documentado |
 | [Estudo de cargas e demanda por concessionária](estudo-cargas-e-demanda.md) | `/projetos/{projeto}/estudos` | ✅ documentado |
+| [Estudo de vento (NBR 6123:2023)](estudo-de-vento.md) | `/projetos/{projeto}/estudos` | ✅ documentado |
 
 > Abas do detalhe do projeto (Serviços, Arquivos, Financeiro do projeto, Inputs)
 > serão documentadas em páginas próprias numa próxima rodada.

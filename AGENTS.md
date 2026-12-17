@@ -147,7 +147,7 @@ in `lib/prisma.ts`. To see deleted rows, pass `excluidoEm` explicitly in the `wh
 
 **Ferramentas (engenharia)** (`modules/ferramentas/`) — calculators + drawing/memory generators following NBR norms. Layered, mostly pure:
 - `registry.ts` — client-safe catalog (`FerramentaMeta[]`). **Keys are stable — never rename a published key** (breaks historic saves; `entradasJson.ferramenta` references it). `types.ts` holds shared `Disciplina`/`TipoFerramenta`/`FormatoExport`/`ResultadoBase`.
-- `calc/` — one pure engine per tool (beam flexure/shear/deflection, column, footing, pile-SPT, punching, rebar-anchorage, wind-force, unit-convert, …), each `*.test.ts`-covered. No I/O.
+- `calc/` — one pure engine per tool (beam flexure/shear/deflection, column, footing, pile-SPT, punching, rebar-anchorage, unit-convert, …), each `*.test.ts`-covered. No I/O. Wind (NBR 6123:2023) is a folder, `calc/vento/` (`edificio.ts` is the entry point), shared with the "Vento" study in `modules/estudos/vento/`.
 - `dxf/` — per-tool drawing builders on top of `lib/dxf.ts`. `memoria/` — calc-memory renderers (`render-docx|html|xlsx`).
 - `service.ts` (shared logic), `savefile.ts`/`auto-store.ts` (persisting snapshots), `export-util.ts`, `guia-meta.ts` (illustrated guide). Design/rollout specs under `docs/superpowers/` (`ferramentas-f0/f1/f2`).
 

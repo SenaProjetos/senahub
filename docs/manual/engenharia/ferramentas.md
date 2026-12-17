@@ -85,6 +85,10 @@ as abas de forças e do TQS). A calculadora está **em validação**: só quem g
 memória sai marcada "não usar em projeto". O período fundamental T1 precisa ficar até 1 s e a altura até
 80 m; acima disso a conta estática não vale.
 
+Para calcular um prédio **do projeto**, com as cotas e as larguras lidas dos IFC e o S1 lido do terreno, use o
+[Estudo de vento](../projetos/estudo-de-vento.md), na aba **Estudos**. Ele explica também o lançamento no TQS e os
+**limites conhecidos**, que valem para os dois.
+
 ## Tipos de ferramenta
 
 - **Rápida:** cálculo direto e objetivo.
