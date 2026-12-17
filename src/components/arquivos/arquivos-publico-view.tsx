@@ -5,7 +5,6 @@ import {
   ChevronRight,
   Download,
   Eye,
-  FileArchive,
   FileText,
   File as FileIcon,
   Folder,
@@ -20,6 +19,7 @@ import { classeDoStatus } from "@/modules/uploads/status-documento";
 import { COR_CONTROLE } from "@/modules/uploads/ciclo/estados";
 import { conteudoTemZip, temArquivoBaixavel } from "@/modules/projetos/arquivos/link-publico-regras";
 import { Button } from "@/components/ui/button";
+import { botaoDaPasta, type NivelPasta } from "@/components/arquivos/botao-pasta";
 import { Card, CardContent } from "@/components/ui/card";
 import { CabecalhoPublico } from "@/components/publico/cabecalho-publico";
 
@@ -52,31 +52,40 @@ const arquivosDaFase = (f: FasePublica) => f.extensoes.flatMap((e) => e.arquivos
 const arquivosDaDisciplina = (d: ConteudoPublico["disciplinas"][number]) => d.pastas.flatMap(arquivosDaFase);
 
 /**
- * Botão de .zip de uma pasta (disciplina, fase ou formato) — o recorte vai na URL. Some quando a pasta só
- * tem revisão bloqueada ou arquivo ausente no disco: o pacote viria vazio e o clique cairia numa página de erro.
+ * Botão "Baixar" de .zip de uma pasta (situação, disciplina, fase ou formato) — o recorte vai na URL. Estilo e
+ * texto por nível em `botaoDaPasta`. Some quando a pasta só tem revisão bloqueada ou arquivo ausente no disco:
+ * o pacote viria vazio e o clique cairia numa página de erro.
  */
 function BaixarPasta({
   base,
-  rotulo,
+  nivel,
+  nome,
+  caminho,
   params,
   arquivos,
 }: {
   base: string;
-  rotulo: string;
+  nivel: NivelPasta;
+  /** Nome da pasta, no texto do botão (disciplina e situação). */
+  nome: string;
+  /** Caminho inteiro da pasta, no nome acessível ("Elétrico / EX / PDF"). */
+  caminho: string;
   params: Record<string, string>;
   arquivos: readonly { bloqueado: boolean; indisponivel: boolean }[];
 }) {
   if (!temArquivoBaixavel(arquivos)) return null;
+  const b = botaoDaPasta(nivel, nome, caminho);
   return (
     <Button
-      size="icon"
-      variant="ghost"
-      className="size-7"
-      title={`Baixar ${rotulo} (.zip)`}
-      aria-label={`Baixar ${rotulo} como .zip`}
+      size="sm"
+      variant={b.variante}
+      title={b.rotuloAcessivel}
+      aria-label={b.rotuloAcessivel}
       render={<a href={`${base}/zip?${new URLSearchParams(params)}`} rel="noopener" />}
     >
-      <FileArchive className="size-3.5" />
+      <Download aria-hidden />
+      <span className="hidden sm:inline">{b.textoLargo}</span>
+      <span className="sm:hidden">{b.textoCurto}</span>
     </Button>
   );
 }
@@ -248,7 +257,9 @@ function PastasDeFormato({
             <BaixarPasta
               base={base}
               arquivos={pasta.arquivos}
-              rotulo={`${prefixoRotulo} / ${pasta.rotulo}`}
+              nivel="formato"
+              nome={pasta.rotulo}
+              caminho={`${prefixoRotulo} / ${pasta.rotulo}`}
               params={
                 fase.chave === FASE_TODAS
                   ? { ...recorteBase, disciplinaId: disciplina.id, ext: pasta.chave }
@@ -312,7 +323,7 @@ function Disciplina({
             {disciplina.total} arquivo{disciplina.total === 1 ? "" : "s"}
           </span>
         </button>
-        <BaixarPasta base={base} arquivos={arquivosDaDisciplina(disciplina)} rotulo={`"${disciplina.nome}"`} params={{ ...recorteBase, disciplinaId: disciplina.id }} />
+        <BaixarPasta base={base} arquivos={arquivosDaDisciplina(disciplina)} nivel="disciplina" nome={disciplina.nome} caminho={disciplina.nome} params={{ ...recorteBase, disciplinaId: disciplina.id }} />
       </div>
 
       {aberto && (
@@ -358,7 +369,9 @@ function Disciplina({
                   <BaixarPasta
                     base={base}
                     arquivos={arquivosDaFase(fase)}
-                    rotulo={`${disciplina.nome} / ${fase.rotulo}`}
+                    nivel="fase"
+                    nome={fase.rotulo}
+                    caminho={`${disciplina.nome} / ${fase.rotulo}`}
                     params={{ ...recorteBase, disciplinaId: disciplina.id, fase: fase.chave }}
                   />
                 </div>
@@ -412,7 +425,7 @@ function PastaSituacao({ base, situacao }: { base: string; situacao: ConteudoPub
             {situacao.total} arquivo{situacao.total === 1 ? "" : "s"}
           </span>
         </button>
-        {situacao.total > 0 && <BaixarPasta base={base} arquivos={situacao.disciplinas.flatMap(arquivosDaDisciplina)} rotulo={`"${situacao.rotulo}"`} params={{ situacao: situacao.id }} />}
+        {situacao.total > 0 && <BaixarPasta base={base} arquivos={situacao.disciplinas.flatMap(arquivosDaDisciplina)} nivel="situacao" nome={situacao.rotulo} caminho={situacao.rotulo} params={{ situacao: situacao.id }} />}
       </div>
       {aberto &&
         (situacao.disciplinas.length === 0 ? (
