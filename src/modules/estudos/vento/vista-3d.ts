@@ -22,27 +22,25 @@ export type ModeloDaVista = { modeloId: string; url: string };
 export const urlDoFrag = (uploadId: string) => `/api/coordenacao/frag/${encodeURIComponent(uploadId)}`;
 
 /**
- * Modelos que abrem (estrutura primeiro, depois a arquitetura, só os convertidos) e o aviso. A frase do brief vale
- * para a estrutura sem `.frag`; a arquitetura sem `.frag` só avisa.
+ * Modelos que abrem e o aviso. A sobreposição está no espaço do arquivo ESTRUTURAL e o primeiro modelo aberto vira a
+ * base da cena: sem a estrutura convertida nada abre (só as caixas, as setas e a frase do brief), porque a arquitetura
+ * sozinha poria a cena noutra origem (UTM × local) e as setas longe do modelo. A arquitetura abre depois da estrutura e
+ * só quando o estudo a usou (`usaArquitetura`: lida, com prédio e sem origens diferentes); sem `.frag` ela só avisa.
  */
 export function modelosDaVista(
   lidos: { estruturalUploadId: string | null; arquiteturaUploadId: string | null },
   info: Modelos3dDoEstudo,
+  usaArquitetura: boolean,
 ): { abrir: ModeloDaVista[]; aviso: string | null } {
   if (!info.acesso) return { abrir: [], aviso: FRASE_SEM_ACESSO };
   const situacao = (id: string) => info.situacao[id] ?? "nao_convertido";
-  const abrir: ModeloDaVista[] = [];
-  let aviso: string | null = null;
   const est = lidos.estruturalUploadId;
   if (est === null || situacao(est) !== "pronto") {
-    aviso = est !== null && situacao(est) === "convertendo" ? FRASE_CONVERTENDO : FRASE_NAO_CONVERTIDO;
-  } else {
-    abrir.push({ modeloId: est, url: urlDoFrag(est) });
+    return { abrir: [], aviso: est !== null && situacao(est) === "convertendo" ? FRASE_CONVERTENDO : FRASE_NAO_CONVERTIDO };
   }
-  const arq = lidos.arquiteturaUploadId;
-  if (arq !== null) {
-    if (situacao(arq) === "pronto") abrir.push({ modeloId: arq, url: urlDoFrag(arq) });
-    else if (aviso === null) aviso = FRASE_ARQUITETURA_NAO_CONVERTIDA;
-  }
-  return { abrir, aviso };
+  const abrir: ModeloDaVista[] = [{ modeloId: est, url: urlDoFrag(est) }];
+  const arq = usaArquitetura ? lidos.arquiteturaUploadId : null;
+  if (arq === null) return { abrir, aviso: null };
+  if (situacao(arq) !== "pronto") return { abrir, aviso: FRASE_ARQUITETURA_NAO_CONVERTIDA };
+  return { abrir: [...abrir, { modeloId: arq, url: urlDoFrag(arq) }], aviso: null };
 }

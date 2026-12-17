@@ -21,8 +21,9 @@ import type { Modelos3dDoEstudo, SituacaoModelo3d } from "./vista-3d";
 
 /**
  * Leituras do estudo de vento que rodam no servidor: os IFCs do projeto (child process) e o terreno (folhas do ANADEM
- * em disco). Nada é gravado aqui — a tela põe o resultado no documento e salva pelo `salvarEstudoAction`. Toda função
- * confere o acesso de ESCRITA ao estudo (a leitura serve para editar).
+ * em disco). Nada é gravado aqui — a tela põe o resultado no documento e salva pelo `salvarEstudoAction`. A leitura dos
+ * IFCs e a do terreno conferem o acesso de ESCRITA ao estudo (a leitura serve para editar). `modelos3dDoEstudo` é da
+ * página do estudo, que já conferiu o acesso de leitura: ela só confere o acesso ao visualizador (o da rota do `.frag`).
  */
 
 export const MOTIVO_NAO_E_VENTO = "Este estudo não é de vento.";

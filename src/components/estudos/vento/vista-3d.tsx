@@ -5,6 +5,7 @@ import dynamic from "next/dynamic";
 import { Download, Info, Loader2, Move3d } from "lucide-react";
 import { toast } from "sonner";
 
+import { fmtTela } from "@/components/ferramentas/tabela-cargas";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { ViewerEngine } from "@/modules/coordenacao/viewer/engine";
@@ -49,6 +50,8 @@ export function VistaVento3D({
   const [abertos, setAbertos] = useState(false);
   const [falhou, setFalhou] = useState(false);
   const [baixando, setBaixando] = useState(false);
+  /** A câmera anda para a vista de lado: a imagem baixada no meio do caminho sairia torta. */
+  const [movendo, setMovendo] = useState(false);
   const sobreposicao = useMemo(() => sobreposicaoVento(entrada, resultado, direcao, geometria), [entrada, resultado, direcao, geometria]);
   /** Direção para a qual a câmera já foi posta: mudar o Ca redesenha sem mexer na câmera; mudar a direção vira de lado. */
   const olhouPara = useRef<Direcao | null>(null);
@@ -85,9 +88,18 @@ export function VistaVento3D({
     if (olhouPara.current !== direcao) {
       const primeira = olhouPara.current === null;
       olhouPara.current = direcao;
-      void engine.olharSobreposicaoVento(!primeira);
+      void olharDeLado(engine, !primeira);
     }
   }, [engine, abertos, sobreposicao, direcao]);
+
+  async function olharDeLado(e: ViewerEngine, animar = true) {
+    setMovendo(true);
+    try {
+      await e.olharSobreposicaoVento(animar);
+    } finally {
+      setMovendo(false);
+    }
+  }
 
   async function baixarImagem() {
     if (!engine) return;
@@ -109,17 +121,18 @@ export function VistaVento3D({
     }
   }
 
-  const fMax = Math.max(0, ...(resultado.porDirecao[direcao] ?? []).map((l) => l.forca));
+  const linhas = resultado.porDirecao[direcao];
+  const fMax = linhas && linhas.length > 0 ? Math.max(...linhas.map((l) => l.forca)) : null;
   const frase = falhou ? FALHA_AO_ABRIR : aviso;
 
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap items-center gap-2">
-        <Button type="button" size="sm" variant="outline" disabled={!abertos} onClick={() => void engine?.olharSobreposicaoVento()}>
+        <Button type="button" size="sm" variant="outline" disabled={!abertos} onClick={() => engine && void olharDeLado(engine)}>
           <Move3d aria-hidden className="mr-1.5 size-4" />
           Vista de lado
         </Button>
-        <Button type="button" size="sm" variant="outline" disabled={!abertos || baixando} onClick={() => void baixarImagem()}>
+        <Button type="button" size="sm" variant="outline" disabled={!abertos || baixando || movendo} onClick={() => void baixarImagem()}>
           {baixando ? <Loader2 aria-hidden className="mr-1.5 size-4 animate-spin" /> : <Download aria-hidden className="mr-1.5 size-4" />}
           Baixar imagem
         </Button>
@@ -140,9 +153,16 @@ export function VistaVento3D({
         <Viewer3D onReady={setEngine} onSelecionar={() => undefined} rotulo={`Vista 3D do estudo de vento a ${direcao}°`} />
       </div>
       <p className="text-xs text-muted-foreground">
-        Caixas: as faixas do estudo. Setas: a força por laje a {direcao}°, apontando para dentro, com a ponta na face de barlavento (a maior,{" "}
-        <span className="font-mono tabular-nums">{fMax.toFixed(1).replace(".", ",")} kN</span>, mede 30% da maior dimensão do prédio). U e V: os eixos do
-        estudo; N: o norte verdadeiro. A vista 3D não entra na memória.
+        Caixas: as faixas do estudo.{" "}
+        {fMax === null ? (
+          <>Sem setas: esta direção ainda não tem a tabela de forças.</>
+        ) : (
+          <>
+            Setas: a força por laje a {direcao}°, apontando para dentro, com a ponta na face de barlavento (a maior,{" "}
+            <span className="font-mono tabular-nums">{fmtTela(fMax, 1)} kN</span>, mede 30% da maior dimensão do prédio).
+          </>
+        )}{" "}
+        U e V: os eixos do estudo; N: o norte verdadeiro. A vista 3D não entra na memória.
       </p>
     </div>
   );

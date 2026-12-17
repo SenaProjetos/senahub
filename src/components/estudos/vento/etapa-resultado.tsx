@@ -114,8 +114,16 @@ export function EtapaResultado(p: Props) {
     () => geometriaDaSobreposicao(pavimentosGeo ?? [], doc.faixas, doc.cotaTerreno, doc.eixos.anguloGraus, doc.local.norteGraus),
     [pavimentosGeo, doc.faixas, doc.cotaTerreno, doc.eixos.anguloGraus, doc.local.norteGraus],
   );
-  const vista3d = modelosDaVista(doc.modelos, modelos3d);
+  // A arquitetura só abre se o estudo a usou: com origens diferentes a geometria ignora a arquitetura (outro referencial).
+  const usaArquitetura = calc.geometria.ok && calc.geometria.arquitetura !== null && !calc.geometria.origensDiferentes;
+  const vista3d = modelosDaVista(doc.modelos, modelos3d, usaArquitetura);
   const base = linhasDir ? esforcosAcumulados(linhasDir).at(-1) : undefined;
+  const linhaDaBase = base && (
+    <p className="text-sm">
+      Na base: cortante <strong className="font-mono tabular-nums">{fmtTela(base.cortante, 2)} kN</strong> e momento{" "}
+      <strong className="font-mono tabular-nums">{fmtTela(base.momento, 2)} kN·m</strong>.
+    </p>
+  );
 
   const motivoExportar = pendencias.length > 0 ? MOTIVO_PENDENCIAS_NA_MEMORIA : alterado ? MOTIVO_SALVAR_ANTES : undefined;
   const motivoArquivos = motivoExportar ?? (!podeEditar ? "Somente leitura." : undefined);
@@ -198,7 +206,10 @@ export function EtapaResultado(p: Props) {
                 aviso={vista3d.aviso}
               />
               {linhasDir ? (
-                <TabelaForcas entrada={entrada} linhas={linhasDir} destacar={destacar} onDestacar={setDestacar} />
+                <div className="min-w-0 space-y-2">
+                  <TabelaForcas entrada={entrada} linhas={linhasDir} destacar={destacar} onDestacar={setDestacar} />
+                  {linhaDaBase}
+                </div>
               ) : (
                 <p className="text-sm text-muted-foreground">Sem a tabela desta direção: falta o Ca de alguma faixa. Informe o Ca manual com a justificativa.</p>
               )}
@@ -208,12 +219,7 @@ export function EtapaResultado(p: Props) {
               <ElevacaoForcas entrada={entrada} resultado={resultado} direcao={direcao} destacar={destacar} onDestacar={setDestacar} />
               <div className="min-w-0 space-y-2">
                 <TabelaForcas entrada={entrada} linhas={linhasDir} destacar={destacar} onDestacar={setDestacar} />
-                {base && (
-                  <p className="text-sm">
-                    Na base: cortante <strong className="font-mono tabular-nums">{fmtTela(base.cortante, 2)} kN</strong> e momento{" "}
-                    <strong className="font-mono tabular-nums">{fmtTela(base.momento, 2)} kN·m</strong>.
-                  </p>
-                )}
+                {linhaDaBase}
               </div>
             </div>
           ) : (

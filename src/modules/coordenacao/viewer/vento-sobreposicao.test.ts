@@ -279,3 +279,45 @@ describe("sobreposicaoNaCena — do IFC do arquivo para o mundo do visualizador"
     expect(baseDaSobreposicao([1, 2, 3], s)).toEqual([1, 2, 3]);
   });
 });
+
+describe("sobreposicaoVento — faixa no nível do terreno", () => {
+  /** Faixa "Chão" (40 × 30) só com a laje de cota `cotaChao`; a torre 20 × 10 com as outras 9 (3 a 27). */
+  const comChao = (cotaChao: number) =>
+    predioDeReferencia({
+      pavimentos: [{ nome: "Chão", cota: cotaChao }, ...pavimentosDe(10).slice(1)],
+      faixas: [
+        { nome: "Chão", primeiro: 0, ultimo: 0, larguraU: 40, larguraV: 30 },
+        { nome: "Torre", primeiro: 1, ultimo: 9, larguraU: 20, larguraV: 10 },
+      ],
+    });
+  const pontas = (s: ReturnType<typeof sobreposicaoVento>) => s.setas.map((x) => x.origem.map((v, k) => v + x.direcao[k] * x.comprimento));
+
+  it("faixa de terreno (Ruling 33, laje na cota do terreno): sem caixa, e a seta da laje vai na face da faixa de cima", () => {
+    const e = comChao(0);
+    const s = sobreposicaoVento(e, calcularEdificio(e), 0, GEO_ZERO);
+    expect(s.caixas.map((c) => c.rotulo)).toEqual(["Torre"]);
+    perto(s.caixas[0].min, [-10, -5, 0]);
+    const chao = s.setas.find((x) => x.pavimento === 0);
+    expect(chao).toBeDefined();
+    for (const p of pontas(s)) expect(p[0]).toBeCloseTo(-10, 9);
+  });
+
+  it("laje até 0,05 m acima do terreno (N3) é do chão: sem caixa da faixa, seta na cota dela com a face da faixa de cima", () => {
+    const e = comChao(0.05);
+    const s = sobreposicaoVento(e, calcularEdificio(e), 0, GEO_ZERO);
+    expect(s.caixas.map((c) => c.rotulo)).toEqual(["Torre"]);
+    const i = s.setas.findIndex((x) => x.pavimento === 0);
+    expect(i).toBeGreaterThanOrEqual(0);
+    perto(pontas(s)[i], [-10, 0, 0.05]);
+  });
+
+  it("laje a 0,06 m já não é do chão: a faixa ganha caixa e a seta vai na face dela", () => {
+    // Faixa de 0,06 m de altura: fora do ábaco, o Ca dela é o manual (sem ele a direção não tem tabela).
+    const ca = { valor: 1.2, justificativa: "teste" };
+    const e = { ...comChao(0.06), caManual: { "0:0": ca, "0:90": ca } };
+    const s = sobreposicaoVento(e, calcularEdificio(e), 0, GEO_ZERO);
+    expect(s.caixas.map((c) => c.rotulo)).toEqual(["Chão", "Torre"]);
+    const i = s.setas.findIndex((x) => x.pavimento === 0);
+    perto(pontas(s)[i], [-20, 0, 0.06]);
+  });
+});
