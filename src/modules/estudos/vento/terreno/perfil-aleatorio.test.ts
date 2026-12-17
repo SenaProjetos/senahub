@@ -6,8 +6,8 @@ import { classificarPerfil, DISTANCIAS_PERFIL, montarPerfil } from "./perfil";
  * Trava contra regressão da sugestão do S1 (Ruling 28): perfis em quina gerados com sementes fixas, comparados com a
  * interpolação da 5.2 feita AQUI, à parte do motor (`s1.ts`). Critério: S1 sugerido ≥ norma − 0,005.
  *
- * Fora do critério, por serem exceções conhecidas e anotadas: encostas curtas (AB < 100 m, levam aviso), morros
- * (o de sotavento suave e o de topo plano) e a cuesta na zona de 3° a 6°.
+ * Fora do critério, por serem exceções conhecidas e anotadas: encostas curtas (AB < 100 m, levam aviso), o morro de
+ * sotavento suave (θ2 < 7°, lido talude) e o de topo plano, e a cuesta e o morro na zona de 3° a 6°.
  */
 
 const tg = (g: number) => Math.tan((g * Math.PI) / 180);
@@ -113,8 +113,8 @@ function encostasIsoladas(semente: number, quantos: number): Caso[] {
       }
       casos.push({
         categoria: kind === 2 ? "cuesta longa" : "morro",
-        // Morro (sotavento suave, topo plano) e a cuesta de 3° a 6° são exceções conhecidas.
-        excecao: curta || kind === 1 || th < 6,
+        // Morro de sotavento suave ou de topo plano e cuesta/morro de 3° a 6° são exceções conhecidas.
+        excecao: curta || (kind === 1 && (th2 < 7 || w > 0)) || th < 6,
         f: poligonal([
           [-3100, 0],
           [xA, 0],
@@ -198,7 +198,7 @@ describe("S1 sugerido × 5.2 em perfis sorteados (sementes fixas)", () => {
       const { pior, abaixo } = conferir(casos);
       expect(abaixo).toEqual([]);
       // As três formas do critério foram sorteadas.
-      for (const categoria of ["talude longo", "talude com platô", "cuesta longa"]) {
+      for (const categoria of ["talude longo", "talude com platô", "cuesta longa", "morro"]) {
         expect(pior[categoria], categoria).toBeDefined();
       }
     });
