@@ -11,6 +11,10 @@ import {
 } from "@/modules/estudos/queries";
 import { EstudoEditor } from "@/components/estudos/estudo-editor";
 import { EstudoCargasDemandaEditor } from "@/components/estudos/cargas-demanda/editor";
+import { EstudoVentoEditor } from "@/components/estudos/vento/editor";
+import { localizacaoDoProjeto } from "@/modules/coordenacao/queries";
+import { conteudoVazio as conteudoVazioVento } from "@/modules/estudos/vento/conteudo";
+import { modelosParaVento, vigentesDosModelos } from "@/modules/estudos/vento/leitura";
 
 export const metadata: Metadata = { title: "Estudo — projeto" };
 
@@ -31,6 +35,27 @@ export default async function EstudoPage({ params }: { params: Promise<{ id: str
     contarEstudosDoProjeto(id),
   ]);
   const resumo = { id: estudo.id, nome: estudo.nome, versao: estudo.versao, atualizadoPor: estudo.atualizadoPor, atualizadoEm: estudo.atualizadoEm };
+
+  if (estudo.tipo === "vento") {
+    // Localização do projeto (Coordenação) e os IFCs vigentes: lidos aqui, no servidor; a tela só escolhe entre eles.
+    const [localizacao, modelos] = await Promise.all([localizacaoDoProjeto(id), modelosParaVento(id)]);
+    const vigentes = await vigentesDosModelos(id, estudo.conteudo ?? conteudoVazioVento(), modelos);
+    return (
+      <EstudoVentoEditor
+        projetoId={id}
+        estudo={resumo}
+        conteudoInicial={estudo.conteudo}
+        podeEditar={podeEditar}
+        emValidacao={liberacao.emValidacao}
+        totalEstudos={totalEstudos}
+        alteracoes={alteracoes}
+        quem={user.name}
+        localizacaoProjeto={localizacao}
+        modelos={modelos}
+        vigentes={vigentes}
+      />
+    );
+  }
 
   if (estudo.tipo === "cargas_demanda") {
     return (

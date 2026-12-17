@@ -5,8 +5,29 @@ import type { MemoriaDoc } from "@/modules/ferramentas/memoria/types";
 
 import { diaDeSaoPaulo } from "@/lib/data";
 
+import { entradaEdificioSchema } from "@/modules/ferramentas/calc/vento/entrada";
+import type { ContextoMemoriaVento } from "@/modules/ferramentas/calc/vento/memoria";
+import { memoriaEdificio } from "@/modules/ferramentas/calc/vento/memoria";
+import type { EntradaEdificio, ResultadoEdificio } from "@/modules/ferramentas/calc/vento/edificio";
+import { MemoriaBloqueadaError } from "@/modules/ferramentas/export-util";
+
 import { entradaDoMotor } from "./calculo";
-import { FERRAMENTA_DO_ESTUDO, TIPO_ESTUDO_CARGAS, TIPO_ESTUDO_CARGAS_DEMANDA } from "./acesso";
+import {
+  FERRAMENTA_DO_ESTUDO,
+  FERRAMENTA_POR_TIPO,
+  situacaoDoMotor,
+  TIPO_ESTUDO_CARGAS,
+  TIPO_ESTUDO_CARGAS_DEMANDA,
+  TIPO_ESTUDO_VENTO,
+} from "./acesso";
+import { lerConteudo as lerConteudoVento, type ConteudoVento } from "./vento/conteudo";
+import {
+  calculoDoEstudo,
+  confirmacoesValidas,
+  contornoDosEixos,
+  MOTIVO_PENDENCIAS_NA_MEMORIA,
+  perfisValidos,
+} from "./vento/entrada-do-estudo";
 import { lerConteudo as lerConteudoCargasDemanda } from "./cargas-demanda/conteudo";
 import { montarRelatorio } from "./cargas-demanda/relatorio/montar";
 import type { RelatorioCargas } from "./cargas-demanda/relatorio/tipos";
@@ -17,7 +38,95 @@ import { tipoDaLinha } from "./tipos";
 /** O que a rota exporta: a memória do estudo por ambiente (legado) ou o relatório do estudo de cargas e demanda. */
 export type ExportacaoDoEstudo =
   | { tipo: typeof TIPO_ESTUDO_CARGAS; doc: MemoriaDoc; nome: string }
-  | { tipo: typeof TIPO_ESTUDO_CARGAS_DEMANDA; relatorio: RelatorioCargas; nome: string };
+  | { tipo: typeof TIPO_ESTUDO_CARGAS_DEMANDA; relatorio: RelatorioCargas; nome: string }
+  | MemoriaDoEstudoVento;
+
+/** Memória do estudo de vento e o que o Excel precisa para as abas de forças. */
+export type MemoriaDoEstudoVento = {
+  tipo: typeof TIPO_ESTUDO_VENTO;
+  doc: MemoriaDoc;
+  nome: string;
+  entrada: EntradaEdificio;
+  resultado: ResultadoEdificio;
+  anguloEixoUGraus: number;
+};
+
+/** De onde veio cada entrada, para a tabela da memória (o que não está aqui sai "Digitado"). */
+function origemDasEntradas(doc: ConteudoVento): Record<string, string> {
+  const origem: Record<string, string> = {
+    pavimentos: "Modelos IFC do projeto",
+    topo: "Modelos IFC do projeto",
+    faixas: "Propostas pelo IFC, conferidas pelo engenheiro",
+    cotaTerreno: "Conferida pelo engenheiro",
+  };
+  if (doc.v0.sugerido !== null && doc.v0.valor === Math.round(doc.v0.sugerido)) origem.v0 = "Isopletas da Figura 1, conferido";
+  if (perfisValidos(doc)) origem.s1 = "Perfil do terreno (ANADEM), conferido";
+  return origem;
+}
+
+/**
+ * Memória do estudo de vento (o mesmo `memoriaEdificio` da calculadora, com o contexto do estudo: origem das entradas,
+ * itens confirmados, perfis, planta e local). Com pendência (do estudo, do motor ou da validação do motor, conferida
+ * aqui de novo com o Zod do motor) lança `MemoriaBloqueadaError`. `null` = estudo inexistente ou documento ilegível.
+ */
+export async function memoriaDoEstudoVento(user: SessionUser, estudoId: string): Promise<MemoriaDoEstudoVento | null> {
+  const estudo = await prisma.estudoProjeto.findUnique({
+    where: { id: estudoId },
+    select: {
+      tipo: true,
+      nome: true,
+      projetoId: true,
+      conteudo: true,
+      updatedAt: true,
+      atualizadoPor: { select: { name: true } },
+      projeto: { select: { codigo: true, nome: true, endereco: true, cliente: { select: { nome: true } } } },
+    },
+  });
+  if (!estudo || tipoDaLinha(estudo.tipo) !== TIPO_ESTUDO_VENTO) return null;
+  await exigirAcesso(user, estudo.projetoId, false, TIPO_ESTUDO_VENTO);
+  const doc = lerConteudoVento(estudo.conteudo);
+  if (!doc) return null;
+
+  const calc = calculoDoEstudo(doc);
+  const mensagens = calc.pendencias.map((p) => p.mensagem);
+  if (calc.entrada) {
+    // Rede de segurança: a entrada montada no estudo passa também pelo esquema do motor (as mesmas regras, com Zod).
+    const v = entradaEdificioSchema.safeParse(calc.entrada);
+    if (!v.success) mensagens.push(v.error.issues[0]?.message ?? "A entrada do cálculo é inválida.");
+  }
+  if (mensagens.length > 0 || !calc.entrada || !calc.resultado) {
+    throw new MemoriaBloqueadaError(`${MOTIVO_PENDENCIAS_NA_MEMORIA} ${mensagens.join(" ")}`.trim());
+  }
+
+  const obra = `${estudo.projeto.codigo} — ${estudo.projeto.nome}`;
+  const { latitude, longitude } = doc.local;
+  const ctx: ContextoMemoriaVento = {
+    origem: origemDasEntradas(doc),
+    confirmacoes: confirmacoesValidas(doc),
+    perfis: perfisValidos(doc) ?? undefined,
+    planta: { contorno: contornoDosEixos(doc), anguloGraus: doc.eixos.anguloGraus, norteGraus: doc.local.norteGraus },
+    local: latitude !== null && longitude !== null ? { lat: latitude, lon: longitude } : undefined,
+  };
+  const memoria = memoriaEdificio(calc.entrada, calc.resultado, ctx, {
+    ferramenta: FERRAMENTA_POR_TIPO[TIPO_ESTUDO_VENTO],
+    titulo: estudo.nome,
+    geradoEm: estudo.updatedAt.toISOString(),
+    autor: estudo.atualizadoPor.name,
+    projeto: obra,
+    identificacao: { obra, cliente: estudo.projeto.cliente.nome, local: estudo.projeto.endereco ?? undefined },
+  });
+  // Motor em validação: a marca vai no subtítulo, como na calculadora.
+  const emValidacao = situacaoDoMotor(TIPO_ESTUDO_VENTO) === "em_validacao";
+  const docFinal = emValidacao ? { ...memoria, subtitulo: `${memoria.subtitulo ?? ""} — EM VALIDAÇÃO, não usar em projeto` } : memoria;
+  return {
+    tipo: TIPO_ESTUDO_VENTO,
+    doc: docFinal,
+    nome: estudo.nome,
+    entrada: calc.entrada,
+    resultado: calc.resultado,
+    anguloEixoUGraus: doc.eixos.anguloGraus,
+  };
+}
 
 /**
  * Memória do estudo para os renderizadores PDF/Word/Excel da calculadora: o MESMO documento da
@@ -40,6 +149,7 @@ export async function memoriaDoEstudo(user: SessionUser, estudoId: string): Prom
   });
   if (!estudo) return null;
   const tipo = tipoDaLinha(estudo.tipo);
+  if (tipo === TIPO_ESTUDO_VENTO) return memoriaDoEstudoVento(user, estudoId);
   if (tipo === TIPO_ESTUDO_CARGAS_DEMANDA) {
     await exigirAcesso(user, estudo.projetoId, false, TIPO_ESTUDO_CARGAS_DEMANDA);
     const doc = lerConteudoCargasDemanda(estudo.conteudo);

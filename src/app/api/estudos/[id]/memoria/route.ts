@@ -11,7 +11,8 @@ import { renderRelatorioDocx } from "@/modules/estudos/cargas-demanda/relatorio/
 import { abrirFaixaDoCabecalho, cabecalhoPdfDoTimbrado } from "@/modules/estudos/cargas-demanda/relatorio/timbrado";
 import { preencherWorkbookRelatorio } from "@/modules/estudos/cargas-demanda/relatorio/render-xlsx";
 import { memoriaDoEstudo } from "@/modules/estudos/memoria";
-import { slugCalculo } from "@/modules/ferramentas/export-util";
+import { MemoriaBloqueadaError, slugCalculo } from "@/modules/ferramentas/export-util";
+import { preencherAbaForcas } from "@/modules/ferramentas/memoria/vento-xlsx";
 import { renderMemoriaDocx } from "@/modules/ferramentas/memoria/render-docx";
 import { renderMemoriaHtml } from "@/modules/ferramentas/memoria/render-html";
 import { htmlParaPdf } from "@/modules/ferramentas/memoria/render-pdf";
@@ -60,6 +61,15 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
       arquivo = nomeDoArquivo(rel);
       docx = () => Packer.toBuffer(renderRelatorioDocx(rel, empresa));
       xlsx = (wb) => preencherWorkbookRelatorio(wb, rel, empresa);
+    } else if (res.tipo === "vento") {
+      // Estudo de vento: a memória da calculadora com o contexto do estudo; o Excel ganha as abas de forças.
+      html = () => renderMemoriaHtml(res.doc);
+      arquivo = slugCalculo(res.nome);
+      docx = () => Packer.toBuffer(renderMemoriaDocx(res.doc));
+      xlsx = (wb) => {
+        preencherWorkbookMemoria(wb, res.doc);
+        preencherAbaForcas(wb, res.entrada, res.resultado, res.anguloEixoUGraus);
+      };
     } else {
       html = () => renderMemoriaHtml(res.doc);
       arquivo = slugCalculo(res.nome);
@@ -67,6 +77,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
       xlsx = (wb) => preencherWorkbookMemoria(wb, res.doc);
     }
   } catch (e) {
+    // Estudo com pendência: a mensagem diz o que resolver (é a mesma frase da tela).
+    if (e instanceof MemoriaBloqueadaError) return new Response(e.message, { status: 422 });
     // Mesma resposta da página (404) para projeto fora do escopo e motor em validação: não diz se o id existe.
     if (e instanceof ActionError) return new Response("Estudo não encontrado.", { status: 404 });
     console.error("[estudos/memoria] falha ao montar a memória:", e);

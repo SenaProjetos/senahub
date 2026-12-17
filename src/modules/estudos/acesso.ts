@@ -2,8 +2,9 @@ import { getFerramenta, situacaoValidacao, type SituacaoValidacao } from "@/modu
 
 import { TIPO_ESTUDO_CARGAS_DEMANDA } from "./cargas-demanda/conteudo";
 import { TIPO_ESTUDO_CARGAS } from "./conteudo";
+import { TIPO_ESTUDO_VENTO } from "./vento/conteudo";
 
-export { TIPO_ESTUDO_CARGAS, TIPO_ESTUDO_CARGAS_DEMANDA };
+export { TIPO_ESTUDO_CARGAS, TIPO_ESTUDO_CARGAS_DEMANDA, TIPO_ESTUDO_VENTO };
 
 /**
  * Regras de acesso PURAS do Estudos (Lote 5d) — sem I/O, testáveis. Leitura, escrita e a trava de
@@ -11,7 +12,7 @@ export { TIPO_ESTUDO_CARGAS, TIPO_ESTUDO_CARGAS_DEMANDA };
  */
 
 /** Tipos de estudo (`EstudoProjeto.tipo`). Um estudo sem tipo gravado é o legado, de cargas elétricas por ambiente. */
-export const TIPOS_DE_ESTUDO = [TIPO_ESTUDO_CARGAS, TIPO_ESTUDO_CARGAS_DEMANDA] as const;
+export const TIPOS_DE_ESTUDO = [TIPO_ESTUDO_CARGAS, TIPO_ESTUDO_CARGAS_DEMANDA, TIPO_ESTUDO_VENTO] as const;
 export type TipoDeEstudo = (typeof TIPOS_DE_ESTUDO)[number];
 
 export function tipoDeEstudoValido(tipo: unknown): tipo is TipoDeEstudo {
@@ -25,6 +26,7 @@ export const FERRAMENTA_DO_ESTUDO = "corrente-demanda";
 export const FERRAMENTA_POR_TIPO: Record<TipoDeEstudo, string> = {
   [TIPO_ESTUDO_CARGAS]: FERRAMENTA_DO_ESTUDO,
   [TIPO_ESTUDO_CARGAS_DEMANDA]: "cargas-demanda",
+  [TIPO_ESTUDO_VENTO]: "vento-nbr6123-2023",
 };
 
 export const MOTIVO_SEM_EDICAO =

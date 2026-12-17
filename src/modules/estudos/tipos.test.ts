@@ -1,7 +1,15 @@
 import { describe, expect, it } from "vitest";
 
 import { FERRAMENTA_POR_TIPO, TIPOS_DE_ESTUDO, liberacaoDaAba, situacaoDoMotor, tipoDeEstudoValido } from "./acesso";
-import { conteudoVazioDoTipo, MOTIVO_CONTEUDO_DE_OUTRO_TIPO, tipoDaLinha, validarConteudoDoTipo } from "./tipos";
+import {
+  conteudoVazioDoTipo,
+  MOTIVO_CONTEUDO_DE_OUTRO_TIPO,
+  TIPO_ESTUDO_DESCRICAO,
+  TIPO_ESTUDO_ROTULO,
+  tipoDaLinha,
+  validarConteudoDoTipo,
+} from "./tipos";
+import { conteudoVazio as conteudoVazioVento } from "./vento/conteudo";
 
 describe("tipo do estudo", () => {
   it("linha sem tipo reconhecível é o legado (cargas por ambiente)", () => {
@@ -9,6 +17,8 @@ describe("tipo do estudo", () => {
     expect(tipoDaLinha(null)).toBe("cargas_eletricas");
     expect(tipoDaLinha("outro")).toBe("cargas_eletricas");
     expect(tipoDaLinha("cargas_demanda")).toBe("cargas_demanda");
+    expect(tipoDaLinha("vento")).toBe("vento");
+    expect(tipoDeEstudoValido("vento")).toBe(true);
     expect(tipoDeEstudoValido("cargas_demanda")).toBe(true);
     expect(tipoDeEstudoValido("x")).toBe(false);
   });
@@ -17,6 +27,12 @@ describe("tipo do estudo", () => {
     for (const t of TIPOS_DE_ESTUDO) {
       expect(validarConteudoDoTipo(t, conteudoVazioDoTipo(t)).ok, t).toBe(true);
     }
+  });
+
+  it("o estudo de vento nasce com o documento do vento", () => {
+    expect(conteudoVazioDoTipo("vento")).toEqual(conteudoVazioVento());
+    expect(validarConteudoDoTipo("cargas_demanda", conteudoVazioDoTipo("vento")).ok).toBe(false);
+    expect(validarConteudoDoTipo("vento", conteudoVazioDoTipo("cargas_eletricas")).ok).toBe(false);
   });
 
   it("o documento de um tipo não serve no outro", () => {
@@ -39,6 +55,11 @@ describe("liberação por tipo e da aba", () => {
   it("cada tipo segue a validação da sua calculadora no registro", () => {
     expect(FERRAMENTA_POR_TIPO.cargas_eletricas).toBe("corrente-demanda");
     expect(FERRAMENTA_POR_TIPO.cargas_demanda).toBe("cargas-demanda");
+    expect(FERRAMENTA_POR_TIPO.vento).toBe("vento-nbr6123-2023");
+    expect(TIPO_ESTUDO_ROTULO.vento).toBe("Vento (NBR 6123:2023)");
+    expect(TIPO_ESTUDO_DESCRICAO.vento).toBe(
+      "Forças de vento por pavimento de torres, a partir dos IFCs, da localização e do terreno do projeto.",
+    );
     for (const t of TIPOS_DE_ESTUDO) expect(["em_validacao", "validada"]).toContain(situacaoDoMotor(t));
   });
 

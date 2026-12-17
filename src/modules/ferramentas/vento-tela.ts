@@ -127,7 +127,7 @@ const ehObjeto = (v: unknown): v is Record<string, unknown> => typeof v === "obj
 const umDe = <T extends string>(v: unknown, opcoes: readonly T[], padrao: T): T =>
   opcoes.includes(v as T) ? (v as T) : padrao;
 
-function s1DaEntrada(v: unknown): EstadoS1 {
+export function s1DaEntrada(v: unknown): EstadoS1 {
   if (!ehObjeto(v)) return { ...S1_PLANO };
   if (v.tipo === "envoltoria" && Array.isArray(v.feicoes)) {
     // A validação (entrada.ts) confere as elevações no cálculo; aqui só se guardam como vieram.
@@ -231,7 +231,7 @@ export function textosDaEnvoltoria(s: EstadoS1): string[] {
   return s.tipo === "envoltoria" ? (s.feicoes ?? []).map(legendaDaFeicao) : [];
 }
 
-function s1ParaEntrada(s: EstadoS1): Record<string, unknown> {
+export function s1ParaEntrada(s: EstadoS1): Record<string, unknown> {
   switch (s.tipo) {
     case "envoltoria":
       return { tipo: "envoltoria", feicoes: s.feicoes ?? [] };

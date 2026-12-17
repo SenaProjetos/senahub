@@ -77,7 +77,7 @@ export function EstudosView({ projetoId, estudos, podeEditar, emValidacao, tipos
         <div className="min-w-0">
           <h2 className="text-xl font-bold tracking-tight">Estudos</h2>
           <p className="text-sm text-muted-foreground">
-            Levantamento de cargas elétricas do projeto: por ambiente, ou a demanda de edificações de múltiplas unidades pelo método de cada concessionária.
+            Estudos de engenharia do projeto: cargas elétricas (por ambiente ou demanda pelo método da concessionária) e forças de vento nas torres.
           </p>
         </div>
         {podeEditar && (
@@ -102,7 +102,7 @@ export function EstudosView({ projetoId, estudos, podeEditar, emValidacao, tipos
         <EmptyState
           icon={Ruler}
           title="Nenhum estudo neste projeto"
-          description={podeEditar ? "Crie o primeiro para lançar os ambientes e as cargas." : MOTIVO_SEM_EDICAO}
+          description={podeEditar ? "Crie o primeiro: cargas elétricas ou vento nas torres." : MOTIVO_SEM_EDICAO}
           action={
             podeEditar ? (
               <Button type="button" size="sm" onClick={() => setNovoAberto(true)}>
@@ -125,6 +125,11 @@ export function EstudosView({ projetoId, estudos, podeEditar, emValidacao, tipos
 }
 
 function resumoDoEstudo(e: EstudoResumo): string {
+  if (e.vento) {
+    if (!e.vento.legivel) return "Conteúdo ilegível — abra para ver";
+    if (e.vento.pavimentos == null) return "Modelos IFC ainda não lidos";
+    return `${e.vento.pavimentos} pavimento(s) lido(s) do IFC`;
+  }
   if (e.cargas == null) return "Conteúdo ilegível — abra para ver";
   if (e.tipo === TIPO_ESTUDO_CARGAS_DEMANDA) return `${e.levantamentos} levantamento(s) · ${e.calculos} cálculo(s) de demanda`;
   return `${e.ambientes} ambiente(s) · ${e.cargas} carga(s)${e.demandaKw != null ? ` · demanda ${fmtNum(e.demandaKw, 2)} kW` : ""}`;

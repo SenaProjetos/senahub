@@ -13,9 +13,14 @@ export type Pendencia = {
     | "alta_turbulencia_invalida"
     | "nao_confirmado"
     | "cotas_nao_batem"
-    | "sem_terreno";
+    | "sem_terreno"
+    /** Estudo do projeto: dado que falta ou não fecha (modelos não lidos, categoria, faixas…). */
+    | "entrada_incompleta";
   mensagem: string;
-  /** Onde corrigir: `faixa:direção` (0 ou 90) nas pendências de Ca e de turbulência. */
+  /**
+   * Onde corrigir: `faixa:direção` (0 ou 90) nas pendências de Ca e de turbulência; no estudo do projeto, o item
+   * confirmável (`v0`, `s1_90`…) ou a parte do estudo (`local`, `modelos`, `faixas`, `escolhas`, `terreno:90`).
+   */
   alvo?: string;
 };
 
