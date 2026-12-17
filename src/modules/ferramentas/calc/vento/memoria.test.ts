@@ -145,6 +145,51 @@ describe("memoriaEdificio — variações", () => {
     expect(s).toMatch(/sotavento.*valor de B/);
   });
 
+  it("envoltória: a memória cita cada elevação (dt, θ, posição), diz que vale o maior por altura e desenha A/B/C de cada uma", () => {
+    const grande = { tipo: "talude", dt: 60, thetaGraus: 10, distanciaAB: 340, distanciaDeB: 150 } as const;
+    const degrau = { tipo: "morro", dt: 12, thetaGraus: 25, distanciaAB: 26, distanciaDeB: -3 } as const;
+    const plano = { tipo: "plano" } as const;
+    const envoltoria = { tipo: "envoltoria" as const, feicoes: [grande, degrau] };
+    const e = predioDeReferencia({ s1: { 0: envoltoria, 90: plano, 180: plano, 270: plano } });
+    const perfil = [
+      { distancia: -600, cota: 0 },
+      { distancia: -150, cota: 60 },
+      { distancia: -30, cota: 60 },
+      { distancia: 0, cota: 72 },
+      { distancia: 300, cota: 72 },
+    ];
+    const doc = memoria(e, { ...CTX, perfis: { 0: perfil, 90: perfil, 180: perfil, 270: perfil } });
+    const sec = secao(doc, "Fator topográfico");
+    const s = texto(sec);
+    expect(s).toMatch(/envoltória/i);
+    expect(s).toContain("S1 de cada altura = o maior entre as elevações");
+    expect(s).toMatch(/talude: dt = 60 m, θ = 10°/);
+    expect(s).toMatch(/morro: dt = 12 m, θ = 25°/);
+    // Valores em B de cada elevação, na altura do prédio.
+    expect(sec.valores?.filter((v) => v.simbolo === "S1,B")).toHaveLength(2);
+    expect(s).toContain("primeira aproximação");
+    expect(s).toMatch(/sotavento.*valor de B/);
+    const svg = sec.imagens?.[0]?.svg ?? "";
+    for (const marco of [">A1<", ">B1<", ">C1<", ">A2<", ">B2<"]) expect(svg).toContain(marco);
+    expect(svg).not.toContain(">C2<");
+    expect(svg).toContain("S1 de cada altura = o maior entre as elevações");
+    // O motor usa o máximo por z: o S1 do térreo é o do degrau e o do topo, o do talude grande.
+    expect(JSON.stringify(doc)).not.toMatch(/NaN|Infinity|undefined/);
+  });
+
+  it("pressão numa altura com S1 de envoltória cita as elevações", () => {
+    const grande = { tipo: "talude", dt: 60, thetaGraus: 10, distanciaAB: 340, distanciaDeB: 150 } as const;
+    const degrau = { tipo: "talude", dt: 12, thetaGraus: 25, distanciaAB: 26, distanciaDeB: 0 } as const;
+    const doc = memoriaPressao(
+      { v0: 30, categoria: "IV", classe: "B", grupoS3: "2", z: 10, s1: { tipo: "envoltoria", feicoes: [grande, degrau] } },
+      BASE,
+    );
+    const tudo = doc.secoes.map(texto).join("\n");
+    expect(tudo).toMatch(/envoltória/i);
+    expect(tudo).toMatch(/dt = 60 m/);
+    expect(tudo).toMatch(/dt = 12 m/);
+  });
+
   it("perfis e planta do contexto viram desenhos; planta em L avisa o retângulo envolvente", () => {
     const perfil = [
       { distancia: -300, cota: 10 },

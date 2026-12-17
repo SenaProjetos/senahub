@@ -36,14 +36,26 @@ const dadosTerreno = {
   distanciaDeB: numero("A posição em relação a B"),
 };
 
+const taludeSchema = z.object({ tipo: z.literal("talude"), ...dadosTerreno });
+const morroSchema = z.object({ tipo: z.literal("morro"), ...dadosTerreno });
+const feicaoSchema = z.discriminatedUnion("tipo", [taludeSchema, morroSchema], {
+  error: "Cada elevação da envoltória do S1 é um talude ou um morro.",
+});
+
 export const s1Schema = z.discriminatedUnion(
   "tipo",
   [
     z.object({ tipo: z.literal("plano") }),
     z.object({ tipo: z.literal("vale") }),
     z.object({ tipo: z.literal("direto"), valor: positivo("O S1 informado") }),
-    z.object({ tipo: z.literal("talude"), ...dadosTerreno }),
-    z.object({ tipo: z.literal("morro"), ...dadosTerreno }),
+    taludeSchema,
+    morroSchema,
+    z.object({
+      tipo: z.literal("envoltoria"),
+      feicoes: z
+        .array(feicaoSchema, { error: "A envoltória do S1 precisa das elevações do terreno." })
+        .min(1, "A envoltória do S1 precisa de ao menos uma elevação do terreno."),
+    }),
   ],
   { error: "Escolha o tipo de terreno do S1." },
 );

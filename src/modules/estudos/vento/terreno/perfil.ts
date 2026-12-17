@@ -8,7 +8,12 @@
  * íngreme.
  */
 
-import { type ParametrosS1, s1NoPonto } from "@/modules/ferramentas/calc/vento/s1";
+import {
+  FRASE_ENVOLTORIA,
+  type ParametrosS1,
+  type ParametrosS1Feicao,
+  s1NoPonto,
+} from "@/modules/ferramentas/calc/vento/s1";
 
 /**
  * Uma amostra: distância ao prédio (m; negativa a barlavento, positiva a sotavento) e cota do terreno (m). É também o
@@ -138,6 +143,33 @@ function fimDaSubida(p: readonly AmostraPerfil[], i: number): number {
   return i;
 }
 
+/**
+ * Fração da inclinação da encosta (a corda do trecho já descido) abaixo da qual um trecho de 30 m é o patamar visto
+ * entre duas amostras: um patamar de 30–60 m pode não ter duas amostras nele e só baixar a inclinação de um trecho à
+ * metade.
+ */
+const FRACAO_PATAMAR = 0.65;
+
+/**
+ * Pé da subida pela amostra vizinha só (janela de 30 m), no perfil LIDO: a partir de `i`, atravessa o topo (até três
+ * amostras que não sobem mais que 3°) e desce a barlavento enquanto cada trecho de 30 m sobe mais que 3° e mais que
+ * `FRACAO_PATAMAR` da inclinação do que já desceu, até `iMin`. Para no primeiro patamar: a leitura de 90 m
+ * (`peDaSubida`) o atravessa quando é mais curto que ~100 m. No patamar visto só pela inclinação, o pé fica na amostra
+ * a sotavento dele (a base, a menor cota em volta do pé, `lerFeicao`, alcança a do patamar). Sem subida, devolve `i`.
+ */
+function peCurto(r: readonly AmostraPerfil[], i: number, iMin: number): number {
+  let k = i;
+  for (let pulos = 0; pulos < 3 && k - 1 >= iMin && !subida3(r, k - 1, k); pulos++) k -= 1;
+  if (!(k - 1 >= iMin && subida3(r, k - 1, k))) return i;
+  const topo = k;
+  const inclinacao = (j: number, l: number) => (r[l].cota - r[j].cota) / (r[l].distancia - r[j].distancia);
+  while (k - 1 >= iMin && subida3(r, k - 1, k)) {
+    if (k < topo && inclinacao(k - 1, k) < FRACAO_PATAMAR * inclinacao(k, topo)) break;
+    k -= 1;
+  }
+  return k;
+}
+
 /** Pé da subida que termina em `i`, indo a barlavento até `iMin`: o mesmo critério de 3° em 90 m. */
 function peDaSubida(p: readonly AmostraPerfil[], i: number, iMin: number): number {
   while (i - 1 >= iMin) {
@@ -263,7 +295,7 @@ function peASotavento(p: readonly AmostraPerfil[], i: number): number {
 
 /** Uma elevação lida no perfil, com a sua zona de influência (5.2): de A até C (talude) ou até o pé a sotavento (morro). */
 type Feicao = {
-  params: Extract<ParametrosS1, { tipo: "talude" | "morro" }>;
+  params: ParametrosS1Feicao;
   /** Começo (A) e fim da zona de influência, em m (mesmo eixo do perfil). */
   xA: number;
   fimZona: number;
@@ -274,6 +306,7 @@ type Leitura = { iBase: number; feicao: Feicao } | { iBase: number; plano: strin
 /**
  * Lê a encosta cuja crista (no perfil com média) é `iCrista`, com o pé procurado até `iMin` — passos 2 a 4 da sugestão.
  * `maisPerto`: é a encosta mais perto do prédio (a janela do teste de morro conta do prédio, se ele passou de B).
+ * `pe`: o pé já achado (a segunda leitura junto ao prédio, `peCurto`); sem ele, o pé pela janela de 90 m.
  */
 function lerFeicao(
   r: readonly AmostraPerfil[],
@@ -281,9 +314,10 @@ function lerFeicao(
   iCrista: number,
   iMin: number,
   maisPerto: boolean,
+  pe?: number,
 ): Leitura {
   const topoMedio = s[iCrista].cota;
-  const iBase = peDaSubida(s, iCrista, iMin);
+  const iBase = pe ?? peDaSubida(s, iCrista, iMin);
   let base = s[iBase].cota;
   for (let j = Math.max(iMin, iBase - 1); j <= Math.min(iBase + 1, r.length - 1); j++) base = Math.min(base, r[j].cota);
   const xBase = r[iBase].distancia;
@@ -369,59 +403,74 @@ function lerFeicao(
   };
 }
 
-/** Altura (m) até onde o S1 médio compara as elevações, quando o chamador não passa a do prédio. */
+/** Altura (m) até onde o S1 médio ordena as elevações, quando o chamador não passa a do prédio (ou passa uma inválida). */
 const ALTURA_REF_PADRAO = 90;
 /** Passo (m) das cotas z em que o S1 médio é tomado. */
 const PASSO_S1_MEDIO = 5;
 
 /** S1 médio no prédio de z = 0 até `alturaRef` (inclusive, se cair no passo), de 5 em 5 m. */
 export function s1Medio(params: ParametrosS1, alturaRef: number): number {
+  const ate = Number.isFinite(alturaRef) && alturaRef > 0 ? alturaRef : ALTURA_REF_PADRAO;
   let soma = 0;
   let n = 0;
-  for (let z = 0; z <= Math.max(0, alturaRef) + 1e-9; z += PASSO_S1_MEDIO) {
+  for (let z = 0; z <= ate + 1e-9; z += PASSO_S1_MEDIO) {
     soma += s1NoPonto(params, z);
     n += 1;
   }
   return soma / n;
 }
 
-/** Início da frase que cita outra elevação cuja zona de influência também alcança o prédio. */
-export const AVISO_OUTRA_ELEVACAO = "Há outra elevação que também influi no prédio";
+/**
+ * Início da frase do degrau junto ao prédio que a leitura de 90 m funde com a elevação atrás do patamar: lido à parte
+ * (`peCurto`) e posto na envoltória.
+ */
+export const AVISO_DEGRAU_FUNDIDO = "Degrau junto ao prédio separado da elevação de trás por um patamar";
 
-/** Descrição da elevação sugerida (pt-BR). */
-function descreverFeicao(p: Feicao["params"]): string {
-  const posicao =
-    Math.abs(p.distanciaDeB) < 1
-      ? "prédio no topo (B)"
-      : p.distanciaDeB < 0
-        ? `prédio na encosta, a ${fmt(-p.distanciaDeB, 0)} m a barlavento do topo (B)`
-        : `prédio a ${fmt(p.distanciaDeB, 0)} m a sotavento do topo (B)`;
+/** Alturas (m) em que a segunda leitura tem de aumentar o S1 para entrar: de 0 a 200 m, de 5 em 5 m. */
+const ALTURAS_AUMENTO = Array.from({ length: 41 }, (_, i) => 5 * i);
+/** Ganho mínimo de S1 para a segunda leitura entrar (abaixo disto ela não muda a envoltória). */
+const AUMENTO_MINIMO = 0.005;
+
+/**
+ * A elevação `f` aumenta o S1 de alguma altura acima do das outras? Um pedaço de uma encosta uniforme (o mesmo θ, dt
+ * menor) nunca aumenta: só entra o degrau mais íngreme que a encosta de trás.
+ */
+function aumentaOS1(f: ParametrosS1Feicao, outras: readonly Feicao[]): boolean {
+  return ALTURAS_AUMENTO.some(
+    (z) => s1NoPonto(f, z) > outras.reduce((m, o) => Math.max(m, s1NoPonto(o.params, z)), 1) + AUMENTO_MINIMO,
+  );
+}
+
+/** Posição do prédio em relação ao topo (B) da elevação. */
+function posicaoDoPredio(p: ParametrosS1Feicao): string {
+  return Math.abs(p.distanciaDeB) < 1
+    ? "prédio no topo (B)"
+    : p.distanciaDeB < 0
+      ? `prédio na encosta, a ${fmt(-p.distanciaDeB, 0)} m a barlavento do topo (B)`
+      : `prédio a ${fmt(p.distanciaDeB, 0)} m a sotavento do topo (B)`;
+}
+
+/** Descrição de uma elevação (pt-BR). */
+function descreverFeicao(p: ParametrosS1Feicao): string {
   const curta = p.distanciaAB < ENCOSTA_CURTA ? ` ${AVISO_ENCOSTA_CURTA}.` : "";
-  const forma = `dt = ${fmt(p.dt)} m, θ = ${fmt(p.thetaGraus)}°, de A a B ${fmt(p.distanciaAB, 0)} m; ${posicao}`;
+  const forma = `dt = ${fmt(p.dt)} m, θ = ${fmt(p.thetaGraus)}°, de A a B ${fmt(p.distanciaAB, 0)} m; ${posicaoDoPredio(p)}`;
   return p.tipo === "morro"
     ? `Morro: ${forma}; o terreno cai mais de dt/2 depois do topo.${curta}`
     : `Talude: ${forma}.${curta}`;
 }
 
-/** Frase que cita outra elevação na zona de influência, para o engenheiro conferir qual governa. */
-function citarOutra(p: Feicao["params"]): string {
-  const onde =
-    Math.abs(p.distanciaDeB) < 1
-      ? "topo (B) no prédio"
-      : p.distanciaDeB > 0
-        ? `topo (B) a ${fmt(p.distanciaDeB, 0)} m a barlavento do prédio`
-        : `topo (B) a ${fmt(-p.distanciaDeB, 0)} m a sotavento do prédio`;
-  const curta = p.distanciaAB < ENCOSTA_CURTA ? ` ${AVISO_ENCOSTA_CURTA}.` : "";
+/** Frase do degrau junto ao prédio lido à parte do patamar (`AVISO_DEGRAU_FUNDIDO`). */
+function avisarDegrauFundido(p: ParametrosS1Feicao): string {
   return (
-    ` ${AVISO_OUTRA_ELEVACAO} (${p.tipo}): dt = ${fmt(p.dt)} m, θ = ${fmt(p.thetaGraus)}°, ${onde}.${curta} ` +
-    "Confira qual governa o S1."
+    ` ${AVISO_DEGRAU_FUNDIDO} (dt = ${fmt(p.dt)} m, θ = ${fmt(p.thetaGraus)}°, ${posicaoDoPredio(p)}): a leitura da ` +
+    "encosta pelo pé de 90 m junta os dois, e ele foi lido à parte; confira no perfil."
   );
 }
 
 /**
- * Sugestão de S1 para o perfil (prédio em 0): plano, talude ou morro, com dt, θ e a posição do prédio. A forma da
- * encosta é lida no perfil com a média de 90 m (`suavizarPerfil`, contra o ruído do modelo de terreno); a cota do topo e
- * a da base, nas amostras brutas.
+ * Sugestão de S1 para o perfil (prédio em 0): plano, talude, morro ou a envoltória de várias elevações, com dt, θ e a
+ * posição do prédio. A forma da encosta é lida no perfil com a média de 90 m (`suavizarPerfil`, contra o ruído do
+ * modelo de terreno); a cota do topo e a da base, nas amostras brutas.
  *
  * 1. Subida a sotavento: se o terreno continua subindo depois do prédio (prédio na encosta a barlavento), o topo está
  *    adiante, até onde a subida passa de 3° (em 90 m ou na amostra seguinte). Um platô que sobe de leve não é encosta.
@@ -436,13 +485,16 @@ function citarOutra(p: Feicao["params"]): string {
  *    Encosta com AB < 100 m (até três amostras de 30 m) leva na descrição o aviso de conferir θ e B no perfil.
  * 4. O terreno cai mais de dt/2 depois de B, até 4·dt dele (na encosta mais perto, dele ou do prédio, o que vier
  *    depois) → morro; senão talude. A sotavento do morro o motor mantém o S1 de B, a favor da segurança.
- * 5. Terreno em degraus: do pé dessa encosta a busca continua a barlavento (crista, pé, leitura, até −2000 m). Das
- *    elevações cuja zona de influência contém o prédio (de A até C = B + 4·dt no talude, até o pé a sotavento no morro)
- *    sai a de MAIOR S1 MÉDIO no prédio, de z = 0 a `alturaRef` (m, a altura do prédio), de 5 em 5 m (`s1Medio`): um
- *    degrau no prédio governa um prédio baixo, uma elevação maior governa a torre; na borda da zona o S1 de uma elevação
- *    tende a 1, então a escolha não salta em C. As outras da zona são citadas na descrição (`AVISO_OUTRA_ELEVACAO`).
- *    Nenhuma na zona → a mais perto.
- * 6. Prédio no fundo (mais de 20 m abaixo dos dois lados, até 500 m) → plano, com a sugestão de conferir vale profundo
+ * 5. Terreno em degraus: do pé dessa encosta a busca continua a barlavento (crista, pé, leitura, até −2000 m). E a
+ *    encosta junto ao prédio é lida de novo com o pé pela amostra vizinha (`peCurto`, janela de 30 m), que para no
+ *    primeiro patamar: o pé de 90 m atravessa patamar de até ~100 m e junta o degrau do prédio com a elevação de trás.
+ *    Se essa leitura acha o pé mais de 90 m adiante, o degrau é outra elevação (com o aviso `AVISO_DEGRAU_FUNDIDO`).
+ * 6. As elevações cuja zona de influência contém o prédio (de A até C = B + 4·dt no talude, até o pé a sotavento no
+ *    morro) entram todas: com duas ou mais, o S1 é a ENVOLTÓRIA delas (`FRASE_ENVOLTORIA`: o degrau junto ao prédio
+ *    governa os andares baixos, a elevação maior os altos), na ordem do maior S1 médio no prédio de z = 0 a
+ *    `alturaRef` (m, a altura do prédio; inválida → 90), de 5 em 5 m (`s1Medio`); com uma, ela. Nenhuma na zona → a
+ *    mais perto.
+ * 7. Prédio no fundo (mais de 20 m abaixo dos dois lados, até 500 m) → plano, com a sugestão de conferir vale profundo
  *    (o vale só é escolhido à mão).
  */
 export function classificarPerfil(
@@ -475,7 +527,8 @@ export function classificarPerfil(
 
   // A encosta mais perto do prédio e, do pé de cada uma, a próxima a barlavento (terreno em degraus).
   const leituras: Leitura[] = [];
-  let iCrista = cristaAntes(s, fimDaSubida(s, i0), iMin);
+  const iCristaPerto = cristaAntes(s, fimDaSubida(s, i0), iMin);
+  let iCrista = iCristaPerto;
   for (;;) {
     const l = lerFeicao(r, s, iCrista, iMin, leituras.length === 0);
     leituras.push(l);
@@ -485,21 +538,42 @@ export function classificarPerfil(
     iCrista = proxima;
   }
 
-  const naZona = leituras.flatMap((l) =>
-    "feicao" in l && l.feicao.xA <= 1e-9 && l.feicao.fimZona >= -1e-9 ? [l.feicao] : [],
-  );
-  let escolhida: Feicao;
-  if (naZona.length > 0) {
-    // Empate fica com a mais perto (a primeira lida).
-    const medias = naZona.map((f) => s1Medio(f.params, alturaRef));
-    let k = 0;
-    for (let j = 1; j < naZona.length; j++) if (medias[j] > medias[k]) k = j;
-    escolhida = naZona[k];
-  } else {
+  const naZonaDe = (f: Feicao) => f.xA <= 1e-9 && f.fimZona >= -1e-9;
+  const naZona = leituras.flatMap((l) => ("feicao" in l && naZonaDe(l.feicao) ? [l.feicao] : []));
+
+  // Segunda leitura junto ao prédio: o pé pela amostra vizinha, que não atravessa patamar.
+  const topoPerto = indiceDoMaximo(r, Math.max(iMin, iCristaPerto - 3), Math.min(iCristaPerto + 1, r.length - 1));
+  const iPeCurto = peCurto(r, topoPerto, iMin);
+  let fundido: Feicao | null = null;
+  if (r[iPeCurto].distancia - r[leituras[0].iBase].distancia > TRECHO_ENCOSTA + 1e-9) {
+    // O teste de morro conta do B dela (não do prédio): numa encosta longe, o ruído do platô até o prédio não a faz morro.
+    const l = lerFeicao(r, s, iCristaPerto, iMin, false, iPeCurto);
+    // É a encosta JUNTO ao prédio: ele fica de A até 4·dt depois de B, mesmo num morro (cuja zona iria até o pé a
+    // sotavento). A encosta curta (AB < 100 m) entra sempre: o θ dela sai baixo da resolução de 30 m e o aviso tem de
+    // chegar; a longa, só se aumenta o S1 de alguma altura.
+    const junto = (f: Feicao) => f.xA <= 1e-9 && -f.params.distanciaDeB + 4 * f.params.dt >= -1e-9;
+    const entra = (f: Feicao) => f.params.distanciaAB < ENCOSTA_CURTA || aumentaOS1(f.params, naZona);
+    if ("feicao" in l && junto(l.feicao) && entra(l.feicao)) fundido = l.feicao;
+  }
+  const candidatas = fundido ? [fundido, ...naZona] : naZona;
+
+  if (candidatas.length === 0) {
     const perto = leituras[0];
     if (!("feicao" in perto)) return plano(perto.plano);
-    escolhida = perto.feicao;
+    return { params: perto.feicao.params, descricao: descreverFeicao(perto.feicao.params) };
   }
-  const outras = naZona.filter((f) => f !== escolhida).map((f) => citarOutra(f.params));
-  return { params: escolhida.params, descricao: descreverFeicao(escolhida.params) + outras.join("") };
+  const aviso = fundido ? avisarDegrauFundido(fundido.params) : "";
+  if (candidatas.length === 1) {
+    return { params: candidatas[0].params, descricao: descreverFeicao(candidatas[0].params) + aviso };
+  }
+  // Envoltória: todas, na ordem do maior S1 médio no prédio (empate fica com a mais perto, a primeira lida).
+  const ordem = candidatas
+    .map((f, i) => ({ f, i, media: s1Medio(f.params, alturaRef) }))
+    .sort((a, b) => b.media - a.media || a.i - b.i)
+    .map((x) => x.f.params);
+  const descricao =
+    `Terreno em degraus: ${ordem.length} elevações alcançam o prédio; ${FRASE_ENVOLTORIA}. ` +
+    ordem.map((p, i) => `${i + 1}) ${descreverFeicao(p)}`).join(" ") +
+    aviso;
+  return { params: { tipo: "envoltoria", feicoes: ordem }, descricao };
 }

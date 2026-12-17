@@ -16,6 +16,7 @@ import {
   num,
   pendenciasDoCaManual,
   pendenciasDoMotor,
+  textosDaEnvoltoria,
   textoTqs,
   verificacoesDoEdificio,
 } from "./vento-tela";
@@ -44,6 +45,25 @@ describe("vento-tela — estado e entrada", () => {
       forca: { l1: 10, l2: 20, h: 12, turbulencia: "alta", caManual: { valor: 1.2, justificativa: "x" } },
     };
     expect(entradaDaTela(estadoDeEntradas(salvo))).toEqual(salvo);
+  });
+
+  it("S1 de envoltória vindo do estudo abre na tela, fica só para leitura e volta igual; trocar o tipo larga as elevações", () => {
+    const grande = { tipo: "talude", dt: 60, thetaGraus: 10, distanciaAB: 340, distanciaDeB: 150 };
+    const degrau = { tipo: "morro", dt: 12, thetaGraus: 25, distanciaAB: 26, distanciaDeB: -3 };
+    const envoltoria = { tipo: "envoltoria", feicoes: [grande, degrau] };
+    const salvo = { modo: "edificio" as const, ...predioDeReferencia(), s1: { 0: envoltoria, 90: { tipo: "plano" }, 180: { tipo: "plano" }, 270: { tipo: "plano" } } };
+    const st = estadoDeEntradas(salvo);
+    expect(st.s1[0].tipo).toBe("envoltoria");
+    expect(st.s1[0].feicoes).toEqual([grande, degrau]);
+    expect(textosDaEnvoltoria(st.s1[0])).toEqual([
+      "Talude: dt = 60 m; θ = 10°; A–B = 340 m; prédio a 150 m a sotavento de B",
+      "Morro: dt = 12 m; θ = 25°; A–B = 26 m; prédio a 3 m a barlavento de B",
+    ]);
+    expect(entradaDaTela(st)).toEqual(salvo);
+    expect(entradaFerramentaSchema.safeParse(entradaDaTela(st)).success).toBe(true);
+    // Escolher outro tipo na tela: a entrada segue o tipo escolhido, sem as elevações.
+    const trocado = { ...st, s1: { ...st.s1, 0: { ...st.s1[0], tipo: "plano" as const } } };
+    expect((entradaDaTela(trocado) as { s1: Record<number, unknown> }).s1[0]).toEqual({ tipo: "plano" });
   });
 
   it("as chaves e os ids do estado inicial não dependem de quantas vezes ele foi montado (hidratação)", () => {

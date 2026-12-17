@@ -117,6 +117,18 @@ describe("entradaEdificioSchema", () => {
     expect(s1Schema.safeParse({ tipo: "direto", valor: 0 }).success).toBe(false);
   });
 
+  it("S1 pela envoltória de elevações: aceita talude/morro válidos; recusa lista vazia, outro tipo e feição inválida", () => {
+    const talude = { tipo: "talude", dt: 10, thetaGraus: 20, distanciaAB: 20, distanciaDeB: 0 };
+    const morro = { tipo: "morro", dt: 60, thetaGraus: 10, distanciaAB: 340, distanciaDeB: 150 };
+    expect(s1Schema.safeParse({ tipo: "envoltoria", feicoes: [morro, talude] }).success).toBe(true);
+    expect(s1Schema.safeParse({ tipo: "envoltoria", feicoes: [] }).success).toBe(false);
+    expect(s1Schema.safeParse({ tipo: "envoltoria" }).success).toBe(false);
+    expect(s1Schema.safeParse({ tipo: "envoltoria", feicoes: [talude, { tipo: "plano" }] }).success).toBe(false);
+    expect(s1Schema.safeParse({ tipo: "envoltoria", feicoes: [talude, { ...morro, dt: 0 }] }).success).toBe(false);
+    const aninhada = { tipo: "envoltoria", feicoes: [talude, { tipo: "envoltoria", feicoes: [talude] }] };
+    expect(s1Schema.safeParse(aninhada).success).toBe(false);
+  });
+
   it("recusa altura em que o T1 do aço sai negativo", () => {
     const e = valida();
     e.sistema = "aco_soldada";

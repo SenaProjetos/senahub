@@ -1,11 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { s1NoPonto } from "@/modules/ferramentas/calc/vento/s1";
+import {
+  FRASE_ENVOLTORIA,
+  type ParametrosS1,
+  type ParametrosS1Feicao,
+  s1NoPonto,
+} from "@/modules/ferramentas/calc/vento/s1";
 import { svgPerfil } from "@/modules/ferramentas/memoria/diagramas/vento-perfil";
 import {
   type AmostraPerfil,
+  AVISO_DEGRAU_FUNDIDO,
   AVISO_ENCOSTA_CURTA,
   AVISO_MAR,
-  AVISO_OUTRA_ELEVACAO,
   classificarPerfil,
   DISTANCIAS_PERFIL,
   montarPerfil,
@@ -420,140 +425,6 @@ const poligonal =
     return pts[pts.length - 1][1];
   };
 
-describe("terreno em degraus: a elevação de maior S1 médio que alcança o prédio (Rulings 28 e 29)", () => {
-  /** Topo do degrau 7 m antes do prédio (fora da grade de 30 m). */
-  const XB_DEGRAU = -7;
-
-  /**
-   * Talude H 60, θ 10°; terraço de `terraco` m na cota 60; degrau de `hDegrau` m com θ 20° e o topo 7 m antes do prédio;
-   * platô depois. Devolve o perfil e a posição de B do talude grande.
-   */
-  function degraus(terraco: number, hDegrau: number) {
-    const peDegrau = XB_DEGRAU - hDegrau / tg(20);
-    const xB = peDegrau - terraco;
-    const xA = xB - 60 / tg(10);
-    const f = poligonal([
-      [-3100, 0],
-      [xA, 0],
-      [xB, 60],
-      [peDegrau, 60],
-      [XB_DEGRAU, 60 + hDegrau],
-      [1100, 60 + hDegrau],
-    ]);
-    return { f, xB };
-  }
-
-  it("talude H 60 (B a ~135 m), terraço de 100 m e degrau de 10 m: sugere o talude e cita o degrau (curto)", () => {
-    const { f, xB } = degraus(100, 10);
-    const r = classificarPerfil(perfilDe(f));
-    expect(r.params.tipo).toBe("talude");
-    if (r.params.tipo !== "talude") return;
-    expect(r.params.dt).toBeCloseTo(60, 0);
-    const grande = { H: 60, theta: 10, AB: 60 / tg(10), sotavento: 240 };
-    for (const z of [30, 60, 90]) {
-      expect(s1NoPonto(r.params, z), `z = ${z}`).toBeGreaterThanOrEqual(s1Norma(grande, -xB, z) - 0.005);
-      // O degrau sozinho daria 1,0 nessas alturas: a feição maior é que governa.
-      expect(s1Norma(grande, -xB, z)).toBeGreaterThan(1.02);
-    }
-    expect(r.descricao).toContain(AVISO_OUTRA_ELEVACAO);
-    expect(r.descricao).toMatch(/outra elevação[^.]*dt = (9|10|11),\d m/);
-    expect(r.descricao).toMatch(/Confira qual governa o S1/);
-    // O degrau citado tem AB < 100 m: a citação leva o aviso de encosta curta (o talude sugerido não é curto).
-    expect(r.params.distanciaAB).toBeGreaterThan(100);
-    expect(r.descricao).toContain(AVISO_ENCOSTA_CURTA);
-  });
-
-  it("terraço de 140 m (talude a ~175 m, perto da borda da zona): o degrau de 10 m tem S1 médio maior e é o sugerido", () => {
-    const { f, xB } = degraus(140, 10);
-    const r = classificarPerfil(perfilDe(f));
-    expect(r.params.tipo).toBe("talude");
-    if (r.params.tipo !== "talude") return;
-    expect(r.params.dt).toBeLessThan(12);
-    // Pela própria 5.2, o degrau tem o S1 médio maior de 0 a 90 m que o talude a 175 m.
-    const grande = mediaPorZ((z) => s1TaludeNorma(60, 10, -xB, z), 90);
-    const degrau = mediaPorZ((z) => s1TaludeNorma(10, 20, -XB_DEGRAU, z), 90);
-    expect(degrau).toBeGreaterThan(grande);
-    expect(s1Medio(r.params, 90)).toBeGreaterThanOrEqual(grande - 0.005);
-    expect(r.descricao).toMatch(/outra elevação[^.]*dt = 60,0 m/);
-  });
-
-  it("degrau abaixo de 10 m perto do prédio (plano sozinho) não esconde o talude grande a barlavento", () => {
-    const { f, xB } = degraus(120, 6);
-    const r = classificarPerfil(perfilDe(f));
-    expect(r.params.tipo).toBe("talude");
-    if (r.params.tipo !== "talude") return;
-    expect(r.params.dt).toBeCloseTo(60, 0);
-    const grande = { H: 60, theta: 10, AB: 60 / tg(10), sotavento: 240 };
-    for (const z of [0, 30, 60, 90]) {
-      expect(s1NoPonto(r.params, z), `z = ${z}`).toBeGreaterThanOrEqual(s1Norma(grande, -xB, z) - 0.005);
-    }
-    // O degrau de 6 m não é elevação (dt < 10 m): nada a citar.
-    expect(r.descricao).not.toContain(AVISO_OUTRA_ELEVACAO);
-  });
-
-  it("inverso: escarpa grande no prédio e talude menor longe → sugere a escarpa e cita o talude", () => {
-    // Talude H 55, θ 10°; terraço de 100 m; escarpa de 80 m a 45° com o topo 7 m antes do prédio.
-    // B do talude a 187 m do prédio, C a 4·55 = 220 m dele: a zona do talude também alcança o prédio.
-    const peEscarpa = XB_DEGRAU - 80;
-    const xB = peEscarpa - 100;
-    const f = poligonal([
-      [-3100, 0],
-      [xB - 55 / tg(10), 0],
-      [xB, 55],
-      [peEscarpa, 55],
-      [XB_DEGRAU, 135],
-      [1100, 135],
-    ]);
-    const r = classificarPerfil(perfilDe(f));
-    expect(r.params.tipo).toBe("talude");
-    if (r.params.tipo !== "talude") return;
-    expect(r.params.dt).toBeGreaterThan(75);
-    expect(r.params.distanciaDeB).toBeLessThan(30);
-    expect(r.descricao).toContain(AVISO_OUTRA_ELEVACAO);
-    expect(r.descricao).toMatch(/outra elevação[^.]*dt = 5\d,\d m/);
-  });
-
-  it("talude grande cuja zona (C = B + 4·dt) não alcança o prédio não é citado", () => {
-    // Talude H 20 (C a 80 m de B), terraço de 150 m, degrau de 30 m: B do talude a ~240 m do prédio.
-    const peDegrau = XB_DEGRAU - 30 / tg(20);
-    const xB = peDegrau - 150;
-    const f = poligonal([
-      [-3100, 0],
-      [xB - 20 / tg(10), 0],
-      [xB, 20],
-      [peDegrau, 20],
-      [XB_DEGRAU, 50],
-      [1100, 50],
-    ]);
-    const r = classificarPerfil(perfilDe(f));
-    expect(r.params.tipo).toBe("talude");
-    if (r.params.tipo !== "talude") return;
-    expect(r.params.dt).toBeGreaterThan(25);
-    expect(r.params.dt).toBeLessThan(35);
-    expect(r.descricao).not.toContain(AVISO_OUTRA_ELEVACAO);
-  });
-
-  it("morro grande cujo pé a sotavento fica antes do prédio não entra (mesmo com B + 4·dt depois dele)", () => {
-    // Morro H 80, θ 12°, pico a 300 m do prédio, face de 30° até a cota 10 (pé a ~179 m); degrau de 12 m no prédio.
-    const pico = -300;
-    const peDegrau = XB_DEGRAU - 12 / tg(20);
-    const f = poligonal([
-      [-3100, 0],
-      [pico - 80 / tg(12), 0],
-      [pico, 80],
-      [pico + 70 / tg(30), 10],
-      [peDegrau, 10],
-      [XB_DEGRAU, 22],
-      [1100, 22],
-    ]);
-    const r = classificarPerfil(perfilDe(f));
-    expect(r.params.tipo).toBe("talude");
-    if (r.params.tipo !== "talude") return;
-    expect(r.params.dt).toBeLessThan(15);
-    expect(r.descricao).not.toContain(AVISO_OUTRA_ELEVACAO);
-  });
-});
-
 /** S1 em B pela 5.2 em toda a faixa de θ (interpolação linear em 3–6° e 17–45°), à parte do motor. */
 function s1EmBNorma(theta: number, z: number, dt: number): number {
   const formula = (t: number) => Math.max(1, 1 + (2.5 - z / dt) * (t >= 45 ? 0.31 : tg(t - 3)));
@@ -579,7 +450,177 @@ function mediaPorZ(f: (z: number) => number, ate: number): number {
   return soma / n;
 }
 
-describe("escolha pelo S1 médio no prédio (Ruling 29)", () => {
+/** Alturas (m) em que a envoltória é conferida: de 0 a 90 m, de 5 em 5 m. */
+const ZS = Array.from({ length: 19 }, (_, i) => 5 * i);
+
+/** As elevações da sugestão: as da envoltória, a única, ou nenhuma (plano). */
+function feicoesDe(p: ParametrosS1): ParametrosS1Feicao[] {
+  if (p.tipo === "envoltoria") return p.feicoes;
+  if (p.tipo === "talude" || p.tipo === "morro") return [p];
+  return [];
+}
+
+/** Uma elevação verdadeira do perfil de prova: S1 no prédio pela 5.2 e se é encosta curta (AB < 100 m). */
+type Elevacao = { nome: string; norma: (z: number) => number; curta: boolean };
+const taludeDeProva = (nome: string, H: number, theta: number, xB: number): Elevacao => ({
+  nome,
+  norma: (z) => s1TaludeNorma(H, theta, -xB, z),
+  curta: H / tg(theta) < 100,
+});
+
+/**
+ * Em cada z de 0 a 90 m, S1 sugerido ≥ o maior entre as elevações pela 5.2 − 0,005. Exceção conhecida: na altura em que
+ * governa uma encosta curta (AB < 100 m), o S1 sugerido só precisa alcançar as elevações longas, e a descrição tem de levar
+ * o aviso de encosta curta.
+ */
+function falhasDaEnvoltoria(perfil: AmostraPerfil[], elevacoes: readonly Elevacao[]): string[] {
+  const r = classificarPerfil(perfil);
+  const falhas: string[] = [];
+  for (const z of ZS) {
+    const valores = elevacoes.map((e) => e.norma(z));
+    const governa = Math.max(...valores);
+    const longas = elevacoes.filter((e) => !e.curta).map((e) => e.norma(z));
+    const v = s1NoPonto(r.params, z);
+    if (v >= governa - 0.005) continue;
+    const curtaGoverna = elevacoes.some((e, i) => e.curta && valores[i] === governa);
+    if (curtaGoverna && r.descricao.includes(AVISO_ENCOSTA_CURTA) && v >= Math.max(1, ...longas) - 0.005) continue;
+    falhas.push(`z ${z}: ${v.toFixed(4)} × ${governa.toFixed(4)} — ${r.descricao}`);
+  }
+  return falhas;
+}
+
+describe("terreno em degraus: a envoltória das elevações que alcançam o prédio (Rulings 28 a 30)", () => {
+  /** Topo do degrau 7 m antes do prédio (fora da grade de 30 m). */
+  const XB_DEGRAU = -7;
+
+  /**
+   * Talude H 60, θ 10°; terraço de `terraco` m na cota 60; degrau de `hDegrau` m com θ 20° e o topo 7 m antes do prédio;
+   * platô depois. Devolve o perfil e a posição de B do talude grande.
+   */
+  function degraus(terraco: number, hDegrau: number) {
+    const peDegrau = XB_DEGRAU - hDegrau / tg(20);
+    const xB = peDegrau - terraco;
+    const xA = xB - 60 / tg(10);
+    const f = poligonal([
+      [-3100, 0],
+      [xA, 0],
+      [xB, 60],
+      [peDegrau, 60],
+      [XB_DEGRAU, 60 + hDegrau],
+      [1100, 60 + hDegrau],
+    ]);
+    return { f, xB };
+  }
+
+  it("talude H 60 (B a ~135 m), terraço de 100 m e degrau de 10 m: envoltória das duas, o talude primeiro", () => {
+    const { f, xB } = degraus(100, 10);
+    const r = classificarPerfil(perfilDe(f));
+    expect(r.params.tipo).toBe("envoltoria");
+    const [primeira, segunda] = feicoesDe(r.params);
+    expect(primeira.dt).toBeCloseTo(60, 0);
+    expect(segunda.dt).toBeGreaterThan(9);
+    expect(segunda.dt).toBeLessThan(12);
+    const elevacoes = [taludeDeProva("talude", 60, 10, xB), taludeDeProva("degrau", 10, 20, XB_DEGRAU)];
+    expect(falhasDaEnvoltoria(perfilDe(f), elevacoes)).toEqual([]);
+    // A descrição nomeia as duas e a regra da envoltória; o degrau (AB < 100 m) leva o aviso de encosta curta.
+    expect(r.descricao).toContain(FRASE_ENVOLTORIA);
+    expect(r.descricao).toMatch(/dt = 60,0 m/);
+    expect(r.descricao).toMatch(/dt = (9|10|11),\d m/);
+    expect(r.descricao).toContain(AVISO_ENCOSTA_CURTA);
+  });
+
+  it("terraço de 140 m (talude a ~175 m, perto da borda da zona): o degrau de 10 m tem S1 médio maior e vem primeiro", () => {
+    const { f, xB } = degraus(140, 10);
+    const r = classificarPerfil(perfilDe(f));
+    expect(r.params.tipo).toBe("envoltoria");
+    const [primeira, segunda] = feicoesDe(r.params);
+    expect(primeira.dt).toBeLessThan(12);
+    expect(segunda.dt).toBeCloseTo(60, 0);
+    // Pela própria 5.2, o degrau tem o S1 médio maior de 0 a 90 m que o talude a 175 m.
+    const grande = mediaPorZ((z) => s1TaludeNorma(60, 10, -xB, z), 90);
+    const degrau = mediaPorZ((z) => s1TaludeNorma(10, 20, -XB_DEGRAU, z), 90);
+    expect(degrau).toBeGreaterThan(grande);
+    const elevacoes = [taludeDeProva("talude", 60, 10, xB), taludeDeProva("degrau", 10, 20, XB_DEGRAU)];
+    expect(falhasDaEnvoltoria(perfilDe(f), elevacoes)).toEqual([]);
+  });
+
+  it("degrau abaixo de 10 m perto do prédio (plano sozinho) não esconde o talude grande a barlavento", () => {
+    const { f, xB } = degraus(120, 6);
+    const r = classificarPerfil(perfilDe(f));
+    expect(r.params.tipo).toBe("talude");
+    if (r.params.tipo !== "talude") return;
+    expect(r.params.dt).toBeCloseTo(60, 0);
+    expect(falhasDaEnvoltoria(perfilDe(f), [taludeDeProva("talude", 60, 10, xB)])).toEqual([]);
+    // O degrau de 6 m não é elevação (dt < 10 m): sem envoltória.
+    expect(r.descricao).not.toContain(FRASE_ENVOLTORIA);
+  });
+
+  it("inverso: escarpa grande no prédio e talude menor longe → envoltória, a escarpa primeiro", () => {
+    // Talude H 55, θ 10°; terraço de 100 m; escarpa de 80 m a 45° com o topo 7 m antes do prédio.
+    // B do talude a 187 m do prédio, C a 4·55 = 220 m dele: a zona do talude também alcança o prédio.
+    const peEscarpa = XB_DEGRAU - 80;
+    const xB = peEscarpa - 100;
+    const f = poligonal([
+      [-3100, 0],
+      [xB - 55 / tg(10), 0],
+      [xB, 55],
+      [peEscarpa, 55],
+      [XB_DEGRAU, 135],
+      [1100, 135],
+    ]);
+    const r = classificarPerfil(perfilDe(f));
+    expect(r.params.tipo).toBe("envoltoria");
+    const [primeira, segunda] = feicoesDe(r.params);
+    expect(primeira.dt).toBeGreaterThan(75);
+    expect(primeira.distanciaDeB).toBeLessThan(30);
+    expect(segunda.dt).toBeGreaterThan(50);
+    expect(segunda.dt).toBeLessThan(60);
+    const elevacoes = [taludeDeProva("talude", 55, 10, xB), taludeDeProva("escarpa", 80, 45, XB_DEGRAU)];
+    expect(falhasDaEnvoltoria(perfilDe(f), elevacoes)).toEqual([]);
+  });
+
+  it("talude grande cuja zona (C = B + 4·dt) não alcança o prédio fica fora", () => {
+    // Talude H 20 (C a 80 m de B), terraço de 150 m, degrau de 30 m: B do talude a ~240 m do prédio.
+    const peDegrau = XB_DEGRAU - 30 / tg(20);
+    const xB = peDegrau - 150;
+    const f = poligonal([
+      [-3100, 0],
+      [xB - 20 / tg(10), 0],
+      [xB, 20],
+      [peDegrau, 20],
+      [XB_DEGRAU, 50],
+      [1100, 50],
+    ]);
+    const r = classificarPerfil(perfilDe(f));
+    expect(r.params.tipo).toBe("talude");
+    if (r.params.tipo !== "talude") return;
+    expect(r.params.dt).toBeGreaterThan(25);
+    expect(r.params.dt).toBeLessThan(35);
+    expect(r.descricao).not.toContain(FRASE_ENVOLTORIA);
+  });
+
+  it("morro grande cujo pé a sotavento fica antes do prédio não entra (mesmo com B + 4·dt depois dele)", () => {
+    // Morro H 80, θ 12°, pico a 300 m do prédio, face de 30° até a cota 10 (pé a ~179 m); degrau de 12 m no prédio.
+    const pico = -300;
+    const peDegrau = XB_DEGRAU - 12 / tg(20);
+    const f = poligonal([
+      [-3100, 0],
+      [pico - 80 / tg(12), 0],
+      [pico, 80],
+      [pico + 70 / tg(30), 10],
+      [peDegrau, 10],
+      [XB_DEGRAU, 22],
+      [1100, 22],
+    ]);
+    const r = classificarPerfil(perfilDe(f));
+    expect(r.params.tipo).toBe("talude");
+    if (r.params.tipo !== "talude") return;
+    expect(r.params.dt).toBeLessThan(15);
+    expect(r.descricao).not.toContain(FRASE_ENVOLTORIA);
+  });
+});
+
+describe("envoltória por altura (Ruling 30)", () => {
   /** Talude H, θ com B a `dist` m do prédio; terraço; degrau de `h` m com θ2 e o topo 7 m antes do prédio. */
   function doisDegraus(H: number, theta: number, dist: number, h: number, theta2: number) {
     const peDegrau = -7 - h / tg(theta2);
@@ -596,23 +637,27 @@ describe("escolha pelo S1 médio no prédio (Ruling 29)", () => {
   }
 
   for (const dist of [200, 225, 235]) {
-    it(`talude H 60 na borda da zona (B a ${dist} m, C a 240 m) e degrau de 20 m no prédio: sugere o degrau`, () => {
-      const r = classificarPerfil(doisDegraus(60, 10, dist, 20, 20));
-      expect(r.params.tipo).toBe("talude");
-      if (r.params.tipo !== "talude") return;
-      expect(r.params.dt).toBeCloseTo(20, 0);
+    it(`talude H 60 na borda da zona (B a ${dist} m, C a 240 m) e degrau de 20 m no prédio: as duas na envoltória`, () => {
+      const p = doisDegraus(60, 10, dist, 20, 20);
+      const r = classificarPerfil(p);
+      expect(r.params.tipo).toBe("envoltoria");
+      const dts = feicoesDe(r.params).map((f) => f.dt);
+      expect(dts[0]).toBeCloseTo(20, 0);
+      expect(dts[1]).toBeCloseTo(60, 0);
+      const elevacoes = [taludeDeProva("talude", 60, 10, -dist), taludeDeProva("degrau", 20, 20, -7)];
+      expect(falhasDaEnvoltoria(p, elevacoes)).toEqual([]);
+      // O degrau é lido bem o bastante para valer sem a exceção no chão e em z 30.
       for (const z of [0, 30]) {
         expect(s1NoPonto(r.params, z), `z = ${z}`).toBeGreaterThanOrEqual(s1TaludeNorma(20, 20, 7, z) - 0.005);
       }
-      expect(r.descricao).toMatch(/outra elevação[^.]*dt = 60,0 m/);
     });
 
-    it(`idem com degrau de 30 m a 35° (B do talude a ${dist} m): sugere o degrau, lido como se estivesse sozinho`, () => {
+    it(`idem com degrau de 30 m a 35° (B do talude a ${dist} m): o degrau entra lido como se estivesse sozinho`, () => {
       const r = classificarPerfil(doisDegraus(60, 10, dist, 30, 35));
       // Sozinho = o mesmo degrau com o talude grande fora da zona (B a 400 m).
       const sozinho = classificarPerfil(doisDegraus(60, 10, 400, 30, 35));
-      expect(r.params).toEqual(sozinho.params);
-      expect(r.descricao).toMatch(/outra elevação[^.]*dt = 60,0 m/);
+      expect(feicoesDe(r.params)).toContainEqual(sozinho.params);
+      expect(feicoesDe(r.params).map((f) => f.dt)).toContainEqual(expect.closeTo(60, 0));
       // Encosta curta (AB ≈ 43 m, com aviso): θ sai de duas amostras de 30 m e fica abaixo dos 35° (exceção conhecida).
       expect(r.descricao).toContain(AVISO_ENCOSTA_CURTA);
       for (const z of [0, 30]) {
@@ -637,22 +682,131 @@ describe("escolha pelo S1 médio no prédio (Ruling 29)", () => {
     });
   }
 
-  it("alturaRef decide: prédio de 20 m fica com o degrau; torre de 90 m, com o talude grande", () => {
+  it("alturaRef só ordena: prédio de 20 m põe o degrau primeiro, torre de 90 m o talude; o S1 por z é o mesmo", () => {
     // Talude H 100, θ 15° com B a 150 m; terraço de ~117 m; degrau de 12 m a 25° no prédio.
     const p = doisDegraus(100, 15, 150, 12, 25);
     const baixo = classificarPerfil(p, 20);
     const torre = classificarPerfil(p, 90);
-    if (baixo.params.tipo !== "talude" || torre.params.tipo !== "talude") throw new Error("esperava talude");
-    expect(baixo.params.dt).toBeLessThan(15);
-    expect(baixo.descricao).toMatch(/outra elevação[^.]*dt = 100,0 m/);
-    expect(torre.params.dt).toBeCloseTo(100, 0);
-    expect(torre.descricao).toMatch(/outra elevação[^.]*dt = 12,0 m/);
-    // Pela 5.2, a mesma decisão: até 20 m o degrau tem média maior; até 90 m, o talude.
+    expect(feicoesDe(baixo.params).map((f) => Math.round(f.dt))).toEqual([12, 100]);
+    expect(feicoesDe(torre.params).map((f) => Math.round(f.dt))).toEqual([100, 12]);
+    for (const z of ZS) expect(s1NoPonto(baixo.params, z)).toBe(s1NoPonto(torre.params, z));
+    // Pela 5.2, a mesma ordem: até 20 m o degrau tem média maior; até 90 m, o talude.
     const grande = (z: number) => s1TaludeNorma(100, 15, 150, z);
     const degrau = (z: number) => s1TaludeNorma(12, 25, 7, z);
     expect(mediaPorZ(degrau, 20)).toBeGreaterThan(mediaPorZ(grande, 20));
     expect(mediaPorZ(grande, 90)).toBeGreaterThan(mediaPorZ(degrau, 90));
-    // Sem alturaRef vale 90 m.
+    // Sem alturaRef, ou com uma que não serve (NaN, infinita, zero, negativa), vale 90 m.
     expect(classificarPerfil(p)).toEqual(torre);
+    for (const ruim of [Number.NaN, Infinity, 0, -5]) expect(classificarPerfil(p, ruim)).toEqual(torre);
+  });
+
+  describe("casos das sondagens da revisão (probe-dois): em cada z, o maior entre as elevações", () => {
+    /** Fora da grade de 30 m. */
+    const off = 7;
+    const casos: { nome: string; pts: [number, number][]; elevacoes: Elevacao[] }[] = [];
+    {
+      const L1 = 60 / tg(10);
+      const xB1 = -150 - off;
+      const L2 = 10 / tg(20);
+      const xB2 = -13 - off;
+      casos.push({
+        nome: "talude H 60 θ 10° (B 157 m antes) + degrau de 10 m θ 20° (B 20 m antes)",
+        pts: [[-3100, 0], [xB1 - L1, 0], [xB1, 60], [xB2 - L2, 60], [xB2, 70], [1100, 70]],
+        elevacoes: [taludeDeProva("talude", 60, 10, xB1), taludeDeProva("degrau", 10, 20, xB2)],
+      });
+    }
+    {
+      const L1 = 60 / tg(10);
+      const xB1 = -100 - off;
+      const L2 = 15 / tg(30);
+      const xB2 = -off;
+      casos.push({
+        nome: "talude H 60 θ 10° (B 107 m antes) + degrau de 15 m θ 30° no prédio",
+        pts: [[-3100, 0], [xB1 - L1, 0], [xB1, 60], [xB2 - L2, 60], [xB2, 75], [1100, 75]],
+        elevacoes: [taludeDeProva("talude", 60, 10, xB1), taludeDeProva("degrau", 15, 30, xB2)],
+      });
+    }
+    for (const patamar of [30, 100]) {
+      const L1 = 50 / tg(8);
+      const L2 = 12 / tg(25);
+      const xB2 = -off;
+      const xTopo = xB2 - L2 - patamar;
+      casos.push({
+        nome: `encosta 8° H 50, patamar de ${patamar} m, degrau de 12 m θ 25° no prédio`,
+        pts: [[-3100, 0], [xTopo - L1, 0], [xTopo, 50], [xB2 - L2, 50], [xB2, 62], [1100, 62]],
+        elevacoes: [taludeDeProva("encosta", 50, 8, xTopo), taludeDeProva("degrau", 12, 25, xB2)],
+      });
+    }
+    for (const [pico, patamar] of [
+      [-600, 20],
+      [-250, 40],
+    ] as const) {
+      const Lw = 80 / tg(12);
+      const xP = pico - off;
+      const L2 = 12 / tg(20);
+      const xB2 = -off;
+      const xBaixo = xP + (80 - patamar) / tg(12);
+      casos.push({
+        nome: `morro H 80 θ 12° (pico ${-xP} m antes) desce a patamar de ${patamar} m, degrau de 12 m θ 20° no prédio`,
+        pts: [[-3100, 0], [xP - Lw, 0], [xP, 80], [xBaixo, patamar], [xB2 - L2, patamar], [xB2, patamar + 12], [1100, patamar + 12]],
+        // Referência da sondagem: o morro a barlavento com o trecho de sotavento do talude (4·dt).
+        elevacoes: [taludeDeProva("morro", 80, 12, xP), taludeDeProva("degrau", 12, 20, xB2)],
+      });
+    }
+    for (const c of casos) {
+      it(c.nome, () => {
+        expect(falhasDaEnvoltoria(perfilDe(poligonal(c.pts)), c.elevacoes)).toEqual([]);
+      });
+    }
+  });
+
+  it("talude H 60 na borda da zona e degrau no prédio (probe-r4-borda): em cada z, o maior entre as elevações", () => {
+    const falhas: string[] = [];
+    for (const h of [12, 20, 30]) {
+      for (const theta2 of [20, 35]) {
+        for (const dist of [200, 225, 235, 245, 260]) {
+          const elevacoes = [taludeDeProva("talude", 60, 10, -dist), taludeDeProva("degrau", h, theta2, -7)];
+          for (const f of falhasDaEnvoltoria(doisDegraus(60, 10, dist, h, theta2), elevacoes)) {
+            falhas.push(`degrau ${h} m θ2 ${theta2}° B a ${dist} m, ${f}`);
+          }
+        }
+      }
+    }
+    expect(falhas).toEqual([]);
+  });
+
+  describe("terraço curto que a leitura de 90 m atravessa: o degrau junto ao prédio entra na envoltória", () => {
+    /** Talude H, θ com B a `dist`; terraço de `terraco` m; degrau de `h` m a θ2 com o topo `depois` m antes do prédio. */
+    function terracoCurto(H: number, theta: number, terraco: number, h: number, theta2: number, depois: number) {
+      const L2 = h / tg(theta2);
+      const pe2 = -depois - L2;
+      const xB = pe2 - terraco;
+      const pts: [number, number][] = [[-3100, 0], [xB - H / tg(theta), 0], [xB, H], [pe2, H], [-depois, H + h], [1100, H + h]];
+      return {
+        perfil: perfilDe(poligonal(pts)),
+        elevacoes: [taludeDeProva("talude", H, theta, xB), taludeDeProva("degrau", h, theta2, -depois)],
+      };
+    }
+
+    it("talude H 58 θ 9,5°, terraço de 92 m, degrau de 29,7 m a 14,4° (AB 116 m): em cada z, o maior das duas", () => {
+      const { perfil, elevacoes } = terracoCurto(58, 9.5, 92, 29.7, 14.4, 2.1);
+      const r = classificarPerfil(perfil);
+      const degrau = feicoesDe(r.params).find((f) => f.dt < 35);
+      expect(degrau, r.descricao).toBeDefined();
+      expect(degrau!.dt).toBeGreaterThan(28);
+      expect(Math.abs(degrau!.thetaGraus - 14.4)).toBeLessThan(1.5);
+      expect(r.descricao).toContain(AVISO_DEGRAU_FUNDIDO);
+      expect(falhasDaEnvoltoria(perfil, elevacoes)).toEqual([]);
+    });
+
+    it("talude H 30 θ 7,5°, terraço de 65 m, degrau íngreme de 11,3 m a 34,5°: o degrau aparece, com o aviso de encosta curta", () => {
+      const { perfil, elevacoes } = terracoCurto(30, 7.5, 65, 11.3, 34.5, 0.6);
+      const r = classificarPerfil(perfil);
+      const degrau = feicoesDe(r.params).find((f) => f.dt < 15);
+      expect(degrau, r.descricao).toBeDefined();
+      expect(r.descricao).toContain(AVISO_DEGRAU_FUNDIDO);
+      expect(r.descricao).toContain(AVISO_ENCOSTA_CURTA);
+      expect(falhasDaEnvoltoria(perfil, elevacoes)).toEqual([]);
+    });
   });
 });

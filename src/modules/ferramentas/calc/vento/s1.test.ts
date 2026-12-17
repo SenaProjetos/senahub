@@ -64,3 +64,28 @@ describe("s1NoPonto — outros terrenos", () => {
     expect(s1NoPonto({ tipo: "direto", valor: 1.15 }, 10)).toBe(1.15);
   });
 });
+
+describe("s1NoPonto — envoltória de elevações (terreno em degraus)", () => {
+  // Degrau de 12 m a 25° com o topo no prédio: governa embaixo. Talude H 60 a 10° com B a 150 m: governa em cima.
+  const degrau: ParametrosS1 = { tipo: "talude", dt: 12, thetaGraus: 25, distanciaAB: 26, distanciaDeB: 0 };
+  const grande: ParametrosS1 = { tipo: "talude", dt: 60, thetaGraus: 10, distanciaAB: 340, distanciaDeB: 150 };
+  const envoltoria: ParametrosS1 = { tipo: "envoltoria", feicoes: [grande, degrau] };
+
+  it("em cada z vale o maior entre as elevações (z 0, 30, 60, 90)", () => {
+    for (const z of [0, 30, 60, 90]) {
+      const esperado = Math.max(s1NoPonto(degrau, z), s1NoPonto(grande, z));
+      expect(s1NoPonto(envoltoria, z), `z = ${z}`).toBe(esperado);
+    }
+    // O degrau governa no chão e o talude grande nos andares altos.
+    expect(s1NoPonto(envoltoria, 0)).toBe(s1NoPonto(degrau, 0));
+    expect(s1NoPonto(envoltoria, 60)).toBe(s1NoPonto(grande, 60));
+    expect(s1NoPonto(degrau, 0)).toBeGreaterThan(s1NoPonto(grande, 0));
+    expect(s1NoPonto(grande, 60)).toBeGreaterThan(s1NoPonto(degrau, 60));
+  });
+
+  it("nunca abaixo de 1,0, nem sem elevações", () => {
+    const longe: ParametrosS1 = { tipo: "talude", dt: 20, thetaGraus: 10, distanciaAB: 100, distanciaDeB: 500 };
+    expect(s1NoPonto({ tipo: "envoltoria", feicoes: [longe, longe] }, 10)).toBe(1);
+    expect(s1NoPonto({ tipo: "envoltoria", feicoes: [] }, 10)).toBe(1);
+  });
+});

@@ -1,11 +1,12 @@
 /**
  * Perfil do terreno numa direção do vento, para o S1 (NBR 6123:2023, 5.2): o terreno amostrado, o prédio na distância
  * 0, o vento chegando da esquerda (distância negativa = barlavento) e, em talude ou morro, os pontos A, B (e C no
- * talude), dt e θ. Puro: devolve o `<svg>` (tela e memória usam o mesmo).
+ * talude), dt e θ. Na envoltória (terreno em degraus), os de cada elevação, numerados (A1, B1, C1, A2…), e a regra do
+ * maior por altura. Puro: devolve o `<svg>` (tela e memória usam o mesmo).
  */
 
 import type { AmostraPerfil } from "@/modules/estudos/vento/terreno/perfil";
-import type { ParametrosS1 } from "../../calc/vento/s1";
+import { feicoesDoS1, FRASE_ENVOLTORIA, type ParametrosS1, type ParametrosS1Feicao } from "../../calc/vento/s1";
 import { fmtNum } from "../index";
 import { abrirSvg, c, escSvg, PALETA_VENTO } from "./vento-comum";
 
@@ -47,24 +48,37 @@ function cotaEm(perfil: AmostraPerfil[], x: number): number {
   return perfil[perfil.length - 1].cota;
 }
 
-/** Texto da legenda com os parâmetros do terreno. */
-function legendaDoS1(s1: ParametrosS1): string {
+/** Texto de uma elevação (talude ou morro) na legenda, também mostrado na tela do S1. */
+export function legendaDaFeicao(f: ParametrosS1Feicao): string {
+  return (
+    `${f.tipo === "talude" ? "Talude" : "Morro"}: dt = ${fmtNum(f.dt, 1)} m; θ = ${fmtNum(f.thetaGraus, 1)}°; ` +
+    `A–B = ${fmtNum(f.distanciaAB, 1)} m; prédio a ${fmtNum(Math.abs(f.distanciaDeB), 1)} m ` +
+    `${f.distanciaDeB < 0 ? "a barlavento de B" : f.distanciaDeB > 0 ? "a sotavento de B" : "sobre B"}`
+  );
+}
+
+/** Linhas da legenda com os parâmetros do terreno. */
+function legendaDoS1(s1: ParametrosS1): string[] {
   switch (s1.tipo) {
     case "talude":
     case "morro":
-      return (
-        `${s1.tipo === "talude" ? "Talude" : "Morro"}: dt = ${fmtNum(s1.dt, 1)} m; θ = ${fmtNum(s1.thetaGraus, 1)}°; ` +
-        `A–B = ${fmtNum(s1.distanciaAB, 1)} m; prédio a ${fmtNum(Math.abs(s1.distanciaDeB), 1)} m ` +
-        `${s1.distanciaDeB < 0 ? "a barlavento de B" : s1.distanciaDeB > 0 ? "a sotavento de B" : "sobre B"}`
-      );
+      return [legendaDaFeicao(s1)];
+    case "envoltoria":
+      return [
+        `Terreno em degraus: ${FRASE_ENVOLTORIA}`,
+        ...s1.feicoes.map((f, i) => `${i + 1}) ${legendaDaFeicao(f)}`),
+      ];
     case "plano":
-      return "Terreno plano: S1 = 1,0";
+      return ["Terreno plano: S1 = 1,0"];
     case "vale":
-      return "Vale profundo, protegido do vento: S1 = 0,9";
+      return ["Vale profundo, protegido do vento: S1 = 0,9"];
     case "direto":
-      return `S1 informado: ${fmtNum(s1.valor, 3)}`;
+      return [`S1 informado: ${fmtNum(s1.valor, 3)}`];
   }
 }
+
+/** Altura (px) de cada linha a mais da legenda. */
+const LINHA_LEGENDA = 13;
 
 export function svgPerfil(perfil: AmostraPerfil[], s1: ParametrosS1, opcoes: OpcoesPerfil = {}): string {
   const pts = perfil
@@ -72,13 +86,19 @@ export function svgPerfil(perfil: AmostraPerfil[], s1: ParametrosS1, opcoes: Opc
     .sort((a, b) => a.distancia - b.distancia);
   const titulo = opcoes.titulo ?? "Perfil do terreno";
 
-  // Pontos A, B, C da norma, nas distâncias do perfil (o prédio fica em 0, a `distanciaDeB` de B).
-  const marcos: { nome: string; x: number }[] = [];
-  if (s1.tipo === "talude" || s1.tipo === "morro") {
-    const b = -s1.distanciaDeB;
-    marcos.push({ nome: "A", x: b - s1.distanciaAB }, { nome: "B", x: b });
-    if (s1.tipo === "talude") marcos.push({ nome: "C", x: b + 4 * s1.dt });
-  }
+  // Pontos A, B, C da norma, nas distâncias do perfil (o prédio fica em 0, a `distanciaDeB` de B); na envoltória,
+  // numerados por elevação.
+  const feicoes = feicoesDoS1(s1);
+  const numerar = s1.tipo === "envoltoria";
+  const marcos: { nome: string; x: number; k: number }[] = [];
+  feicoes.forEach((f, k) => {
+    const n = numerar ? String(k + 1) : "";
+    const b = -f.distanciaDeB;
+    marcos.push({ nome: `A${n}`, x: b - f.distanciaAB, k }, { nome: `B${n}`, x: b, k });
+    if (f.tipo === "talude") marcos.push({ nome: `C${n}`, x: b + 4 * f.dt, k });
+  });
+  const legenda = legendaDoS1(s1);
+  const alturaSvg = H + LINHA_LEGENDA * (legenda.length - 1);
 
   const xs = [...pts.map((p) => p.distancia), 0, ...marcos.map((m) => m.x)];
   let xMin = Math.min(...xs);
@@ -142,28 +162,31 @@ export function svgPerfil(perfil: AmostraPerfil[], s1: ParametrosS1, opcoes: Opc
     );
   }
 
-  // A, B, C.
+  // A, B, C (na envoltória, o rótulo das elevações pares desce uma linha para não encavalar).
   for (const m of marcos) {
     const x = px(m.x);
+    const yRotulo = m.k % 2 === 1 ? TOPO + 10 : TOPO - 3;
     partes.push(
       `<line x1="${c(x)}" y1="${TOPO}" x2="${c(x)}" y2="${BASE}" stroke="${PALETA_VENTO.aviso}" stroke-width="1" stroke-dasharray="4 3"/>`,
-      `<text x="${c(x)}" y="${TOPO - 3}" text-anchor="middle" font-size="11" font-weight="700" fill="${PALETA_VENTO.aviso}">${m.nome}</text>`,
+      `<text x="${c(x)}" y="${yRotulo}" text-anchor="middle" font-size="11" font-weight="700" fill="${PALETA_VENTO.aviso}">${m.nome}</text>`,
     );
   }
 
-  // dt: cota de A até a de B, ao lado de B.
-  if ((s1.tipo === "talude" || s1.tipo === "morro") && pts.length >= 2) {
-    const xb = px(-s1.distanciaDeB) + 7;
-    const ya = py(cotaEm(pts, -s1.distanciaDeB - s1.distanciaAB));
-    const yb = py(cotaEm(pts, -s1.distanciaDeB));
-    if (Math.abs(ya - yb) > 12) {
+  // dt de cada elevação: cota de A até a de B, ao lado de B.
+  if (pts.length >= 2) {
+    feicoes.forEach((f, k) => {
+      const xb = px(-f.distanciaDeB) + 7;
+      const ya = py(cotaEm(pts, -f.distanciaDeB - f.distanciaAB));
+      const yb = py(cotaEm(pts, -f.distanciaDeB));
+      if (Math.abs(ya - yb) <= 12) return;
+      const rotulo = numerar ? `dt${k + 1}` : "dt";
       partes.push(
         `<line x1="${c(xb)}" y1="${c(ya)}" x2="${c(xb)}" y2="${c(yb)}" stroke="${PALETA_VENTO.aviso}" stroke-width="1"/>`,
         `<line x1="${c(xb - 3)}" y1="${c(ya)}" x2="${c(xb + 3)}" y2="${c(ya)}" stroke="${PALETA_VENTO.aviso}" stroke-width="1"/>`,
         `<line x1="${c(xb - 3)}" y1="${c(yb)}" x2="${c(xb + 3)}" y2="${c(yb)}" stroke="${PALETA_VENTO.aviso}" stroke-width="1"/>`,
-        `<text x="${c(xb + 5)}" y="${c((ya + yb) / 2 + 4)}" font-size="10.5" font-style="italic" fill="${PALETA_VENTO.aviso}">dt</text>`,
+        `<text x="${c(xb + 5)}" y="${c((ya + yb) / 2 + 4)}" font-size="10.5" font-style="italic" fill="${PALETA_VENTO.aviso}">${rotulo}</text>`,
       );
-    }
+    });
   }
 
   // Prédio em 0.
@@ -182,9 +205,12 @@ export function svgPerfil(perfil: AmostraPerfil[], s1: ParametrosS1, opcoes: Opc
     `<text x="${ESQ + 8}" y="${TOPO + 26}" font-size="10" fill="${PALETA_VENTO.destaque}">vento</text>`,
   );
 
-  // Legenda com os parâmetros.
-  const legenda = legendaDoS1(s1);
-  partes.push(`<text x="${ESQ}" y="${H - 8}" font-size="10.5" fill="${PALETA_VENTO.texto}">${escSvg(legenda)}</text>`);
+  // Legenda com os parâmetros (uma linha por elevação na envoltória).
+  legenda.forEach((linha, i) => {
+    partes.push(
+      `<text x="${ESQ}" y="${H - 8 + LINHA_LEGENDA * i}" font-size="10.5" fill="${PALETA_VENTO.texto}">${escSvg(linha)}</text>`,
+    );
+  });
 
-  return abrirSvg(L, H, titulo) + partes.join("") + `</svg>`;
+  return abrirSvg(L, alturaSvg, titulo) + partes.join("") + `</svg>`;
 }

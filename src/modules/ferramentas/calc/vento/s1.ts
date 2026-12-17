@@ -3,21 +3,32 @@
  * Puro. Alturas e distâncias em m, ângulo em graus.
  */
 
+/** Uma elevação do terreno (5.2): talude ou morro. */
+export type ParametrosS1Feicao = {
+  tipo: "talude" | "morro";
+  /** Altura do talude ou morro (m). */
+  dt: number;
+  /** Inclinação média da encosta (graus). */
+  thetaGraus: number;
+  /** Distância horizontal de A (pé a barlavento) até B (topo), em m. */
+  distanciaAB: number;
+  /** Posição do ponto em relação a B: negativa a barlavento (entre A e B), positiva a sotavento. */
+  distanciaDeB: number;
+};
+
 export type ParametrosS1 =
   | { tipo: "plano" }
   | { tipo: "vale" }
   | { tipo: "direto"; valor: number }
-  | {
-      tipo: "talude" | "morro";
-      /** Altura do talude ou morro (m). */
-      dt: number;
-      /** Inclinação média da encosta (graus). */
-      thetaGraus: number;
-      /** Distância horizontal de A (pé a barlavento) até B (topo), em m. */
-      distanciaAB: number;
-      /** Posição do ponto em relação a B: negativa a barlavento (entre A e B), positiva a sotavento. */
-      distanciaDeB: number;
-    };
+  | ParametrosS1Feicao
+  /**
+   * Terreno em degraus (vem do estudo, pelo perfil do terreno): duas ou mais elevações alcançam o prédio. Em cada altura
+   * vale a que dá o maior S1 — o degrau junto ao prédio governa os andares baixos e a elevação maior, os altos.
+   */
+  | { tipo: "envoltoria"; feicoes: ParametrosS1Feicao[] };
+
+/** Regra da envoltória, na descrição da sugestão, na memória e no desenho do perfil. */
+export const FRASE_ENVOLTORIA = "S1 de cada altura = o maior entre as elevações";
 
 const S1_VALE = 0.9;
 /** Acima de 45° o coeficiente do termo de θ é constante. */
@@ -48,6 +59,30 @@ function s1EmB(thetaGraus: number, z: number, dt: number): number {
   return ini + ((thetaGraus - 17) / 28) * (fim - ini);
 }
 
+/** S1 de uma elevação no ponto, na cota z. */
+function s1DaFeicao(p: ParametrosS1Feicao, z: number): number {
+  const b = s1EmB(p.thetaGraus, z, p.dt);
+  const x = p.distanciaDeB;
+  if (x === 0) return b;
+  if (x < 0) {
+    // A barlavento: de A (1,0) até B, linear.
+    if (p.distanciaAB <= 0 || x <= -p.distanciaAB) return 1;
+    return 1 + (b - 1) * (1 + x / p.distanciaAB);
+  }
+  // A sotavento do morro vale o de B (a favor da segurança).
+  if (p.tipo === "morro") return b;
+  const distanciaBC = FATOR_DISTANCIA_C * p.dt;
+  if (distanciaBC <= 0 || x >= distanciaBC) return 1;
+  return b - (b - 1) * (x / distanciaBC);
+}
+
+/** As elevações do terreno descrito: as da envoltória, a do talude ou morro, ou nenhuma (plano, vale, valor direto). */
+export function feicoesDoS1(p: ParametrosS1): ParametrosS1Feicao[] {
+  if (p.tipo === "envoltoria") return p.feicoes;
+  if (p.tipo === "talude" || p.tipo === "morro") return [p];
+  return [];
+}
+
 /** S1 na cota z (m acima do terreno no ponto) para o terreno descrito. */
 export function s1NoPonto(p: ParametrosS1, z: number): number {
   switch (p.tipo) {
@@ -58,20 +93,10 @@ export function s1NoPonto(p: ParametrosS1, z: number): number {
     case "direto":
       return p.valor;
     case "talude":
-    case "morro": {
-      const b = s1EmB(p.thetaGraus, z, p.dt);
-      const x = p.distanciaDeB;
-      if (x === 0) return b;
-      if (x < 0) {
-        // A barlavento: de A (1,0) até B, linear.
-        if (p.distanciaAB <= 0 || x <= -p.distanciaAB) return 1;
-        return 1 + (b - 1) * (1 + x / p.distanciaAB);
-      }
-      // A sotavento do morro vale o de B (a favor da segurança).
-      if (p.tipo === "morro") return b;
-      const distanciaBC = FATOR_DISTANCIA_C * p.dt;
-      if (distanciaBC <= 0 || x >= distanciaBC) return 1;
-      return b - (b - 1) * (x / distanciaBC);
-    }
+    case "morro":
+      return s1DaFeicao(p, z);
+    case "envoltoria":
+      // O maior entre as elevações, nunca abaixo de 1,0 (o terreno em degraus não protege).
+      return p.feicoes.reduce((m, f) => Math.max(m, s1DaFeicao(f, z)), 1);
   }
 }

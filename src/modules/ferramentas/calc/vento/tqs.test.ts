@@ -77,6 +77,17 @@ describe("blocoTqs — S1 e eixos", () => {
     expect(b.avisos.some((a) => a.includes("S1"))).toBe(true);
   });
 
+  it("S1 de envoltória: o maior de cada altura entre as elevações entra na comparação", () => {
+    const degrau = { tipo: "talude", dt: 12, thetaGraus: 25, distanciaAB: 26, distanciaDeB: 0 } as const;
+    const grande = { tipo: "talude", dt: 60, thetaGraus: 10, distanciaAB: 340, distanciaDeB: 150 } as const;
+    const envoltoria = { tipo: "envoltoria" as const, feicoes: [grande, degrau] };
+    const e = predio({ s1: { 0: envoltoria, 90: PLANO, 180: PLANO, 270: PLANO } });
+    const b = bloco(e);
+    // No térreo o degrau governa; o maior de todos é o dele, e o S1 varia com a altura.
+    expect(b.s1).toBeCloseTo(Math.max(s1NoPonto(degrau, 0), s1NoPonto(grande, 0)), 12);
+    expect(b.s1VariaComAltura).toBe(true);
+  });
+
   it("anguloEixoUGraus = 20: aviso dos eixos girados", () => {
     const b = bloco(predio(), 20);
     expect(b.avisos).toContain(

@@ -18,7 +18,7 @@ import {
   pendenciaT1,
   type Pendencia,
 } from "./pendencias";
-import { s1NoPonto, type ParametrosS1 } from "./s1";
+import { feicoesDoS1, s1NoPonto, type ParametrosS1 } from "./s1";
 import { DIRECOES, type Categoria, type Classe, type Direcao, type GrupoS3, type SistemaEstrutural } from "./tipos";
 
 export type CaManual = { valor: number; justificativa: string };
@@ -252,7 +252,7 @@ export function calcularEdificio(e: EntradaEdificio): ResultadoEdificio {
       }
     }
   }
-  const direcoesAproximadas = DIRECOES.filter((d) => e.s1[d].tipo === "talude" || e.s1[d].tipo === "morro");
+  const direcoesAproximadas = DIRECOES.filter((d) => feicoesDoS1(e.s1[d]).length > 0);
   if (direcoesAproximadas.length > 0) {
     avisos.push(
       `S1 de talude ou morro (vento a ${direcoesAproximadas.map((d) => `${d}°`).join(", ")}) é uma primeira ` +

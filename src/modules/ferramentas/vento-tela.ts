@@ -7,16 +7,28 @@
 import type { CaDaFaixa, EntradaEdificio, ResultadoEdificio } from "./calc/vento/edificio";
 import { ladosDaDirecao, LIMITE_VORTICES } from "./calc/vento/edificio";
 import { LIMITE_ALTURA, LIMITE_T1, type Pendencia } from "./calc/vento/pendencias";
+import type { ParametrosS1Feicao } from "./calc/vento/s1";
 import { NOTA_COT_INI_TQS, type BlocoTqs } from "./calc/vento/tqs";
 import { DIRECOES, type Categoria, type Classe, type Direcao, type GrupoS3, type SistemaEstrutural } from "./calc/vento/tipos";
 import type { Turbulencia } from "./calc/vento/abaco-ca";
 import { fmtFixo, fmtNum } from "./memoria";
+import { legendaDaFeicao } from "./memoria/diagramas/vento-perfil";
 
 export type ModoVento = "edificio" | "pressao";
-export type TipoS1 = "plano" | "talude" | "morro" | "vale" | "direto";
+/** `envoltoria` só chega do estudo (terreno em degraus); a tela avulsa não a cria, só a mostra e deixa trocar. */
+export type TipoS1 = "plano" | "talude" | "morro" | "vale" | "direto" | "envoltoria";
 export type Ct = "0.01" | "0.02" | "0.04";
 
-export type EstadoS1 = { tipo: TipoS1; valor: string; dt: string; theta: string; distanciaAB: string; distanciaDeB: string };
+export type EstadoS1 = {
+  tipo: TipoS1;
+  valor: string;
+  dt: string;
+  theta: string;
+  distanciaAB: string;
+  distanciaDeB: string;
+  /** Elevações da envoltória, como vieram (só leitura na tela). */
+  feicoes?: ParametrosS1Feicao[];
+};
 export type PavimentoTela = { chave: number; nome: string; cota: string };
 /** `ate` = chave do último pavimento da faixa; a de cima sempre vai até o último pavimento. */
 export type FaixaTela = { chave: number; nome: string; ate: number | null; larguraU: string; larguraV: string };
@@ -117,6 +129,10 @@ const umDe = <T extends string>(v: unknown, opcoes: readonly T[], padrao: T): T 
 
 function s1DaEntrada(v: unknown): EstadoS1 {
   if (!ehObjeto(v)) return { ...S1_PLANO };
+  if (v.tipo === "envoltoria" && Array.isArray(v.feicoes)) {
+    // A validação (entrada.ts) confere as elevações no cálculo; aqui só se guardam como vieram.
+    return { ...S1_PLANO, tipo: "envoltoria", feicoes: v.feicoes.filter(ehObjeto) as ParametrosS1Feicao[] };
+  }
   return {
     tipo: umDe(v.tipo, ["plano", "talude", "morro", "vale", "direto"] as const, "plano"),
     valor: texto(v.valor),
@@ -210,8 +226,15 @@ export function gerarPavimentos(
   return { pavimentos, topo: texto(cota(n)) };
 }
 
+/** Uma linha por elevação da envoltória, para a tela mostrar o que veio do estudo. */
+export function textosDaEnvoltoria(s: EstadoS1): string[] {
+  return s.tipo === "envoltoria" ? (s.feicoes ?? []).map(legendaDaFeicao) : [];
+}
+
 function s1ParaEntrada(s: EstadoS1): Record<string, unknown> {
   switch (s.tipo) {
+    case "envoltoria":
+      return { tipo: "envoltoria", feicoes: s.feicoes ?? [] };
     case "plano":
     case "vale":
       return { tipo: s.tipo };

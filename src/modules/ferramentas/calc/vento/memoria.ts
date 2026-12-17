@@ -43,7 +43,7 @@ import {
 import { v0NoPonto } from "./isopletas";
 import { LIMITE_ALTURA, LIMITE_T1 } from "./pendencias";
 import { calcularPressao, type EntradaPressao } from "./pressao";
-import { s1NoPonto, type ParametrosS1 } from "./s1";
+import { feicoesDoS1, FRASE_ENVOLTORIA, s1NoPonto, type ParametrosS1, type ParametrosS1Feicao } from "./s1";
 import { FR, PARAMS_S2, ROTULO_CATEGORIA, ROTULO_GRUPO_S3, ROTULO_SISTEMA, ZG } from "./tabelas";
 import { blocoTqs, NOTA_COT_INI_TQS } from "./tqs";
 import { DIRECOES, type Categoria, type Classe, type Direcao } from "./tipos";
@@ -96,6 +96,14 @@ const deCimaParaBaixo = (linhas: LinhaPavimento[]) => [...linhas].sort((a, b) =>
 // ---------------------------------------------------------------------------------------------------------------
 // S1
 
+function descricaoFeicao(p: ParametrosS1Feicao): string {
+  return (
+    `${p.tipo === "talude" ? "talude" : "morro"}: dt = ${fmtNum(p.dt, 2)} m, θ = ${fmtNum(p.thetaGraus, 1)}°, ` +
+    `A–B = ${fmtNum(p.distanciaAB, 2)} m, prédio a ${fmtNum(p.distanciaDeB, 2)} m de B ` +
+    `(${p.distanciaDeB < 0 ? "barlavento" : p.distanciaDeB > 0 ? "sotavento" : "no topo"})`
+  );
+}
+
 function descricaoS1(p: ParametrosS1): string {
   switch (p.tipo) {
     case "plano":
@@ -106,16 +114,21 @@ function descricaoS1(p: ParametrosS1): string {
       return "valor informado";
     case "talude":
     case "morro":
+      return descricaoFeicao(p);
+    case "envoltoria":
       return (
-        `${p.tipo === "talude" ? "talude" : "morro"}: dt = ${fmtNum(p.dt, 2)} m, θ = ${fmtNum(p.thetaGraus, 1)}°, ` +
-        `A–B = ${fmtNum(p.distanciaAB, 2)} m, prédio a ${fmtNum(p.distanciaDeB, 2)} m de B ` +
-        `(${p.distanciaDeB < 0 ? "barlavento" : p.distanciaDeB > 0 ? "sotavento" : "no topo"})`
+        `terreno em degraus, envoltória de ${p.feicoes.length} elevações (${FRASE_ENVOLTORIA}): ` +
+        p.feicoes.map((f, i) => `${i + 1}) ${descricaoFeicao(f)}`).join("; ")
       );
   }
 }
 
-/** Fórmula e substituição do S1 em B, no topo do prédio (z = h). */
-function valoresS1EmB(p: Extract<ParametrosS1, { tipo: "talude" | "morro" }>, h: number, d: Direcao): MemoriaValor[] {
+/**
+ * Fórmula e substituição do S1 em B, no topo do prédio (z = h). `elevacao`: o número da elevação na envoltória, para
+ * o rótulo.
+ */
+function valoresS1EmB(p: ParametrosS1Feicao, h: number, d: Direcao, elevacao?: number): MemoriaValor[] {
+  const vento = elevacao === undefined ? `Vento a ${d}°` : `Vento a ${d}°, elevação ${elevacao}`;
   const emB = (theta: number) => s1NoPonto({ ...p, thetaGraus: theta, distanciaDeB: 0 }, h);
   const termo = `(2,5 − ${fmtNum(h, 2)}/${fmtNum(p.dt, 2)})`;
   const th = p.thetaGraus;
@@ -141,7 +154,7 @@ function valoresS1EmB(p: Extract<ParametrosS1, { tipo: "talude" | "morro" }>, h:
   const valores: MemoriaValor[] = [
     {
       simbolo: "S1,B",
-      descricao: `Vento a ${d}°: S1 no topo do ${p.tipo} (ponto B), em z = h`,
+      descricao: `${vento}: S1 no topo do ${p.tipo} (ponto B), em z = h`,
       valor: fx(sB, 3),
       formula,
       substituicao,
@@ -152,7 +165,7 @@ function valoresS1EmB(p: Extract<ParametrosS1, { tipo: "talude" | "morro" }>, h:
   if (x < 0) {
     valores.push({
       simbolo: "S1",
-      descricao: `Vento a ${d}°: S1 no prédio (entre A e B), em z = h`,
+      descricao: `${vento}: S1 no prédio (entre A e B), em z = h`,
       valor: fx(noPredio, 3),
       formula: "S1 = 1 + (S1,B − 1)·(1 + x/AB), interpolação linear entre A (1,0) e B",
       substituicao: `1 + (${fx(sB, 3)} − 1)·(1 + (${fmtNum(x, 2)})/${fmtNum(p.distanciaAB, 2)})`,
@@ -160,7 +173,7 @@ function valoresS1EmB(p: Extract<ParametrosS1, { tipo: "talude" | "morro" }>, h:
   } else if (x > 0 && p.tipo === "talude") {
     valores.push({
       simbolo: "S1",
-      descricao: `Vento a ${d}°: S1 no prédio (entre B e C, C a 4·dt de B), em z = h`,
+      descricao: `${vento}: S1 no prédio (entre B e C, C a 4·dt de B), em z = h`,
       valor: fx(noPredio, 3),
       formula: "S1 = S1,B − (S1,B − 1)·x/(4·dt), interpolação linear entre B e C (1,0)",
       substituicao: `${fx(sB, 3)} − (${fx(sB, 3)} − 1)·${fmtNum(x, 2)}/(4·${fmtNum(p.dt, 2)})`,
@@ -168,7 +181,7 @@ function valoresS1EmB(p: Extract<ParametrosS1, { tipo: "talude" | "morro" }>, h:
   } else if (x > 0) {
     valores.push({
       simbolo: "S1",
-      descricao: `Vento a ${d}°: S1 no prédio, a sotavento do morro`,
+      descricao: `${vento}: S1 no prédio, a sotavento do morro`,
       valor: fx(noPredio, 3),
       formula: "S1 = S1,B (a sotavento do morro usa-se o valor de B)",
       substituicao: fx(sB, 3),
@@ -200,6 +213,16 @@ function secaoS1(e: EntradaEdificio, r: ResultadoEdificio, ctx: ContextoMemoriaV
         formula: p.tipo === "plano" ? "S1 = 1,0 (terreno plano)" : p.tipo === "vale" ? "S1 = 0,9 (vale profundo)" : "S1 informado",
         substituicao: fx(s1NoPonto(p, 0), 2),
       });
+    } else if (p.tipo === "envoltoria") {
+      p.feicoes.forEach((f, i) => valores.push(...valoresS1EmB(f, r.h, d, i + 1)));
+      const cada = p.feicoes.map((f) => fx(s1NoPonto(f, r.h), 3));
+      valores.push({
+        simbolo: "S1",
+        descricao: `Vento a ${d}°: S1 no prédio pela envoltória das elevações, em z = h`,
+        valor: fx(s1NoPonto(p, r.h), 3),
+        formula: `${FRASE_ENVOLTORIA} (nunca abaixo de 1,0)`,
+        substituicao: `máx(1,0; ${cada.join("; ")})`,
+      });
     } else {
       valores.push(...valoresS1EmB(p, r.h, d));
     }
@@ -212,14 +235,14 @@ function secaoS1(e: EntradaEdificio, r: ResultadoEdificio, ctx: ContextoMemoriaV
     );
   }
 
-  const aproximadas = DIRECOES.filter((d) => e.s1[d].tipo === "talude" || e.s1[d].tipo === "morro");
+  const aproximadas = DIRECOES.filter((d) => feicoesDoS1(e.s1[d]).length > 0);
   if (aproximadas.length > 0) {
     notas.push(
       `S1 de talude ou morro (vento a ${aproximadas.map((d) => `${d}°`).join(", ")}) é uma primeira aproximação: ` +
         "confira o terreno real e a posição do edifício.",
     );
   }
-  if (DIRECOES.some((d) => e.s1[d].tipo === "morro")) {
+  if (DIRECOES.some((d) => feicoesDoS1(e.s1[d]).some((f) => f.tipo === "morro"))) {
     notas.push(
       "Morro: a sotavento do topo usa-se o valor de B, sem reduzir até C (a favor da segurança).",
     );
@@ -792,8 +815,17 @@ export function memoriaPressao(e: EntradaPressao, base: BaseMemoriaVento): Memor
   const { bm, p } = PARAMS_S2[e.categoria][e.classe];
   const zEf = Math.min(Math.max(e.z, e.categoria === "V" ? 10 : 5), ZG[e.categoria]);
   const s1Valor: MemoriaValor =
-    e.s1.tipo === "talude" || e.s1.tipo === "morro"
-      ? { simbolo: "S1", descricao: `Fator topográfico — ${descricaoS1(e.s1)}`, valor: fx(r.s1, 3), formula: "S1(z) no ponto, interpolado entre A, B e C", substituicao: `z = ${fx(e.z, 2)} m` }
+    feicoesDoS1(e.s1).length > 0
+      ? {
+          simbolo: "S1",
+          descricao: `Fator topográfico — ${descricaoS1(e.s1)}`,
+          valor: fx(r.s1, 3),
+          formula:
+            e.s1.tipo === "envoltoria"
+              ? `${FRASE_ENVOLTORIA}; cada uma, S1(z) no ponto interpolado entre A, B e C`
+              : "S1(z) no ponto, interpolado entre A, B e C",
+          substituicao: `z = ${fx(e.z, 2)} m`,
+        }
       : { simbolo: "S1", descricao: `Fator topográfico — ${descricaoS1(e.s1)}`, valor: fx(r.s1, 2) };
   const secoes: MemoriaSecao[] = [
     {

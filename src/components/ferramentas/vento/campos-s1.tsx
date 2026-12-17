@@ -4,7 +4,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { Direcao } from "@/modules/ferramentas/calc/vento/tipos";
-import { idCampo, type EstadoS1, type TipoS1 } from "@/modules/ferramentas/vento-tela";
+import { FRASE_ENVOLTORIA } from "@/modules/ferramentas/calc/vento/s1";
+import { idCampo, textosDaEnvoltoria, type EstadoS1, type TipoS1 } from "@/modules/ferramentas/vento-tela";
 
 export const ROTULO_TIPO_S1: Record<TipoS1, string> = {
   plano: "Plano ou pouco acidentado",
@@ -12,13 +13,18 @@ export const ROTULO_TIPO_S1: Record<TipoS1, string> = {
   morro: "Morro",
   vale: "Vale protegido",
   direto: "Valor direto",
+  envoltoria: "Envoltória do terreno (do estudo)",
 };
+
+/** Tipos que a pessoa escolhe na tela: a envoltória só vem do estudo. */
+const TIPOS_ESCOLHIVEIS = (Object.keys(ROTULO_TIPO_S1) as TipoS1[]).filter((t) => t !== "envoltoria");
 
 const CAMPO = "h-8 rounded-sm font-mono tabular-nums";
 
 /**
  * Campos do S1 (5.2) de uma direção, ou da pressão numa altura: o tipo de terreno e, no talude e no morro, a altura,
- * a inclinação e a posição do edifício; no valor direto, o S1. Reaproveitado pelo estudo de vento do projeto.
+ * a inclinação e a posição do edifício; no valor direto, o S1. Reaproveitado pelo estudo de vento do projeto. Uma
+ * envoltória (terreno em degraus, vinda do estudo) aparece só para leitura, com a opção de trocar de tipo.
  */
 export function CamposS1({
   valor,
@@ -56,7 +62,7 @@ export function CamposS1({
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
-          {(Object.keys(ROTULO_TIPO_S1) as TipoS1[]).map((t) => (
+          {(valor.tipo === "envoltoria" ? [...TIPOS_ESCOLHIVEIS, valor.tipo] : TIPOS_ESCOLHIVEIS).map((t) => (
             <SelectItem key={t} value={t}>
               {ROTULO_TIPO_S1[t]}
             </SelectItem>
@@ -64,6 +70,19 @@ export function CamposS1({
         </SelectContent>
       </Select>
       {valor.tipo === "direto" && <div className="grid grid-cols-2 gap-2">{numero("valor", "S1")}</div>}
+      {valor.tipo === "envoltoria" && (
+        <div className="min-w-0 space-y-1 rounded-sm border bg-muted/40 p-2 text-xs">
+          <p className="font-medium">{FRASE_ENVOLTORIA}:</p>
+          <ol className="list-decimal space-y-0.5 pl-4 text-muted-foreground">
+            {textosDaEnvoltoria(valor).map((t, i) => (
+              <li key={i} className="break-words">
+                {t}
+              </li>
+            ))}
+          </ol>
+          <p className="text-muted-foreground">Veio do perfil do terreno do estudo. Para mudar, escolha outro tipo de terreno.</p>
+        </div>
+      )}
       {terreno && (
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           {numero("dt", "dt (m)", "Altura do talude ou do morro")}
