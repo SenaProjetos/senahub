@@ -61,6 +61,24 @@ function escolhaInicial(doc: ConteudoVento, opcoes: ModeloIfcOpcao[], vigentes: 
   };
 }
 
+/** Nome da faixa: o documento guarda sem espaço nas pontas, e o campo mantém o espaço que a pessoa está digitando. */
+function CampoNomeDaFaixa({ rotulo, nome, desabilitado, onChange }: { rotulo: string; nome: string; desabilitado: boolean; onChange: (nome: string) => void }) {
+  const [texto, setTexto] = useState(nome);
+  return (
+    <Input
+      aria-label={rotulo}
+      value={texto.trim() === nome ? texto : nome}
+      maxLength={60}
+      disabled={desabilitado}
+      onChange={(e) => {
+        setTexto(e.target.value);
+        onChange(e.target.value);
+      }}
+      className="h-8 min-w-28 rounded-sm"
+    />
+  );
+}
+
 /**
  * Etapa 2 — Modelos: os IFCs da estrutura e da arquitetura (lidos no servidor, só desta lista), o prédio, o pareamento
  * dos pavimentos pela cota, a planta com os eixos U/V, a cota do terreno e as faixas — cada um para confirmar.
@@ -378,7 +396,7 @@ function ModelosLidos(p: Props & { geo: GeoOk }) {
                     return (
                       <tr key={k} className="border-t">
                         <td className="px-4 py-1.5">
-                          <Input aria-label={`Nome da faixa ${k + 1}`} value={f.nome} maxLength={60} disabled={!podeEditar} onChange={(e) => setFaixa(k, { nome: e.target.value })} className="h-8 min-w-28 rounded-sm" />
+                          <CampoNomeDaFaixa rotulo={`Nome da faixa ${k + 1}`} nome={f.nome} desabilitado={!podeEditar} onChange={(nome) => setFaixa(k, { nome })} />
                         </td>
                         <td className="min-w-32 px-2 py-1.5 text-xs break-words text-muted-foreground">{nomePav(f.primeiro)}</td>
                         <td className="px-2 py-1.5">

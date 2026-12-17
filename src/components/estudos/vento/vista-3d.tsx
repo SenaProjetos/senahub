@@ -12,7 +12,7 @@ import type { ViewerEngine } from "@/modules/coordenacao/viewer/engine";
 import { sobreposicaoVento, type GeometriaDaSobreposicao } from "@/modules/coordenacao/viewer/vento-sobreposicao";
 import type { EntradaEdificio, ResultadoEdificio } from "@/modules/ferramentas/calc/vento/edificio";
 import type { Direcao } from "@/modules/ferramentas/calc/vento/tipos";
-import type { ModeloDaVista } from "@/modules/estudos/vento/vista-3d";
+import { abrirModelos, type ModeloDaVista } from "@/modules/estudos/vento/vista-3d";
 
 // O stack 3D (three + @thatopen/fragments) só baixa no navegador, ao abrir a aba 3D: nunca no pacote inicial do estudo.
 const Viewer3D = dynamic(() => import("@/components/coordenacao/viewer-3d"), {
@@ -23,7 +23,6 @@ const Viewer3D = dynamic(() => import("@/components/coordenacao/viewer-3d"), {
 /** Foco que não é modelo nenhum: `destacarModelo` deixa todos no fantasma de sempre. */
 const FOCO_FANTASMA = "__estudo-vento__";
 const LARGURA_IMAGEM = 1920;
-const FALHA_AO_ABRIR = "Não foi possível abrir o modelo no visualizador: a vista mostra só as caixas e as setas.";
 const FALHA_IMAGEM = "A placa de vídeo não conseguiu gerar a imagem. Tente de novo com a janela menor.";
 
 /**
@@ -48,7 +47,7 @@ export function VistaVento3D({
 }) {
   const [engine, setEngine] = useState<ViewerEngine | null>(null);
   const [abertos, setAbertos] = useState(false);
-  const [falhou, setFalhou] = useState(false);
+  const [falha, setFalha] = useState<string | null>(null);
   const [baixando, setBaixando] = useState(false);
   /** A câmera anda para a vista de lado: a imagem baixada no meio do caminho sairia torta. */
   const [movendo, setMovendo] = useState(false);
@@ -62,15 +61,9 @@ export function VistaVento3D({
     if (!engine) return;
     let vivo = true;
     void (async () => {
-      for (const m of modelos) {
-        try {
-          await engine.carregarModelo(m.modeloId, m.url);
-        } catch (e) {
-          console.error("[estudo de vento] modelo 3D não abriu:", e);
-          if (vivo) setFalhou(true);
-        }
-      }
+      const frase = await abrirModelos(modelos, (m) => engine.carregarModelo(m.modeloId, m.url));
       if (!vivo) return;
+      setFalha(frase);
       if (engine.modelosCarregados.length > 0) await engine.destacarModelo(FOCO_FANTASMA).catch(() => undefined);
       if (vivo) setAbertos(true);
     })();
@@ -123,7 +116,7 @@ export function VistaVento3D({
 
   const linhas = resultado.porDirecao[direcao];
   const fMax = linhas && linhas.length > 0 ? Math.max(...linhas.map((l) => l.forca)) : null;
-  const frase = falhou ? FALHA_AO_ABRIR : aviso;
+  const frase = falha ?? aviso;
 
   return (
     <div className="space-y-2">

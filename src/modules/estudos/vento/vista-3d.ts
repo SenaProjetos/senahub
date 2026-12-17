@@ -16,7 +16,26 @@ export const FRASE_SEM_ACESSO =
   "Seu perfil de acesso não libera o visualizador de modelos (Compatibilização): a vista mostra só as caixas e as setas.";
 export const FRASE_ARQUITETURA_NAO_CONVERTIDA = "A arquitetura ainda não foi convertida para o visualizador: a vista mostra só a estrutura.";
 
+export const FRASE_MODELO_NAO_ABRIU = "Não foi possível abrir o modelo no visualizador: a vista mostra só as caixas e as setas.";
+export const FRASE_ARQUITETURA_NAO_ABRIU = "Não foi possível abrir a arquitetura no visualizador: a vista mostra só a estrutura.";
+
 export type ModeloDaVista = { modeloId: string; url: string };
+
+/**
+ * Abre os modelos de `modelosDaVista` um de cada vez e devolve a frase da falha (`null` = todos abertos). Para na
+ * primeira: o primeiro é a estrutura, e sem ela a arquitetura viraria a base da cena e levaria as setas para longe.
+ */
+export async function abrirModelos(modelos: readonly ModeloDaVista[], carregar: (m: ModeloDaVista) => Promise<unknown>): Promise<string | null> {
+  for (const [i, m] of modelos.entries()) {
+    try {
+      await carregar(m);
+    } catch (e) {
+      console.error("[estudo de vento] modelo 3D não abriu:", e);
+      return i === 0 ? FRASE_MODELO_NAO_ABRIU : FRASE_ARQUITETURA_NAO_ABRIU;
+    }
+  }
+  return null;
+}
 
 /** Rota do `.frag` de um upload (a da Coordenação; ela confere o acesso de novo). */
 export const urlDoFrag = (uploadId: string) => `/api/coordenacao/frag/${encodeURIComponent(uploadId)}`;

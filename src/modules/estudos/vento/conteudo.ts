@@ -100,11 +100,9 @@ const confirmacaoSchema = z.object({ assinatura: z.string().max(200_000), por: t
 const caManualSchema = z.object({
   valor: z.number().min(0),
   justificativa: z.string().max(500, "A justificativa do Ca manual aceita até 500 caracteres."),
-  /** A faixa para a qual foi justificado (`baseDoCa`): mudou, o valor sai da conta até a pessoa reusar ou descartar. */
-  base: texto(300).nullable().default(null),
-  /** Qual faixa era (`identidadeDaFaixa`): só na mesma o valor vencido pode voltar com um clique. */
-  faixa: texto(400).nullable().default(null),
-  /** Nome da faixa e vento de quando foi digitado, para a lista dos vencidos. */
+  /** A faixa para a qual foi justificado (`BaseDoCa` em `entrada-do-estudo.ts`): mudou, o valor sai da conta até a pessoa reusar ou descartar. */
+  base: texto(3000).nullable().default(null),
+  /** Nome da faixa e vento de quando foi digitado: a lista dos vencidos mostra, e só no mesmo nome ele volta com um clique. */
   rotulo: texto(200).default(""),
 });
 

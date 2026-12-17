@@ -7,6 +7,7 @@ import { conteudoSchema, conteudoVazio, MAX_FAIXAS, type ConteudoVento } from ".
 import {
   avisoDasLarguras,
   avisoDoTerrenoNasFaixas,
+  caManualAtual,
   caVencidos,
   definirCaManual,
   descartarCaManual,
@@ -14,6 +15,7 @@ import {
   inserirFaixaEmbaixo,
   montarEntrada,
   mudarCotaTerreno,
+  mudarFaixa,
   PENDENCIA_PREDIO,
   remedirLarguras,
   removerFaixa,
@@ -386,7 +388,7 @@ describe("toda entrada do motor tem confirmação ou pendência que a cobre", ()
     }),
     faixas: (d) => ({ ...d, faixas: d.faixas.map((f) => ({ ...f, larguraU: f.larguraU + 1 })) }),
     s1: (d) => ({ ...d, s1: { ...d.s1, 90: { tipo: "direto", valor: 1.1 } } }),
-    caManual: (d) => ({ ...d, caManual: { "0:0": { valor: 1.3, justificativa: "Ensaio", base: null, faixa: null, rotulo: "" } } }),
+    caManual: (d) => ({ ...d, caManual: { "0:0": { valor: 1.3, justificativa: "Ensaio", base: null, rotulo: "" } } }),
   };
 
   it.each(Object.keys(MUDANCAS) as (keyof EntradaEdificio)[])("%s", (campo) => {
@@ -655,5 +657,133 @@ describe("N4 — o Ca manual vale para o giro em que foi justificado", () => {
     expect(entradaDoEstudo(girado).entrada!.caManual).toEqual({});
     expect(alvos(girado)).toContain("ca:0:0");
     expect(caVencidos(girado)).toEqual([expect.objectContaining({ podeUsar: false })]);
+  });
+});
+
+// ─── Task 12C ────────────────────────────────────────────────────────────────────────────────────────────────────
+
+const reabrir = (d: ConteudoVento): ConteudoVento => conteudoSchema.parse(JSON.parse(JSON.stringify(d)));
+
+describe("R1 — espaço no fim do nome da faixa", () => {
+  it('"Torre " confirmada, salva e reaberta: nenhuma pendência', () => {
+    const base = soEstrutura([predioA()]);
+    const digitado = mudarFaixa(base, 0, { nome: "Torre " });
+    expect(digitado.faixas[0].nome).toBe("Torre");
+    // Mesmo que o espaço chegue ao documento por outro caminho, a assinatura não o vê.
+    const direto = { ...base, faixas: base.faixas.map((f) => ({ ...f, nome: "Torre " })) };
+    for (const doc of [digitado, direto]) expect(entradaDoEstudo(reabrir(tudoConfirmado(doc))).pendencias).toEqual([]);
+  });
+});
+
+describe("R2 — Ca manual de antes desta versão do estudo", () => {
+  const JUST = "Ensaio em túnel, relatório 12/2026";
+  const atual = () => tudoConfirmado(definirCaManual(soEstrutura([predioA()]), "0:90", { valor: 1.3, justificativa: JUST }));
+  const comBase = (base: string | null, d = atual()): ConteudoVento => ({ ...d, caManual: { "0:90": { ...d.caManual["0:90"], base } } });
+  /** Base gravada antes do giro dos eixos entrar nela. */
+  const antiga = (primeira = 0) => JSON.stringify(["A", 20, 10, 29, primeira, 25.2, 0, "baixa"]);
+  const mensagem = (d: ConteudoVento) => entradaDoEstudo(d).pendencias.find((p) => p.alvo === "ca:0:90")?.mensagem ?? "";
+
+  it("sem base: frase própria, sem botão, e a pendência continua", () => {
+    const doc = comBase(null);
+    expect(caVencidos(doc)).toEqual([expect.objectContaining({ antigo: true, podeUsar: false })]);
+    expect(mensagem(doc)).toContain("antes desta versão do estudo");
+    expect(mensagem(doc)).not.toContain("são outros");
+    expect(reusarCaManual(doc, "0:90")).toBe(doc);
+  });
+
+  it.each(["não é JSON", "5", "{}", "[]"])("base ilegível (%s) conta como sem base, sem quebrar a tela", (base) => {
+    expect(caVencidos(comBase(base))).toEqual([expect.objectContaining({ podeUsar: false })]);
+  });
+
+  it("base antiga com o nome e os limites da faixa de hoje: confere e usa de novo com um clique", () => {
+    const doc = comBase(antiga());
+    expect(entradaDoEstudo(doc).entrada!.caManual).toEqual({});
+    expect(caVencidos(doc)).toEqual([expect.objectContaining({ antigo: true, podeUsar: true })]);
+    expect(mensagem(doc)).toContain("antes desta versão do estudo");
+    expect(entradaDoEstudo(reusarCaManual(doc, "0:90")).pendencias).toEqual([]);
+  });
+
+  it("base antiga de outros limites ou de outro nome: sem botão", () => {
+    expect(caVencidos(comBase(antiga(2.8)))).toEqual([expect.objectContaining({ antigo: false, podeUsar: false })]);
+    const outroNome = mudarFaixa(comBase(antiga()), 0, { nome: "Lâmina" });
+    expect(caVencidos(outroNome)).toEqual([expect.objectContaining({ podeUsar: false })]);
+  });
+
+  it("base da rodada anterior (com o giro, sem os nomes dos pavimentos) continua valendo", () => {
+    const doc = comBase(JSON.stringify(["A", 20, 10, 29, 0, 25.2, 0, "baixa", 0]));
+    expect(entradaDoEstudo(doc).pendencias).toEqual([]);
+  });
+});
+
+describe("R3 — o Ca manual segue a faixa dele", () => {
+  const planta = (u: number) => retangulo(u, 12);
+  const pavs = (largura: (i: number) => number) => torre(10, 2.8).map((p, i) => ({ ...p, contorno: planta(largura(i)) }));
+  const tres = (i: number) => (i <= 2 ? 40 : i <= 5 ? 30 : 20);
+  /** Faixas 0–2, 3–5 e 6–9; Ca 1,1 / 1,2 / 1,3 a 90°, de baixo para cima. */
+  const comCa = () =>
+    [1.1, 1.2, 1.3].reduce(
+      (d, valor, k) => definirCaManual(d, `${k}:90`, { valor, justificativa: `Ca ${valor}` }),
+      soEstrutura([predioA({ pavimentos: pavs(tres) })]),
+    );
+  const valendo = (d: ConteudoVento) => Object.fromEntries(Object.entries(caManualAtual(d)).map(([k, c]) => [k, c.valor]));
+
+  it("faixa incluída embaixo: o Ca das que continuam iguais vai para o índice novo delas", () => {
+    expect(valendo(comCa())).toEqual({ "0:90": 1.1, "1:90": 1.2, "2:90": 1.3 });
+    const doc = inserirFaixaEmbaixo(comCa());
+    expect(doc.faixas.map((f) => [f.primeiro, f.ultimo])).toEqual([[0, 0], [1, 2], [3, 5], [6, 9]]);
+    expect(valendo(doc)).toEqual({ "2:90": 1.2, "3:90": 1.3 });
+    expect(caVencidos(doc).map((c) => [c.chave, c.podeUsar])).toEqual([["1:90", false]]); // perdeu o primeiro pavimento
+    expect(valendo(removerFaixa(doc, 0))).toEqual({ "0:90": 1.1, "1:90": 1.2, "2:90": 1.3 }); // desfez: tudo volta
+  });
+
+  it("faixa incluída em cima: o Ca das de baixo continua valendo", () => {
+    const d = comCa();
+    const topo = d.faixas[2];
+    const doc = { ...d, faixas: [...d.faixas.slice(0, 2), { ...topo, ultimo: 7 }, { ...topo, nome: "Cobertura", primeiro: 8 }] };
+    expect(valendo(doc)).toEqual({ "0:90": 1.1, "1:90": 1.2 });
+  });
+
+  it("revisão do IFC divide o embasamento: o Ca das faixas iguais anda com elas, mesmo com outro nome", () => {
+    const doc = soEstrutura([predioA({ pavimentos: pavs((i) => (i <= 1 ? 60 : tres(i))) })], comCa());
+    expect(doc.faixas.map((f) => [f.primeiro, f.ultimo])).toEqual([[0, 1], [2, 2], [3, 5], [6, 9]]);
+    expect(valendo(doc)).toEqual({ "2:90": 1.2, "3:90": 1.3 });
+    expect(alvos(doc)).toContain("ca:0:90");
+  });
+
+  it("faixas propostas de novo depois de juntadas à mão: o Ca que cai em chave ocupada não apaga o outro", () => {
+    const doc = soEstrutura([predioA({ pavimentos: pavs((i) => (i <= 5 ? 40 : 20)) })], comCa());
+    expect(doc.faixas.map((f) => [f.primeiro, f.ultimo])).toEqual([[0, 5], [6, 9]]);
+    expect(valendo(doc)).toEqual({ "1:90": 1.3 });
+    const vencidos = caVencidos(doc);
+    expect(vencidos.map((c) => [c.valor, c.podeUsar, c.guardado]).sort()).toEqual([[1.1, false, false], [1.2, false, false]]);
+    for (const c of vencidos) expect(alvos(doc)).toContain(`ca:${c.chave}`);
+    expect(conteudoSchema.safeParse(doc).success).toBe(true);
+  });
+
+  it("mesma cota com outro nome de pavimento é outro limite", () => {
+    const renomeado = pavs(tres).map((p, i) => (i === 3 ? { ...p, nome: "Mezanino" } : p));
+    expect(valendo(soEstrutura([predioA({ pavimentos: renomeado })], comCa()))).toEqual({ "0:90": 1.1, "2:90": 1.3 });
+  });
+
+  it.each([
+    [0, 0.8, true],
+    [0, 1, true],
+    [9.1, 10.1, true],
+    [0, 1.2, false],
+    [359.5, 0.3, true],
+    [0.2, 359.6, true],
+    [0, -1.2, false],
+    [0, 180, false],
+  ])("eixos de %s° para %s°: continua valendo = %s", (de, para, vale) => {
+    const d = { ...soEstrutura([predioA()]), eixos: { anguloGraus: de } };
+    const girado = { ...definirCaManual(d, "0:90", { valor: 1.3, justificativa: "x" }), eixos: { anguloGraus: para } };
+    expect(valendo(girado)).toEqual(vale ? { "0:90": 1.3 } : {});
+    expect(alvos(girado).includes("ca:0:90")).toBe(!vale);
+  });
+
+  it("giros pequenos seguidos não somam: a conta é sempre com o giro em que o Ca foi justificado", () => {
+    const d = definirCaManual(soEstrutura([predioA()]), "0:90", { valor: 1.3, justificativa: "x" });
+    const doisPassos = [0.8, 1.6].reduce((a, anguloGraus) => ({ ...a, eixos: { anguloGraus } }), d);
+    expect(valendo(doisPassos)).toEqual({});
   });
 });

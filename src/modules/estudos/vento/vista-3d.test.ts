@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  abrirModelos,
+  FRASE_ARQUITETURA_NAO_ABRIU,
   FRASE_ARQUITETURA_NAO_CONVERTIDA,
   FRASE_CONVERTENDO,
+  FRASE_MODELO_NAO_ABRIU,
   FRASE_NAO_CONVERTIDO,
   FRASE_SEM_ACESSO,
   modelosDaVista,
@@ -58,5 +61,29 @@ describe("modelosDaVista", () => {
     expect(r).toEqual({ abrir: [{ modeloId: "e1", url: "/api/coordenacao/frag/e1" }], aviso: null });
     const semFrag = modelosDaVista(lidos("e1", "a1"), { acesso: true, situacao: { e1: "pronto" } }, false);
     expect(semFrag.aviso).toBeNull();
+  });
+});
+
+describe("abrirModelos", () => {
+  const modelos = ["e1", "a1"].map((modeloId) => ({ modeloId, url: urlDoFrag(modeloId) }));
+  const carregar = (falha: string | null, pedidos: string[]) => async (m: { modeloId: string }) => {
+    pedidos.push(m.modeloId);
+    if (m.modeloId === falha) throw new Error("não abriu");
+  };
+
+  it("abre na ordem, sem frase", async () => {
+    const pedidos: string[] = [];
+    expect(await abrirModelos(modelos, carregar(null, pedidos))).toBeNull();
+    expect(pedidos).toEqual(["e1", "a1"]);
+  });
+
+  it("a estrutura falhou: a arquitetura nem é pedida, e a frase diz que só há caixas e setas", async () => {
+    const pedidos: string[] = [];
+    expect(await abrirModelos(modelos, carregar("e1", pedidos))).toBe(FRASE_MODELO_NAO_ABRIU);
+    expect(pedidos).toEqual(["e1"]);
+  });
+
+  it("só a arquitetura falhou: a estrutura fica na vista, e a frase diz isso", async () => {
+    expect(await abrirModelos(modelos, carregar("a1", []))).toBe(FRASE_ARQUITETURA_NAO_ABRIU);
   });
 });

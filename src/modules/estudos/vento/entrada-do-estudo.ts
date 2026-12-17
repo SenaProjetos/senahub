@@ -207,21 +207,21 @@ export function sugestaoDosModelos(pavimentos: PavimentoGeo[]): { anguloGraus: n
 }
 
 /**
- * Refaz eixos, cota do terreno e faixas pela geometria do documento. O Ca manual fica: o que não bate mais com a faixa
- * dele vence sozinho (`caVencidos`), com o texto guardado.
+ * Refaz eixos, cota do terreno e faixas pela geometria do documento. O Ca manual segue a faixa dele
+ * (`caNasFaixasNovas`); o que não bate mais com nenhuma vence sozinho (`caVencidos`), com o texto guardado.
  */
 function comSugestoesDosModelos(doc: ConteudoVento): ConteudoVento {
   const geo = geometriaDoDocumento(doc);
   if (!geo.ok) return { ...doc, faixas: [], largurasMedidasEm: null, faixasParaCota: null };
   const s = sugestaoDosModelos(geo.pavimentos);
-  return {
+  return caNasFaixasNovas({
     ...doc,
     eixos: { anguloGraus: s.anguloGraus },
     cotaTerreno: s.cotaTerreno,
     faixas: s.faixas,
     largurasMedidasEm: s.anguloGraus,
     faixasParaCota: s.cotaTerreno,
-  };
+  });
 }
 
 /**
@@ -262,7 +262,7 @@ export function reproporFaixas(doc: ConteudoVento): ConteudoVento {
   const geo = geometriaDoDocumento(doc);
   if (!geo.ok) return doc;
   const faixas = faixasDoModelo(geo.pavimentos, doc.eixos.anguloGraus, doc.cotaTerreno);
-  return { ...doc, faixas, largurasMedidasEm: doc.eixos.anguloGraus, faixasParaCota: doc.cotaTerreno };
+  return caNasFaixasNovas({ ...doc, faixas, largurasMedidasEm: doc.eixos.anguloGraus, faixasParaCota: doc.cotaTerreno });
 }
 
 /**
@@ -331,8 +331,11 @@ function comFaixas(doc: ConteudoVento, faixas: readonly Faixa[]): ConteudoVento 
   return { ...doc, faixas: encadearFaixas(faixas, primeiroAcima, geo.pavimentos.length) };
 }
 
+/** Faixa sem espaço nas pontas do nome, como o esquema grava: o que se assina é o que volta ao reabrir. */
+const faixaComoGravada = (f: Faixa): Faixa => ({ ...f, nome: f.nome.trim() });
+
 export const mudarFaixa = (doc: ConteudoVento, k: number, patch: Partial<Faixa>): ConteudoVento =>
-  comFaixas(doc, doc.faixas.map((f, i) => (i === k ? { ...f, ...patch } : f)));
+  comFaixas(doc, doc.faixas.map((f, i) => (i === k ? faixaComoGravada({ ...f, ...patch }) : f)));
 
 export const mudarCotaTerreno = (doc: ConteudoVento, cotaTerreno: number): ConteudoVento => comFaixas({ ...doc, cotaTerreno }, doc.faixas);
 
@@ -383,29 +386,98 @@ function reindexarCa(ca: CaDoDocumento, novo: (faixa: number) => number | null):
   return saida;
 }
 
-/**
- * O que justifica o Ca manual de uma faixa: prédio, larguras, altura, limites, cota do terreno, turbulência e o giro
- * dos eixos (que diz qual é a face). Mudou qualquer um, o Ca digitado vence. `null` sem geometria ou sem a faixa.
- */
-function baseDoCa(doc: ConteudoVento, geo: GeometriaDoDocumento, k: number): string | null {
+/** Pavimento de um limite da faixa: nome (nulo nas bases de antes) e cota. */
+type LimiteDoCa = { nome: string | null; cota: number };
+
+/** O que justifica o Ca manual de uma faixa: mudou qualquer um (o giro, além da folga), o Ca digitado vence. */
+type BaseDoCa = {
+  predio: string;
+  larguraU: number;
+  larguraV: number;
+  altura: number;
+  de: LimiteDoCa;
+  ate: LimiteDoCa;
+  cotaTerreno: number;
+  turbulencia: string;
+  /** Giro dos eixos, que diz qual é a face; nulo nas bases de antes de ele entrar. */
+  giro: number | null;
+};
+
+/** Até quantos graus os eixos podem girar com o Ca manual ainda valendo (contados do giro em que foi justificado). */
+const FOLGA_DE_GIRO = 1;
+
+/** A faixa `k` como ela está agora; `null` sem geometria ou sem a faixa. */
+function baseAtual(doc: ConteudoVento, geo: GeometriaDoDocumento, k: number): BaseDoCa | null {
   const f = doc.faixas[k];
   if (!f || !geo.ok) return null;
   const [de, ate] = [geo.pavimentos[f.primeiro], geo.pavimentos[f.ultimo]];
   if (!de || !ate) return null;
-  const altura = alturaDaFaixa(k, doc.faixas, geo.pavimentos.map((p) => p.cota), doc.cotaTerreno, geo.topo);
-  return JSON.stringify([
-    geo.estrutural.globalId, f.larguraU, f.larguraV, altura, de.cota, ate.cota, doc.cotaTerreno, doc.turbulencia, doc.eixos.anguloGraus,
-  ]);
+  return {
+    predio: geo.estrutural.globalId,
+    larguraU: f.larguraU,
+    larguraV: f.larguraV,
+    altura: alturaDaFaixa(k, doc.faixas, geo.pavimentos.map((p) => p.cota), doc.cotaTerreno, geo.topo),
+    de: { nome: de.nome, cota: de.cota },
+    ate: { nome: ate.nome, cota: ate.cota },
+    cotaTerreno: doc.cotaTerreno,
+    turbulencia: doc.turbulencia,
+    giro: doc.eixos.anguloGraus,
+  };
+}
+
+/** Base gravada no documento. A lista é o formato das primeiras versões: sem o nome dos pavimentos e, antes, sem o giro. */
+function lerBase(texto: string | null): BaseDoCa | null {
+  if (texto === null) return null;
+  try {
+    const b = JSON.parse(texto);
+    if (!Array.isArray(b)) return b?.de && b.ate ? (b as BaseDoCa) : null;
+    const [predio, larguraU, larguraV, altura, de, ate, cotaTerreno, turbulencia, giro] = b;
+    return {
+      predio, larguraU, larguraV, altura, cotaTerreno, turbulencia,
+      de: { nome: null, cota: de },
+      ate: { nome: null, cota: ate },
+      giro: giro ?? null,
+    };
+  } catch {
+    return null;
+  }
+}
+
+const mesmoLimite = (a: LimiteDoCa, b: LimiteDoCa) => a.cota === b.cota && (a.nome === null || b.nome === null || a.nome === b.nome);
+
+/** A mesma faixa do mesmo prédio: começa e termina nos mesmos pavimentos, qualquer que seja o índice dela. */
+const mesmaFaixa = (a: BaseDoCa, b: BaseDoCa) => a.predio === b.predio && mesmoLimite(a.de, b.de) && mesmoLimite(a.ate, b.ate);
+
+/** Diferença entre dois giros, no círculo (359,6° e 0,2° estão a 0,6°). */
+function girosPerto(a: number, b: number): boolean {
+  const d = Math.abs(a - b) % 360;
+  return Math.min(d, 360 - d) <= FOLGA_DE_GIRO + 1e-9;
 }
 
 /**
- * Qual faixa é, e não só o índice dela: prédio, nome, limites, quantas faixas há e o giro dos eixos (a face). Uma
- * revisão do IFC pode pôr outra faixa no mesmo índice; nela o Ca vencido não volta com um clique.
+ * Depois de refazer as faixas, cada Ca manual vai para o índice novo da faixa dele (prédio e limites; o nome pode ter
+ * mudado). O de uma faixa que não existe mais fica onde estava ou, se outro tomou a chave, na primeira sem faixa: vence
+ * e continua pendência. Os guardados não voltam.
  */
-function identidadeDaFaixa(doc: ConteudoVento, geo: GeometriaDoDocumento, k: number): string | null {
-  const f = doc.faixas[k];
-  if (!f || !geo.ok) return null;
-  return JSON.stringify([geo.estrutural.globalId, f.nome.trim(), f.primeiro, f.ultimo, doc.faixas.length, doc.eixos.anguloGraus]);
+function caNasFaixasNovas(doc: ConteudoVento): ConteudoVento {
+  const geo = geometriaDoDocumento(doc);
+  const agora = doc.faixas.map((_, k) => baseAtual(doc, geo, k));
+  const caManual: CaDoDocumento = {};
+  const sobram: [string, CaDoDocumento[string]][] = [];
+  for (const [chave, c] of Object.entries(doc.caManual)) {
+    const p = partesDaChave(chave);
+    const base = p && p.faixa < CA_GUARDADO ? lerBase(c.base) : null;
+    const k = base ? agora.findIndex((a) => a !== null && mesmaFaixa(base, a)) : -1;
+    const destino = `${k}:${p?.eixo}`;
+    if (k >= 0 && !caManual[destino]) caManual[destino] = c;
+    else sobram.push([chave, c]);
+  }
+  for (const [chave, c] of sobram) {
+    let destino = chave;
+    for (let i = doc.faixas.length; caManual[destino]; i++) destino = `${i}:${partesDaChave(chave)?.eixo}`;
+    caManual[destino] = c;
+  }
+  return { ...doc, caManual };
 }
 
 const caPreenchido = (c: { valor: number; justificativa: string }) => c.valor > 0 || c.justificativa.trim() !== "";
@@ -413,8 +485,11 @@ const caPreenchido = (c: { valor: number; justificativa: string }) => c.valor > 
 /** O Ca digitado ainda é o da faixa de agora. */
 function caVale(doc: ConteudoVento, geo: GeometriaDoDocumento, chave: string): boolean {
   const p = partesDaChave(chave);
-  const base = p ? baseDoCa(doc, geo, p.faixa) : null;
-  return base !== null && doc.caManual[chave]?.base === base;
+  const agora = p ? baseAtual(doc, geo, p.faixa) : null;
+  const base = lerBase(doc.caManual[chave]?.base ?? null);
+  if (!agora || !base || agora.giro === null || base.giro === null) return false;
+  const iguais = (["larguraU", "larguraV", "altura", "cotaTerreno", "turbulencia"] as const).every((campo) => agora[campo] === base[campo]);
+  return iguais && mesmaFaixa(base, agora) && girosPerto(base.giro, agora.giro);
 }
 
 /** Só os que valem agora (a tela mostra estes nos campos; os outros, em `caVencidos`). */
@@ -422,11 +497,19 @@ export function caManualAtual(doc: ConteudoVento, geo: GeometriaDoDocumento = ge
   return Object.fromEntries(Object.entries(doc.caManual).filter(([chave]) => caVale(doc, geo, chave)));
 }
 
-/** O vencido pode valer de novo com um clique: a faixa da chave ainda é a mesma (`identidadeDaFaixa`). */
-function podeReusar(doc: ConteudoVento, geo: GeometriaDoDocumento, chave: string): boolean {
+/**
+ * O vencido da chave contra a faixa de agora. `podeUsar` (volta com um clique): é a mesma faixa, com o mesmo nome e o giro
+ * dentro da folga. `antigo`: gravado antes desta versão do estudo, sem a base ou sem o giro, e nada diz que a faixa mudou.
+ */
+function situacaoDoVencido(doc: ConteudoVento, geo: GeometriaDoDocumento, chave: string): { podeUsar: boolean; antigo: boolean } {
+  const c = doc.caManual[chave];
+  const base = lerBase(c?.base ?? null);
+  if (!base) return { podeUsar: false, antigo: true };
   const p = partesDaChave(chave);
-  const agora = p ? identidadeDaFaixa(doc, geo, p.faixa) : null;
-  return agora !== null && doc.caManual[chave]?.faixa === agora && p !== null && baseDoCa(doc, geo, p.faixa) !== null;
+  const agora = p ? baseAtual(doc, geo, p.faixa) : null;
+  const mesma = agora !== null && mesmaFaixa(base, agora) && c.rotulo === rotuloDoCa(doc, chave);
+  if (base.giro === null) return { podeUsar: mesma, antigo: mesma };
+  return { podeUsar: mesma && girosPerto(base.giro, agora.giro ?? 0), antigo: false };
 }
 
 export type CaVencido = {
@@ -435,6 +518,8 @@ export type CaVencido = {
   valor: number;
   justificativa: string;
   podeUsar: boolean;
+  /** Digitado antes desta versão do estudo: não dá para dizer que a faixa mudou, só pedir a conferência. */
+  antigo: boolean;
   /** Guardado por ação da pessoa (tirou a faixa ou digitou outro por cima): só consulta, sem pendência. */
   guardado: boolean;
 };
@@ -453,10 +538,16 @@ export function caVencidos(doc: ConteudoVento, geo: GeometriaDoDocumento = geome
         rotulo: c.rotulo || rotuloDoCa(doc, chave) || "Faixa removida",
         valor: c.valor,
         justificativa: c.justificativa,
-        podeUsar: podeReusar(doc, geo, chave),
+        ...situacaoDoVencido(doc, geo, chave),
         guardado: p === null || p.faixa >= CA_GUARDADO,
       };
     });
+}
+
+/** A base como vai para o documento. */
+function baseGravada(doc: ConteudoVento, geo: GeometriaDoDocumento, k: number): string | null {
+  const base = baseAtual(doc, geo, k);
+  return base && JSON.stringify(base);
 }
 
 /** Grava o Ca digitado para a faixa como ela está agora (vazio apaga); um vencido da mesma chave vai para os guardados. */
@@ -468,8 +559,7 @@ export function definirCaManual(doc: ConteudoVento, chave: string, c: { valor: n
   const anterior = caManual[chave];
   if (anterior && caPreenchido(anterior) && !caVale(doc, geo, chave)) caManual[chaveGuardada(caManual, p.eixo)] = anterior;
   if (caPreenchido(c)) {
-    const [base, faixa] = [baseDoCa(doc, geo, p.faixa), identidadeDaFaixa(doc, geo, p.faixa)];
-    caManual[chave] = { ...c, base, faixa, rotulo: rotuloDoCa(doc, chave) ?? "" };
+    caManual[chave] = { ...c, base: baseGravada(doc, geo, p.faixa), rotulo: rotuloDoCa(doc, chave) ?? "" };
   } else delete caManual[chave];
   return { ...doc, caManual };
 }
@@ -479,8 +569,8 @@ export function reusarCaManual(doc: ConteudoVento, chave: string): ConteudoVento
   const p = partesDaChave(chave);
   const c = doc.caManual[chave];
   const geo = geometriaDoDocumento(doc);
-  if (!p || !c || !podeReusar(doc, geo, chave)) return doc;
-  return { ...doc, caManual: { ...doc.caManual, [chave]: { ...c, base: baseDoCa(doc, geo, p.faixa) } } };
+  if (!p || !c || !situacaoDoVencido(doc, geo, chave).podeUsar) return doc;
+  return { ...doc, caManual: { ...doc.caManual, [chave]: { ...c, base: baseGravada(doc, geo, p.faixa) } } };
 }
 
 export function descartarCaManual(doc: ConteudoVento, chave: string): ConteudoVento {
@@ -631,7 +721,7 @@ export function valoresConfirmaveis(doc: ConteudoVento, geo: GeometriaDoDocument
     const daPlanta = pavimentoDosEixos(geo.pavimentos, doc.cotaTerreno);
     const { anguloGraus } = doc.eixos;
     const larguras = geo.pavimentos.map((_, i) => largurasDaFaixa(geo.pavimentos, { primeiro: i, ultimo: i }, anguloGraus));
-    v.faixas = { faixas: doc.faixas, anguloGraus, cotaTerreno: doc.cotaTerreno, larguras, geometria };
+    v.faixas = { faixas: doc.faixas.map(faixaComoGravada), anguloGraus, cotaTerreno: doc.cotaTerreno, larguras, geometria };
     v.eixos = { anguloGraus: doc.eixos.anguloGraus, planta: daPlanta >= 0 ? geo.pavimentos[daPlanta].contorno : null };
     v.cota_terreno = { cota: doc.cotaTerreno, geometria };
   }
@@ -726,10 +816,20 @@ export function montarEntrada(doc: ConteudoVento, geo: Extract<GeometriaDoDocume
     cotaTerreno: doc.cotaTerreno,
     topo: geo.topo,
     pavimentos: geo.pavimentos.map((p) => ({ nome: p.nome, cota: p.cota })),
-    faixas: doc.faixas.map((f) => ({ ...f, nome: f.nome.trim() })),
+    faixas: doc.faixas.map(faixaComoGravada),
     s1: { 0: doc.s1[0], 90: doc.s1[90], 180: doc.s1[180], 270: doc.s1[270] },
     caManual: caManualValido(doc, geo),
   };
+}
+
+function motivoDoVencido({ antigo, podeUsar }: CaVencido): string {
+  if (antigo) {
+    const oQueFazer = podeUsar ? "Confira-o e use-o de novo, ou descarte-o." : "Confira-o, digite-o de novo na faixa, se ainda servir, e descarte o antigo.";
+    return `o Ca manual foi digitado antes desta versão do estudo e saiu da conta. ${oQueFazer}`;
+  }
+  return podeUsar
+    ? "a faixa, o terreno ou a turbulência mudaram depois do Ca manual, que saiu da conta. Use-o de novo ou descarte-o."
+    : "o Ca manual saiu da conta, e as faixas ou os eixos de agora são outros. Digite-o na faixa certa, se ainda servir, e descarte o antigo.";
 }
 
 /**
@@ -777,9 +877,7 @@ export function entradaDoEstudo(doc: ConteudoVento): { entrada: EntradaEdificio 
     if (c.guardado) continue;
     pendencias.push({
       codigo: "nao_confirmado",
-      mensagem: c.podeUsar
-        ? `${c.rotulo}: a faixa, o terreno ou a turbulência mudaram depois do Ca manual, que saiu da conta. Use-o de novo ou descarte-o.`
-        : `${c.rotulo}: o Ca manual saiu da conta, e as faixas ou os eixos de agora são outros. Digite-o na faixa certa, se ainda servir, e descarte o antigo.`,
+      mensagem: `${c.rotulo}: ${motivoDoVencido(c)}`,
       alvo: `ca:${c.chave}`,
     });
   }

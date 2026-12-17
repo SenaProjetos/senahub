@@ -240,7 +240,10 @@ function CaVencidos({ vencidos, podeEditar, atualizar }: { vencidos: CaVencido[]
     <Card className="gap-0 border-warning/40 py-0">
       <CabecalhoCartao titulo={`Ca manual fora da conta (${vencidos.length})`} />
       <p className="border-b px-4 py-2 text-xs text-muted-foreground">
-        A faixa, os eixos, a cota do terreno ou a turbulência mudaram depois que estes valores foram justificados. O cálculo voltou ao ábaco.
+        {vencidos.every((c) => c.antigo)
+          ? "Estes valores foram digitados antes desta versão do estudo e precisam de conferência."
+          : "A faixa, os eixos, a cota do terreno ou a turbulência mudaram depois que estes valores foram justificados."}{" "}
+        O cálculo voltou ao ábaco.
       </p>
       <ul>
         {vencidos.map((c) => (
@@ -262,7 +265,9 @@ function CaVencidos({ vencidos, podeEditar, atualizar }: { vencidos: CaVencido[]
                 <span className="text-xs text-muted-foreground">
                   {c.guardado
                     ? "Guardado só para consulta: copie o texto, se ainda servir."
-                    : "As faixas ou os eixos de agora são outros. Se ainda servir, digite o valor na faixa certa, no painel acima, e descarte este."}
+                    : c.antigo
+                      ? "Digitado antes desta versão do estudo. Se ainda servir, digite o valor de novo no painel acima e descarte este."
+                      : "As faixas ou os eixos de agora são outros. Se ainda servir, digite o valor na faixa certa, no painel acima, e descarte este."}
                 </span>
               )}
             </div>
