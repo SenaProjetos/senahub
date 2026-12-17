@@ -8,7 +8,7 @@
  * íngreme.
  */
 
-import type { ParametrosS1 } from "@/modules/ferramentas/calc/vento/s1";
+import { type ParametrosS1, s1NoPonto } from "@/modules/ferramentas/calc/vento/s1";
 
 /**
  * Uma amostra: distância ao prédio (m; negativa a barlavento, positiva a sotavento) e cota do terreno (m). É também o
@@ -271,12 +271,16 @@ type Feicao = {
 /** Leitura da encosta cuja crista é `iCrista`: a elevação ou o motivo de ser plano, e o pé (onde a busca continua). */
 type Leitura = { iBase: number; feicao: Feicao } | { iBase: number; plano: string };
 
-/** Lê a encosta cuja crista (no perfil com média) é `iCrista`, com o pé procurado até `iMin` — passos 2 a 4 da sugestão. */
+/**
+ * Lê a encosta cuja crista (no perfil com média) é `iCrista`, com o pé procurado até `iMin` — passos 2 a 4 da sugestão.
+ * `maisPerto`: é a encosta mais perto do prédio (a janela do teste de morro conta do prédio, se ele passou de B).
+ */
 function lerFeicao(
   r: readonly AmostraPerfil[],
   s: readonly AmostraPerfil[],
   iCrista: number,
   iMin: number,
+  maisPerto: boolean,
 ): Leitura {
   const topoMedio = s[iCrista].cota;
   const iBase = peDaSubida(s, iCrista, iMin);
@@ -336,7 +340,9 @@ function lerFeicao(
     };
   }
 
-  const fimQueda = Math.max(xB, 0) + 4 * dt;
+  // Na encosta mais perto do prédio, 4·dt a partir de B ou do prédio (o que vier depois: o brief mede do prédio); numa
+  // elevação mais a barlavento, a partir do B dela — o terreno além do prédio não decide a forma dela.
+  const fimQueda = (maisPerto ? Math.max(xB, 0) : xB) + 4 * dt;
   // Também a cota interpolada no fim do trecho: a amostra seguinte já pode ter passado dele.
   const metade = base + dt / 2;
   const iDepois = r.findIndex((a) => a.distancia > fimQueda);
@@ -361,6 +367,22 @@ function lerFeicao(
       fimZona,
     },
   };
+}
+
+/** Altura (m) até onde o S1 médio compara as elevações, quando o chamador não passa a do prédio. */
+const ALTURA_REF_PADRAO = 90;
+/** Passo (m) das cotas z em que o S1 médio é tomado. */
+const PASSO_S1_MEDIO = 5;
+
+/** S1 médio no prédio de z = 0 até `alturaRef` (inclusive, se cair no passo), de 5 em 5 m. */
+export function s1Medio(params: ParametrosS1, alturaRef: number): number {
+  let soma = 0;
+  let n = 0;
+  for (let z = 0; z <= Math.max(0, alturaRef) + 1e-9; z += PASSO_S1_MEDIO) {
+    soma += s1NoPonto(params, z);
+    n += 1;
+  }
+  return soma / n;
 }
 
 /** Início da frase que cita outra elevação cuja zona de influência também alcança o prédio. */
@@ -389,8 +411,9 @@ function citarOutra(p: Feicao["params"]): string {
       : p.distanciaDeB > 0
         ? `topo (B) a ${fmt(p.distanciaDeB, 0)} m a barlavento do prédio`
         : `topo (B) a ${fmt(-p.distanciaDeB, 0)} m a sotavento do prédio`;
+  const curta = p.distanciaAB < ENCOSTA_CURTA ? ` ${AVISO_ENCOSTA_CURTA}.` : "";
   return (
-    ` ${AVISO_OUTRA_ELEVACAO} (${p.tipo}): dt = ${fmt(p.dt)} m, θ = ${fmt(p.thetaGraus)}°, ${onde}. ` +
+    ` ${AVISO_OUTRA_ELEVACAO} (${p.tipo}): dt = ${fmt(p.dt)} m, θ = ${fmt(p.thetaGraus)}°, ${onde}.${curta} ` +
     "Confira qual governa o S1."
   );
 }
@@ -411,16 +434,21 @@ function citarOutra(p: Feicao["params"]): string {
  *    base, a diferença de nível da norma (5.2); dt < 10 m (já com o topo refeito) → plano. θ = atan(dt / AB) (ou o da reta, quando o topo cai
  *    entre duas amostras); θ ≤ 3° → plano. O prédio fica antes de B (`distanciaDeB` < 0, na encosta), em B ou depois.
  *    Encosta com AB < 100 m (até três amostras de 30 m) leva na descrição o aviso de conferir θ e B no perfil.
- * 4. O terreno cai mais de dt/2 depois de B, até 4·dt dele ou do prédio (o que vier depois) → morro; senão talude. A
- *    sotavento do morro o motor mantém o S1 de B, a favor da segurança.
+ * 4. O terreno cai mais de dt/2 depois de B, até 4·dt dele (na encosta mais perto, dele ou do prédio, o que vier
+ *    depois) → morro; senão talude. A sotavento do morro o motor mantém o S1 de B, a favor da segurança.
  * 5. Terreno em degraus: do pé dessa encosta a busca continua a barlavento (crista, pé, leitura, até −2000 m). Das
  *    elevações cuja zona de influência contém o prédio (de A até C = B + 4·dt no talude, até o pé a sotavento no morro)
- *    sai a de MAIOR dt — ela governa os andares altos; um degrau pequeno perto do prédio deixa de valer acima de
- *    ≈ 2,5·dt dele. As outras da zona são citadas na descrição (`AVISO_OUTRA_ELEVACAO`). Nenhuma na zona → a mais perto.
+ *    sai a de MAIOR S1 MÉDIO no prédio, de z = 0 a `alturaRef` (m, a altura do prédio), de 5 em 5 m (`s1Medio`): um
+ *    degrau no prédio governa um prédio baixo, uma elevação maior governa a torre; na borda da zona o S1 de uma elevação
+ *    tende a 1, então a escolha não salta em C. As outras da zona são citadas na descrição (`AVISO_OUTRA_ELEVACAO`).
+ *    Nenhuma na zona → a mais perto.
  * 6. Prédio no fundo (mais de 20 m abaixo dos dois lados, até 500 m) → plano, com a sugestão de conferir vale profundo
  *    (o vale só é escolhido à mão).
  */
-export function classificarPerfil(perfil: readonly AmostraPerfil[]): { params: ParametrosS1; descricao: string } {
+export function classificarPerfil(
+  perfil: readonly AmostraPerfil[],
+  alturaRef = ALTURA_REF_PADRAO,
+): { params: ParametrosS1; descricao: string } {
   const r = ordenar(perfil);
   const s = suavizarPerfil(r);
   const i0 = r.findIndex((a) => a.distancia === 0);
@@ -449,7 +477,7 @@ export function classificarPerfil(perfil: readonly AmostraPerfil[]): { params: P
   const leituras: Leitura[] = [];
   let iCrista = cristaAntes(s, fimDaSubida(s, i0), iMin);
   for (;;) {
-    const l = lerFeicao(r, s, iCrista, iMin);
+    const l = lerFeicao(r, s, iCrista, iMin, leituras.length === 0);
     leituras.push(l);
     if (l.iBase <= iMin) break;
     const proxima = cristaAntes(s, l.iBase, iMin, l.iBase - 1);
@@ -462,7 +490,11 @@ export function classificarPerfil(perfil: readonly AmostraPerfil[]): { params: P
   );
   let escolhida: Feicao;
   if (naZona.length > 0) {
-    escolhida = naZona.reduce((a, b) => (b.params.dt > a.params.dt ? b : a));
+    // Empate fica com a mais perto (a primeira lida).
+    const medias = naZona.map((f) => s1Medio(f.params, alturaRef));
+    let k = 0;
+    for (let j = 1; j < naZona.length; j++) if (medias[j] > medias[k]) k = j;
+    escolhida = naZona[k];
   } else {
     const perto = leituras[0];
     if (!("feicao" in perto)) return plano(perto.plano);

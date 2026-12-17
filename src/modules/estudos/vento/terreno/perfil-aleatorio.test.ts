@@ -1,13 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { s1NoPonto } from "@/modules/ferramentas/calc/vento/s1";
-import { classificarPerfil, DISTANCIAS_PERFIL, montarPerfil } from "./perfil";
+import { classificarPerfil, DISTANCIAS_PERFIL, montarPerfil, s1Medio } from "./perfil";
 
 /**
- * Trava contra regressão da sugestão do S1 (Ruling 28): perfis em quina gerados com sementes fixas, comparados com a
- * interpolação da 5.2 feita AQUI, à parte do motor (`s1.ts`). Critério: S1 sugerido ≥ norma − 0,005.
+ * Trava contra regressão da sugestão do S1 (Rulings 28 e 29): perfis em quina gerados com sementes fixas, comparados com
+ * a interpolação da 5.2 feita AQUI, à parte do motor (`s1.ts`). Critério: S1 sugerido ≥ norma − 0,005 — em cada z, numa
+ * encosta isolada; no S1 médio de 0 a 90 m, no terreno em degraus (a escolha entre elevações é pelo S1 médio).
  *
  * Fora do critério, por serem exceções conhecidas e anotadas: encostas curtas (AB < 100 m, levam aviso), o morro de
- * sotavento suave (θ2 < 7°, lido talude) e o de topo plano, e a cuesta e o morro na zona de 3° a 6°.
+ * sotavento suave (θ2 < 7°, lido talude), o de topo plano estreito (w < 35 m, cerca de uma amostra: o topo é lido como
+ * pico entre amostras, ≈ −0,03 típico e −0,057 no pior caso medido, com o prédio a menos de uma amostra de B), e a
+ * cuesta e o morro na zona de 3° a 6°.
  */
 
 const tg = (g: number) => Math.tan((g * Math.PI) / 180);
@@ -58,8 +61,10 @@ type Caso = {
   excecao: boolean;
   f: (x: number) => number;
   norma: (z: number) => number;
-  /** Alturas em que o critério vale. */
+  /** Alturas em que o critério vale (encosta isolada). */
   alturas: number[];
+  /** Terreno em degraus: o critério é no S1 médio de 0 a 90 m, contra esta média da norma. */
+  normaMedia?: number;
   desc: string;
 };
 
@@ -113,8 +118,8 @@ function encostasIsoladas(semente: number, quantos: number): Caso[] {
       }
       casos.push({
         categoria: kind === 2 ? "cuesta longa" : "morro",
-        // Morro de sotavento suave ou de topo plano e cuesta/morro de 3° a 6° são exceções conhecidas.
-        excecao: curta || (kind === 1 && (th2 < 7 || w > 0)) || th < 6,
+        // Morro de sotavento suave ou de topo plano estreito e cuesta/morro de 3° a 6° são exceções conhecidas.
+        excecao: curta || (kind === 1 && (th2 < 7 || (w > 0 && w < 35))) || th < 6,
         f: poligonal([
           [-3100, 0],
           [xA, 0],
@@ -132,21 +137,32 @@ function encostasIsoladas(semente: number, quantos: number): Caso[] {
   return casos;
 }
 
+/** Média de `f(z)` de z = 0 a 90 m, de 5 em 5 m (a mesma régua de `s1Medio`, refeita aqui). */
+function mediaAte90(f: (z: number) => number): number {
+  let soma = 0;
+  for (let z = 0; z <= 90; z += 5) soma += f(z);
+  return soma / 19;
+}
+
 /**
- * Terreno em degraus: talude grande (H 30–80, θ 6–17°), terraço de 100–200 m e degrau de 10–12 m (θ 15–35°) perto do
- * prédio, com a zona do talude grande (C = B + 4·H) alcançando o prédio. Acima de z = 30 o degrau já não conta (S1 = 1
- * dele), então a norma é a do talude grande — o critério vale em z = 30, 60 e 90.
+ * Terreno em degraus: talude grande (θ 6–17°) com a zona (C = B + 4·H) alcançando o prédio, terraço de 100–200 m e um
+ * degrau com o topo a até 25 m antes do prédio.
+ *
+ * - `curto`: degrau de 10–12 m a 15–35° (AB < 100 m, a encosta curta lida com θ baixo, exceção conhecida). O critério é
+ *   que o S1 médio sugerido nunca fique abaixo do do talude grande: a elevação longa nunca é perdida.
+ * - longo: degrau de 15–32 m a 7–15° com AB ≥ 110 m, lido sem a limitação de 30 m. O critério é o S1 médio da elevação
+ *   que governa pela 5.2 (a de maior média).
  */
-function degraus(semente: number, quantos: number): Caso[] {
+function degraus(semente: number, quantos: number, curto: boolean): Caso[] {
   const { U } = gerador(semente);
   const casos: Caso[] = [];
   while (casos.length < quantos) {
-    const H = U(30, 80);
+    const H = curto ? U(30, 80) : U(40, 80);
     const th = U(6, 17);
     const L = H / tg(th);
     const terraco = U(100, 200);
-    const h = U(10, 12);
-    const th2 = U(15, 35);
+    const h = curto ? U(10, 12) : U(15, 32);
+    const th2 = curto ? U(15, 35) : U(7, 15);
     const L2 = h / tg(th2);
     const depois = U(0, 25);
     const xB2 = -depois;
@@ -154,8 +170,11 @@ function degraus(semente: number, quantos: number): Caso[] {
     const xB = pe2 - terraco;
     const xA = xB - L;
     if (xA < -1900 || -xB > 0.9 * 4 * H) continue;
+    if (!curto && (L2 < 110 || h > 0.8 * H)) continue;
+    const grande = mediaAte90((z) => s1Norma(th, H, L, 4 * H, -xB, z));
+    const degrau = mediaAte90((z) => s1Norma(th2, h, L2, 4 * h, depois, z));
     casos.push({
-      categoria: "degraus",
+      categoria: curto ? "degrau curto" : "degrau longo",
       excecao: false,
       f: poligonal([
         [-3100, 0],
@@ -165,8 +184,9 @@ function degraus(semente: number, quantos: number): Caso[] {
         [xB2, H + h],
         [1100, H + h],
       ]),
-      norma: (z) => s1Norma(th, H, L, 4 * H, -xB, z),
-      alturas: [30, 60, 90],
+      norma: () => Number.NaN,
+      alturas: [],
+      normaMedia: curto ? grande : Math.max(grande, degrau),
       desc: `H ${H.toFixed(1)} θ ${th.toFixed(1)} terraço ${terraco.toFixed(0)} degrau ${h.toFixed(1)} θ2 ${th2.toFixed(1)}`,
     });
   }
@@ -182,6 +202,11 @@ function conferir(casos: readonly Caso[]) {
     const r = montarPerfil(DISTANCIAS_PERFIL.map(c.f));
     if (!r.ok) throw new Error("perfil sem dado");
     const { params, descricao } = classificarPerfil(r.perfil);
+    if (c.normaMedia !== undefined) {
+      const d = s1Medio(params, 90) - c.normaMedia;
+      pior[c.categoria] = Math.min(pior[c.categoria] ?? Infinity, d);
+      if (d < -TOLERANCIA) abaixo.push(`${c.categoria} ${c.desc}, S1 médio: ${d.toFixed(4)} — ${descricao}`);
+    }
     for (const z of c.alturas) {
       const d = s1NoPonto(params, z) - c.norma(z);
       pior[c.categoria] = Math.min(pior[c.categoria] ?? Infinity, d);
@@ -205,10 +230,13 @@ describe("S1 sugerido × 5.2 em perfis sorteados (sementes fixas)", () => {
   }
 
   for (const semente of [2024, 31337]) {
-    it(`terreno em degraus (semente ${semente}): a elevação maior governa os andares altos`, () => {
-      const { pior, abaixo } = conferir(degraus(semente, 40));
-      expect(abaixo).toEqual([]);
-      expect(pior.degraus).toBeDefined();
-    });
+    for (const curto of [true, false]) {
+      const nome = curto ? "degrau curto" : "degrau longo";
+      it(`terreno em degraus, ${nome} (semente ${semente}): S1 médio nunca abaixo do da 5.2 − 0,005`, () => {
+        const { pior, abaixo } = conferir(degraus(semente, 40, curto));
+        expect(abaixo).toEqual([]);
+        expect(pior[nome]).toBeDefined();
+      });
+    }
   }
 });
