@@ -27,7 +27,8 @@ export function CabecalhoPublico({
           {rotulo}
           {codigo && <span className="font-mono font-normal normal-case tracking-normal text-muted-foreground">· {codigo}</span>}
         </p>
-        <h1 className="mt-1.5 text-2xl font-extrabold tracking-tight sm:text-3xl">{titulo}</h1>
+        {/* Nome sem espaço ("POUSADA_CAPITÃO_THOMAZ_…") não quebrava e empurrava a página além de 390 px. */}
+        <h1 className="mt-1.5 text-2xl font-extrabold tracking-tight wrap-anywhere sm:text-3xl">{titulo}</h1>
         {descricao && <p className="mt-1 text-sm text-muted-foreground">{descricao}</p>}
       </div>
       {acoes && <div className="shrink-0">{acoes}</div>}
