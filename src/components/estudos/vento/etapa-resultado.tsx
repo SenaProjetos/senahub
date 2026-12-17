@@ -200,7 +200,7 @@ function CaVencidos({ vencidos, podeEditar, atualizar }: { vencidos: CaVencido[]
     <Card className="gap-0 border-warning/40 py-0">
       <CabecalhoCartao titulo={`Ca manual fora da conta (${vencidos.length})`} />
       <p className="border-b px-4 py-2 text-xs text-muted-foreground">
-        A faixa, a cota do terreno ou a turbulência mudaram depois que estes valores foram justificados. O cálculo voltou ao ábaco.
+        A faixa, os eixos, a cota do terreno ou a turbulência mudaram depois que estes valores foram justificados. O cálculo voltou ao ábaco.
       </p>
       <ul>
         {vencidos.map((c) => (
@@ -218,7 +218,13 @@ function CaVencidos({ vencidos, podeEditar, atualizar }: { vencidos: CaVencido[]
               <Button type="button" size="sm" variant="ghost" disabled={!podeEditar} onClick={() => atualizar((d) => descartarCaManual(d, c.chave))}>
                 Descartar
               </Button>
-              {!c.podeUsar && <span className="text-xs text-muted-foreground">Guardado só para consulta: copie o texto, se ainda servir.</span>}
+              {!c.podeUsar && (
+                <span className="text-xs text-muted-foreground">
+                  {c.guardado
+                    ? "Guardado só para consulta: copie o texto, se ainda servir."
+                    : "As faixas ou os eixos de agora são outros. Se ainda servir, digite o valor na faixa certa, no painel acima, e descarte este."}
+                </span>
+              )}
             </div>
           </li>
         ))}

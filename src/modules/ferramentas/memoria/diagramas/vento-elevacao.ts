@@ -124,7 +124,7 @@ export function svgElevacao(
     .map((f, k) => ({
       k,
       nome: f.nome,
-      zIni: k === 0 ? 0 : alturas[k - 1].altura,
+      zIni: k === 0 || !alturas[k - 1].recebeForca ? 0 : alturas[k - 1].altura,
       zFim: alturas[k].altura,
       l1: ladosDaDirecao(direcao, f).l1,
       cor: corDaSerie(k),

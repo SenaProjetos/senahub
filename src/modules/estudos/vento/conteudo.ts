@@ -102,6 +102,8 @@ const caManualSchema = z.object({
   justificativa: z.string().max(500, "A justificativa do Ca manual aceita até 500 caracteres."),
   /** A faixa para a qual foi justificado (`baseDoCa`): mudou, o valor sai da conta até a pessoa reusar ou descartar. */
   base: texto(300).nullable().default(null),
+  /** Qual faixa era (`identidadeDaFaixa`): só na mesma o valor vencido pode voltar com um clique. */
+  faixa: texto(400).nullable().default(null),
   /** Nome da faixa e vento de quando foi digitado, para a lista dos vencidos. */
   rotulo: texto(200).default(""),
 });
@@ -132,6 +134,8 @@ export const conteudoSchema = z.object({
   faixas: z.array(faixaSchema).max(MAX_FAIXAS, `O estudo aceita até ${MAX_FAIXAS} faixas.`),
   /** Giro dos eixos em que as larguras das faixas foram medidas ou conferidas; nulo = ainda sem medida. */
   largurasMedidasEm: z.number().nullable().default(null),
+  /** Cota do terreno para a qual as faixas foram propostas ou conferidas; nulo = ainda sem faixas conferidas. */
+  faixasParaCota: z.number().nullable().default(null),
   terreno: z.object({
     perfis: z.object({ 0: perfilSchema, 90: perfilSchema, 180: perfilSchema, 270: perfilSchema }).nullable(),
     lidoEm: texto(40).nullable(),
@@ -185,6 +189,7 @@ export function conteudoVazio(): ConteudoVento {
     cotaTerreno: 0,
     faixas: [],
     largurasMedidasEm: null,
+    faixasParaCota: null,
     terreno: { perfis: null, lidoEm: null, lidoPara: null, avisos: {} },
     s1: { 0: { ...PLANO }, 90: { ...PLANO }, 180: { ...PLANO }, 270: { ...PLANO } },
     categoria: null,

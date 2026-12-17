@@ -9,6 +9,7 @@ import { ladosDaDirecao, LIMITE_VORTICES } from "./calc/vento/edificio";
 import { LIMITE_ALTURA, LIMITE_T1, type Pendencia } from "./calc/vento/pendencias";
 import type { ParametrosS1Feicao } from "./calc/vento/s1";
 import { NOTA_COT_INI_TQS, type BlocoTqs } from "./calc/vento/tqs";
+import { faixaDoPavimento, noNivelDoTerreno } from "./calc/vento/geometria";
 import { DIRECOES, type Categoria, type Classe, type Direcao, type GrupoS3, type SistemaEstrutural } from "./calc/vento/tipos";
 import type { Turbulencia } from "./calc/vento/abaco-ca";
 import { fmtFixo, fmtNum } from "./memoria";
@@ -391,7 +392,7 @@ export function pendenciasDoCaManual(st: EstadoVento): PendenciaTela[] {
   for (const { faixa: f, ultimo } of faixasComIndices(st)) {
     // Faixa só com a laje do terreno não tem Ca na tela nem na conta: nada a cobrar dela.
     const ehTopo = f === st.faixas[st.faixas.length - 1];
-    if (!ehTopo && num(st.pavimentos[ultimo]?.cota ?? "") <= terreno) continue;
+    if (!ehTopo && noNivelDoTerreno(num(st.pavimentos[ultimo]?.cota ?? ""), terreno)) continue;
     for (const eixo of [0, 90] as const) {
       const chave = `${f.chave}:${eixo}`;
       conferir(chave, `Faixa "${f.nome || "sem nome"}", vento a ${eixo}° e ${eixo + 180}°`, st.caManual[chave]);
@@ -418,7 +419,8 @@ export function pendenciasDoMotor(st: EstadoVento, pendencias: Pendencia[]): Pen
 
 /** Nome da faixa da linha; no pavimento de transição (o vão de cima é de outra faixa), as duas. */
 export function faixaDaLinha(e: EntradaEdificio, pavimento: number): string {
-  const faixaDe = (i: number) => e.faixas.findIndex((f) => i >= f.primeiro && i <= f.ultimo);
+  const cotas = e.pavimentos.map((p) => p.cota);
+  const faixaDe = (i: number) => faixaDoPavimento(i, e.faixas, cotas, e.cotaTerreno, e.topo);
   const propria = faixaDe(pavimento);
   const seguinte = pavimento + 1 < e.pavimentos.length ? faixaDe(pavimento + 1) : propria;
   const nome = (k: number) => e.faixas[k]?.nome ?? "—";

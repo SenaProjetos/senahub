@@ -19,6 +19,7 @@ import { MAX_FAIXAS, type ConteudoVento } from "@/modules/estudos/vento/conteudo
 import {
   aplicarLeituraDosModelos,
   avisoDasLarguras,
+  avisoDoTerrenoNasFaixas,
   contornoDosEixos,
   escolherPredio,
   inserirFaixaEmbaixo,
@@ -215,6 +216,7 @@ function ModelosLidos(p: Props & { geo: GeoOk }) {
   const setLargura = (k: number, eixo: "larguraU" | "larguraV", v: number | null) => v !== null && setFaixa(k, { [eixo]: v });
   const setCota = (v: number | null) => v !== null && atualizar((d) => mudarCotaTerreno(d, v));
   const larguras = avisoDasLarguras(doc);
+  const terrenoDasFaixas = avisoDoTerrenoNasFaixas(doc);
 
   const linhas = [...(geo.pareamento ?? geo.estrutural.pavimentos.map((_, i) => ({ estrutural: i, arquitetura: null, diferenca: null })))].reverse();
 
@@ -324,12 +326,27 @@ function ModelosLidos(p: Props & { geo: GeoOk }) {
               )}
             </div>
             <p className="text-xs text-muted-foreground">Sugerida pelo pavimento térreo (ou o mais perto do zero do modelo). Os pavimentos abaixo dela não recebem vento.</p>
+            {terrenoDasFaixas && (
+              <p className="text-xs text-warning-text">
+                As faixas ainda são as do terreno na cota {fmtTela(terrenoDasFaixas.medidas, 2)} m: veja o cartão 5.
+              </p>
+            )}
             <BotaoConfirmar {...p} item="cota_terreno" />
           </div>
         </Card>
 
         <Card id={idDoAlvo("faixas")} tabIndex={-1} className="min-w-0 gap-0 py-0 outline-none">
           <CabecalhoCartao n={5} titulo="Faixas (embasamento e torre)" />
+          {terrenoDasFaixas && (
+            <div role="alert" className="flex flex-wrap items-center gap-3 border-b border-warning/40 bg-warning/10 px-4 py-3 text-sm text-warning-text">
+              <span className="min-w-0 flex-1">
+                As faixas abaixo são do terreno na cota {fmtTela(terrenoDasFaixas.medidas, 2)} m e agora ele está em {fmtTela(terrenoDasFaixas.agora, 2)} m. Um pavimento que estava no chão pode ter passado a receber vento, com a largura dele. Proponha as faixas de novo (troca nomes, limites e larguras digitados) ou corrija à mão e confirme.
+              </span>
+              <Button type="button" size="sm" variant="outline" disabled={!podeEditar} onClick={() => atualizar(reproporFaixas)}>
+                <RefreshCw aria-hidden className="mr-1.5 size-4" /> Propor as faixas de novo
+              </Button>
+            </div>
+          )}
           {larguras && (
             <div role="alert" className="flex flex-wrap items-center gap-3 border-b border-warning/40 bg-warning/10 px-4 py-3 text-sm text-warning-text">
               <span className="min-w-0 flex-1">

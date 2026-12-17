@@ -319,3 +319,40 @@ describe("faixa sem altura (só a laje do terreno) — Ruling 33", () => {
     expect(calcularEdificio(fina).pendencias.filter((p) => p.alvo?.startsWith("0:"))).toEqual([]);
   });
 });
+
+describe("faixa até 0,05 m acima do terreno — N3", () => {
+  // Terreno 0,02 m abaixo da laje de 60 × 60: para a proposta, ela está no chão; para o motor, também tem de estar.
+  const FAIXAS = [
+    { nome: "Laje do térreo", primeiro: 0, ultimo: 0, larguraU: 60, larguraV: 60 },
+    { nome: "Torre", primeiro: 1, ultimo: 9, larguraU: 20, larguraV: 10 },
+  ];
+  const so = (cotaTerreno: number) => predioDeReferencia({ cotaTerreno });
+  const comLaje = (cotaTerreno: number) => predioDeReferencia({ cotaTerreno, faixas: FAIXAS });
+
+  it.each([-0.02, -0.05])("terreno em %f m: sem Ca, sem classe própria, e nenhuma força some da soma", (terreno) => {
+    const a = calcularEdificio(so(terreno));
+    const b = calcularEdificio(comLaje(terreno));
+    expect(b.pendencias).toEqual([]);
+    expect(b.classe).toEqual(a.classe);
+    expect(b.ca.map((c) => c.faixa)).toEqual([1, 1]);
+    for (const d of [0, 90, 180, 270] as const) {
+      // O trecho da laje entra com a largura e o Ca da faixa de cima, na própria laje: pavimento a pavimento, tudo igual.
+      expect(b.porDirecao[d]).toEqual(a.porDirecao[d]);
+      const area = b.porDirecao[d]!.reduce((s, l) => s + l.area, 0);
+      expect(area).toBeCloseTo((d === 0 || d === 180 ? 10 : 20) * (30 - terreno), 9);
+    }
+  });
+
+  it("acima de 0,05 m a laje é uma faixa de verdade e pede o Ca", () => {
+    const r = calcularEdificio(comLaje(-0.06));
+    expect(r.ca.map((c) => c.faixa)).toContain(0);
+    expect(r.pendencias.some((p) => p.codigo === "ca_fora_do_abaco" && p.alvo?.startsWith("0:"))).toBe(true);
+  });
+
+  it("a última (ou única) faixa continua do terreno ao topo, por mais baixa que seja a laje", () => {
+    const unica = predioDeReferencia({ cotaTerreno: -0.02, topo: 12, pavimentos: [{ nome: "Laje", cota: 0 }], faixas: [{ nome: "Torre", primeiro: 0, ultimo: 0, larguraU: 20, larguraV: 10 }] });
+    const r = calcularEdificio(unica);
+    expect(r.ca.map((c) => c.h)).toEqual([12.02, 12.02]);
+    expect(r.porDirecao[0]![0].area).toBeCloseTo(10 * 12.02, 9);
+  });
+});

@@ -39,6 +39,7 @@ import {
   alturaDaFaixa,
   APROVEITAMENTO_MINIMO,
   aproveitamentoDoRetangulo,
+  faixaDoPavimento,
   retanguloMinimo,
   type Ponto2,
 } from "./geometria";
@@ -96,7 +97,7 @@ function numerar(secoes: MemoriaSecao[]): MemoriaSecao[] {
 }
 
 const nomeDaFaixaDoPavimento = (e: EntradaEdificio, pavimento: number) =>
-  e.faixas.find((f) => pavimento >= f.primeiro && pavimento <= f.ultimo)?.nome ?? "—";
+  e.faixas[faixaDoPavimento(pavimento, e.faixas, e.pavimentos.map((p) => p.cota), e.cotaTerreno, e.topo)]?.nome ?? "—";
 
 /** Linhas do motor de cima para baixo. */
 const deCimaParaBaixo = (linhas: LinhaPavimento[]) => [...linhas].sort((a, b) => b.cota - a.cota);
@@ -340,7 +341,7 @@ function secaoIdentificacao(e: EntradaEdificio, r: ResultadoEdificio, ctx: Conte
       `${e.pavimentos[f.primeiro]?.nome ?? f.primeiro} a ${e.pavimentos[f.ultimo]?.nome ?? f.ultimo}`,
       fx(f.larguraU, 2),
       fx(f.larguraV, 2),
-      alturas[k].recebeForca ? fx(alturas[k].altura, 2) : "na cota do terreno: não recebe força",
+      alturas[k].recebeForca ? fx(alturas[k].altura, 2) : "no nível do terreno: não recebe força própria",
     ]),
   };
   const modelos: MemoriaTabela[] =

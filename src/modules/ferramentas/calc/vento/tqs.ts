@@ -40,8 +40,8 @@ const ORDEM_CLASSE: Record<Classe, number> = { A: 0, B: 1, C: 2 };
 /**
  * Bloco do TQS. S1 = o maior entre direções e pavimentos (o TQS aceita um só); classe = a maior das direções;
  * uma linha por faixa em cada ângulo: a de baixo a partir da cota 0, as de cima com "Def Cot" e "Cot ini" no topo
- * da faixa de baixo, medido do terreno (Ruling 9). Faixa sem altura (só a laje do terreno) não recebe força e fica de
- * fora. `anguloEixoUGraus` ≠ 0 avisa que o 0° do TQS é o +X do modelo.
+ * da faixa de baixo, medido do terreno (Ruling 9). Faixa no nível do terreno não recebe força própria e fica de fora.
+ * `anguloEixoUGraus` ≠ 0 avisa que o 0° do TQS é o +X do modelo.
  */
 export function blocoTqs(e: EntradaEdificio, r: ResultadoEdificio, anguloEixoUGraus = 0): BlocoTqs {
   const zs = e.pavimentos.filter((p) => p.cota >= e.cotaTerreno).map((p) => p.cota - e.cotaTerreno);

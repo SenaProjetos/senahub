@@ -8,7 +8,7 @@
 import { caDoAbaco, type Turbulencia } from "./abaco-ca";
 import { classePelaDimensao, periodoFundamental, pressaoDinamica, s2, s3, vk } from "./fatores";
 import { fmtFixo } from "../../memoria";
-import { alturaDaFaixa, influencias, type Faixa } from "./geometria";
+import { alturaDaFaixa, faixaRecebeVento, influencias, type Faixa } from "./geometria";
 import {
   LIMITE_ALTURA,
   LIMITE_T1,
@@ -116,8 +116,9 @@ export function ladosDaDirecao(
 export const eixoDaDirecao = (d: Direcao): 0 | 90 => (d === 0 || d === 180 ? 0 : 90);
 
 /**
- * Altura de cada faixa acima do terreno, com a marca das que recebem força. Uma faixa só com a laje na cota do terreno
- * tem altura zero: não recebe vento, então não precisa de Ca, não entra na classe do S2 nem no bloco do TQS.
+ * Altura de cada faixa acima do terreno, com a marca das que recebem força (`faixaRecebeVento`). Uma faixa só com a laje
+ * no nível do terreno não precisa de Ca e não entra na classe do S2 nem no bloco do TQS; o trecho de fachada abaixo dela
+ * (até 0,05 m) é da faixa de cima (`faixaDoPavimento`).
  */
 export function alturasDasFaixas(
   e: Pick<EntradaEdificio, "faixas" | "pavimentos" | "cotaTerreno" | "topo">,
@@ -125,7 +126,7 @@ export function alturasDasFaixas(
   const cotas = e.pavimentos.map((p) => p.cota);
   return e.faixas.map((_, i) => {
     const altura = alturaDaFaixa(i, e.faixas, cotas, e.cotaTerreno, e.topo);
-    return { altura, recebeForca: altura > 1e-9 };
+    return { altura, recebeForca: faixaRecebeVento(i, e.faixas, cotas, e.cotaTerreno, e.topo) };
   });
 }
 

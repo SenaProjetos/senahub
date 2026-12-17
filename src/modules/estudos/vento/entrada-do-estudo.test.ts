@@ -6,15 +6,18 @@ import { entradaEdificioSchema } from "@/modules/ferramentas/calc/vento/entrada"
 import { conteudoSchema, conteudoVazio, MAX_FAIXAS, type ConteudoVento } from "./conteudo";
 import {
   avisoDasLarguras,
+  avisoDoTerrenoNasFaixas,
   caVencidos,
   definirCaManual,
   descartarCaManual,
   escolherPredio,
   inserirFaixaEmbaixo,
   montarEntrada,
+  mudarCotaTerreno,
   PENDENCIA_PREDIO,
   remedirLarguras,
   removerFaixa,
+  reproporFaixas,
   reusarCaManual,
   aplicarLeituraDosModelos,
   aplicarTerreno,
@@ -293,7 +296,7 @@ describe("C1 — o V0 confirmado vale para o local", () => {
     expect(entradaDoEstudo(maceio).pendencias).toEqual([]);
     let poa: ConteudoVento = { ...maceio, v0: { ...maceio.v0, sugerido: 45 }, local: { ...maceio.local, latitude: -30.03, longitude: -51.23 } };
     for (const d of [0, 90, 180, 270] as const) poa = confirmarItem(poa, `s1_${d}`, "Eng.", EM);
-    expect(alvos(poa)).toEqual(["v0"]);
+    expect(alvos(poa)).toEqual(["v0", "escolhas"]); // a rugosidade e a vizinhança também são do lugar
   });
 });
 
@@ -383,7 +386,7 @@ describe("toda entrada do motor tem confirmação ou pendência que a cobre", ()
     }),
     faixas: (d) => ({ ...d, faixas: d.faixas.map((f) => ({ ...f, larguraU: f.larguraU + 1 })) }),
     s1: (d) => ({ ...d, s1: { ...d.s1, 90: { tipo: "direto", valor: 1.1 } } }),
-    caManual: (d) => ({ ...d, caManual: { "0:0": { valor: 1.3, justificativa: "Ensaio", base: null, rotulo: "" } } }),
+    caManual: (d) => ({ ...d, caManual: { "0:0": { valor: 1.3, justificativa: "Ensaio", base: null, faixa: null, rotulo: "" } } }),
   };
 
   it.each(Object.keys(MUDANCAS) as (keyof EntradaEdificio)[])("%s", (campo) => {
@@ -531,5 +534,126 @@ describe("I5 — o aviso do terreno fica no documento", () => {
     // Documento gravado antes deste campo continua abrindo.
     const { perfis, lidoEm, lidoPara } = doc.terreno;
     expect(conteudoSchema.safeParse({ ...doc, terreno: { perfis, lidoEm, lidoPara } }).success).toBe(true);
+  });
+});
+
+// ─── Rodada de correção 2 ────────────────────────────────────────────────────────────────────────────────────────
+
+describe("N1 — as faixas dependem da cota do terreno", () => {
+  // Térreo 60 × 60 m na cota 0 e torre 20 × 12 m: no chão, a planta do térreo não é fachada.
+  const pavs = () => torre(10, 2.8, retangulo(20, 12)).map((p, i) => (i === 0 ? { ...p, contorno: retangulo(60, 60) } : p));
+  const base = () => tudoConfirmado(soEstrutura([predioA({ pavimentos: pavs() })]));
+
+  it("terreno de 0 para −3,00 m: confirmar só a cota não basta, as faixas pedem conferência", () => {
+    const antes = base();
+    expect(antes.faixas).toEqual([{ nome: "Torre", primeiro: 0, ultimo: 9, larguraU: 20, larguraV: 12 }]);
+    expect(entradaDoEstudo(antes).pendencias).toEqual([]);
+    const depois = confirmarItem(mudarCotaTerreno(antes, -3), "cota_terreno", "Eng.", EM);
+    expect(alvos(depois)).toEqual(["faixas"]);
+    expect(depois.faixas).toEqual(antes.faixas); // nada recalculado em silêncio
+  });
+
+  it("avisa e, se pedirem, propõe de novo: o térreo ganha a faixa dele e a força sobe", () => {
+    const baixado = mudarCotaTerreno(base(), -3);
+    expect(avisoDoTerrenoNasFaixas(baixado)).toEqual({ medidas: 0, agora: -3 });
+    // Medir as larguras não separa o térreo: o aviso fica.
+    expect(avisoDoTerrenoNasFaixas(remedirLarguras(baixado))).not.toBeNull();
+    const proposto = reproporFaixas(baixado);
+    expect(avisoDoTerrenoNasFaixas(proposto)).toBeNull();
+    expect(proposto.faixas.map((f) => [f.nome, f.larguraU, f.larguraV])).toEqual([["Embasamento", 60, 60], ["Torre", 20, 12]]);
+    const comCa = (["0:0", "0:90"] as const).reduce((d, c) => definirCaManual(d, c, { valor: 1.1, justificativa: "Teste" }), proposto);
+    expect(forcaTotal(comCa)).toBeGreaterThan(forcaTotal(baixado) * 1.15);
+  });
+
+  it("conferir as faixas à mão também encerra o aviso, e voltar à cota de antes volta ao confirmado", () => {
+    const baixado = mudarCotaTerreno(base(), -3);
+    expect(avisoDoTerrenoNasFaixas(confirmarItem(baixado, "faixas", "Eng.", EM))).toBeNull();
+    expect(entradaDoEstudo(mudarCotaTerreno(baixado, 0)).pendencias).toEqual([]);
+    expect(avisoDoTerrenoNasFaixas(base())).toBeNull();
+  });
+});
+
+describe("dependências indiretas dos itens confirmados", () => {
+  const base = () => tudoConfirmado(soEstrutura([predioA()]));
+  const comGeometria = (d: ConteudoVento, pavs: PavimentoIfc[]): ConteudoVento => ({
+    ...d,
+    modelos: { ...d.modelos, geometria: [{ uploadId: "up-est", predios: [predioA({ pavimentos: pavs })] }] },
+  });
+
+  it("a planta de um pavimento muda sem mudar nome nem cota: as faixas caducam", () => {
+    const antes = base();
+    const depois = comGeometria(antes, torre(10, 2.8).map((p, i) => (i === 2 ? { ...p, contorno: retangulo(40, 10) } : p)));
+    expect(alvos(depois)).toEqual(["faixas"]);
+  });
+
+  it("as escolhas são do lugar: outra obra pede a conferência da rugosidade e da vizinhança", () => {
+    const maceio = tudoConfirmado({ ...base(), local: { latitude: -9.65, longitude: -35.73, norteGraus: 0, deOndeVeio: "digitado" } });
+    expect(alvos({ ...maceio, local: { ...maceio.local, latitude: -30.03, longitude: -51.23 } })).toContain("escolhas");
+    expect(alvos({ ...maceio, local: { ...maceio.local, norteGraus: 30 } })).not.toContain("escolhas");
+  });
+
+  it("o S1 digitado como número vale para a altura em que foi julgado; plano não depende dela", () => {
+    const direto = tudoConfirmado({ ...base(), s1: { ...base().s1, 90: { tipo: "direto", valor: 1.1 } } });
+    const mais = mudarCotaTerreno(direto, -3);
+    expect(alvos(mais)).toContain("s1_90");
+    expect(alvos(mais)).not.toContain("s1_0");
+  });
+});
+
+describe("N2 — reusar o Ca manual só na mesma faixa", () => {
+  const JUST = "Ensaio em túnel, relatório 12/2026";
+  const planta = (u: number) => retangulo(u, 12);
+  const duasFaixas = () => torre(10, 2.8).map((p, i) => ({ ...p, contorno: planta(i <= 2 ? 40 : 20) }));
+  const tresFaixas = () => torre(10, 2.8).map((p, i) => ({ ...p, contorno: planta(i <= 2 ? 40 : i <= 5 ? 30 : 20) }));
+  const comCa = () => {
+    const d = soEstrutura([predioA({ pavimentos: duasFaixas() })]);
+    expect(d.faixas.map((f) => f.nome)).toEqual(["Embasamento", "Torre"]);
+    return tudoConfirmado(definirCaManual(d, "1:90", { valor: 2, justificativa: JUST }));
+  };
+
+  it("revisão do IFC com três faixas: o Ca da Torre não vai para a Faixa 2 e a pendência fica", () => {
+    const relido = soEstrutura([predioA({ pavimentos: tresFaixas() })], comCa());
+    expect(relido.faixas.map((f) => f.nome)).toEqual(["Faixa 1", "Faixa 2", "Torre"]);
+    expect(caVencidos(relido)).toEqual([expect.objectContaining({ chave: "1:90", valor: 2, justificativa: JUST, podeUsar: false })]);
+    expect(caVencidos(relido)[0].rotulo).toContain("Torre");
+    expect(alvos(relido)).toContain("ca:1:90");
+    expect(reusarCaManual(relido, "1:90")).toBe(relido);
+    expect(alvos(descartarCaManual(relido, "1:90"))).not.toContain("ca:1:90");
+  });
+
+  it("revisão com uma faixa só: a faixa da chave sumiu, e a pendência continua até a pessoa decidir", () => {
+    const relido = soEstrutura([predioA({ pavimentos: torre(10, 2.8, planta(20)) })], comCa());
+    expect(relido.faixas).toHaveLength(1);
+    expect(caVencidos(relido)).toEqual([expect.objectContaining({ chave: "1:90", podeUsar: false })]);
+    expect(alvos(relido)).toContain("ca:1:90");
+  });
+
+  it.each([
+    ["nome", (d: ConteudoVento) => ({ ...d, faixas: d.faixas.map((f, i) => (i === 1 ? { ...f, nome: "Outra", larguraU: 22 } : f)) })],
+    ["limites", (d: ConteudoVento) => ({ ...d, faixas: [{ ...d.faixas[0], ultimo: 3 }, { ...d.faixas[1], primeiro: 4 }] })],
+  ])("mudou %s: sem reuso com um clique", (_, mudar) => {
+    const doc = mudar(comCa());
+    expect(caVencidos(doc)).toEqual([expect.objectContaining({ podeUsar: false })]);
+    expect(alvos(doc)).toContain("ca:1:90");
+  });
+
+  it("digitar o valor no campo resolve: o antigo fica guardado, sem pendência", () => {
+    const relido = soEstrutura([predioA({ pavimentos: tresFaixas() })], comCa());
+    const novo = definirCaManual(relido, "1:90", { valor: 1.4, justificativa: "Faixa do meio" });
+    expect(alvos(novo)).not.toContain("ca:1:90");
+    expect(caVencidos(novo).map((c) => c.justificativa)).toEqual([JUST]);
+  });
+});
+
+describe("N4 — o Ca manual vale para o giro em que foi justificado", () => {
+  it("planta 20 × 20 girada a 90°: o Ca de 0° é de outra face e sai da conta", () => {
+    const quadrada = tudoConfirmado(
+      definirCaManual(soEstrutura([predioA({ pavimentos: torre(10, 2.8, retangulo(20, 20)) })]), "0:0", { valor: 1.3, justificativa: "Teste" }),
+    );
+    expect(entradaDoEstudo(quadrada).pendencias).toEqual([]);
+    const girado = { ...quadrada, eixos: { anguloGraus: 90 } };
+    expect(entradaDoEstudo(girado).entrada!.caManual).toEqual({});
+    expect(alvos(girado)).toContain("ca:0:0");
+    expect(caVencidos(girado)).toEqual([expect.objectContaining({ podeUsar: false })]);
   });
 });

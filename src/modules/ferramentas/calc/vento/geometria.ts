@@ -41,6 +41,8 @@ export type Influencia = {
 const LIMITE_VARIACAO_FAIXA = 0.1;
 /** Folga (m) para dizer que dois níveis são o mesmo (pavimentos repetidos, laje na cota do terreno). */
 export const FOLGA_DE_COTA = 0.05;
+/** A laje está no chão: na cota do terreno ou até `FOLGA_DE_COTA` acima dela. Regra única da proposta, do motor e da tela. */
+export const noNivelDoTerreno = (cota: number, cotaTerreno: number) => cota <= cotaTerreno + FOLGA_DE_COTA + EPS;
 /** Abaixo disso o ábaco pressupõe planta retangular o bastante. */
 export const APROVEITAMENTO_MINIMO = 0.85;
 const EPS = 1e-9;
@@ -174,7 +176,7 @@ type Larguras = { larguraU: number; larguraV: number };
  * terreno não recebe vento (a planta dela não é fachada).
  */
 function largurasUteis(pav: PavimentoGeo, anguloGraus: number, cotaTerreno: number): Larguras | null {
-  if (pav.contorno.length < 3 || pav.cota <= cotaTerreno + FOLGA_DE_COTA + EPS) return null;
+  if (pav.contorno.length < 3 || noNivelDoTerreno(pav.cota, cotaTerreno)) return null;
   return largurasNosEixos(pav.contorno, anguloGraus);
 }
 
@@ -261,9 +263,24 @@ export function nomearFaixas(faixas: readonly Faixa[]): Faixa[] {
   }));
 }
 
-/** Índice da faixa que contém o pavimento, ou -1. */
-function faixaDoPavimento(indice: number, faixas: Faixa[]): number {
-  return faixas.findIndex((f) => indice >= f.primeiro && indice <= f.ultimo);
+/**
+ * A faixa recebe vento: a de cima (ou única) sempre que há altura, porque vai do terreno ao topo; as outras, só se a
+ * última laje delas está acima do nível do terreno (`noNivelDoTerreno`).
+ */
+export function faixaRecebeVento(k: number, faixas: readonly Faixa[], cotas: readonly number[], cotaTerreno: number, topo: number): boolean {
+  if (k === faixas.length - 1) return topo - cotaTerreno > EPS;
+  return !noNivelDoTerreno(cotas[faixas[k].ultimo], cotaTerreno);
+}
+
+/**
+ * Índice da faixa cuja fachada o pavimento recebe, ou -1: a dele; se a dele está no nível do terreno, a primeira acima
+ * que recebe vento (o trecho de até 0,05 m não some da conta, entra com a largura e o Ca dela).
+ */
+export function faixaDoPavimento(indice: number, faixas: readonly Faixa[], cotas: readonly number[], cotaTerreno: number, topo: number): number {
+  const k = faixas.findIndex((f) => indice >= f.primeiro && indice <= f.ultimo);
+  if (k < 0) return -1;
+  for (let i = k; i < faixas.length; i++) if (faixaRecebeVento(i, faixas, cotas, cotaTerreno, topo)) return i;
+  return k;
 }
 
 /**
@@ -290,8 +307,8 @@ export function influencias(
     const ultimo = k === indices.length - 1;
     const superior = ultimo ? topo : (cota + cotas[indices[k + 1]]) / 2;
 
-    const propria = faixaDoPavimento(i, faixas);
-    const doSeguinte = ultimo ? propria : faixaDoPavimento(indices[k + 1], faixas);
+    const propria = faixaDoPavimento(i, faixas, cotas, cotaTerreno, topo);
+    const doSeguinte = ultimo ? propria : faixaDoPavimento(indices[k + 1], faixas, cotas, cotaTerreno, topo);
 
     const alturaAbaixo = cota - inferior;
     const alturaAcima = superior - cota;

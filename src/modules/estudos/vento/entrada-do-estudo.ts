@@ -212,9 +212,16 @@ export function sugestaoDosModelos(pavimentos: PavimentoGeo[]): { anguloGraus: n
  */
 function comSugestoesDosModelos(doc: ConteudoVento): ConteudoVento {
   const geo = geometriaDoDocumento(doc);
-  if (!geo.ok) return { ...doc, faixas: [], largurasMedidasEm: null };
+  if (!geo.ok) return { ...doc, faixas: [], largurasMedidasEm: null, faixasParaCota: null };
   const s = sugestaoDosModelos(geo.pavimentos);
-  return { ...doc, eixos: { anguloGraus: s.anguloGraus }, cotaTerreno: s.cotaTerreno, faixas: s.faixas, largurasMedidasEm: s.anguloGraus };
+  return {
+    ...doc,
+    eixos: { anguloGraus: s.anguloGraus },
+    cotaTerreno: s.cotaTerreno,
+    faixas: s.faixas,
+    largurasMedidasEm: s.anguloGraus,
+    faixasParaCota: s.cotaTerreno,
+  };
 }
 
 /**
@@ -254,7 +261,18 @@ export function escolherPredio(doc: ConteudoVento, globalId: string): ConteudoVe
 export function reproporFaixas(doc: ConteudoVento): ConteudoVento {
   const geo = geometriaDoDocumento(doc);
   if (!geo.ok) return doc;
-  return { ...doc, faixas: faixasDoModelo(geo.pavimentos, doc.eixos.anguloGraus, doc.cotaTerreno), largurasMedidasEm: doc.eixos.anguloGraus };
+  const faixas = faixasDoModelo(geo.pavimentos, doc.eixos.anguloGraus, doc.cotaTerreno);
+  return { ...doc, faixas, largurasMedidasEm: doc.eixos.anguloGraus, faixasParaCota: doc.cotaTerreno };
+}
+
+/**
+ * As faixas foram propostas (ou confirmadas) com o terreno em outra cota: `medidas` é a de lá, `agora` a atual. O
+ * pavimento que estava no chão não dava largura; com o terreno mais baixo a planta dele é fachada e pode pedir faixa
+ * própria (e o contrário). Nada é refeito sozinho: a tela oferece `reproporFaixas`; medir as larguras não basta.
+ */
+export function avisoDoTerrenoNasFaixas(doc: ConteudoVento): { medidas: number; agora: number } | null {
+  const { faixasParaCota: medidas, cotaTerreno } = doc;
+  return doc.faixas.length > 0 && medidas !== null && medidas !== cotaTerreno ? { medidas, agora: cotaTerreno } : null;
 }
 
 /**
@@ -366,8 +384,8 @@ function reindexarCa(ca: CaDoDocumento, novo: (faixa: number) => number | null):
 }
 
 /**
- * O que justifica o Ca manual de uma faixa: prédio, larguras, altura, limites, cota do terreno e turbulência. Mudou
- * qualquer um, o Ca digitado vence. `null` sem geometria ou sem a faixa.
+ * O que justifica o Ca manual de uma faixa: prédio, larguras, altura, limites, cota do terreno, turbulência e o giro
+ * dos eixos (que diz qual é a face). Mudou qualquer um, o Ca digitado vence. `null` sem geometria ou sem a faixa.
  */
 function baseDoCa(doc: ConteudoVento, geo: GeometriaDoDocumento, k: number): string | null {
   const f = doc.faixas[k];
@@ -375,7 +393,19 @@ function baseDoCa(doc: ConteudoVento, geo: GeometriaDoDocumento, k: number): str
   const [de, ate] = [geo.pavimentos[f.primeiro], geo.pavimentos[f.ultimo]];
   if (!de || !ate) return null;
   const altura = alturaDaFaixa(k, doc.faixas, geo.pavimentos.map((p) => p.cota), doc.cotaTerreno, geo.topo);
-  return JSON.stringify([geo.estrutural.globalId, f.larguraU, f.larguraV, altura, de.cota, ate.cota, doc.cotaTerreno, doc.turbulencia]);
+  return JSON.stringify([
+    geo.estrutural.globalId, f.larguraU, f.larguraV, altura, de.cota, ate.cota, doc.cotaTerreno, doc.turbulencia, doc.eixos.anguloGraus,
+  ]);
+}
+
+/**
+ * Qual faixa é, e não só o índice dela: prédio, nome, limites, quantas faixas há e o giro dos eixos (a face). Uma
+ * revisão do IFC pode pôr outra faixa no mesmo índice; nela o Ca vencido não volta com um clique.
+ */
+function identidadeDaFaixa(doc: ConteudoVento, geo: GeometriaDoDocumento, k: number): string | null {
+  const f = doc.faixas[k];
+  if (!f || !geo.ok) return null;
+  return JSON.stringify([geo.estrutural.globalId, f.nome.trim(), f.primeiro, f.ultimo, doc.faixas.length, doc.eixos.anguloGraus]);
 }
 
 const caPreenchido = (c: { valor: number; justificativa: string }) => c.valor > 0 || c.justificativa.trim() !== "";
@@ -392,11 +422,26 @@ export function caManualAtual(doc: ConteudoVento, geo: GeometriaDoDocumento = ge
   return Object.fromEntries(Object.entries(doc.caManual).filter(([chave]) => caVale(doc, geo, chave)));
 }
 
-export type CaVencido = { chave: string; rotulo: string; valor: number; justificativa: string; podeUsar: boolean };
+/** O vencido pode valer de novo com um clique: a faixa da chave ainda é a mesma (`identidadeDaFaixa`). */
+function podeReusar(doc: ConteudoVento, geo: GeometriaDoDocumento, chave: string): boolean {
+  const p = partesDaChave(chave);
+  const agora = p ? identidadeDaFaixa(doc, geo, p.faixa) : null;
+  return agora !== null && doc.caManual[chave]?.faixa === agora && p !== null && baseDoCa(doc, geo, p.faixa) !== null;
+}
+
+export type CaVencido = {
+  chave: string;
+  rotulo: string;
+  valor: number;
+  justificativa: string;
+  podeUsar: boolean;
+  /** Guardado por ação da pessoa (tirou a faixa ou digitou outro por cima): só consulta, sem pendência. */
+  guardado: boolean;
+};
 
 /**
- * Ca manual digitado para outra geometria: fora da conta, com o texto à mão. `podeUsar`: a faixa da chave ainda
- * existe, então dá para valer de novo com um clique.
+ * Ca manual digitado para outra geometria: fora da conta, com o texto à mão. `podeUsar`: a faixa ainda é a mesma, então
+ * dá para valer de novo com um clique; senão o valor e a justificativa são só texto, e a pendência continua.
  */
 export function caVencidos(doc: ConteudoVento, geo: GeometriaDoDocumento = geometriaDoDocumento(doc)): CaVencido[] {
   return Object.entries(doc.caManual)
@@ -408,7 +453,8 @@ export function caVencidos(doc: ConteudoVento, geo: GeometriaDoDocumento = geome
         rotulo: c.rotulo || rotuloDoCa(doc, chave) || "Faixa removida",
         valor: c.valor,
         justificativa: c.justificativa,
-        podeUsar: p !== null && baseDoCa(doc, geo, p.faixa) !== null,
+        podeUsar: podeReusar(doc, geo, chave),
+        guardado: p === null || p.faixa >= CA_GUARDADO,
       };
     });
 }
@@ -421,18 +467,20 @@ export function definirCaManual(doc: ConteudoVento, chave: string, c: { valor: n
   const caManual = { ...doc.caManual };
   const anterior = caManual[chave];
   if (anterior && caPreenchido(anterior) && !caVale(doc, geo, chave)) caManual[chaveGuardada(caManual, p.eixo)] = anterior;
-  if (caPreenchido(c)) caManual[chave] = { ...c, base: baseDoCa(doc, geo, p.faixa), rotulo: rotuloDoCa(doc, chave) ?? "" };
-  else delete caManual[chave];
+  if (caPreenchido(c)) {
+    const [base, faixa] = [baseDoCa(doc, geo, p.faixa), identidadeDaFaixa(doc, geo, p.faixa)];
+    caManual[chave] = { ...c, base, faixa, rotulo: rotuloDoCa(doc, chave) ?? "" };
+  } else delete caManual[chave];
   return { ...doc, caManual };
 }
 
-/** A pessoa reviu: o Ca vencido vale para a faixa como ela está agora. */
+/** A pessoa reviu: o Ca vencido vale para a faixa como ela está agora. Se a faixa já é outra, nada muda. */
 export function reusarCaManual(doc: ConteudoVento, chave: string): ConteudoVento {
   const p = partesDaChave(chave);
   const c = doc.caManual[chave];
-  const base = p ? baseDoCa(doc, geometriaDoDocumento(doc), p.faixa) : null;
-  if (!c || base === null) return doc;
-  return { ...doc, caManual: { ...doc.caManual, [chave]: { ...c, base, rotulo: rotuloDoCa(doc, chave) ?? c.rotulo } } };
+  const geo = geometriaDoDocumento(doc);
+  if (!p || !c || !podeReusar(doc, geo, chave)) return doc;
+  return { ...doc, caManual: { ...doc.caManual, [chave]: { ...c, base: baseDoCa(doc, geo, p.faixa) } } };
 }
 
 export function descartarCaManual(doc: ConteudoVento, chave: string): ConteudoVento {
@@ -537,12 +585,16 @@ export function aplicarTerreno(
  * Valor atual de cada item confirmável (o que a assinatura cobre): o próprio valor e TUDO de que ele depende, para a
  * confirmação cair quando qualquer parte muda. É a mesma função na tela e no servidor.
  * - V0: o número e o ponto da obra (as isopletas são do lugar).
- * - S1: o valor, o perfil lido, o lugar (ponto, norte, eixos) e a sugestão do terreno, que usa a altura do prédio.
+ * - S1: o valor, o perfil lido, o lugar (ponto, norte, eixos) e a sugestão do terreno, que usa a altura do prédio. O S1
+ *   digitado como número leva a própria altura: ele foi julgado para ela.
  * - Pareamento, faixas e cota do terreno: a geometria inteira do estudo — prédio escolhido, nome e cota de cada
- *   pavimento e o topo, com ou sem arquitetura. As faixas levam também o giro em que as larguras são medidas.
- * - Eixos: o giro e a planta que o define.
- * - Escolhas: categoria, S3, turbulência, vizinhança, fv, Ct e sistema; com alta turbulência, vizinhança ou fv ≠ 1,
- *   também a altura, porque essas três comparam o prédio com os vizinhos.
+ *   pavimento e o topo, com ou sem arquitetura.
+ * - Faixas, além disso, tudo de que a proposta sai: o giro dos eixos, a cota do terreno (a laje no chão não dá largura)
+ *   e as larguras lidas de cada pavimento.
+ * - Eixos: o giro e a planta que o define (a cota do terreno entra por ela: escolhe o pavimento).
+ * - Escolhas: categoria, S3, turbulência, vizinhança, fv, Ct e sistema, com o ponto da obra (a rugosidade e os vizinhos
+ *   são do lugar); com alta turbulência, vizinhança ou fv ≠ 1, também a altura, porque essas três comparam o prédio com
+ *   os vizinhos.
  */
 export function valoresConfirmaveis(doc: ConteudoVento, geo: GeometriaDoDocumento = geometriaDoDocumento(doc)): Partial<Record<ItemConfirmavel, unknown>> {
   const v: Partial<Record<ItemConfirmavel, unknown>> = {};
@@ -553,12 +605,12 @@ export function valoresConfirmaveis(doc: ConteudoVento, geo: GeometriaDoDocument
   const altura = geo.ok ? geo.topo - doc.cotaTerreno : null;
   for (const d of DIRECOES) {
     const sugestao = perfis ? (sugestaoDoS1(doc, d, altura !== null && altura > 0 ? altura : undefined)?.params ?? null) : null;
-    v[itemDoS1(d)] = { s1: doc.s1[d], perfil: perfis?.[d] ?? null, lugar, sugestao };
+    v[itemDoS1(d)] = { s1: doc.s1[d], perfil: perfis?.[d] ?? null, lugar, sugestao, altura: doc.s1[d].tipo === "direto" ? altura : undefined };
   }
   if (doc.categoria && positivo(doc.fv)) {
     const { categoria, grupoS3, turbulencia, vizinhanca, fv, ct, sistema } = doc;
     const comparaComVizinhos = turbulencia === "alta" || vizinhanca || fv !== 1;
-    v.escolhas = { categoria, grupoS3, turbulencia, vizinhanca, fv, ct, sistema, altura: comparaComVizinhos ? altura : null };
+    v.escolhas = { categoria, grupoS3, turbulencia, vizinhanca, fv, ct, sistema, latitude, longitude, altura: comparaComVizinhos ? altura : null };
   }
   if (geo.ok) {
     const geometria = {
@@ -577,7 +629,9 @@ export function valoresConfirmaveis(doc: ConteudoVento, geo: GeometriaDoDocument
       v.pareamento = { pares, geometria };
     }
     const daPlanta = pavimentoDosEixos(geo.pavimentos, doc.cotaTerreno);
-    v.faixas = { faixas: doc.faixas, anguloGraus: doc.eixos.anguloGraus, geometria };
+    const { anguloGraus } = doc.eixos;
+    const larguras = geo.pavimentos.map((_, i) => largurasDaFaixa(geo.pavimentos, { primeiro: i, ultimo: i }, anguloGraus));
+    v.faixas = { faixas: doc.faixas, anguloGraus, cotaTerreno: doc.cotaTerreno, larguras, geometria };
     v.eixos = { anguloGraus: doc.eixos.anguloGraus, planta: daPlanta >= 0 ? geo.pavimentos[daPlanta].contorno : null };
     v.cota_terreno = { cota: doc.cotaTerreno, geometria };
   }
@@ -586,13 +640,13 @@ export function valoresConfirmaveis(doc: ConteudoVento, geo: GeometriaDoDocument
 
 /**
  * Confirma o valor ATUAL do item (`por` = nome de quem confirmou, `em` = ISO). Item sem valor: nada muda. Confirmar as
- * faixas diz que as larguras valem no giro atual (medidas pelo sistema ou digitadas).
+ * faixas diz que elas valem no giro e na cota do terreno atuais (propostas pelo sistema ou digitadas).
  */
 export function confirmarItem(doc: ConteudoVento, item: ItemConfirmavel, por: string, em: string): ConteudoVento {
   const valor = valoresConfirmaveis(doc)[item];
   if (valor === undefined) return doc;
   const confirmacoes = { ...doc.confirmacoes, [item]: { assinatura: assinaturaDoItem(item, valor), por, em } };
-  return { ...doc, confirmacoes, ...(item === "faixas" ? { largurasMedidasEm: doc.eixos.anguloGraus } : {}) };
+  return { ...doc, confirmacoes, ...(item === "faixas" ? { largurasMedidasEm: doc.eixos.anguloGraus, faixasParaCota: doc.cotaTerreno } : {}) };
 }
 
 export type SituacaoConfirmacao = "confirmado" | "pendente" | "mudou" | "sem_valor";
@@ -720,10 +774,12 @@ export function entradaDoEstudo(doc: ConteudoVento): { entrada: EntradaEdificio 
     }
   }
   for (const c of caVencidos(doc, geo)) {
-    if (!c.podeUsar) continue;
+    if (c.guardado) continue;
     pendencias.push({
       codigo: "nao_confirmado",
-      mensagem: `${c.rotulo}: a faixa, o terreno ou a turbulência mudaram depois do Ca manual, que saiu da conta. Use-o de novo ou descarte-o.`,
+      mensagem: c.podeUsar
+        ? `${c.rotulo}: a faixa, o terreno ou a turbulência mudaram depois do Ca manual, que saiu da conta. Use-o de novo ou descarte-o.`
+        : `${c.rotulo}: o Ca manual saiu da conta, e as faixas ou os eixos de agora são outros. Digite-o na faixa certa, se ainda servir, e descarte o antigo.`,
       alvo: `ca:${c.chave}`,
     });
   }
