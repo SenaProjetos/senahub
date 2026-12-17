@@ -22,6 +22,7 @@ import { validarConteudoDoTipo } from "@/modules/estudos/tipos";
 import { conteudoVazio, type ConteudoVento } from "@/modules/estudos/vento/conteudo";
 import { calculoDoEstudo, etapaDoAlvo, valoresConfirmaveis } from "@/modules/estudos/vento/entrada-do-estudo";
 import type { ModeloIfcOpcao } from "@/modules/estudos/vento/modelos-ifc";
+import type { Modelos3dDoEstudo } from "@/modules/estudos/vento/vista-3d";
 
 import { chamarAcao } from "./chamar-acao";
 import { idDoAlvo } from "./comum";
@@ -47,6 +48,8 @@ type Props = {
   localizacaoProjeto: LocalizacaoDoProjeto;
   modelos: ModeloIfcOpcao[];
   vigentes: { estrutural: string | null; arquitetura: string | null };
+  /** Acesso ao visualizador e a conversão `.frag` dos IFCs do projeto, para a vista 3D do Resultado. */
+  modelos3d: Modelos3dDoEstudo;
 };
 
 const ETAPAS: { id: Etapa; rotulo: string; guia: string }[] = [
@@ -288,7 +291,9 @@ export function EstudoVentoEditor(props: Props) {
       {etapa === "modelos" && <EtapaModelos {...comum} estudoId={estudo.id} opcoes={props.modelos} vigentes={props.vigentes} geo={calc.geometria} />}
       {etapa === "terreno" && <EtapaTerreno {...comum} estudoId={estudo.id} />}
       {etapa === "escolhas" && <EtapaEscolhas {...comum} />}
-      {etapa === "resultado" && <EtapaResultado {...comum} estudoId={estudo.id} calc={calc} alterado={alterado} onIrPara={irPara} />}
+      {etapa === "resultado" && (
+        <EtapaResultado {...comum} estudoId={estudo.id} calc={calc} alterado={alterado} onIrPara={irPara} modelos3d={props.modelos3d} />
+      )}
 
       {etapa !== "resultado" && (
         <div className="flex justify-end">

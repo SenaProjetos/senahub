@@ -16,6 +16,7 @@ const PUROS = [
   "terreno/perfil.ts",
   "entrada-do-estudo.ts",
   "modelos-ifc.ts",
+  "vista-3d.ts",
 ];
 const PROIBIDO =
   /from\s+["'](@\/lib\/prisma|server-only|zod|next\/[^"']*|@\/generated\/prisma[^"']*|@\/lib\/session|@\/lib\/with-action|node:[^"']*)["']|import\s+["']server-only["']/;

@@ -4,6 +4,7 @@ import { ActionError } from "@/lib/action-error";
 import { can } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
 import type { SessionUser } from "@/lib/session";
+import { veModelosDoProjeto } from "@/modules/coordenacao/acesso";
 import { modelosCoordenacao } from "@/modules/coordenacao/queries";
 import type { Direcao } from "@/modules/ferramentas/calc/vento/tipos";
 
@@ -16,6 +17,7 @@ import type { GeometriaIfc } from "./geometria-ifc";
 import { geometriaAoMilimetro, motivoParaNaoLer, opcoesDeModelo, vigenteDaSerie, type ModeloIfcOpcao } from "./modelos-ifc";
 import { pedirFolhas, perfisDoTerreno } from "./terreno/service";
 import type { AmostraPerfil } from "./terreno/perfil";
+import type { Modelos3dDoEstudo, SituacaoModelo3d } from "./vista-3d";
 
 /**
  * Leituras do estudo de vento que rodam no servidor: os IFCs do projeto (child process) e o terreno (folhas do ANADEM
@@ -59,6 +61,31 @@ export async function vigentesDosModelos(
     return u && u.disciplina.projetoId === projetoId ? vigenteDaSerie(opcoes, u) : null;
   };
   return { estrutural: await vigente(doc.modelos.estruturalUploadId), arquitetura: await vigente(doc.modelos.arquiteturaUploadId) };
+}
+
+/**
+ * Para a vista 3D do Resultado: se a pessoa pode abrir modelos no visualizador e a situação da conversão `.frag` de cada
+ * upload pedido (só os DESTE projeto). O acesso é o MESMO da rota `/api/coordenacao/frag/[uploadId]` (`coordenacao:ver`
+ * + enxergar o projeto), sem alargá-la: quem edita o estudo sem esse acesso vê só as caixas e as setas.
+ */
+export async function modelos3dDoEstudo(
+  user: SessionUser,
+  projetoId: string,
+  uploadIds: readonly string[],
+): Promise<Modelos3dDoEstudo> {
+  const acesso = (await can(user, "coordenacao", "ver")) && (await veModelosDoProjeto(user, projetoId));
+  if (!acesso || uploadIds.length === 0) return { acesso, situacao: {} };
+  const conversoes = await prisma.conversaoModelo.findMany({
+    where: { uploadId: { in: [...new Set(uploadIds)] }, upload: { disciplina: { projetoId } } },
+    select: { uploadId: true, status: true, caminhoFrag: true },
+  });
+  const situacao: Record<string, SituacaoModelo3d> = {};
+  for (const c of conversoes) {
+    if (!c.uploadId) continue;
+    const pronto = c.status === "concluido" && !!c.caminhoFrag;
+    situacao[c.uploadId] = pronto ? "pronto" : c.status === "fila" || c.status === "processando" ? "convertendo" : "nao_convertido";
+  }
+  return { acesso, situacao };
 }
 
 /**

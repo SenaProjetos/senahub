@@ -14,7 +14,7 @@ import { EstudoCargasDemandaEditor } from "@/components/estudos/cargas-demanda/e
 import { EstudoVentoEditor } from "@/components/estudos/vento/editor";
 import { localizacaoDoProjeto } from "@/modules/coordenacao/queries";
 import { conteudoVazio as conteudoVazioVento } from "@/modules/estudos/vento/conteudo";
-import { modelosParaVento, vigentesDosModelos } from "@/modules/estudos/vento/leitura";
+import { modelos3dDoEstudo, modelosParaVento, vigentesDosModelos } from "@/modules/estudos/vento/leitura";
 
 export const metadata: Metadata = { title: "Estudo — projeto" };
 
@@ -39,7 +39,11 @@ export default async function EstudoPage({ params }: { params: Promise<{ id: str
   if (estudo.tipo === "vento") {
     // Localização do projeto (Coordenação) e os IFCs vigentes: lidos aqui, no servidor; a tela só escolhe entre eles.
     const [localizacao, modelos] = await Promise.all([localizacaoDoProjeto(id), modelosParaVento(id)]);
-    const vigentes = await vigentesDosModelos(id, estudo.conteudo ?? conteudoVazioVento(), modelos);
+    const doc = estudo.conteudo ?? conteudoVazioVento();
+    const vigentes = await vigentesDosModelos(id, doc, modelos);
+    // Vista 3D: a conversão de todo IFC que o estudo pode ler (uma leitura nova na tela também acha a sua).
+    const idsDaVista = [...modelos.map((m) => m.uploadId), doc.modelos.estruturalUploadId, doc.modelos.arquiteturaUploadId];
+    const modelos3d = await modelos3dDoEstudo(user, id, idsDaVista.filter((x): x is string => x !== null));
     return (
       <EstudoVentoEditor
         projetoId={id}
@@ -53,6 +57,7 @@ export default async function EstudoPage({ params }: { params: Promise<{ id: str
         localizacaoProjeto={localizacao}
         modelos={modelos}
         vigentes={vigentes}
+        modelos3d={modelos3d}
       />
     );
   }

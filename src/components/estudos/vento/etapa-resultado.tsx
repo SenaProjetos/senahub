@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useMemo, useState, useTransition } from "react";
 import { FolderInput, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -18,6 +18,7 @@ import { TabelaForcas } from "@/components/ferramentas/vento/tabela-forcas";
 import { esforcosAcumulados } from "@/modules/ferramentas/calc/vento/esforcos";
 import { blocoTqs } from "@/modules/ferramentas/calc/vento/tqs";
 import { DIRECOES, type Direcao } from "@/modules/ferramentas/calc/vento/tipos";
+import { geometriaDaSobreposicao } from "@/modules/coordenacao/viewer/vento-sobreposicao";
 import { num, verificacoesDoEdificio, type CaManualTela } from "@/modules/ferramentas/vento-tela";
 import { salvarMemoriaVentoNosArquivosAction } from "@/modules/estudos/vento/acoes-vento";
 import type { ConteudoVento } from "@/modules/estudos/vento/conteudo";
@@ -31,15 +32,18 @@ import {
   type CalculoDoEstudo,
   type CaVencido,
 } from "@/modules/estudos/vento/entrada-do-estudo";
+import { modelosDaVista, type Modelos3dDoEstudo } from "@/modules/estudos/vento/vista-3d";
 
 import { chamarAcao } from "./chamar-acao";
 import { idDoAlvo, type PropsEtapa } from "./comum";
+import { VistaVento3D } from "./vista-3d";
 
 type Props = PropsEtapa & {
   estudoId: string;
   calc: CalculoDoEstudo;
   alterado: boolean;
   onIrPara: (alvo: string) => void;
+  modelos3d: Modelos3dDoEstudo;
 };
 
 const MOTIVO_SALVAR_ANTES = "Salve o estudo antes: a memória sai com o que está salvo.";
@@ -48,6 +52,11 @@ const FALHA_ARQUIVOS =
 
 const ROTULO_DIRECAO: Record<Direcao, string> = { 0: "0° (+U)", 90: "90° (+V)", 180: "180° (−U)", 270: "270° (−V)" };
 const OPCOES_DIRECAO = DIRECOES.map((d) => ({ valor: String(d) as `${Direcao}`, rotulo: ROTULO_DIRECAO[d] }));
+type Vista = "elevacao" | "3d";
+const OPCOES_VISTA: { valor: Vista; rotulo: string }[] = [
+  { valor: "elevacao", rotulo: "Elevação" },
+  { valor: "3d", rotulo: "3D" },
+];
 
 const textoDoNumero = (n: number) => (n > 0 ? String(n).replace(".", ",") : "");
 
@@ -61,8 +70,9 @@ function caManualParaTela(m: ConteudoVento["caManual"]): Record<string, CaManual
  * verificações, as forças por pavimento e direção, a exportação da memória e "Salvar nos arquivos do projeto".
  */
 export function EtapaResultado(p: Props) {
-  const { doc, atualizar, podeEditar, estudoId, calc, alterado, onIrPara } = p;
+  const { doc, atualizar, podeEditar, estudoId, calc, alterado, onIrPara, modelos3d } = p;
   const [direcao, setDirecao] = useState<Direcao>(0);
+  const [vista, setVista] = useState<Vista>("elevacao");
   const [destacar, setDestacar] = useState<number | null>(null);
   const [salvando, startSalvar] = useTransition();
 
@@ -98,6 +108,13 @@ export function EtapaResultado(p: Props) {
       }))
     : [];
   const linhasDir = resultado?.porDirecao[direcao] ?? null;
+  // Centro do prédio e das faixas pelos contornos lidos, nos eixos do estudo (a vista 3D põe as caixas e as setas ali).
+  const pavimentosGeo = calc.geometria.ok ? calc.geometria.pavimentos : null;
+  const geometria3d = useMemo(
+    () => geometriaDaSobreposicao(pavimentosGeo ?? [], doc.faixas, doc.cotaTerreno, doc.eixos.anguloGraus, doc.local.norteGraus),
+    [pavimentosGeo, doc.faixas, doc.cotaTerreno, doc.eixos.anguloGraus, doc.local.norteGraus],
+  );
+  const vista3d = modelosDaVista(doc.modelos, modelos3d);
   const base = linhasDir ? esforcosAcumulados(linhasDir).at(-1) : undefined;
 
   const motivoExportar = pendencias.length > 0 ? MOTIVO_PENDENCIAS_NA_MEMORIA : alterado ? MOTIVO_SALVAR_ANTES : undefined;
@@ -160,7 +177,7 @@ export function EtapaResultado(p: Props) {
       {entrada && resultado && (
         <Card className="gap-0 py-0">
           <CabecalhoCartao titulo="Forças por pavimento" />
-          <div className="border-b px-4 py-2.5">
+          <div className="flex flex-wrap items-center gap-2 border-b px-4 py-2.5">
             <Segmentado
               opcoes={OPCOES_DIRECAO}
               valor={String(direcao) as `${Direcao}`}
@@ -168,8 +185,25 @@ export function EtapaResultado(p: Props) {
               rotulo="Direção do vento"
               className="w-full max-w-lg"
             />
+            <Segmentado opcoes={OPCOES_VISTA} valor={vista} onChange={setVista} rotulo="Vista" className="w-40" />
           </div>
-          {linhasDir ? (
+          {vista === "3d" ? (
+            <div className="space-y-4 p-4">
+              <VistaVento3D
+                entrada={entrada}
+                resultado={resultado}
+                direcao={direcao}
+                geometria={geometria3d}
+                modelos={vista3d.abrir}
+                aviso={vista3d.aviso}
+              />
+              {linhasDir ? (
+                <TabelaForcas entrada={entrada} linhas={linhasDir} destacar={destacar} onDestacar={setDestacar} />
+              ) : (
+                <p className="text-sm text-muted-foreground">Sem a tabela desta direção: falta o Ca de alguma faixa. Informe o Ca manual com a justificativa.</p>
+              )}
+            </div>
+          ) : linhasDir ? (
             <div className="grid items-start gap-4 p-4 2xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
               <ElevacaoForcas entrada={entrada} resultado={resultado} direcao={direcao} destacar={destacar} onDestacar={setDestacar} />
               <div className="min-w-0 space-y-2">

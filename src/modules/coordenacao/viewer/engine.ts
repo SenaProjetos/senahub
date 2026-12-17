@@ -114,6 +114,12 @@ import {
 import { MARCA_FANTASMA, MARCA_REALCE, type FundoViewer } from "@/modules/coordenacao/viewer/aparencia";
 import { planoDoSolo } from "@/modules/coordenacao/viewer/solo";
 import {
+  baseDaSobreposicao,
+  sobreposicaoNaCena,
+  type SobreposicaoNaCena,
+  type SobreposicaoVento,
+} from "@/modules/coordenacao/viewer/vento-sobreposicao";
+import {
   NIVEL_EM_TRECHOS,
   idsPorNivel,
   niveisPorAltura,
@@ -5078,6 +5084,152 @@ flat varying float vIdPk;`,
     this.gizmoRoot = null;
   }
 
+  // ── Sobreposição do estudo de vento ─────────────────────────
+  //
+  // Caixas das faixas, setas por laje, eixos U/V, Norte e rosa (montados em `vento-sobreposicao.ts`, puro) num grupo
+  // próprio da cena: entram no quadro desenhado e na "Baixar imagem", nunca no pick nem nas caixas dos modelos. O
+  // referencial é o da cena NO MOMENTO do desenho (`baseCoordinates`): quem abre modelo depois redesenha.
+
+  private ventoGrupo: THREE.Group | null = null;
+  private ventoCena: SobreposicaoNaCena | null = null;
+
+  /** Desenha (ou troca) a sobreposição do vento. Sem modelo aberto, o centro do prédio vai para o zero da cena. */
+  desenharSobreposicaoVento(s: SobreposicaoVento): void {
+    this.limparSobreposicaoVento();
+    if (this.destruido) return;
+    const cena = sobreposicaoNaCena(s, baseDaSobreposicao(this.fragments.baseCoordinates, s));
+    const grupo = new THREE.Group();
+    grupo.name = "senahub:vento";
+    const e = cena.escala;
+    const texto = 0.05 * e;
+
+    for (const c of cena.caixas) {
+      const cor = new THREE.Color(c.cor);
+      const geo = new THREE.BoxGeometry(c.tamanho[0], c.tamanho[1], c.tamanho[2]);
+      const caixa = new THREE.Mesh(
+        geo,
+        new THREE.MeshBasicMaterial({ color: cor, transparent: true, opacity: 0.14, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }),
+      );
+      const arestas = new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({ color: cor, toneMapped: false }));
+      for (const o of [caixa, arestas]) {
+        o.position.set(...c.centro);
+        o.rotation.y = c.giroY;
+        o.renderOrder = 10;
+        grupo.add(o);
+      }
+      const rotulo = this.spriteDeTexto(c.rotulo, c.cor, texto, true);
+      rotulo.position.set(c.rotuloEm[0], c.rotuloEm[1] + texto, c.rotuloEm[2]);
+      grupo.add(rotulo);
+    }
+
+    for (const seta of cena.setas) {
+      grupo.add(this.setaVento(seta.origem, seta.direcao, seta.comprimento, cena.cores.seta, e));
+      const rotulo = this.spriteDeTexto(seta.rotulo, cena.cores.seta, texto * 0.85, false);
+      const [dx, , dz] = seta.direcao;
+      // Na cauda, um pouco mais para fora: o texto não cobre a seta.
+      rotulo.position.set(seta.origem[0] - dx * texto * 2.2, seta.origem[1], seta.origem[2] - dz * texto * 2.2);
+      grupo.add(rotulo);
+    }
+
+    const { origem } = cena.eixos;
+    const eixos: [Vec3, string, string][] = [
+      [cena.eixos.u, cena.cores.u, "U"],
+      [cena.eixos.v, cena.cores.v, "V"],
+      [cena.norte, cena.cores.norte, "N"],
+    ];
+    for (const [vetor, cor, letra] of eixos) {
+      const v = new THREE.Vector3(...vetor);
+      const comprimento = v.length();
+      if (comprimento <= 0) continue;
+      v.normalize();
+      grupo.add(this.setaVento(origem, [v.x, v.y, v.z], comprimento, cor, e * 0.6));
+      const rotulo = this.spriteDeTexto(letra, cor, texto * 1.2, true);
+      rotulo.position.set(origem[0] + v.x * (comprimento + texto), origem[1] + texto * 0.6, origem[2] + v.z * (comprimento + texto));
+      grupo.add(rotulo);
+    }
+
+    for (const r of cena.rosa) {
+      const rotulo = this.spriteDeTexto(r.rotulo, r.ativa ? cena.cores.rosaAtiva : cena.cores.rosa, texto * (r.ativa ? 1.5 : 1.1), r.ativa);
+      rotulo.position.set(r.posicao[0], r.posicao[1] + texto * 0.6, r.posicao[2]);
+      grupo.add(rotulo);
+    }
+
+    this.scene.add(grupo);
+    this.ventoGrupo = grupo;
+    this.ventoCena = cena;
+  }
+
+  /** Tira a sobreposição do vento e libera a memória dela. */
+  limparSobreposicaoVento(): void {
+    const grupo = this.ventoGrupo;
+    this.ventoGrupo = null;
+    this.ventoCena = null;
+    if (!grupo) return;
+    this.scene.remove(grupo);
+    grupo.traverse((o) => {
+      const alvo = o as Partial<THREE.Mesh> & { material?: THREE.Material & { map?: THREE.Texture | null } };
+      alvo.geometry?.dispose();
+      if (alvo.material) {
+        alvo.material.map?.dispose();
+        alvo.material.dispose();
+      }
+    });
+  }
+
+  /** Leva a câmera à vista inicial da sobreposição (de lado, perpendicular ao vento). */
+  async olharSobreposicaoVento(animar = true): Promise<void> {
+    const c = this.ventoCena?.camera;
+    if (!c || this.destruido) return;
+    this.encerrarAndar();
+    if (this.camera === this.ortogonal) this.definirProjecao("perspectiva");
+    await this.controls.setLookAt(...c.position, ...c.target, animar);
+  }
+
+  /** Seta sólida (haste + ponta), da `origem` no sentido `direcao` (unitário), no mundo do three. */
+  private setaVento(origem: Vec3, direcao: Vec3, comprimento: number, cor: string, escala: number): THREE.Group {
+    const seta = new THREE.Group();
+    const material = new THREE.MeshBasicMaterial({ color: new THREE.Color(cor), toneMapped: false });
+    const ponta = Math.min(comprimento * 0.4, 0.05 * escala);
+    const raio = 0.007 * escala;
+    const haste = new THREE.Mesh(new THREE.CylinderGeometry(raio, raio, Math.max(comprimento - ponta, 1e-3), 10), material);
+    haste.position.y = (comprimento - ponta) / 2;
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(raio * 2.8, ponta, 14), material.clone());
+    cone.position.y = comprimento - ponta / 2;
+    seta.add(haste, cone);
+    seta.position.set(...origem);
+    seta.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(...direcao));
+    seta.renderOrder = 11;
+    return seta;
+  }
+
+  /** Texto sempre de frente para a câmera e por cima do modelo, com `altura` em metros (entra na imagem baixada). */
+  private spriteDeTexto(texto: string, cor: string, altura: number, negrito: boolean): THREE.Sprite {
+    const px = 48;
+    const fonte = `${negrito ? "700" : "500"} ${px}px "Segoe UI", Arial, sans-serif`;
+    const canvas = document.createElement("canvas");
+    const medir = canvas.getContext("2d")!;
+    medir.font = fonte;
+    const largura = Math.ceil(medir.measureText(texto).width) + px * 0.6;
+    canvas.width = largura;
+    canvas.height = Math.ceil(px * 1.4);
+    const ctx = canvas.getContext("2d")!;
+    ctx.font = fonte;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    // Contorno claro: o texto lê sobre o céu, o fantasma e a caixa.
+    ctx.lineWidth = px * 0.18;
+    ctx.strokeStyle = "rgba(255,255,255,0.92)";
+    ctx.strokeText(texto, canvas.width / 2, canvas.height / 2);
+    ctx.fillStyle = cor;
+    ctx.fillText(texto, canvas.width / 2, canvas.height / 2);
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true, toneMapped: false }));
+    sprite.scale.set((altura * canvas.width) / canvas.height, altura, 1);
+    sprite.renderOrder = 12;
+    return sprite;
+  }
+
   // ── Ciclo de vida ──────────────────────────────────────────
 
   private redimensionar() {
@@ -5134,6 +5286,7 @@ flat varying float vIdPk;`,
     this.descartarGizmo();
     this.descartarGuiaCaixa();
     this.descartarSolo();
+    this.limparSobreposicaoVento();
     for (const textura of this.mapaDePisos.values()) textura?.dispose();
     this.mapaDePisos.clear();
     for (const t of this.trechosDosModelos.values()) t.dispose();
