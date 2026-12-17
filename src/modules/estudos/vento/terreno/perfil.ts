@@ -153,15 +153,16 @@ function peDaSubida(p: readonly AmostraPerfil[], i: number, iMin: number): numbe
  * Crista da encosta que fica a barlavento de `i` (ou nela): anda a barlavento atravessando o trecho que não sobe mais
  * que 3° (o platô, mesmo em leve subida, ou a outra encosta de um morro) até a primeira amostra que fecha uma subida de
  * mais de 3° — o mesmo critério de `fimDaSubida`/`peDaSubida` —, e devolve a maior cota entre o começo desse trecho de
- * 90 m e o fim da subida (a amostra que fecha a subida pode já estar descendo a outra face). Sem encosta até `iMin`,
+ * 90 m e o fim da subida (a amostra que fecha a subida pode já estar descendo a outra face), sem passar de `iMax` (na
+ * busca de outra encosta a barlavento, o pé da anterior: senão a subida emendaria com a dela). Sem encosta até `iMin`,
  * devolve `iMin`.
  */
-function cristaAntes(p: readonly AmostraPerfil[], i: number, iMin: number): number {
+function cristaAntes(p: readonly AmostraPerfil[], i: number, iMin: number, iMax = p.length - 1): number {
   let j = i;
   while (j > iMin) {
     let k = j - 1;
     while (k - 1 >= iMin && p[j].distancia - p[k - 1].distancia <= TRECHO_ENCOSTA + 1e-9) k -= 1;
-    if (subida3(p, k, j) || subida3(p, j - 1, j)) return indiceDoMaximo(p, k, fimDaSubida(p, j));
+    if (subida3(p, k, j) || subida3(p, j - 1, j)) return indiceDoMaximo(p, k, Math.min(fimDaSubida(p, j), iMax));
     j -= 1;
   }
   return iMin;
@@ -241,53 +242,42 @@ function topoPelasAmostras(
   return { topo, xB: Math.min(Math.max(0, xBaixo), xAlto), thetaPelaReta: true };
 }
 
+/** Desce de `j` para `k` (j < k) mais que 3°? */
+const descida3 = (p: readonly AmostraPerfil[], j: number, k: number) =>
+  p[j].cota - p[k].cota >= RAMPA_3_GRAUS * (p[k].distancia - p[j].distancia);
+
 /**
- * Sugestão de S1 para o perfil (prédio em 0): plano, talude ou morro, com dt, θ e a posição do prédio. A forma da
- * encosta é lida no perfil com a média de 90 m (`suavizarPerfil`, contra o ruído do modelo de terreno); a cota do topo e
- * a da base, nas amostras brutas.
- *
- * 1. Subida a sotavento: se o terreno continua subindo depois do prédio (prédio na encosta a barlavento), o topo está
- *    adiante, até onde a subida passa de 3° (em 90 m ou na amostra seguinte). Um platô que sobe de leve não é encosta.
- * 2. Crista = do fim dessa subida a barlavento, atravessando o que não sobe mais que 3° (o platô, mesmo subindo de
- *    leve até o prédio), o fim da primeira subida de mais de 3° (`cristaAntes`). Pé = descendo da crista a barlavento
- *    enquanto a encosta passa de 3°, até −2000 m; base = a menor cota lida em volta do pé. Uma aproximação suave (até
- *    3°) antes da encosta não entra no desnível.
- * 3. A encosta é lida pela sua metade central (onde passa por 25% e 75% do desnível): a reta dessa metade dá o ponto A
- *    (onde ela passa pela base, sem passar do pé) e, nas amostras brutas, o topo e B (`topoPelasAmostras`). dt = topo −
- *    base, a diferença de nível da norma (5.2); dt < 10 m (já com o topo refeito) → plano. θ = atan(dt / AB) (ou o da reta, quando o topo cai
- *    entre duas amostras); θ ≤ 3° → plano. O prédio fica antes de B (`distanciaDeB` < 0, na encosta), em B ou depois.
- *    Encosta com AB < 100 m (até três amostras de 30 m) leva na descrição o aviso de conferir θ e B no perfil.
- * 4. O terreno cai mais de dt/2 depois de B, até 4·dt dele ou do prédio (o que vier depois) → morro; senão talude. A
- *    sotavento do morro o motor mantém o S1 de B, a favor da segurança.
- * 5. Prédio no fundo (mais de 20 m abaixo dos dois lados, até 500 m) → plano, com a sugestão de conferir vale profundo
- *    (o vale só é escolhido à mão).
+ * Pé a sotavento de um morro (índice), a partir da amostra de B ou da anterior: atravessa o topo que não desce mais que
+ * 3° (em 90 m ou na amostra seguinte) e segue a descida de mais de 3° até ela acabar.
  */
-export function classificarPerfil(perfil: readonly AmostraPerfil[]): { params: ParametrosS1; descricao: string } {
-  const r = ordenar(perfil);
-  const s = suavizarPerfil(r);
-  const i0 = r.findIndex((a) => a.distancia === 0);
-  if (i0 < 0) throw new RangeError("Perfil sem a amostra do prédio (distância 0).");
-  const cotaPredio = s[i0].cota;
-  const plano = (descricao: string) => ({ params: { tipo: "plano" } as const, descricao });
+function peASotavento(p: readonly AmostraPerfil[], i: number): number {
+  const desce = (j: number) => {
+    let k = j + 1;
+    while (k + 1 < p.length && p[k + 1].distancia - p[j].distancia <= TRECHO_ENCOSTA + 1e-9) k += 1;
+    return descida3(p, j, k) || descida3(p, j, j + 1);
+  };
+  while (i + 1 < p.length && !desce(i)) i += 1;
+  while (i + 1 < p.length && desce(i)) i += 1;
+  return i;
+}
 
-  const acimaBar = maiorCota(s, (d) => d < 0 && d >= -VALE_ALCANCE);
-  const acimaSot = maiorCota(s, (d) => d > 0 && d <= VALE_ALCANCE);
-  if (
-    acimaBar !== null &&
-    acimaSot !== null &&
-    acimaBar - cotaPredio > VALE_DESNIVEL &&
-    acimaSot - cotaPredio > VALE_DESNIVEL
-  ) {
-    return plano(
-      `Prédio no fundo: o terreno sobe mais de ${VALE_DESNIVEL} m dos dois lados em ${VALE_ALCANCE} m. ` +
-        "Conferir se é vale profundo (S1 = 0,9, escolha manual); sugestão: terreno plano.",
-    );
-  }
+/** Uma elevação lida no perfil, com a sua zona de influência (5.2): de A até C (talude) ou até o pé a sotavento (morro). */
+type Feicao = {
+  params: Extract<ParametrosS1, { tipo: "talude" | "morro" }>;
+  /** Começo (A) e fim da zona de influência, em m (mesmo eixo do perfil). */
+  xA: number;
+  fimZona: number;
+};
+/** Leitura da encosta cuja crista é `iCrista`: a elevação ou o motivo de ser plano, e o pé (onde a busca continua). */
+type Leitura = { iBase: number; feicao: Feicao } | { iBase: number; plano: string };
 
-  const iMin = s.findIndex((a) => a.distancia >= -ALCANCE_BASE);
-  if (iMin < 0 || iMin >= i0) return plano("Terreno plano: perfil sem amostras a barlavento.");
-  const iFim = fimDaSubida(s, i0);
-  const iCrista = cristaAntes(s, iFim, iMin);
+/** Lê a encosta cuja crista (no perfil com média) é `iCrista`, com o pé procurado até `iMin` — passos 2 a 4 da sugestão. */
+function lerFeicao(
+  r: readonly AmostraPerfil[],
+  s: readonly AmostraPerfil[],
+  iCrista: number,
+  iMin: number,
+): Leitura {
   const topoMedio = s[iCrista].cota;
   const iBase = peDaSubida(s, iCrista, iMin);
   let base = s[iBase].cota;
@@ -295,11 +285,12 @@ export function classificarPerfil(perfil: readonly AmostraPerfil[]): { params: P
   const xBase = r[iBase].distancia;
 
   const lidaNoTopo = r[indiceDoMaximo(r, iBase, Math.min(iCrista + 1, r.length - 1))].cota;
-  const planoPorDesnivel = (d: number) =>
-    plano(
+  const planoPorDesnivel = (d: number): Leitura => ({
+    iBase,
+    plano:
       `Terreno plano: desnível de ${fmt(Math.max(0, d))} m do pé da encosta (onde a inclinação passa de ` +
-        `${THETA_PLANO}°, até ${ALCANCE_BASE} m a barlavento) ao topo, menos de ${DESNIVEL_MINIMO} m.`,
-    );
+      `${THETA_PLANO}°, até ${ALCANCE_BASE} m a barlavento) ao topo, menos de ${DESNIVEL_MINIMO} m.`,
+  });
   const desnivelMedio = topoMedio - base;
   // O limiar de 10 m vale para o dt refeito (um pico agudo lido 15 m ao lado da crista perde metros); aqui só se
   // descarta o que nem com o topo refeito chegaria lá.
@@ -335,13 +326,14 @@ export function classificarPerfil(perfil: readonly AmostraPerfil[]): { params: P
   }
   if (dt < DESNIVEL_MINIMO) return planoPorDesnivel(dt);
   if (!(xB > xA) || !Number.isFinite(thetaGraus)) {
-    return plano("Terreno plano: encosta sem comprimento legível no perfil; conferir o S1 à mão.");
+    return { iBase, plano: "Terreno plano: encosta sem comprimento legível no perfil; conferir o S1 à mão." };
   }
   const distanciaAB = xB - xA;
   if (thetaGraus <= THETA_PLANO) {
-    return plano(
-      `Terreno plano: encosta de ${fmt(dt)} m com inclinação de ${fmt(thetaGraus)}° (θ ≤ ${THETA_PLANO}°).`,
-    );
+    return {
+      iBase,
+      plano: `Terreno plano: encosta de ${fmt(dt)} m com inclinação de ${fmt(thetaGraus)}° (θ ≤ ${THETA_PLANO}°).`,
+    };
   }
 
   const fimQueda = Math.max(xB, 0) + 4 * dt;
@@ -355,18 +347,127 @@ export function classificarPerfil(perfil: readonly AmostraPerfil[]): { params: P
           (r[iDepois].distancia - r[iDepois - 1].distancia)
       : Infinity;
   const morro = noFim < metade || r.some((a) => a.distancia > xB && a.distancia <= fimQueda && a.cota < metade);
-  const distanciaDeB = 0 - xB;
-  const params: ParametrosS1 = { tipo: morro ? "morro" : "talude", dt, thetaGraus, distanciaAB, distanciaDeB };
+  let fimZona = xB + 4 * dt;
+  if (morro) {
+    let iB = 0;
+    while (iB + 1 < s.length && s[iB + 1].distancia <= xB) iB += 1;
+    fimZona = s[peASotavento(s, iB)].distancia;
+  }
+  return {
+    iBase,
+    feicao: {
+      params: { tipo: morro ? "morro" : "talude", dt, thetaGraus, distanciaAB, distanciaDeB: 0 - xB },
+      xA,
+      fimZona,
+    },
+  };
+}
+
+/** Início da frase que cita outra elevação cuja zona de influência também alcança o prédio. */
+export const AVISO_OUTRA_ELEVACAO = "Há outra elevação que também influi no prédio";
+
+/** Descrição da elevação sugerida (pt-BR). */
+function descreverFeicao(p: Feicao["params"]): string {
   const posicao =
-    Math.abs(distanciaDeB) < 1
+    Math.abs(p.distanciaDeB) < 1
       ? "prédio no topo (B)"
-      : distanciaDeB < 0
-        ? `prédio na encosta, a ${fmt(-distanciaDeB, 0)} m a barlavento do topo (B)`
-        : `prédio a ${fmt(distanciaDeB, 0)} m a sotavento do topo (B)`;
-  const curta = distanciaAB < ENCOSTA_CURTA ? ` ${AVISO_ENCOSTA_CURTA}.` : "";
-  const descricao = morro
-    ? `Morro: dt = ${fmt(dt)} m, θ = ${fmt(thetaGraus)}°, de A a B ${fmt(distanciaAB, 0)} m; ${posicao}; ` +
-      `o terreno cai mais de dt/2 depois do topo.${curta}`
-    : `Talude: dt = ${fmt(dt)} m, θ = ${fmt(thetaGraus)}°, de A a B ${fmt(distanciaAB, 0)} m; ${posicao}.${curta}`;
-  return { params, descricao };
+      : p.distanciaDeB < 0
+        ? `prédio na encosta, a ${fmt(-p.distanciaDeB, 0)} m a barlavento do topo (B)`
+        : `prédio a ${fmt(p.distanciaDeB, 0)} m a sotavento do topo (B)`;
+  const curta = p.distanciaAB < ENCOSTA_CURTA ? ` ${AVISO_ENCOSTA_CURTA}.` : "";
+  const forma = `dt = ${fmt(p.dt)} m, θ = ${fmt(p.thetaGraus)}°, de A a B ${fmt(p.distanciaAB, 0)} m; ${posicao}`;
+  return p.tipo === "morro"
+    ? `Morro: ${forma}; o terreno cai mais de dt/2 depois do topo.${curta}`
+    : `Talude: ${forma}.${curta}`;
+}
+
+/** Frase que cita outra elevação na zona de influência, para o engenheiro conferir qual governa. */
+function citarOutra(p: Feicao["params"]): string {
+  const onde =
+    Math.abs(p.distanciaDeB) < 1
+      ? "topo (B) no prédio"
+      : p.distanciaDeB > 0
+        ? `topo (B) a ${fmt(p.distanciaDeB, 0)} m a barlavento do prédio`
+        : `topo (B) a ${fmt(-p.distanciaDeB, 0)} m a sotavento do prédio`;
+  return (
+    ` ${AVISO_OUTRA_ELEVACAO} (${p.tipo}): dt = ${fmt(p.dt)} m, θ = ${fmt(p.thetaGraus)}°, ${onde}. ` +
+    "Confira qual governa o S1."
+  );
+}
+
+/**
+ * Sugestão de S1 para o perfil (prédio em 0): plano, talude ou morro, com dt, θ e a posição do prédio. A forma da
+ * encosta é lida no perfil com a média de 90 m (`suavizarPerfil`, contra o ruído do modelo de terreno); a cota do topo e
+ * a da base, nas amostras brutas.
+ *
+ * 1. Subida a sotavento: se o terreno continua subindo depois do prédio (prédio na encosta a barlavento), o topo está
+ *    adiante, até onde a subida passa de 3° (em 90 m ou na amostra seguinte). Um platô que sobe de leve não é encosta.
+ * 2. Crista = do fim dessa subida a barlavento, atravessando o que não sobe mais que 3° (o platô, mesmo subindo de
+ *    leve até o prédio), o fim da primeira subida de mais de 3° (`cristaAntes`). Pé = descendo da crista a barlavento
+ *    enquanto a encosta passa de 3°, até −2000 m; base = a menor cota lida em volta do pé. Uma aproximação suave (até
+ *    3°) antes da encosta não entra no desnível.
+ * 3. A encosta é lida pela sua metade central (onde passa por 25% e 75% do desnível): a reta dessa metade dá o ponto A
+ *    (onde ela passa pela base, sem passar do pé) e, nas amostras brutas, o topo e B (`topoPelasAmostras`). dt = topo −
+ *    base, a diferença de nível da norma (5.2); dt < 10 m (já com o topo refeito) → plano. θ = atan(dt / AB) (ou o da reta, quando o topo cai
+ *    entre duas amostras); θ ≤ 3° → plano. O prédio fica antes de B (`distanciaDeB` < 0, na encosta), em B ou depois.
+ *    Encosta com AB < 100 m (até três amostras de 30 m) leva na descrição o aviso de conferir θ e B no perfil.
+ * 4. O terreno cai mais de dt/2 depois de B, até 4·dt dele ou do prédio (o que vier depois) → morro; senão talude. A
+ *    sotavento do morro o motor mantém o S1 de B, a favor da segurança.
+ * 5. Terreno em degraus: do pé dessa encosta a busca continua a barlavento (crista, pé, leitura, até −2000 m). Das
+ *    elevações cuja zona de influência contém o prédio (de A até C = B + 4·dt no talude, até o pé a sotavento no morro)
+ *    sai a de MAIOR dt — ela governa os andares altos; um degrau pequeno perto do prédio deixa de valer acima de
+ *    ≈ 2,5·dt dele. As outras da zona são citadas na descrição (`AVISO_OUTRA_ELEVACAO`). Nenhuma na zona → a mais perto.
+ * 6. Prédio no fundo (mais de 20 m abaixo dos dois lados, até 500 m) → plano, com a sugestão de conferir vale profundo
+ *    (o vale só é escolhido à mão).
+ */
+export function classificarPerfil(perfil: readonly AmostraPerfil[]): { params: ParametrosS1; descricao: string } {
+  const r = ordenar(perfil);
+  const s = suavizarPerfil(r);
+  const i0 = r.findIndex((a) => a.distancia === 0);
+  if (i0 < 0) throw new RangeError("Perfil sem a amostra do prédio (distância 0).");
+  const cotaPredio = s[i0].cota;
+  const plano = (descricao: string) => ({ params: { tipo: "plano" } as const, descricao });
+
+  const acimaBar = maiorCota(s, (d) => d < 0 && d >= -VALE_ALCANCE);
+  const acimaSot = maiorCota(s, (d) => d > 0 && d <= VALE_ALCANCE);
+  if (
+    acimaBar !== null &&
+    acimaSot !== null &&
+    acimaBar - cotaPredio > VALE_DESNIVEL &&
+    acimaSot - cotaPredio > VALE_DESNIVEL
+  ) {
+    return plano(
+      `Prédio no fundo: o terreno sobe mais de ${VALE_DESNIVEL} m dos dois lados em ${VALE_ALCANCE} m. ` +
+        "Conferir se é vale profundo (S1 = 0,9, escolha manual); sugestão: terreno plano.",
+    );
+  }
+
+  const iMin = s.findIndex((a) => a.distancia >= -ALCANCE_BASE);
+  if (iMin < 0 || iMin >= i0) return plano("Terreno plano: perfil sem amostras a barlavento.");
+
+  // A encosta mais perto do prédio e, do pé de cada uma, a próxima a barlavento (terreno em degraus).
+  const leituras: Leitura[] = [];
+  let iCrista = cristaAntes(s, fimDaSubida(s, i0), iMin);
+  for (;;) {
+    const l = lerFeicao(r, s, iCrista, iMin);
+    leituras.push(l);
+    if (l.iBase <= iMin) break;
+    const proxima = cristaAntes(s, l.iBase, iMin, l.iBase - 1);
+    if (proxima <= iMin || proxima >= l.iBase) break;
+    iCrista = proxima;
+  }
+
+  const naZona = leituras.flatMap((l) =>
+    "feicao" in l && l.feicao.xA <= 1e-9 && l.feicao.fimZona >= -1e-9 ? [l.feicao] : [],
+  );
+  let escolhida: Feicao;
+  if (naZona.length > 0) {
+    escolhida = naZona.reduce((a, b) => (b.params.dt > a.params.dt ? b : a));
+  } else {
+    const perto = leituras[0];
+    if (!("feicao" in perto)) return plano(perto.plano);
+    escolhida = perto.feicao;
+  }
+  const outras = naZona.filter((f) => f !== escolhida).map((f) => citarOutra(f.params));
+  return { params: escolhida.params, descricao: descreverFeicao(escolhida.params) + outras.join("") };
 }
