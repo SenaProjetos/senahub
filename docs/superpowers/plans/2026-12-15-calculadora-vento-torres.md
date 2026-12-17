@@ -356,6 +356,24 @@ Amostragem: de −3000 m (barlavento) a +1000 m a cada 30 m; média móvel de 90
 - [ ] **Step 5:** Rodar `npm run terreno:baixar -- --folhas=25L` no dev; registrar no commit o tamanho da folha e o tempo; abrir uma amostra em Recife e conferir que a cota é plausível (0–80 m).
 - [ ] **Step 6:** Commit `feat(estudos): terreno ANADEM e sugestão de S1 por direção`.
 
+### Task 11B: S1 pela envoltória das elevações (ledger Ruling 30)
+
+Escolher UMA elevação nunca é seguro em todas as alturas (re-revisões 4–5 da Task 11): o degrau junto ao prédio governa os andares baixos e a elevação maior os altos. E o pé da encosta lido em janela de 90 m atravessa terraço de até ~100 m, fundindo degrau e encosta sem aviso (−0,30 a −0,59 em z 0).
+
+**Files:**
+- Modify: `src/modules/ferramentas/calc/vento/s1.ts` (+ teste), `entrada.ts` (schema do S1), `memoria.ts` (texto do S1), `memoria/diagramas/vento-perfil.ts` (desenho)
+- Modify: `src/modules/estudos/vento/terreno/perfil.ts`, `perfil.test.ts`, `perfil-aleatorio.test.ts`
+
+**Interfaces:**
+- `ParametrosS1` ganha `{ tipo: "envoltoria"; feicoes: ParametrosS1Feicao[] }` (feição = talude | morro); `s1NoPonto` devolve o MÁXIMO por z entre as feições (nunca < 1,0). Os demais leitores de `s1NoPonto` não mudam.
+- `classificarPerfil(perfil, alturaRef = 90)`: com 2 ou mais feições cuja zona contém o prédio → `envoltoria` com todas elas (ordem: a de maior S1 médio primeiro); com uma → ela, como hoje. A descrição nomeia cada feição (dt, θ, distância). `alturaRef` não finita ou ≤ 0 → 90.
+- Segunda leitura junto ao prédio: além do pé pela janela de 90 m, ler a encosta imediatamente a barlavento do prédio com pé por janela curta (30 m) que não atravessa terraço; se der feição diferente (dt ≥ 10 m), ela entra na envoltória.
+- Memória e desenho do perfil: envoltória mostra cada feição (A/B/C de cada uma) e a frase "S1 de cada altura = o maior entre as elevações".
+
+- [ ] **Step 1: Testes que falham:** `s1NoPonto` da envoltória = máximo por z dos membros, em z 0/30/60/90; trava aleatória dos degraus (terraços 30–200 m, sementes fixas, referência da 5.2 no teste): S1 sugerido ≥ máximo por z da norma − 0,005, exceto encosta curta (AB < 100 m, com aviso); casos da `probe-dois` e da `probe-r4-borda` dentro de 0,005 em todo z; terraço de 65 m e de 92 m com degrau íngreme: o degrau aparece na envoltória; schema aceita e recusa a envoltória; memória cita as feições.
+- [ ] **Step 2:** Rodar → FAIL. **Step 3:** Implementar. **Step 4:** Rodar `npx vitest run src/modules/estudos src/modules/ferramentas` → PASS.
+- [ ] **Step 5:** Commit `feat(vento): S1 pela envoltória das elevações do terreno`.
+
 ### Task 12: Estudo do tipo "Vento" no projeto
 
 **Files:**
