@@ -808,5 +808,47 @@ describe("envoltória por altura (Ruling 30)", () => {
       expect(r.descricao).toContain(AVISO_ENCOSTA_CURTA);
       expect(falhasDaEnvoltoria(perfil, elevacoes)).toEqual([]);
     });
+
+    it("terraço de 35 m entre amostras (nenhum trecho de 30 m inteiro nele): o degrau de 12,8 m a 22° ainda aparece", () => {
+      const { perfil, elevacoes } = terracoCurto(54, 7.2, 35, 12.8, 22, 8);
+      const r = classificarPerfil(perfil);
+      expect(feicoesDe(r.params).find((f) => f.dt < 20), r.descricao).toBeDefined();
+      expect(r.descricao).toContain(AVISO_DEGRAU_FUNDIDO);
+      expect(falhasDaEnvoltoria(perfil, elevacoes)).toEqual([]);
+    });
+  });
+
+  describe("encosta côncava lisa, sem patamar: nenhum degrau fundido", () => {
+    /** Cota = H·t^k de A (t = 0) a B (t = 1, `off` m antes do prédio): a inclinação só diminui a barlavento. */
+    function concava(H: number, k: number, L: number, off: number) {
+      const xB = -off;
+      const xA = xB - L;
+      return perfilDe((x) => (x <= xA ? 0 : x >= xB ? H : H * Math.pow((x - xA) / L, k)));
+    }
+
+    it("H de 20 a 80, k de 1,2 a 3, A–B de 200 a 800 m: a encosta inteira, sem envoltória nem aviso de patamar", () => {
+      const falhas: string[] = [];
+      for (const H of [20, 35, 50, 65, 80])
+        for (const k of [1.2, 1.5, 2, 2.5, 3])
+          for (const L of [200, 350, 500, 800])
+            for (const off of [0, 10, 25]) {
+              const r = classificarPerfil(concava(H, k, L, off));
+              if (r.descricao.includes(AVISO_DEGRAU_FUNDIDO) || r.params.tipo === "envoltoria")
+                falhas.push(`H ${H} k ${k} L ${L} off ${off}: ${r.descricao}`);
+            }
+      expect(falhas).toEqual([]);
+    });
+
+    it("o S1 sugerido é o de antes da envoltória (valores fixos da leitura anterior)", () => {
+      const casos: [number, number, number, number, ParametrosS1][] = [
+        [35, 3, 350, 0, { tipo: "talude", dt: 33.9134693877551, thetaGraus: 10.4164504268582, distanciaAB: 184.48162986918084, distanciaDeB: -22.174764736439776 }],
+        [50, 2, 350, 0, { tipo: "talude", dt: 49.83673469387755, thetaGraus: 11.063736522993487, distanciaAB: 254.87372618520158, distanciaDeB: -24.885842684437513 }],
+        [80, 1.2, 800, 10, { tipo: "talude", dt: 80, thetaGraus: 6.03783120066913, distanciaAB: 756.3448726026513, distanciaDeB: -17.16681719070607 }],
+      ];
+      for (const [H, k, L, off, antes] of casos) {
+        const r = classificarPerfil(concava(H, k, L, off));
+        for (const z of ZS) expect(s1NoPonto(r.params, z), `H ${H} k ${k} z ${z}`).toBeCloseTo(s1NoPonto(antes, z), 9);
+      }
+    });
   });
 });

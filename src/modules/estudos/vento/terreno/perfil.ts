@@ -144,11 +144,19 @@ function fimDaSubida(p: readonly AmostraPerfil[], i: number): number {
 }
 
 /**
- * Fração da inclinação da encosta (a corda do trecho já descido) abaixo da qual um trecho de 30 m é o patamar visto
- * entre duas amostras: um patamar de 30–60 m pode não ter duas amostras nele e só baixar a inclinação de um trecho à
- * metade.
+ * O que `FRACAO_PATAMAR` mede: a queda da inclinação de um trecho de 30 m em relação à vizinha (a corda do degrau já
+ * descido, em `peCurto`; a subida que volta a barlavento, em `temPatamar`). Abaixo desta fração o trecho é CANDIDATO a
+ * patamar: um patamar de 30–60 m pode não ter um trecho de 30 m inteiro nele e só baixar a inclinação de um trecho à
+ * metade. A queda sozinha não prova patamar (numa encosta côncava a inclinação também cai a barlavento): quem decide é
+ * `temPatamar`.
  */
 const FRACAO_PATAMAR = 0.65;
+/**
+ * Comprimento mínimo (m) do trecho abaixo de 3° estimado entre o degrau e a subida a barlavento (`temPatamar`). A conta
+ * é um limite inferior (supõe o resto na inclinação mais suave dos dois lados), por isso fica abaixo do passo de 30 m:
+ * um terraço de 35 m entre amostras sai com ~13 m.
+ */
+const PATAMAR_MINIMO = 10;
 
 /**
  * Pé da subida pela amostra vizinha só (janela de 30 m), no perfil LIDO: a partir de `i`, atravessa o topo (até três
@@ -168,6 +176,41 @@ function peCurto(r: readonly AmostraPerfil[], i: number, iMin: number): number {
     k -= 1;
   }
   return k;
+}
+
+/**
+ * Há um PATAMAR de verdade (trecho abaixo de 3°) a barlavento do pé `iPe` do degrau (topo `topo`), antes de `iFim` (o
+ * pé da leitura de 90 m)? Três condições:
+ * 1. A inclinação, trecho a trecho de 30 m, cai e depois VOLTA a subir mais que 3° e mais que 1/`FRACAO_PATAMAR` do
+ *    mínimo (a encosta de trás). Numa encosta côncava ela só cai a barlavento: isso não é degrau.
+ * 2. Com mais de 60 m entre o degrau e a subida, algum trecho de 30 m está inteiro abaixo de 3° (senão é um ombro da
+ *    encosta, mais suave mas ainda inclinado).
+ * 3. O trecho plano estimado pela queda de cota entre o degrau e a subida (o que a inclinação mais suave dos dois lados
+ *    não explica) tem ao menos `PATAMAR_MINIMO` m.
+ */
+function temPatamar(r: readonly AmostraPerfil[], iPe: number, iFim: number, topo: number): boolean {
+  const inclinacao = (j: number, l: number) => (r[l].cota - r[j].cota) / (r[l].distancia - r[j].distancia);
+  // Inclinação do degrau: o maior trecho de 30 m dele (a corda inteira inclui o topo e o pé, mais suaves).
+  let degrau = RAMPA_3_GRAUS;
+  for (let j = iPe; j < topo; j++) degrau = Math.max(degrau, inclinacao(j, j + 1));
+  let minimo = Infinity;
+  for (let w = iPe; w - 1 >= iFim; w--) {
+    const g = inclinacao(w - 1, w);
+    if (g < minimo) {
+      minimo = g;
+      continue;
+    }
+    if (g < RAMPA_3_GRAUS || FRACAO_PATAMAR * g < minimo) continue;
+    // Volta a subir: a encosta de trás começa em w. A inclinação dela é a maior das duas amostras seguintes.
+    const tras = w - 2 >= iFim ? Math.max(g, inclinacao(w - 2, w - 1)) : g;
+    // Até 60 m o patamar pode cair entre as amostras e só aparecer na conta do trecho plano.
+    const largura = r[iPe].distancia - r[w].distancia;
+    if (largura > 2 * PASSO + 1e-9 && minimo >= RAMPA_3_GRAUS) return false;
+    const queda = r[iPe].cota - r[w].cota;
+    const plano = largura - Math.max(0, queda) / Math.min(degrau, tras);
+    return plano >= PATAMAR_MINIMO - 1e-9;
+  }
+  return false;
 }
 
 /** Pé da subida que termina em `i`, indo a barlavento até `iMin`: o mesmo critério de 3° em 90 m. */
@@ -488,7 +531,9 @@ function avisarDegrauFundido(p: ParametrosS1Feicao): string {
  * 5. Terreno em degraus: do pé dessa encosta a busca continua a barlavento (crista, pé, leitura, até −2000 m). E a
  *    encosta junto ao prédio é lida de novo com o pé pela amostra vizinha (`peCurto`, janela de 30 m), que para no
  *    primeiro patamar: o pé de 90 m atravessa patamar de até ~100 m e junta o degrau do prédio com a elevação de trás.
- *    Se essa leitura acha o pé mais de 90 m adiante, o degrau é outra elevação (com o aviso `AVISO_DEGRAU_FUNDIDO`).
+ *    Se essa leitura acha o pé mais de 90 m adiante e entre os dois há um patamar de verdade (`temPatamar`: abaixo de 3°,
+ *    com a encosta de trás voltando a subir; encosta côncava não é degrau), o degrau é outra elevação (com o aviso
+ *    `AVISO_DEGRAU_FUNDIDO`).
  * 6. As elevações cuja zona de influência contém o prédio (de A até C = B + 4·dt no talude, até o pé a sotavento no
  *    morro) entram todas: com duas ou mais, o S1 é a ENVOLTÓRIA delas (`FRASE_ENVOLTORIA`: o degrau junto ao prédio
  *    governa os andares baixos, a elevação maior os altos), na ordem do maior S1 médio no prédio de z = 0 a
@@ -545,7 +590,10 @@ export function classificarPerfil(
   const topoPerto = indiceDoMaximo(r, Math.max(iMin, iCristaPerto - 3), Math.min(iCristaPerto + 1, r.length - 1));
   const iPeCurto = peCurto(r, topoPerto, iMin);
   let fundido: Feicao | null = null;
-  if (r[iPeCurto].distancia - r[leituras[0].iBase].distancia > TRECHO_ENCOSTA + 1e-9) {
+  if (
+    r[iPeCurto].distancia - r[leituras[0].iBase].distancia > TRECHO_ENCOSTA + 1e-9 &&
+    temPatamar(r, iPeCurto, leituras[0].iBase, topoPerto)
+  ) {
     // O teste de morro conta do B dela (não do prédio): numa encosta longe, o ruído do platô até o prédio não a faz morro.
     const l = lerFeicao(r, s, iCristaPerto, iMin, false, iPeCurto);
     // É a encosta JUNTO ao prédio: ele fica de A até 4·dt depois de B, mesmo num morro (cuja zona iria até o pé a
