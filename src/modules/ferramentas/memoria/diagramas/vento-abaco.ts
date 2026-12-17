@@ -4,7 +4,7 @@
  * escala da direita, os dois eixos em log. Puro: devolve o `<svg>` (tela e memória usam o mesmo).
  */
 
-import { CURVAS_CA, type Turbulencia } from "../../calc/vento/abaco-ca";
+import { caDoAbaco, CURVAS_CA, type Turbulencia } from "../../calc/vento/abaco-ca";
 import { fmtFixo, fmtNum } from "../index";
 import { abrirSvg, c, escSvg, PALETA_VENTO } from "./vento-comum";
 
@@ -134,13 +134,8 @@ export function svgAbaco(turbulencia: Turbulencia, pontos: PontoAbaco[]): string
   // Pontos: um círculo por ponto; fora do ábaco, vazado na borda e com o aviso.
   const marcas = pontos
     .map((p, i) => {
-      const ok =
-        Number.isFinite(p.hSobreL1) &&
-        Number.isFinite(p.l1SobreL2) &&
-        p.hSobreL1 >= f.yMin &&
-        p.hSobreL1 <= f.yMax &&
-        p.l1SobreL2 >= f.xMin &&
-        p.l1SobreL2 <= f.xMax;
+      // A figura é desenhada um pouco além do domínio: quem diz se o ponto vale é o cálculo.
+      const ok = caDoAbaco(turbulencia, p.hSobreL1, p.l1SobreL2).ok;
       const x = px(dentroX(Number.isFinite(p.l1SobreL2) ? p.l1SobreL2 : f.xMax));
       const y = py(dentroY(Number.isFinite(p.hSobreL1) ? p.hSobreL1 : f.yMax));
       const n = i + 1;

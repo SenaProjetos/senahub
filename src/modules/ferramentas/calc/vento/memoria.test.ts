@@ -258,3 +258,41 @@ describe("memoriaPressao", () => {
     expect(JSON.stringify(doc)).not.toMatch(/NaN|Infinity/);
   });
 });
+
+describe("memoriaEdificio — o que a revisão da Task 12 pediu", () => {
+  it("rótulo do Ct conforme 6.1.5", () => {
+    const linha = (ct: 0.01 | 0.02 | 0.04) => texto(secao(memoria(predioDeReferencia({ ct })), "Identificação"));
+    expect(linha(0.01)).toMatch(/0,01 — superfície lisa/);
+    expect(linha(0.02)).toMatch(/0,02 — nervuras arredondadas/);
+    expect(linha(0.04)).toMatch(/0,04 — nervuras retangulares/);
+  });
+
+  it("arquivos IFC lidos, avisos da leitura e avisos do terreno entram na memória", () => {
+    const doc = memoria(predioDeReferencia(), {
+      ...CTX,
+      modelos: [{ papel: "Estrutura", arquivo: "EST-01.ifc", versao: 3, lidoEm: "2026-12-16T15:00:00.000Z" }],
+      avisosModelos: ["Sem modelo de arquitetura: usados os contornos da estrutura."],
+      avisosTerreno: { 90: "trecho sem dado tratado como mar (cota 0 m)" },
+    });
+    const id = secao(doc, "Identificação");
+    const tabela = id.tabelas!.find((t) => t.titulo?.includes("Modelos IFC"));
+    expect(tabela?.linhas[0]).toEqual(["Estrutura", "EST-01.ifc", "v3", expect.stringMatching(/16\/12\/2026/)]);
+    expect(texto(id)).toMatch(/Sem modelo de arquitetura/);
+    expect(texto(secao(doc, "Fator topográfico"))).toMatch(/Vento a 90°: trecho sem dado tratado como mar/);
+  });
+
+  it("faixa sem altura não entra na largura frontal da classe nem no Ca", () => {
+    const doc = memoria(
+      predioDeReferencia({
+        faixas: [
+          { nome: "Laje do térreo", primeiro: 0, ultimo: 0, larguraU: 60, larguraV: 60 },
+          { nome: "Torre", primeiro: 1, ultimo: 9, larguraU: 20, larguraV: 10 },
+        ],
+      }),
+    );
+    expect(texto(secao(doc, "classe e S2"))).not.toMatch(/60,00/);
+    expect(texto(secao(doc, "Coeficiente de arrasto"))).not.toMatch(/Laje do térreo/);
+    const faixas = secao(doc, "Identificação").tabelas!.find((t) => t.titulo?.startsWith("Faixas"))!;
+    expect(faixas.linhas[0].join(" | ")).toMatch(/Laje do térreo.*não recebe força/);
+  });
+});

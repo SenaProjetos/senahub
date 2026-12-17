@@ -31,7 +31,11 @@ const DOMINIO: Record<
 const PASSO = 0.1;
 
 const comVirgula = (n: number) => String(n).replace(".", ",");
-const duasCasas = (n: number) => n.toFixed(2).replace(".", ",");
+/** Duas casas, ou três quando com duas o valor pareceria estar no limite de que ficou fora. */
+const casasAteOLimite = (n: number, min: number, max: number) => {
+  const duas = Number(n.toFixed(2));
+  return n.toFixed((n < min && duas >= min) || (n > max && duas <= max) ? 3 : 2).replace(".", ",");
+};
 
 export function MOTIVO_CA_FORA_DO_ABACO(
   hSobreL1: number,
@@ -40,7 +44,7 @@ export function MOTIVO_CA_FORA_DO_ABACO(
 ): string {
   const { figura, hMin, hMax, lMin, lMax } = DOMINIO[turbulencia];
   return (
-    `h/ℓ1 = ${duasCasas(hSobreL1)} e ℓ1/ℓ2 = ${duasCasas(l1SobreL2)} ficam fora do ábaco da Figura ${figura} ` +
+    `h/ℓ1 = ${casasAteOLimite(hSobreL1, hMin, hMax)} e ℓ1/ℓ2 = ${casasAteOLimite(l1SobreL2, lMin, lMax)} ficam fora do ábaco da Figura ${figura} ` +
     `(h/ℓ1 de ${comVirgula(hMin)} a ${comVirgula(hMax)}; ℓ1/ℓ2 de ${comVirgula(lMin)} a ${comVirgula(lMax)}). ` +
     "Informe o Ca manual com a justificativa."
   );

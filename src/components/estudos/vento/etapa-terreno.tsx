@@ -15,11 +15,24 @@ import { DIRECOES, type Direcao } from "@/modules/ferramentas/calc/vento/tipos";
 import { svgPerfil } from "@/modules/ferramentas/memoria/diagramas/vento-perfil";
 import { s1DaEntrada, s1ParaEntrada } from "@/modules/ferramentas/vento-tela";
 import { lerTerrenoVentoAction } from "@/modules/estudos/vento/acoes-vento";
-import { alturaDeReferencia, aplicarTerreno, AVISO_SEM_TERRENO, itemDoS1, lugarDaLeitura, perfisValidos, sugestaoDoS1 } from "@/modules/estudos/vento/entrada-do-estudo";
+import {
+  alturaDeReferencia,
+  aplicarTerreno,
+  AVISO_SEM_TERRENO,
+  avisosDoTerreno,
+  itemDoS1,
+  lugarDaLeitura,
+  perfisValidos,
+  sugestaoDoS1,
+} from "@/modules/estudos/vento/entrada-do-estudo";
 
+import { chamarAcao } from "./chamar-acao";
 import { Aviso, BotaoConfirmar, idDoAlvo, type PropsEtapa } from "./comum";
 
 type Props = PropsEtapa & { estudoId: string };
+
+const FALHA_LEITURA =
+  "A leitura do terreno não terminou: o servidor não respondeu. O que está na tela continua aqui; confira a conexão e leia de novo.";
 
 /** Resposta da leitura que não trouxe perfis: a frase e o que falta (folhas ou direções sem dado). */
 type Falha = { mensagem: string; faltam: string[]; semDado: Direcao[] };
@@ -32,7 +45,7 @@ export function EtapaTerreno(p: Props) {
   const { doc, atualizar, podeEditar, estudoId } = p;
   const [lendo, startLeitura] = useTransition();
   const [falha, setFalha] = useState<Falha | null>(null);
-  const [avisos, setAvisos] = useState<Partial<Record<Direcao, string>>>({});
+  const avisos = avisosDoTerreno(doc);
   const { latitude, longitude, norteGraus } = doc.local;
   const perfis = perfisValidos(doc);
   const desatualizado = doc.terreno.perfis !== null && perfis === null;
@@ -43,16 +56,16 @@ export function EtapaTerreno(p: Props) {
     if (latitude === null || longitude === null) return;
     const lugar = lugarDaLeitura(doc);
     startLeitura(async () => {
-      const r = await lerTerrenoVentoAction({ estudoId, latitude, longitude, anguloEixoUGraus: doc.eixos.anguloGraus, norteGraus });
+      const pedido = { estudoId, latitude, longitude, anguloEixoUGraus: doc.eixos.anguloGraus, norteGraus };
+      const r = await chamarAcao(() => lerTerrenoVentoAction(pedido), FALHA_LEITURA);
       if (!r.ok) return void toast.error(r.error);
       if (!r.data.ok) {
         setFalha({ mensagem: r.data.mensagem, faltam: r.data.faltam, semDado: r.data.semDado });
         return;
       }
-      const lidos = r.data.perfis;
+      const { perfis: lidos, avisos: daLeitura } = r.data;
       setFalha(null);
-      setAvisos(r.data.avisos);
-      atualizar((d) => aplicarTerreno(d, lidos, new Date().toISOString(), lugar));
+      atualizar((d) => aplicarTerreno(d, { perfis: lidos, avisos: daLeitura }, new Date().toISOString(), lugar));
       toast.success("Terreno lido. Confira o S1 de cada direção e salve o estudo.");
     });
   }
@@ -89,7 +102,7 @@ export function EtapaTerreno(p: Props) {
 
       <div className="grid items-start gap-4 xl:grid-cols-2">
         {DIRECOES.map((d) => (
-          <CartaoDirecao key={d} {...p} direcao={d} aviso={perfis ? avisos[d] : undefined} />
+          <CartaoDirecao key={d} {...p} direcao={d} aviso={avisos[d]} />
         ))}
       </div>
     </div>
@@ -114,7 +127,7 @@ function CartaoDirecao(p: Props & { direcao: Direcao; aviso?: string }) {
       <CabecalhoCartao titulo={titulo} />
       <div className="space-y-3 p-4">
         {svg && <div className="[&>svg]:h-auto [&>svg]:w-full" dangerouslySetInnerHTML={{ __html: svg }} />}
-        {aviso && <p className="text-xs text-warning-text">{aviso}</p>}
+        {aviso && <Aviso>Atenção: {aviso}. Confira se o relevo desta direção é o real antes de confirmar o S1.</Aviso>}
         {sugestao && (
           <div className="space-y-2 rounded-sm bg-muted/40 p-2 text-xs">
             <p className="break-words">
@@ -129,7 +142,7 @@ function CartaoDirecao(p: Props & { direcao: Direcao; aviso?: string }) {
           </div>
         )}
         <S1Editavel valor={doc.s1[d]} onChange={setS1} direcao={d} podeEditar={podeEditar} />
-        <BotaoConfirmar {...p} item={itemDoS1(d)} />
+        <BotaoConfirmar {...p} item={itemDoS1(d)} comId />
       </div>
     </Card>
   );

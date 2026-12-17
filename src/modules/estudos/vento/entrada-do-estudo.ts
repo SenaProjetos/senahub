@@ -13,15 +13,25 @@ import {
   type ItemConfirmavel,
 } from "@/modules/ferramentas/calc/vento/confirmacoes";
 import { calcularEdificio, type CaManual, type EntradaEdificio, type ResultadoEdificio } from "@/modules/ferramentas/calc/vento/edificio";
-import { periodoFundamental } from "@/modules/ferramentas/calc/vento/fatores";
-import { propostaDeFaixas, retanguloMinimo, type Faixa, type PavimentoGeo, type Ponto2 } from "@/modules/ferramentas/calc/vento/geometria";
+import {
+  alturaDaFaixa,
+  largurasDaFaixa,
+  nomearFaixas,
+  propostaDeFaixas,
+  retanguloMinimo,
+  type Faixa,
+  type PavimentoGeo,
+  type Ponto2,
+} from "@/modules/ferramentas/calc/vento/geometria";
 import type { Pendencia } from "@/modules/ferramentas/calc/vento/pendencias";
+import { problemasDaEntrada, problemasDosFatores, type ProblemaDaEntrada } from "@/modules/ferramentas/calc/vento/regras-entrada";
 import type { ParametrosS1, ParametrosS1Feicao } from "@/modules/ferramentas/calc/vento/s1";
 import { DIRECOES, type Direcao } from "@/modules/ferramentas/calc/vento/tipos";
 
 import type { ConteudoVento } from "./conteudo";
 import {
   geometriaDoEstudo,
+  MAX_FAIXAS,
   MOTIVO_ORIGENS_DIFERENTES,
   origensDiferentes,
   parearPorCota,
@@ -39,7 +49,7 @@ export const PENDENCIA_V0 = "Informe a velocidade básica V0.";
 export const AVISO_SEM_TERRENO = "Sem o perfil do terreno: o S1 de cada direção é o informado à mão.";
 
 /** O que confirma cada item, na tela: a etapa onde ele fica. */
-export const ETAPA_DO_ITEM: Record<ItemConfirmavel, "local" | "modelos" | "terreno"> = {
+export const ETAPA_DO_ITEM: Record<ItemConfirmavel, "local" | "modelos" | "terreno" | "escolhas"> = {
   v0: "local",
   s1_0: "terreno",
   s1_90: "terreno",
@@ -49,7 +59,10 @@ export const ETAPA_DO_ITEM: Record<ItemConfirmavel, "local" | "modelos" | "terre
   faixas: "modelos",
   eixos: "modelos",
   cota_terreno: "modelos",
+  escolhas: "escolhas",
 };
+
+const positivo = (n: number) => Number.isFinite(n) && n > 0;
 
 export const itemDoS1 = (d: Direcao): ItemConfirmavel => `s1_${d}` as ItemConfirmavel;
 
@@ -63,7 +76,10 @@ export type GeometriaDoDocumento =
       /** Nulo sem modelo de arquitetura. Índices em `estrutural.pavimentos` e `arquitetura.pavimentos`. */
       pareamento: Pareamento | null;
       origensDiferentes: boolean;
-      /** Pavimentos do estudo (cota da estrutura, contorno da arquitetura pareada), na ordem do modelo estrutural. */
+      /**
+       * Pavimentos do estudo (cota da estrutura, contorno da arquitetura pareada), na ordem do modelo estrutural; os
+       * da mesma cota viram um, então os índices NÃO são os de `estrutural.pavimentos`.
+       */
       pavimentos: PavimentoGeo[];
       topo: number;
       avisos: string[];
@@ -150,9 +166,32 @@ function giroSugerido(contorno: Ponto2[]): number {
   return Math.round(a * 10) / 10;
 }
 
-/** Faixas propostas pelo IFC (mudança de largura entre pavimentos), com as larguras arredondadas para cima ao cm. */
+/**
+ * Junta faixas vizinhas, sempre o par de larguras mais parecidas, até caber no que o documento salva. Fica a maior
+ * largura das duas (a favor da segurança).
+ */
+function juntarAteCaber(faixas: Faixa[]): Faixa[] {
+  if (faixas.length <= MAX_FAIXAS) return faixas;
+  const saida = [...faixas];
+  const diferenca = (a: Faixa, b: Faixa) => {
+    const r = (x: number, y: number) => Math.abs(x - y) / Math.max(x, y, 1e-9);
+    return Math.max(r(a.larguraU, b.larguraU), r(a.larguraV, b.larguraV));
+  };
+  while (saida.length > MAX_FAIXAS) {
+    let k = 0;
+    for (let i = 1; i < saida.length - 1; i++) if (diferenca(saida[i], saida[i + 1]) < diferenca(saida[k], saida[k + 1])) k = i;
+    const [a, b] = [saida[k], saida[k + 1]];
+    saida.splice(k, 2, { ...a, ultimo: b.ultimo, larguraU: Math.max(a.larguraU, b.larguraU), larguraV: Math.max(a.larguraV, b.larguraV) });
+  }
+  return nomearFaixas(saida);
+}
+
+/**
+ * Faixas propostas pelo IFC (mudança de largura entre pavimentos), com as larguras arredondadas para cima ao cm e no
+ * máximo `MAX_FAIXAS`.
+ */
 export function faixasDoModelo(pavimentos: PavimentoGeo[], anguloGraus: number, cotaTerreno: number): Faixa[] {
-  return propostaDeFaixas(pavimentos, anguloGraus, cotaTerreno).map((f) => ({
+  return juntarAteCaber(propostaDeFaixas(pavimentos, anguloGraus, cotaTerreno)).map((f) => ({
     ...f,
     larguraU: cmParaCima(f.larguraU),
     larguraV: cmParaCima(f.larguraV),
@@ -167,17 +206,21 @@ export function sugestaoDosModelos(pavimentos: PavimentoGeo[]): { anguloGraus: n
   return { anguloGraus, cotaTerreno, faixas: faixasDoModelo(pavimentos, anguloGraus, cotaTerreno) };
 }
 
-/** Refaz eixos, cota do terreno e faixas pela geometria do documento; o Ca manual (chave por faixa) recomeça. */
+/**
+ * Refaz eixos, cota do terreno e faixas pela geometria do documento. O Ca manual fica: o que não bate mais com a faixa
+ * dele vence sozinho (`caVencidos`), com o texto guardado.
+ */
 function comSugestoesDosModelos(doc: ConteudoVento): ConteudoVento {
   const geo = geometriaDoDocumento(doc);
-  if (!geo.ok) return { ...doc, faixas: [], caManual: {} };
+  if (!geo.ok) return { ...doc, faixas: [], largurasMedidasEm: null };
   const s = sugestaoDosModelos(geo.pavimentos);
-  return { ...doc, eixos: { anguloGraus: s.anguloGraus }, cotaTerreno: s.cotaTerreno, faixas: s.faixas, caManual: {} };
+  return { ...doc, eixos: { anguloGraus: s.anguloGraus }, cotaTerreno: s.cotaTerreno, faixas: s.faixas, largurasMedidasEm: s.anguloGraus };
 }
 
 /**
  * Grava no documento o instantâneo lido dos IFCs e as sugestões que saem dele. O prédio escolhido fica, se ainda
- * existe no arquivo; senão, o primeiro. As confirmações não são apagadas: a que não bate mais com o valor caduca.
+ * existe no arquivo; senão, o único do arquivo. Com vários, nenhum é escolhido: `PENDENCIA_PREDIO` até o engenheiro
+ * dizer qual. As confirmações não são apagadas: a que não bate mais com o valor caduca.
  */
 export function aplicarLeituraDosModelos(
   doc: ConteudoVento,
@@ -186,7 +229,9 @@ export function aplicarLeituraDosModelos(
   const est = leitura.geometrias.find((g) => g.uploadId === leitura.estruturalUploadId);
   const predioGlobalId = est?.predios.some((p) => p.globalId === doc.modelos.predioGlobalId)
     ? doc.modelos.predioGlobalId
-    : (est?.predios[0]?.globalId ?? null);
+    : est?.predios.length === 1
+      ? est.predios[0].globalId
+      : null;
   const ids = new Set([leitura.estruturalUploadId, leitura.arquiteturaUploadId]);
   return comSugestoesDosModelos({
     ...doc,
@@ -209,7 +254,27 @@ export function escolherPredio(doc: ConteudoVento, globalId: string): ConteudoVe
 export function reproporFaixas(doc: ConteudoVento): ConteudoVento {
   const geo = geometriaDoDocumento(doc);
   if (!geo.ok) return doc;
-  return { ...doc, faixas: faixasDoModelo(geo.pavimentos, doc.eixos.anguloGraus, doc.cotaTerreno), caManual: {} };
+  return { ...doc, faixas: faixasDoModelo(geo.pavimentos, doc.eixos.anguloGraus, doc.cotaTerreno), largurasMedidasEm: doc.eixos.anguloGraus };
+}
+
+/**
+ * As larguras das faixas foram medidas (ou confirmadas) com os eixos em outro giro: `medidas` é o de lá, `agora` o
+ * atual. Nada é recalculado sozinho — a pessoa pode ter corrigido as larguras à mão; a tela oferece `remedirLarguras`.
+ */
+export function avisoDasLarguras(doc: ConteudoVento): { medidas: number; agora: number } | null {
+  const { largurasMedidasEm: medidas, eixos } = doc;
+  return doc.faixas.length > 0 && medidas !== null && medidas !== eixos.anguloGraus ? { medidas, agora: eixos.anguloGraus } : null;
+}
+
+/** Mede de novo só as larguras, nos eixos atuais: os nomes e os limites das faixas ficam. */
+export function remedirLarguras(doc: ConteudoVento): ConteudoVento {
+  const geo = geometriaDoDocumento(doc);
+  if (!geo.ok) return doc;
+  const faixas = doc.faixas.map((f) => {
+    const l = largurasDaFaixa(geo.pavimentos, f, doc.eixos.anguloGraus, doc.cotaTerreno);
+    return l ? { ...f, larguraU: cmParaCima(l.larguraU), larguraV: cmParaCima(l.larguraV) } : f;
+  });
+  return { ...doc, faixas, largurasMedidasEm: doc.eixos.anguloGraus };
 }
 
 /** Contorno que define os eixos, para o desenho da planta (vazio sem geometria). */
@@ -238,6 +303,142 @@ export function encadearFaixas(faixas: readonly Faixa[], primeiroAcima: number, 
     primeiro = ultimo + 1;
   });
   return saida;
+}
+
+/** Faixas encadeadas sobre os pavimentos do documento (ver `encadearFaixas`). */
+function comFaixas(doc: ConteudoVento, faixas: readonly Faixa[]): ConteudoVento {
+  const geo = geometriaDoDocumento(doc);
+  if (!geo.ok) return { ...doc, faixas: [...faixas] };
+  const primeiroAcima = geo.pavimentos.findIndex((p) => p.cota >= doc.cotaTerreno);
+  return { ...doc, faixas: encadearFaixas(faixas, primeiroAcima, geo.pavimentos.length) };
+}
+
+export const mudarFaixa = (doc: ConteudoVento, k: number, patch: Partial<Faixa>): ConteudoVento =>
+  comFaixas(doc, doc.faixas.map((f, i) => (i === k ? { ...f, ...patch } : f)));
+
+export const mudarCotaTerreno = (doc: ConteudoVento, cotaTerreno: number): ConteudoVento => comFaixas({ ...doc, cotaTerreno }, doc.faixas);
+
+/** Faixa nova embaixo de todas, com as larguras da de baixo; cada Ca manual segue a faixa dele. */
+export function inserirFaixaEmbaixo(doc: ConteudoVento): ConteudoVento {
+  const base = doc.faixas[0];
+  const nova: Faixa = { nome: "Embasamento", primeiro: 0, ultimo: 0, larguraU: base?.larguraU ?? 0, larguraV: base?.larguraV ?? 0 };
+  return comFaixas({ ...doc, caManual: reindexarCa(doc.caManual, (k) => k + 1) }, [nova, ...doc.faixas]);
+}
+
+/** Tira a faixa; o Ca manual dela fica guardado na lista dos vencidos. */
+export function removerFaixa(doc: ConteudoVento, k: number): ConteudoVento {
+  const caManual = reindexarCa(doc.caManual, (i) => (i === k ? null : i > k ? i - 1 : i));
+  return comFaixas({ ...doc, caManual }, doc.faixas.filter((_, i) => i !== k));
+}
+
+// ─── Ca manual ───────────────────────────────────────────────────────────────────────────────────────────────────
+
+type CaDoDocumento = ConteudoVento["caManual"];
+
+/** A partir deste índice a chave não é de faixa nenhuma: é onde fica guardado o Ca de uma faixa que saiu. */
+const CA_GUARDADO = 100;
+
+const partesDaChave = (chave: string): { faixa: number; eixo: 0 | 90 } | null => {
+  const m = /^(\d+):(0|90)$/.exec(chave);
+  return m ? { faixa: Number(m[1]), eixo: Number(m[2]) as 0 | 90 } : null;
+};
+
+/** Primeira chave livre da área dos guardados, no mesmo eixo. */
+function chaveGuardada(ca: CaDoDocumento, eixo: 0 | 90): string {
+  let i = CA_GUARDADO;
+  while (ca[`${i}:${eixo}`]) i++;
+  return `${i}:${eixo}`;
+}
+
+/** Muda o índice da faixa de cada Ca (`null` = a faixa saiu: vai para os guardados). */
+function reindexarCa(ca: CaDoDocumento, novo: (faixa: number) => number | null): CaDoDocumento {
+  const saida: CaDoDocumento = {};
+  const sairam: [0 | 90, CaDoDocumento[string]][] = [];
+  for (const [chave, c] of Object.entries(ca)) {
+    const p = partesDaChave(chave);
+    if (!p) continue;
+    const destino = p.faixa >= CA_GUARDADO ? p.faixa : novo(p.faixa);
+    if (destino === null) sairam.push([p.eixo, c]);
+    else saida[`${destino}:${p.eixo}`] = c;
+  }
+  for (const [eixo, c] of sairam) saida[chaveGuardada(saida, eixo)] = c;
+  return saida;
+}
+
+/**
+ * O que justifica o Ca manual de uma faixa: prédio, larguras, altura, limites, cota do terreno e turbulência. Mudou
+ * qualquer um, o Ca digitado vence. `null` sem geometria ou sem a faixa.
+ */
+function baseDoCa(doc: ConteudoVento, geo: GeometriaDoDocumento, k: number): string | null {
+  const f = doc.faixas[k];
+  if (!f || !geo.ok) return null;
+  const [de, ate] = [geo.pavimentos[f.primeiro], geo.pavimentos[f.ultimo]];
+  if (!de || !ate) return null;
+  const altura = alturaDaFaixa(k, doc.faixas, geo.pavimentos.map((p) => p.cota), doc.cotaTerreno, geo.topo);
+  return JSON.stringify([geo.estrutural.globalId, f.larguraU, f.larguraV, altura, de.cota, ate.cota, doc.cotaTerreno, doc.turbulencia]);
+}
+
+const caPreenchido = (c: { valor: number; justificativa: string }) => c.valor > 0 || c.justificativa.trim() !== "";
+
+/** O Ca digitado ainda é o da faixa de agora. */
+function caVale(doc: ConteudoVento, geo: GeometriaDoDocumento, chave: string): boolean {
+  const p = partesDaChave(chave);
+  const base = p ? baseDoCa(doc, geo, p.faixa) : null;
+  return base !== null && doc.caManual[chave]?.base === base;
+}
+
+/** Só os que valem agora (a tela mostra estes nos campos; os outros, em `caVencidos`). */
+export function caManualAtual(doc: ConteudoVento, geo: GeometriaDoDocumento = geometriaDoDocumento(doc)): CaDoDocumento {
+  return Object.fromEntries(Object.entries(doc.caManual).filter(([chave]) => caVale(doc, geo, chave)));
+}
+
+export type CaVencido = { chave: string; rotulo: string; valor: number; justificativa: string; podeUsar: boolean };
+
+/**
+ * Ca manual digitado para outra geometria: fora da conta, com o texto à mão. `podeUsar`: a faixa da chave ainda
+ * existe, então dá para valer de novo com um clique.
+ */
+export function caVencidos(doc: ConteudoVento, geo: GeometriaDoDocumento = geometriaDoDocumento(doc)): CaVencido[] {
+  return Object.entries(doc.caManual)
+    .filter(([chave, c]) => caPreenchido(c) && !caVale(doc, geo, chave))
+    .map(([chave, c]) => {
+      const p = partesDaChave(chave);
+      return {
+        chave,
+        rotulo: c.rotulo || rotuloDoCa(doc, chave) || "Faixa removida",
+        valor: c.valor,
+        justificativa: c.justificativa,
+        podeUsar: p !== null && baseDoCa(doc, geo, p.faixa) !== null,
+      };
+    });
+}
+
+/** Grava o Ca digitado para a faixa como ela está agora (vazio apaga); um vencido da mesma chave vai para os guardados. */
+export function definirCaManual(doc: ConteudoVento, chave: string, c: { valor: number; justificativa: string }): ConteudoVento {
+  const p = partesDaChave(chave);
+  if (!p) return doc;
+  const geo = geometriaDoDocumento(doc);
+  const caManual = { ...doc.caManual };
+  const anterior = caManual[chave];
+  if (anterior && caPreenchido(anterior) && !caVale(doc, geo, chave)) caManual[chaveGuardada(caManual, p.eixo)] = anterior;
+  if (caPreenchido(c)) caManual[chave] = { ...c, base: baseDoCa(doc, geo, p.faixa), rotulo: rotuloDoCa(doc, chave) ?? "" };
+  else delete caManual[chave];
+  return { ...doc, caManual };
+}
+
+/** A pessoa reviu: o Ca vencido vale para a faixa como ela está agora. */
+export function reusarCaManual(doc: ConteudoVento, chave: string): ConteudoVento {
+  const p = partesDaChave(chave);
+  const c = doc.caManual[chave];
+  const base = p ? baseDoCa(doc, geometriaDoDocumento(doc), p.faixa) : null;
+  if (!c || base === null) return doc;
+  return { ...doc, caManual: { ...doc.caManual, [chave]: { ...c, base, rotulo: rotuloDoCa(doc, chave) ?? c.rotulo } } };
+}
+
+export function descartarCaManual(doc: ConteudoVento, chave: string): ConteudoVento {
+  const caManual = { ...doc.caManual };
+  delete caManual[chave];
+  return { ...doc, caManual };
 }
 
 /** Etapa da tela onde se corrige a pendência, pelo `alvo` (Ca manual, motor e o que não tem alvo: Resultado). */
@@ -295,26 +496,33 @@ export function perfisValidos(doc: ConteudoVento): Record<Direcao, AmostraPerfil
   return igual ? perfis : null;
 }
 
+/** Avisos da leitura do terreno por direção, enquanto os perfis valem. */
+export const avisosDoTerreno = (doc: ConteudoVento): ConteudoVento["terreno"]["avisos"] => (perfisValidos(doc) ? doc.terreno.avisos : {});
+
 /** Sugestão do S1 pelo perfil lido da direção (com a descrição, que pode trazer avisos); `null` sem perfil. */
-export function sugestaoDoS1(doc: ConteudoVento, d: Direcao): { params: ParametrosS1; descricao: string } | null {
+export function sugestaoDoS1(
+  doc: ConteudoVento,
+  d: Direcao,
+  altura: number | undefined = alturaDeReferencia(doc),
+): { params: ParametrosS1; descricao: string } | null {
   const perfil = perfisValidos(doc)?.[d];
   if (!perfil || perfil.length === 0) return null;
   try {
-    const s = classificarPerfil(perfil, alturaDeReferencia(doc));
+    const s = classificarPerfil(perfil, altura);
     return { ...s, params: aoCentesimo(s.params) };
   } catch {
     return null; // perfil sem a amostra do prédio: sem sugestão
   }
 }
 
-/** Grava os perfis lidos (para o lugar pedido na leitura) e põe no S1 de cada direção a sugestão do terreno. */
+/** Grava os perfis e os avisos da leitura (para o lugar pedido) e põe no S1 de cada direção a sugestão do terreno. */
 export function aplicarTerreno(
   doc: ConteudoVento,
-  perfis: Record<Direcao, AmostraPerfil[]>,
+  leitura: { perfis: Record<Direcao, AmostraPerfil[]>; avisos: Partial<Record<Direcao, string>> },
   lidoEm: string,
   lidoPara: LugarDaLeitura,
 ): ConteudoVento {
-  const novo: ConteudoVento = { ...doc, terreno: { perfis, lidoEm, lidoPara } };
+  const novo: ConteudoVento = { ...doc, terreno: { perfis: leitura.perfis, avisos: leitura.avisos, lidoEm, lidoPara } };
   const s1 = { ...doc.s1 };
   for (const d of DIRECOES) {
     const s = sugestaoDoS1(novo, d);
@@ -326,36 +534,65 @@ export function aplicarTerreno(
 // ─── Confirmações ────────────────────────────────────────────────────────────────────────────────────────────────
 
 /**
- * Valor atual de cada item confirmável (o que a assinatura cobre). Sem geometria, só V0 e S1. O S1 leva junto o perfil
- * lido e o lugar (ponto, norte e eixos): ler o terreno de novo, mudar o local ou girar os eixos pede nova confirmação.
+ * Valor atual de cada item confirmável (o que a assinatura cobre): o próprio valor e TUDO de que ele depende, para a
+ * confirmação cair quando qualquer parte muda. É a mesma função na tela e no servidor.
+ * - V0: o número e o ponto da obra (as isopletas são do lugar).
+ * - S1: o valor, o perfil lido, o lugar (ponto, norte, eixos) e a sugestão do terreno, que usa a altura do prédio.
+ * - Pareamento, faixas e cota do terreno: a geometria inteira do estudo — prédio escolhido, nome e cota de cada
+ *   pavimento e o topo, com ou sem arquitetura. As faixas levam também o giro em que as larguras são medidas.
+ * - Eixos: o giro e a planta que o define.
+ * - Escolhas: categoria, S3, turbulência, vizinhança, fv, Ct e sistema; com alta turbulência, vizinhança ou fv ≠ 1,
+ *   também a altura, porque essas três comparam o prédio com os vizinhos.
  */
 export function valoresConfirmaveis(doc: ConteudoVento, geo: GeometriaDoDocumento = geometriaDoDocumento(doc)): Partial<Record<ItemConfirmavel, unknown>> {
   const v: Partial<Record<ItemConfirmavel, unknown>> = {};
-  if (Number.isFinite(doc.v0.valor) && doc.v0.valor > 0) v.v0 = doc.v0.valor;
+  const { latitude, longitude } = doc.local;
+  if (positivo(doc.v0.valor)) v.v0 = { valor: doc.v0.valor, latitude, longitude };
   const perfis = perfisValidos(doc);
   const lugar = lugarDaLeitura(doc);
-  for (const d of DIRECOES) v[itemDoS1(d)] = { s1: doc.s1[d], perfil: perfis?.[d] ?? null, lugar };
+  const altura = geo.ok ? geo.topo - doc.cotaTerreno : null;
+  for (const d of DIRECOES) {
+    const sugestao = perfis ? (sugestaoDoS1(doc, d, altura !== null && altura > 0 ? altura : undefined)?.params ?? null) : null;
+    v[itemDoS1(d)] = { s1: doc.s1[d], perfil: perfis?.[d] ?? null, lugar, sugestao };
+  }
+  if (doc.categoria && positivo(doc.fv)) {
+    const { categoria, grupoS3, turbulencia, vizinhanca, fv, ct, sistema } = doc;
+    const comparaComVizinhos = turbulencia === "alta" || vizinhanca || fv !== 1;
+    v.escolhas = { categoria, grupoS3, turbulencia, vizinhanca, fv, ct, sistema, altura: comparaComVizinhos ? altura : null };
+  }
   if (geo.ok) {
+    const geometria = {
+      predio: geo.estrutural.globalId,
+      arquitetura: geo.arquitetura?.globalId ?? null,
+      pavimentos: geo.pavimentos.map((p) => [p.nome, p.cota]),
+      topo: geo.topo,
+    };
     if (geo.pareamento && geo.arquitetura) {
       const arq = geo.arquitetura;
-      v.pareamento = geo.pareamento.map((p) => {
+      const pares = geo.pareamento.map((p) => {
         const e = geo.estrutural.pavimentos[p.estrutural];
         const a = p.arquitetura === null ? null : arq.pavimentos[p.arquitetura];
         return [e.globalId, e.cota, a?.globalId ?? null, a?.cota ?? null];
       });
+      v.pareamento = { pares, geometria };
     }
-    v.faixas = doc.faixas;
-    v.eixos = doc.eixos.anguloGraus;
-    v.cota_terreno = doc.cotaTerreno;
+    const daPlanta = pavimentoDosEixos(geo.pavimentos, doc.cotaTerreno);
+    v.faixas = { faixas: doc.faixas, anguloGraus: doc.eixos.anguloGraus, geometria };
+    v.eixos = { anguloGraus: doc.eixos.anguloGraus, planta: daPlanta >= 0 ? geo.pavimentos[daPlanta].contorno : null };
+    v.cota_terreno = { cota: doc.cotaTerreno, geometria };
   }
   return v;
 }
 
-/** Confirma o valor ATUAL do item (`por` = nome de quem confirmou, `em` = ISO). Item sem valor: nada muda. */
+/**
+ * Confirma o valor ATUAL do item (`por` = nome de quem confirmou, `em` = ISO). Item sem valor: nada muda. Confirmar as
+ * faixas diz que as larguras valem no giro atual (medidas pelo sistema ou digitadas).
+ */
 export function confirmarItem(doc: ConteudoVento, item: ItemConfirmavel, por: string, em: string): ConteudoVento {
   const valor = valoresConfirmaveis(doc)[item];
   if (valor === undefined) return doc;
-  return { ...doc, confirmacoes: { ...doc.confirmacoes, [item]: { assinatura: assinaturaDoItem(item, valor), por, em } } };
+  const confirmacoes = { ...doc.confirmacoes, [item]: { assinatura: assinaturaDoItem(item, valor), por, em } };
+  return { ...doc, confirmacoes, ...(item === "faixas" ? { largurasMedidasEm: doc.eixos.anguloGraus } : {}) };
 }
 
 export type SituacaoConfirmacao = "confirmado" | "pendente" | "mudou" | "sem_valor";
@@ -374,99 +611,30 @@ export function situacaoDaConfirmacao(
 
 // ─── Pendências e entrada do motor ───────────────────────────────────────────────────────────────────────────────
 
-const positivo = (n: number) => Number.isFinite(n) && n > 0;
-
-function motivoDaFeicao(f: ParametrosS1Feicao): string | null {
-  if (!positivo(f.dt)) return "informe a altura dt do talude ou morro (maior que zero).";
-  if (!(Number.isFinite(f.thetaGraus) && f.thetaGraus >= 0)) return "informe a inclinação θ da encosta (zero ou mais).";
-  if (!positivo(f.distanciaAB)) return "informe a distância de A a B (maior que zero).";
-  if (!Number.isFinite(f.distanciaDeB)) return "informe a posição do prédio em relação a B.";
-  return null;
-}
-
-function motivoDoS1(p: ParametrosS1): string | null {
-  switch (p.tipo) {
-    case "plano":
-    case "vale":
-      return null;
-    case "direto":
-      return positivo(p.valor) ? null : "informe o S1 (maior que zero).";
-    case "talude":
-    case "morro":
-      return motivoDaFeicao(p);
-    case "envoltoria":
-      if (p.feicoes.length === 0) return "a envoltória precisa de ao menos uma elevação do terreno.";
-      for (const f of p.feicoes) {
-        const m = motivoDaFeicao(f);
-        if (m) return m;
-      }
-      return null;
+/**
+ * Problema da regra do motor (`calc/vento/regras-entrada.ts`, a mesma do servidor) dito no estudo: a frase, o que fazer
+ * aqui (a geometria vem do IFC) e o alvo do "Ir para".
+ */
+function problemaNoEstudo(p: ProblemaDaEntrada, e: Pick<EntradaEdificio, "topo" | "cotaTerreno">): { mensagem: string; alvo: string } {
+  const [campo, i] = p.caminho;
+  switch (campo) {
+    case "v0":
+      return { mensagem: PENDENCIA_V0, alvo: "v0" };
+    case "fv":
+      return { mensagem: p.mensagem, alvo: "escolhas" };
+    case "s1":
+      return { mensagem: `S1, vento a ${i}°: ${p.mensagem}`, alvo: `terreno:${i}` };
+    case "faixas":
+      return { mensagem: p.mensagem, alvo: "faixas" };
+    case "topo":
+      if (e.topo > e.cotaTerreno) return { mensagem: p.mensagem, alvo: "escolhas" };
+      return { mensagem: `${p.mensagem} Confira a cota do terreno.`, alvo: "cota_terreno" };
+    case "pavimentos":
+      if (i === undefined) return { mensagem: `${p.mensagem} Confira a cota do terreno.`, alvo: "cota_terreno" };
+      return { mensagem: `${p.mensagem} Corrija o nível no programa de origem, exporte o IFC e leia de novo.`, alvo: "modelos" };
+    default:
+      return { mensagem: p.mensagem, alvo: "modelos" };
   }
-}
-
-/** Problemas da geometria e das faixas, com as mesmas regras de `calc/vento/entrada.ts` (aqui sem Zod). */
-function problemasDaGeometria(doc: ConteudoVento, pavimentos: PavimentoGeo[], topo: number): { mensagem: string; alvo: string }[] {
-  const saida: { mensagem: string; alvo: string }[] = [];
-  const n = pavimentos.length;
-  if (!(topo > doc.cotaTerreno)) {
-    saida.push({ mensagem: "A cota do topo do prédio deve ficar acima da cota do terreno: confira a cota do terreno.", alvo: "modelos" });
-  }
-  for (let i = 1; i < n; i++) {
-    if (!(pavimentos[i].cota > pavimentos[i - 1].cota)) {
-      saida.push({
-        mensagem:
-          `Os pavimentos "${pavimentos[i - 1].nome}" e "${pavimentos[i].nome}" têm a mesma cota no modelo estrutural: ` +
-          "corrija o modelo (pavimentos repetidos) e leia de novo.",
-        alvo: "modelos",
-      });
-      break;
-    }
-  }
-  const primeiroAcima = pavimentos.findIndex((p) => p.cota >= doc.cotaTerreno);
-  if (primeiroAcima < 0) {
-    saida.push({ mensagem: "Nenhum pavimento fica na cota do terreno ou acima dela: confira a cota do terreno.", alvo: "modelos" });
-    return saida;
-  }
-  if (doc.faixas.length === 0) {
-    saida.push({ mensagem: "Informe ao menos uma faixa (embasamento e/ou torre).", alvo: "faixas" });
-    return saida;
-  }
-  let esperado = primeiroAcima;
-  let quebrou = false;
-  doc.faixas.forEach((f, k) => {
-    const nome = f.nome.trim() || `Faixa ${k + 1}`;
-    if (f.nome.trim() === "") saida.push({ mensagem: `Dê um nome à faixa ${k + 1}.`, alvo: "faixas" });
-    if (!positivo(f.larguraU) || !positivo(f.larguraV)) {
-      saida.push({ mensagem: `A faixa "${nome}" precisa das larguras U e V maiores que zero.`, alvo: "faixas" });
-    }
-    if (quebrou) return;
-    if (f.ultimo < f.primeiro || f.ultimo >= n) {
-      saida.push({ mensagem: `A faixa "${nome}" aponta para pavimentos que não existem.`, alvo: "faixas" });
-      quebrou = true;
-    } else if (f.primeiro !== esperado) {
-      saida.push({
-        mensagem:
-          `A faixa "${nome}" deve começar no pavimento "${pavimentos[esperado]?.nome ?? esperado + 1}": as faixas cobrem os ` +
-          "pavimentos acima do terreno em sequência, sem lacuna nem sobreposição.",
-        alvo: "faixas",
-      });
-      quebrou = true;
-    }
-    esperado = f.ultimo + 1;
-  });
-  if (!quebrou && esperado !== n) {
-    saida.push({ mensagem: "As faixas não chegam ao último pavimento: estenda a faixa de cima.", alvo: "faixas" });
-  }
-  const h = topo - doc.cotaTerreno;
-  if (h > 0 && periodoFundamental(doc.sistema, h) <= 0) {
-    saida.push({
-      mensagem:
-        "Com esse sistema estrutural a altura é pequena demais para a fórmula do período fundamental (T1 sai nulo ou " +
-        "negativo). Confira o topo e o terreno ou escolha outro sistema.",
-      alvo: "escolhas",
-    });
-  }
-  return saida;
 }
 
 /** Nome da faixa e eixo de uma chave de Ca manual (`1:90`). */
@@ -478,15 +646,36 @@ function rotuloDoCa(doc: ConteudoVento, chave: string): string | null {
   return `Faixa "${faixa.nome.trim() || Number(m[1]) + 1}", vento a ${eixo}° e ${eixo + 180}°`;
 }
 
-/** Ca manual que entra na conta: faixa existente, valor positivo e justificativa escrita. */
-function caManualValido(doc: ConteudoVento): Record<string, CaManual> {
+/** Ca manual que entra na conta: da faixa como ela está agora, com valor positivo e justificativa escrita. */
+function caManualValido(doc: ConteudoVento, geo: GeometriaDoDocumento): Record<string, CaManual> {
   const saida: Record<string, CaManual> = {};
-  for (const [chave, c] of Object.entries(doc.caManual)) {
-    if (rotuloDoCa(doc, chave) && positivo(c.valor) && c.justificativa.trim() !== "") {
-      saida[chave] = { valor: c.valor, justificativa: c.justificativa.trim() };
-    }
+  for (const [chave, c] of Object.entries(caManualAtual(doc, geo))) {
+    if (positivo(c.valor) && c.justificativa.trim() !== "") saida[chave] = { valor: c.valor, justificativa: c.justificativa.trim() };
   }
   return saida;
+}
+
+/**
+ * O documento como entrada do motor, sem conferir nada (quem confere é `problemasDaEntrada`, aqui, e o Zod do motor, no
+ * servidor). Sem categoria escolhida vai a IV, só para as regras rodarem: `entradaDoEstudo` não devolve entrada sem ela.
+ */
+export function montarEntrada(doc: ConteudoVento, geo: Extract<GeometriaDoDocumento, { ok: true }>): EntradaEdificio {
+  return {
+    v0: doc.v0.valor,
+    categoria: doc.categoria ?? "IV",
+    grupoS3: doc.grupoS3,
+    turbulencia: doc.turbulencia,
+    vizinhanca: doc.vizinhanca,
+    fv: doc.fv,
+    ct: doc.ct,
+    sistema: doc.sistema,
+    cotaTerreno: doc.cotaTerreno,
+    topo: geo.topo,
+    pavimentos: geo.pavimentos.map((p) => ({ nome: p.nome, cota: p.cota })),
+    faixas: doc.faixas.map((f) => ({ ...f, nome: f.nome.trim() })),
+    s1: { 0: doc.s1[0], 90: doc.s1[90], 180: doc.s1[180], 270: doc.s1[270] },
+    caManual: caManualValido(doc, geo),
+  };
 }
 
 /**
@@ -504,25 +693,22 @@ export function entradaDoEstudo(doc: ConteudoVento): { entrada: EntradaEdificio 
   };
 
   const geo = geometriaDoDocumento(doc);
+  const entrada = geo.ok ? montarEntrada(doc, geo) : null;
   if (!geo.ok) falta(geo.motivo, "modelos");
-  if (!positivo(doc.v0.valor)) falta(PENDENCIA_V0, "local");
   if (!doc.categoria) falta(PENDENCIA_CATEGORIA, "escolhas");
-  if (!positivo(doc.fv)) falta("O fator FV deve ser maior que zero.", "escolhas");
-  for (const d of DIRECOES) {
-    const m = motivoDoS1(doc.s1[d]);
-    if (m) falta(`S1, vento a ${d}°: ${m}`, `terreno:${d}`);
+  if (geo.ok && geo.origensDiferentes) {
+    // Avisa e não calcula (spec 5.3): a arquitetura foi ignorada e a forma seria só a da estrutura.
+    pendencias.push({ codigo: "cotas_nao_batem", mensagem: MOTIVO_ORIGENS_DIFERENTES, alvo: "modelos" });
+    bloqueia = true;
   }
-  if (geo.ok) {
-    if (geo.origensDiferentes) {
-      // Avisa e não calcula (spec 5.3): a arquitetura foi ignorada e a forma seria só a da estrutura.
-      pendencias.push({ codigo: "cotas_nao_batem", mensagem: MOTIVO_ORIGENS_DIFERENTES, alvo: "modelos" });
-      bloqueia = true;
-    }
-    for (const p of problemasDaGeometria(doc, geo.pavimentos, geo.topo)) falta(p.mensagem, p.alvo);
+  const problemas = entrada ? problemasDaEntrada(entrada) : problemasDosFatores({ v0: doc.v0.valor, fv: doc.fv, s1: doc.s1 });
+  for (const p of problemas) {
+    const { mensagem, alvo } = problemaNoEstudo(p, entrada ?? { topo: 1, cotaTerreno: 0 });
+    falta(mensagem, alvo);
   }
-  for (const [chave, c] of Object.entries(doc.caManual)) {
+  for (const [chave, c] of Object.entries(caManualAtual(doc, geo))) {
     const rotulo = rotuloDoCa(doc, chave);
-    if (!rotulo || (c.valor === 0 && c.justificativa.trim() === "")) continue;
+    if (!rotulo || !caPreenchido(c)) continue;
     if (!positivo(c.valor)) {
       pendencias.push({ codigo: "entrada_incompleta", mensagem: `${rotulo}: o Ca manual deve ser um número maior que zero.`, alvo: `ca:${chave}` });
     } else if (c.justificativa.trim() === "") {
@@ -533,28 +719,19 @@ export function entradaDoEstudo(doc: ConteudoVento): { entrada: EntradaEdificio 
       });
     }
   }
+  for (const c of caVencidos(doc, geo)) {
+    if (!c.podeUsar) continue;
+    pendencias.push({
+      codigo: "nao_confirmado",
+      mensagem: `${c.rotulo}: a faixa, o terreno ou a turbulência mudaram depois do Ca manual, que saiu da conta. Use-o de novo ou descarte-o.`,
+      alvo: `ca:${c.chave}`,
+    });
+  }
   for (const item of pendentesDeConfirmacao(valoresConfirmaveis(doc, geo), doc.confirmacoes)) {
     pendencias.push({ codigo: "nao_confirmado", mensagem: `Confirme: ${ROTULO_ITEM_CONFIRMAVEL[item]}.`, alvo: item });
   }
 
-  if (!geo.ok || bloqueia || !doc.categoria) return { entrada: null, pendencias };
-  const entrada: EntradaEdificio = {
-    v0: doc.v0.valor,
-    categoria: doc.categoria,
-    grupoS3: doc.grupoS3,
-    turbulencia: doc.turbulencia,
-    vizinhanca: doc.vizinhanca,
-    fv: doc.fv,
-    ct: doc.ct,
-    sistema: doc.sistema,
-    cotaTerreno: doc.cotaTerreno,
-    topo: geo.topo,
-    pavimentos: geo.pavimentos.map((p) => ({ nome: p.nome, cota: p.cota })),
-    faixas: doc.faixas.map((f) => ({ ...f, nome: f.nome.trim() })),
-    s1: { 0: doc.s1[0], 90: doc.s1[90], 180: doc.s1[180], 270: doc.s1[270] },
-    caManual: caManualValido(doc),
-  };
-  return { entrada, pendencias };
+  return { entrada: bloqueia ? null : entrada, pendencias };
 }
 
 export type CalculoDoEstudo = {
@@ -575,6 +752,7 @@ export function calculoDoEstudo(doc: ConteudoVento): CalculoDoEstudo {
   const avisos = [
     ...(geometria.ok ? geometria.avisos : []),
     ...(perfisValidos(doc) ? [] : [AVISO_SEM_TERRENO]),
+    ...DIRECOES.flatMap((d) => (avisosDoTerreno(doc)[d] ? [`Terreno, vento a ${d}°: ${avisosDoTerreno(doc)[d]}.`] : [])),
     ...(resultado?.avisos ?? []),
   ];
   return { entrada, resultado, pendencias: [...pendencias, ...(resultado?.pendencias ?? [])], avisos, geometria };

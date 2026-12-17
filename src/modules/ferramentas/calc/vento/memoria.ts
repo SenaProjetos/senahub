@@ -24,8 +24,10 @@ import type { Turbulencia } from "./abaco-ca";
 import { ROTULO_ITEM_CONFIRMAVEL, type ItemConfirmavel } from "./confirmacoes";
 import { azimuteDaDirecao } from "./direcoes";
 import {
+  alturasDasFaixas,
   eixoDaDirecao,
   ladosDaDirecao,
+  maiorLarguraFrontal,
   type CaDaFaixa,
   type EntradaEdificio,
   type LinhaPavimento,
@@ -44,7 +46,7 @@ import { v0NoPonto } from "./isopletas";
 import { LIMITE_ALTURA, LIMITE_T1 } from "./pendencias";
 import { calcularPressao, type EntradaPressao } from "./pressao";
 import { feicoesDoS1, FRASE_ENVOLTORIA, s1NoPonto, type ParametrosS1, type ParametrosS1Feicao } from "./s1";
-import { FR, PARAMS_S2, ROTULO_CATEGORIA, ROTULO_GRUPO_S3, ROTULO_SISTEMA, ZG } from "./tabelas";
+import { FR, PARAMS_S2, ROTULO_CATEGORIA, ROTULO_CT, ROTULO_GRUPO_S3, ROTULO_SISTEMA, ZG } from "./tabelas";
 import { blocoTqs, NOTA_COT_INI_TQS } from "./tqs";
 import { DIRECOES, type Categoria, type Classe, type Direcao } from "./tipos";
 
@@ -52,6 +54,12 @@ export type ContextoMemoriaVento = {
   /** De onde veio cada entrada, pela chave do campo (`v0`, `pavimentos`, `faixas`, `s1`…); ausente = "Digitado". */
   origem: Record<string, string>;
   confirmacoes: { item: string; por: string; em: string }[];
+  /** Arquivos IFC de onde saiu a geometria, com a versão e quando foram lidos (ISO). */
+  modelos?: { papel: string; arquivo: string; versao: number | null; lidoEm: string | null }[];
+  /** Avisos da leitura dos modelos (contornos, pavimentos, falta da arquitetura…). */
+  avisosModelos?: string[];
+  /** Avisos do perfil do terreno por direção (trecho sem dado tratado como mar…). */
+  avisosTerreno?: Partial<Record<Direcao, string>>;
   /** Perfil do terreno a barlavento de cada direção (distância negativa = barlavento). */
   perfis?: Record<Direcao, { distancia: number; cota: number }[]>;
   /** Contorno da planta no X/Y do modelo, giro dos eixos U/V e norte (horário a partir do +Y). */
@@ -235,6 +243,11 @@ function secaoS1(e: EntradaEdificio, r: ResultadoEdificio, ctx: ContextoMemoriaV
     );
   }
 
+  for (const d of DIRECOES) {
+    const aviso = ctx.avisosTerreno?.[d];
+    if (aviso) notas.push(`Vento a ${d}°: ${aviso}. Confira o S1 dessa direção.`);
+  }
+
   const aproximadas = DIRECOES.filter((d) => feicoesDoS1(e.s1[d]).length > 0);
   if (aproximadas.length > 0) {
     notas.push(
@@ -303,7 +316,7 @@ function secaoIdentificacao(e: EntradaEdificio, r: ResultadoEdificio, ctx: Conte
     ["Turbulência", ROTULO_TURBULENCIA[e.turbulencia], origem("turbulencia")],
     ["Efeitos de vizinhança", e.vizinhanca ? "Sim" : "Não", origem("vizinhanca")],
     ["Fator de vizinhança FV", fmtNum(e.fv, 2), origem("fv")],
-    ["Coeficiente de atrito Ct", fmtNum(e.ct, 2), origem("ct")],
+    ["Coeficiente de atrito Ct (6.1.5)", ROTULO_CT[String(e.ct) as keyof typeof ROTULO_CT], origem("ct")],
     ["Sistema estrutural (T1)", ROTULO_SISTEMA[e.sistema], origem("sistema")],
     ["Cota do terreno (z = 0)", `${fx(e.cotaTerreno, 2)} m`, origem("cotaTerreno")],
     ["Cota do topo", `${fx(e.topo, 2)} m`, origem("topo")],
@@ -318,7 +331,7 @@ function secaoIdentificacao(e: EntradaEdificio, r: ResultadoEdificio, ctx: Conte
     ["Faixas", e.faixas.map((f) => f.nome).join(", "), origem("faixas")],
     ["Terreno a barlavento (S1)", DIRECOES.map((d) => `${d}°: ${e.s1[d].tipo}`).join("; "), origem("s1")],
   ];
-  const cotas = e.pavimentos.map((p) => p.cota);
+  const alturas = alturasDasFaixas(e);
   const faixas: MemoriaTabela = {
     titulo: "Faixas do edifício (eixos U/V)",
     colunas: ["Faixa", "Pavimentos", "Largura U (m)", "Largura V (m)", "Topo acima do terreno (m)"],
@@ -327,9 +340,24 @@ function secaoIdentificacao(e: EntradaEdificio, r: ResultadoEdificio, ctx: Conte
       `${e.pavimentos[f.primeiro]?.nome ?? f.primeiro} a ${e.pavimentos[f.ultimo]?.nome ?? f.ultimo}`,
       fx(f.larguraU, 2),
       fx(f.larguraV, 2),
-      fx(alturaDaFaixa(k, e.faixas, cotas, e.cotaTerreno, e.topo), 2),
+      alturas[k].recebeForca ? fx(alturas[k].altura, 2) : "na cota do terreno: não recebe força",
     ]),
   };
+  const modelos: MemoriaTabela[] =
+    ctx.modelos && ctx.modelos.length > 0
+      ? [
+          {
+            titulo: "Modelos IFC lidos",
+            colunas: ["Papel", "Arquivo", "Versão", "Lido em"],
+            linhas: ctx.modelos.map((m) => [
+              m.papel,
+              m.arquivo,
+              m.versao === null ? "—" : `v${m.versao}`,
+              m.lidoEm === null ? "—" : dataHoraBR(m.lidoEm),
+            ]),
+          },
+        ]
+      : [];
 
   const valores: MemoriaValor[] = [
     { simbolo: "h", descricao: "Altura do edifício acima do terreno", valor: `${fx(r.h, 2)} m`, formula: "h = cota do topo − cota do terreno", substituicao: `${fx(e.topo, 2)} − ${fx(e.cotaTerreno, 2)}` },
@@ -339,7 +367,7 @@ function secaoIdentificacao(e: EntradaEdificio, r: ResultadoEdificio, ctx: Conte
     "Direções do vento: 0° = vento no sentido +U, 90° = +V, 180° = −U, 270° = −V (convenção do TQS). Para 0° e 180° a " +
       "face exposta tem a largura V (ℓ1 = largura V, ℓ2 = largura U); para 90° e 270°, a largura U.",
   ];
-  const notas: string[] = [];
+  const notas: string[] = (ctx.avisosModelos ?? []).map((a) => `Leitura dos modelos: ${a}`);
   const imagens: MemoriaImagem[] = [];
   if (ctx.planta) {
     const { contorno, anguloGraus, norteGraus } = ctx.planta;
@@ -361,7 +389,7 @@ function secaoIdentificacao(e: EntradaEdificio, r: ResultadoEdificio, ctx: Conte
     titulo: "Identificação e dados de entrada",
     paragrafos,
     valores,
-    tabelas: [{ titulo: "Dados de entrada e origem", colunas: ["Dado", "Valor", "Origem"], linhas }, faixas],
+    tabelas: [{ titulo: "Dados de entrada e origem", colunas: ["Dado", "Valor", "Origem"], linhas }, ...modelos, faixas],
     imagens,
     notas,
   };
@@ -397,7 +425,7 @@ function secaoS2(e: EntradaEdificio, r: ResultadoEdificio): MemoriaSecao {
   const classes = [...new Set(DIRECOES.map((d) => r.classe[d]))].sort() as Classe[];
   const valores: MemoriaValor[] = [];
   for (const d of DIRECOES) {
-    const frontal = Math.max(0, ...e.faixas.map((f) => ladosDaDirecao(d, f).l1));
+    const frontal = maiorLarguraFrontal(e, d);
     valores.push({
       descricao: `Classe para vento a ${d}° (maior entre a largura frontal e a altura)`,
       valor: r.classe[d],
@@ -770,7 +798,7 @@ function secaoConfirmados(ctx: ContextoMemoriaVento): MemoriaSecao {
   }
   return {
     titulo: "Itens confirmados pelo engenheiro",
-    paragrafos: ["Valores lidos automaticamente (mapa, terreno, IFC) que o engenheiro conferiu e confirmou."],
+    paragrafos: ["Valores lidos automaticamente (mapa, terreno, IFC) e escolhas que o engenheiro conferiu e confirmou."],
     tabelas: [
       {
         colunas: ["Item", "Confirmado por", "Em"],

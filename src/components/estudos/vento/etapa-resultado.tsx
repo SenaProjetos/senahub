@@ -21,8 +21,18 @@ import { DIRECOES, type Direcao } from "@/modules/ferramentas/calc/vento/tipos";
 import { num, verificacoesDoEdificio, type CaManualTela } from "@/modules/ferramentas/vento-tela";
 import { salvarMemoriaVentoNosArquivosAction } from "@/modules/estudos/vento/acoes-vento";
 import type { ConteudoVento } from "@/modules/estudos/vento/conteudo";
-import { MOTIVO_PENDENCIAS_NA_MEMORIA, type CalculoDoEstudo } from "@/modules/estudos/vento/entrada-do-estudo";
+import {
+  caManualAtual,
+  caVencidos,
+  definirCaManual,
+  descartarCaManual,
+  MOTIVO_PENDENCIAS_NA_MEMORIA,
+  reusarCaManual,
+  type CalculoDoEstudo,
+  type CaVencido,
+} from "@/modules/estudos/vento/entrada-do-estudo";
 
+import { chamarAcao } from "./chamar-acao";
 import { idDoAlvo, type PropsEtapa } from "./comum";
 
 type Props = PropsEtapa & {
@@ -33,6 +43,8 @@ type Props = PropsEtapa & {
 };
 
 const MOTIVO_SALVAR_ANTES = "Salve o estudo antes: a memória sai com o que está salvo.";
+const FALHA_ARQUIVOS =
+  "O servidor não respondeu. Veja em Geral → Memórias de cálculo se a memória já está lá antes de tentar de novo.";
 
 const ROTULO_DIRECAO: Record<Direcao, string> = { 0: "0° (+U)", 90: "90° (+V)", 180: "180° (−U)", 270: "270° (−V)" };
 const OPCOES_DIRECAO = DIRECOES.map((d) => ({ valor: String(d) as `${Direcao}`, rotulo: ROTULO_DIRECAO[d] }));
@@ -54,22 +66,22 @@ export function EtapaResultado(p: Props) {
   const [destacar, setDestacar] = useState<number | null>(null);
   const [salvando, startSalvar] = useTransition();
 
-  // Texto do Ca manual enquanto a pessoa digita; refeito do documento quando ele muda por fora (faixas novas).
-  const atual = JSON.stringify(doc.caManual);
+  // Texto do Ca manual enquanto a pessoa digita; refeito do documento quando ele muda por fora (reusar, descartar).
+  const valendo = caManualAtual(doc, calc.geometria);
+  const vencidos = caVencidos(doc, calc.geometria);
+  const atual = JSON.stringify(valendo);
   const [sinc, setSinc] = useState(atual);
-  const [manual, setManual] = useState(() => caManualParaTela(doc.caManual));
+  const [manual, setManual] = useState(() => caManualParaTela(valendo));
   if (atual !== sinc) {
     setSinc(atual);
-    setManual(caManualParaTela(doc.caManual));
+    setManual(caManualParaTela(valendo));
   }
   function setCaManual(chave: string, v: CaManualTela) {
     setManual((m) => ({ ...m, [chave]: v }));
     const valor = num(v.valor);
-    const proximo = { ...doc.caManual };
-    if (v.valor.trim() === "" && v.justificativa.trim() === "") delete proximo[chave];
-    else proximo[chave] = { valor: Number.isFinite(valor) && valor > 0 ? valor : 0, justificativa: v.justificativa };
-    setSinc(JSON.stringify(proximo));
-    atualizar((d) => ({ ...d, caManual: proximo }));
+    const proximo = definirCaManual(doc, chave, { valor: Number.isFinite(valor) && valor > 0 ? valor : 0, justificativa: v.justificativa });
+    setSinc(JSON.stringify(caManualAtual(proximo)));
+    atualizar(() => proximo);
   }
 
   const { entrada, resultado } = calc;
@@ -93,7 +105,7 @@ export function EtapaResultado(p: Props) {
 
   function salvarNosArquivos() {
     startSalvar(async () => {
-      const r = await salvarMemoriaVentoNosArquivosAction({ estudoId });
+      const r = await chamarAcao(() => salvarMemoriaVentoNosArquivosAction({ estudoId }), FALHA_ARQUIVOS);
       if (!r.ok) return void toast.error(r.error);
       toast.success("Memória salva nos arquivos do projeto (Geral → Memórias de cálculo).");
     });
@@ -139,6 +151,7 @@ export function EtapaResultado(p: Props) {
               <PainelCa linhas={linhasCa} manual={manual} onChange={(chave, v) => podeEditar && setCaManual(chave, v)} turbulencia={doc.turbulencia} />
             </div>
           )}
+          {vencidos.length > 0 && <CaVencidos vencidos={vencidos} podeEditar={podeEditar} atualizar={atualizar} />}
           {entrada && resultado && <CartaoVerificacoes verificacoes={verificacoesDoEdificio(entrada, resultado)} />}
           {!resultado && <p className="rounded-md border p-4 text-sm text-muted-foreground">O resultado aparece quando as pendências que impedem a conta estiverem resolvidas.</p>}
         </div>
@@ -175,5 +188,41 @@ export function EtapaResultado(p: Props) {
         </Card>
       )}
     </div>
+  );
+}
+
+/**
+ * Ca manual digitado para outra geometria: fora da conta, com o valor e a justificativa à vista. Enquanto a faixa dele
+ * existe é pendência: usar de novo (a pessoa reviu) ou descartar.
+ */
+function CaVencidos({ vencidos, podeEditar, atualizar }: { vencidos: CaVencido[] } & Pick<PropsEtapa, "podeEditar" | "atualizar">) {
+  return (
+    <Card className="gap-0 border-warning/40 py-0">
+      <CabecalhoCartao titulo={`Ca manual fora da conta (${vencidos.length})`} />
+      <p className="border-b px-4 py-2 text-xs text-muted-foreground">
+        A faixa, a cota do terreno ou a turbulência mudaram depois que estes valores foram justificados. O cálculo voltou ao ábaco.
+      </p>
+      <ul>
+        {vencidos.map((c) => (
+          <li key={c.chave} id={idDoAlvo(`ca-vencido-${c.chave}`)} tabIndex={-1} className="space-y-2 border-t px-4 py-3 text-sm outline-none first:border-t-0">
+            <p className="font-medium break-words">
+              {c.rotulo}: Ca <span className="font-mono tabular-nums">{c.valor > 0 ? fmtTela(c.valor, 2) : "—"}</span>
+            </p>
+            <p className="text-xs break-words text-muted-foreground">{c.justificativa.trim() || "Sem justificativa."}</p>
+            <div className="flex flex-wrap items-center gap-2">
+              {c.podeUsar && (
+                <Button type="button" size="sm" variant="outline" disabled={!podeEditar} onClick={() => atualizar((d) => reusarCaManual(d, c.chave))}>
+                  Revi: usar de novo
+                </Button>
+              )}
+              <Button type="button" size="sm" variant="ghost" disabled={!podeEditar} onClick={() => atualizar((d) => descartarCaManual(d, c.chave))}>
+                Descartar
+              </Button>
+              {!c.podeUsar && <span className="text-xs text-muted-foreground">Guardado só para consulta: copie o texto, se ainda servir.</span>}
+            </div>
+          </li>
+        ))}
+      </ul>
+    </Card>
   );
 }

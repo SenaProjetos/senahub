@@ -1,9 +1,21 @@
 import { describe, expect, it } from "vitest";
 
-import { calcularEdificio } from "@/modules/ferramentas/calc/vento/edificio";
+import { calcularEdificio, type EntradaEdificio } from "@/modules/ferramentas/calc/vento/edificio";
+import { entradaEdificioSchema } from "@/modules/ferramentas/calc/vento/entrada";
 
-import { conteudoVazio, type ConteudoVento } from "./conteudo";
+import { conteudoSchema, conteudoVazio, MAX_FAIXAS, type ConteudoVento } from "./conteudo";
 import {
+  avisoDasLarguras,
+  caVencidos,
+  definirCaManual,
+  descartarCaManual,
+  escolherPredio,
+  inserirFaixaEmbaixo,
+  montarEntrada,
+  PENDENCIA_PREDIO,
+  remedirLarguras,
+  removerFaixa,
+  reusarCaManual,
   aplicarLeituraDosModelos,
   aplicarTerreno,
   calculoDoEstudo,
@@ -125,14 +137,14 @@ describe("entradaDoEstudo", () => {
 
   it("Ca manual sem justificativa vira pendência", () => {
     const doc = tudoConfirmado(lido());
-    const { pendencias } = entradaDoEstudo({ ...doc, caManual: { "0:0": { valor: 1.2, justificativa: "" } } });
+    const { pendencias } = entradaDoEstudo(definirCaManual(doc, "0:0", { valor: 1.2, justificativa: "" }));
     expect(pendencias.map((p) => p.codigo)).toEqual(["entrada_incompleta"]);
   });
 
   it("a confirmação do S1 caduca quando o terreno lido muda", () => {
     const doc = tudoConfirmado(lido());
     const plano = Array.from({ length: 11 }, (_, i) => ({ distancia: (i - 5) * 30, cota: 10 }));
-    const comTerreno = aplicarTerreno(doc, { 0: plano, 90: plano, 180: plano, 270: plano }, EM, lugarDaLeitura(doc));
+    const comTerreno = aplicarTerreno(doc, { perfis: { 0: plano, 90: plano, 180: plano, 270: plano }, avisos: {} }, EM, lugarDaLeitura(doc));
     const itens = entradaDoEstudo(comTerreno).pendencias.map((p) => p.alvo);
     expect(itens).toEqual(["s1_0", "s1_90", "s1_180", "s1_270"]);
     expect(sugestaoDoS1(comTerreno, 0)?.params).toEqual({ tipo: "plano" });
@@ -211,7 +223,7 @@ describe("sugestaoDoS1", () => {
     perfil.push({ distancia: 0, cota: 40.987654 });
     perfil.sort((a, b) => a.distancia - b.distancia);
     const base = lido();
-    const doc: ConteudoVento = { ...base, terreno: { perfis: { 0: perfil, 90: perfil, 180: perfil, 270: perfil }, lidoEm: EM, lidoPara: lugarDaLeitura(base) } };
+    const doc: ConteudoVento = { ...base, terreno: { perfis: { 0: perfil, 90: perfil, 180: perfil, 270: perfil }, lidoEm: EM, lidoPara: lugarDaLeitura(base), avisos: {} } };
     const s = sugestaoDoS1(doc, 0);
     expect(s?.params.tipo).toBe("talude");
     if (s?.params.tipo !== "talude") return;
@@ -227,7 +239,7 @@ describe("terreno lido para outro lugar ou outro giro", () => {
   const S1 = ["s1_0", "s1_90", "s1_180", "s1_270"];
   const pronto = () => {
     const base = lido();
-    return tudoConfirmado(aplicarTerreno(base, perfis, EM, lugarDaLeitura(base)));
+    return tudoConfirmado(aplicarTerreno(base, { perfis, avisos: {} }, EM, lugarDaLeitura(base)));
   };
 
   it("enquanto o local, o norte e os eixos são os da leitura, os perfis valem", () => {
@@ -249,5 +261,275 @@ describe("terreno lido para outro lugar ou outro giro", () => {
   it("sem perfil lido, girar os eixos também caduca o S1 informado à mão", () => {
     const doc = { ...tudoConfirmado(lido()), eixos: { anguloGraus: 45 } };
     expect(entradaDoEstudo(doc).pendencias.map((p) => p.alvo)).toEqual(expect.arrayContaining(S1));
+  });
+});
+
+// ─── Rodada de correção 1 (revisão da Task 12) ───────────────────────────────────────────────────────────────────
+
+const alvos = (doc: ConteudoVento) => entradaDoEstudo(doc).pendencias.map((p) => p.alvo);
+const retangulo = (u: number, v: number): [number, number][] => [[0, 0], [u, 0], [u, v], [0, v]];
+
+/** Pavimentos a cada `passo` m, com a planta dada. */
+function torre(n: number, passo: number, planta = RET, prefixo = "E"): PavimentoIfc[] {
+  return pavimentos(n, 0, prefixo).map((p, i) => ({ ...p, cota: i * passo, zMin: i * passo, zMax: (i + 1) * passo, contorno: planta }));
+}
+
+/** Estudo só com a estrutura, V0 e categoria preenchidos, tudo confirmado. */
+function soEstrutura(predios: GeometriaIfc["predios"], base: ConteudoVento = conteudoVazio()): ConteudoVento {
+  const c = aplicarLeituraDosModelos(base, {
+    geometrias: [{ uploadId: "up-est", predios }],
+    estruturalUploadId: "up-est",
+    arquiteturaUploadId: null,
+    lidoEm: EM,
+  });
+  return { ...c, v0: { ...c.v0, valor: c.v0.valor || 30 }, categoria: c.categoria ?? "IV" };
+}
+const predioA = (over: Partial<GeometriaIfc["predios"][number]> = {}) => ({ globalId: "A", nome: "Torre A", pavimentos: torre(10, 2.8), topo: 29, ...over });
+const forcaTotal = (doc: ConteudoVento) => calculoDoEstudo(doc).resultado!.porDirecao[0]!.reduce((s, l) => s + l.forca, 0);
+
+describe("C1 — o V0 confirmado vale para o local", () => {
+  it("Maceió com V0 30 confirmado; coordenadas de Porto Alegre: o V0 pede nova confirmação", () => {
+    const maceio = tudoConfirmado({ ...lido(), local: { latitude: -9.65, longitude: -35.73, norteGraus: 0, deOndeVeio: "digitado" } });
+    expect(entradaDoEstudo(maceio).pendencias).toEqual([]);
+    let poa: ConteudoVento = { ...maceio, v0: { ...maceio.v0, sugerido: 45 }, local: { ...maceio.local, latitude: -30.03, longitude: -51.23 } };
+    for (const d of [0, 90, 180, 270] as const) poa = confirmarItem(poa, `s1_${d}`, "Eng.", EM);
+    expect(alvos(poa)).toEqual(["v0"]);
+  });
+});
+
+describe("C2 — reler os modelos ou trocar de prédio caduca o que depende da geometria", () => {
+  it("só estrutura, pé-direito 2,80 → 3,40 m: faixas e cota do terreno pedem nova confirmação", () => {
+    const antes = tudoConfirmado(soEstrutura([predioA()]));
+    expect(entradaDoEstudo(antes).pendencias).toEqual([]);
+    const depois = soEstrutura([predioA({ pavimentos: torre(10, 3.4), topo: 35 })], antes);
+    expect(forcaTotal(depois)).toBeGreaterThan(forcaTotal(antes) * 1.2);
+    expect(alvos(depois)).toEqual(expect.arrayContaining(["faixas", "cota_terreno"]));
+  });
+
+  it("só o topo muda (+4 m): pede nova confirmação, com e sem arquitetura", () => {
+    const antes = tudoConfirmado(soEstrutura([predioA()]));
+    expect(alvos(soEstrutura([predioA({ topo: 33 })], antes))).toEqual(expect.arrayContaining(["faixas", "cota_terreno"]));
+
+    const comArq = tudoConfirmado(lido());
+    const reservatorio = aplicarLeituraDosModelos(comArq, {
+      geometrias: [estrutural, { ...arquitetura, predios: [{ ...arquitetura.predios[0], topo: 34.5 }] }],
+      estruturalUploadId: "up-est",
+      arquiteturaUploadId: "up-arq",
+      lidoEm: EM,
+    });
+    expect(alvos(reservatorio)).toEqual(expect.arrayContaining(["pareamento", "faixas", "cota_terreno"]));
+  });
+
+  it("IFC com duas torres: nada é escolhido sozinho, e trocar de torre caduca as confirmações", () => {
+    const b = predioA({ globalId: "B", nome: "Torre B", pavimentos: torre(13, 2.8), topo: 37.4 });
+    const duas = soEstrutura([predioA(), b]);
+    expect(duas.modelos.predioGlobalId).toBeNull();
+    expect(entradaDoEstudo(duas).pendencias.map((p) => p.mensagem)).toContain(PENDENCIA_PREDIO);
+    expect(entradaDoEstudo(duas).entrada).toBeNull();
+
+    const naA = tudoConfirmado(escolherPredio(duas, "A"));
+    expect(entradaDoEstudo(naA).pendencias).toEqual([]);
+    expect(alvos(escolherPredio(naA, "B"))).toEqual(expect.arrayContaining(["faixas", "cota_terreno"]));
+    // Torres idênticas: só o prédio muda, e mesmo assim pede conferência.
+    const gemeas = tudoConfirmado(escolherPredio(soEstrutura([predioA(), predioA({ globalId: "B" })]), "A"));
+    expect(alvos(escolherPredio(gemeas, "B"))).toEqual(expect.arrayContaining(["faixas", "cota_terreno"]));
+    // Reler com a escolha feita a mantém; um prédio só é escolhido.
+    expect(soEstrutura([predioA(), b], naA).modelos.predioGlobalId).toBe("A");
+    expect(soEstrutura([predioA()]).modelos.predioGlobalId).toBe("A");
+  });
+});
+
+describe("C3 — as larguras das faixas valem para o giro em que foram medidas", () => {
+  const planta = retangulo(20, 12);
+  const base = () => tudoConfirmado(soEstrutura([predioA({ pavimentos: torre(10, 2.8, planta) })]));
+
+  it("girar os eixos a 90°: as faixas caducam, a tela avisa e só remede se pedirem", () => {
+    let girado: ConteudoVento = { ...base(), eixos: { anguloGraus: 90 } };
+    for (const i of ["eixos", "s1_0", "s1_90", "s1_180", "s1_270"] as const) girado = confirmarItem(girado, i, "Eng.", EM);
+    expect(alvos(girado)).toEqual(["faixas"]);
+    expect(girado.faixas[0]).toMatchObject({ larguraU: 20, larguraV: 12 }); // nada recalculado em silêncio
+    expect(avisoDasLarguras(girado)).toEqual({ medidas: 0, agora: 90 });
+    const remedido = remedirLarguras(girado);
+    expect(remedido.faixas[0]).toMatchObject({ larguraU: 12, larguraV: 20, nome: "Torre", primeiro: 0, ultimo: 9 });
+    expect(avisoDasLarguras(remedido)).toBeNull();
+  });
+
+  it("confirmar as larguras digitadas no giro novo também encerra o aviso", () => {
+    const girado: ConteudoVento = { ...base(), eixos: { anguloGraus: 90 } };
+    expect(avisoDasLarguras(confirmarItem(girado, "faixas", "Eng.", EM))).toBeNull();
+  });
+});
+
+describe("toda entrada do motor tem confirmação ou pendência que a cobre", () => {
+  const comTudo = () => tudoConfirmado(lido());
+  // Uma mudança no documento por campo de EntradaEdificio. `Record` sobre as chaves: campo novo não compila sem caso.
+  const MUDANCAS: Record<keyof EntradaEdificio, (d: ConteudoVento) => ConteudoVento> = {
+    v0: (d) => ({ ...d, v0: { ...d.v0, valor: 31 } }),
+    categoria: (d) => ({ ...d, categoria: "II" }),
+    grupoS3: (d) => ({ ...d, grupoS3: "1" }),
+    turbulencia: (d) => ({ ...d, turbulencia: "alta" }),
+    vizinhanca: (d) => ({ ...d, vizinhanca: true }),
+    fv: (d) => ({ ...d, fv: 1.3 }),
+    ct: (d) => ({ ...d, ct: 0.04 }),
+    sistema: (d) => ({ ...d, sistema: "concreto_com_cortinas" }),
+    cotaTerreno: (d) => ({ ...d, cotaTerreno: -1 }),
+    topo: (d) => ({ ...d, modelos: { ...d.modelos, geometria: d.modelos.geometria.map((g) => ({ ...g, predios: g.predios.map((p) => ({ ...p, topo: p.topo + 2 })) })) } }),
+    pavimentos: (d) => ({
+      ...d,
+      modelos: {
+        ...d.modelos,
+        geometria: d.modelos.geometria.map((g) => ({ ...g, predios: g.predios.map((p) => ({ ...p, pavimentos: p.pavimentos.map((x, i) => (i === 5 ? { ...x, cota: x.cota + 0.3 } : x)) })) })),
+      },
+    }),
+    faixas: (d) => ({ ...d, faixas: d.faixas.map((f) => ({ ...f, larguraU: f.larguraU + 1 })) }),
+    s1: (d) => ({ ...d, s1: { ...d.s1, 90: { tipo: "direto", valor: 1.1 } } }),
+    caManual: (d) => ({ ...d, caManual: { "0:0": { valor: 1.3, justificativa: "Ensaio", base: null, rotulo: "" } } }),
+  };
+
+  it.each(Object.keys(MUDANCAS) as (keyof EntradaEdificio)[])("%s", (campo) => {
+    const antes = comTudo();
+    expect(entradaDoEstudo(antes).pendencias).toEqual([]);
+    const depois = MUDANCAS[campo](antes);
+    expect(entradaDoEstudo(depois).pendencias.length).toBeGreaterThan(0);
+  });
+
+  it("alta turbulência, vizinhança e fv dependem da altura: mudou o prédio, as escolhas caducam", () => {
+    const alta = tudoConfirmado({ ...soEstrutura([predioA()]), turbulencia: "alta" });
+    expect(alvos(soEstrutura([predioA({ topo: 33 })], alta))).toContain("escolhas");
+    const padrao = tudoConfirmado(soEstrutura([predioA()]));
+    expect(alvos(soEstrutura([predioA({ topo: 33 })], padrao))).not.toContain("escolhas");
+  });
+});
+
+describe("I1 — o estudo recusa exatamente o que o servidor recusa", () => {
+  const comPavs = (pavs: PavimentoIfc[], topo: number) => soEstrutura([predioA({ pavimentos: pavs, topo })]);
+  const trocar = (i: number, cota: number) => torre(10, 2.8).map((p, k) => (k === i ? { ...p, cota } : p));
+  const faixa = (primeiro: number, ultimo: number, u = 20) => ({ nome: "F", primeiro, ultimo, larguraU: u, larguraV: 10 });
+  const feicao = { tipo: "talude", dt: 10, thetaGraus: 20, distanciaAB: 20, distanciaDeB: 0 } as const;
+  const bom = () => soEstrutura([predioA()]);
+  const CASOS: [string, () => ConteudoVento][] = [
+    ["válido", bom],
+    ["laje superior em 28 m, topo em 27 m", () => comPavs(torre(11, 2.8), 27)],
+    ["duas cotas iguais longe uma da outra na lista", () => comPavs(trocar(6, 5.6), 29)],
+    ["pavimento fora de ordem", () => comPavs(trocar(6, 1), 29)],
+    ["terreno acima do topo", () => ({ ...bom(), cotaTerreno: 100 })],
+    ["terreno acima de todos os pavimentos", () => ({ ...bom(), cotaTerreno: 28 })],
+    ["sem faixa", () => ({ ...bom(), faixas: [] })],
+    ["faixa com lacuna", () => ({ ...bom(), faixas: [faixa(0, 3), faixa(5, 9)] })],
+    ["faixa sobreposta", () => ({ ...bom(), faixas: [faixa(0, 4), faixa(4, 9)] })],
+    ["faixa além do último pavimento", () => ({ ...bom(), faixas: [faixa(0, 12)] })],
+    ["faixas que param antes do topo", () => ({ ...bom(), faixas: [faixa(0, 5)] })],
+    ["largura zero", () => ({ ...bom(), faixas: [faixa(0, 9, 0)] })],
+    ["largura negativa", () => ({ ...bom(), faixas: [faixa(0, 9, -2)] })],
+    ["V0 zero", () => ({ ...bom(), v0: { sugerido: null, valor: 0 } })],
+    ["fv zero", () => ({ ...bom(), fv: 0 })],
+    ["S1 direto zero", () => ({ ...bom(), s1: { ...bom().s1, 90: { tipo: "direto", valor: 0 } } })],
+    ["talude com dt negativo", () => ({ ...bom(), s1: { ...bom().s1, 0: { ...feicao, dt: -1 } } })],
+    ["envoltória com inclinação negativa", () => ({ ...bom(), s1: { ...bom().s1, 0: { tipo: "envoltoria", feicoes: [{ ...feicao, thetaGraus: -1 }] } } })],
+    ["aço baixo demais (T1 negativo)", () => ({ ...comPavs(torre(1, 1), 1), sistema: "aco_soldada" })],
+  ];
+
+  it.each(CASOS)("%s", (nome, montar) => {
+    const doc = montar();
+    const geo = geometriaDoDocumento(doc);
+    if (!geo.ok) throw new Error(geo.motivo);
+    const noServidor = entradaEdificioSchema.safeParse(montarEntrada(doc, geo));
+    const { entrada, pendencias } = entradaDoEstudo(doc);
+    expect(noServidor.success).toBe(nome === "válido");
+    expect(entrada !== null).toBe(noServidor.success);
+    expect(pendencias.some((p) => p.codigo === "entrada_incompleta")).toBe(!noServidor.success);
+  });
+
+  it("M5: cota repetida e fora de ordem têm frases diferentes", () => {
+    const msg = (d: ConteudoVento) => entradaDoEstudo(d).pendencias.map((p) => p.mensagem).join(" ");
+    expect(msg(comPavs(trocar(6, 1), 29))).not.toContain("mesma cota");
+    expect(msg(comPavs(trocar(6, 1), 29))).toContain("abaixo");
+  });
+});
+
+describe("I2 — a proposta de faixas sempre cabe no documento", () => {
+  it("16 pavimentos com 4 sem planta: uma faixa, com aviso", () => {
+    const pavs = torre(16, 3).map((p, i) => ([3, 6, 9, 12].includes(i) ? { ...p, contorno: [] } : p));
+    const doc = soEstrutura([predioA({ pavimentos: pavs, topo: 48 })]);
+    expect(doc.faixas).toHaveLength(1);
+    expect(calculoDoEstudo(doc).avisos.filter((a) => a.includes("faixa vizinha"))).toHaveLength(4);
+    expect(conteudoSchema.safeParse(doc).success).toBe(true);
+  });
+
+  it("torre que muda de planta em todo pavimento: as menores mudanças se juntam até caber no limite", () => {
+    const pavs = torre(60, 3).map((p, i) => ({ ...p, contorno: retangulo(i % 2 ? 20 : 30 + i, 12) }));
+    const doc = soEstrutura([predioA({ pavimentos: pavs, topo: 180 })]);
+    expect(doc.faixas.length).toBeLessThanOrEqual(MAX_FAIXAS);
+    expect(conteudoSchema.safeParse(doc).success).toBe(true);
+    expect(entradaDoEstudo(doc).entrada).not.toBeNull();
+  });
+});
+
+describe("I4 — o Ca manual vale só para a faixa em que foi justificado", () => {
+  const JUST = "Ensaio em túnel de vento, relatório 12/2026";
+  const base = () =>
+    tudoConfirmado(
+      definirCaManual(soEstrutura([predioA({ pavimentos: torre(10, 2.8, retangulo(40, 20)) })]), "0:90", { valor: 1.3, justificativa: JUST }),
+    );
+  const largura = (d: ConteudoVento, u: number): ConteudoVento => ({ ...d, faixas: d.faixas.map((f) => ({ ...f, larguraU: u })) });
+
+  it("largura 40 → 20 m: o 1,30 sai da conta, vira pendência e a justificativa fica à mão", () => {
+    const doc = base();
+    expect(entradaDoEstudo(doc).entrada!.caManual).toEqual({ "0:90": { valor: 1.3, justificativa: JUST } });
+    const mudado = confirmarItem(largura(doc, 20), "faixas", "Eng.", EM);
+    const r = entradaDoEstudo(mudado);
+    expect(r.entrada!.caManual).toEqual({});
+    expect(r.pendencias.map((p) => p.alvo)).toEqual(["ca:0:90"]);
+    expect(caVencidos(mudado)).toEqual([expect.objectContaining({ chave: "0:90", valor: 1.3, justificativa: JUST, podeUsar: true })]);
+
+    expect(entradaDoEstudo(descartarCaManual(mudado, "0:90")).pendencias).toEqual([]);
+    const reusado = reusarCaManual(mudado, "0:90");
+    expect(entradaDoEstudo(reusado).entrada!.caManual["0:90"]).toEqual({ valor: 1.3, justificativa: JUST });
+    expect(caVencidos(largura(mudado, 40))).toEqual([]); // voltou ao que foi justificado
+  });
+
+  it.each([
+    ["cota do terreno", (d: ConteudoVento) => ({ ...d, cotaTerreno: -1 })],
+    ["altura (releitura)", (d: ConteudoVento) => soEstrutura([predioA({ pavimentos: torre(10, 2.8, retangulo(40, 20)), topo: 33 })], d)],
+    ["turbulência", (d: ConteudoVento) => ({ ...d, turbulencia: "alta" as const })],
+  ])("também vence ao mudar: %s", (_, mudar) => {
+    expect(caVencidos(mudar(base()))).toHaveLength(1);
+  });
+
+  it("digitar por cima de um vencido, incluir faixa e remover faixa não perdem o texto", () => {
+    const vencido = largura(base(), 20);
+    const porCima = definirCaManual(vencido, "0:90", { valor: 1.1, justificativa: "Novo" });
+    expect(entradaDoEstudo(porCima).entrada!.caManual).toEqual({ "0:90": { valor: 1.1, justificativa: "Novo" } });
+    expect(caVencidos(porCima).map((c) => [c.justificativa, c.podeUsar])).toEqual([[JUST, false]]);
+
+    const comEmbasamento = inserirFaixaEmbaixo(base());
+    expect(comEmbasamento.faixas).toHaveLength(2);
+    expect(Object.keys(comEmbasamento.caManual)).toEqual(["1:90"]); // seguiu a faixa dele
+    const semTorre = removerFaixa(comEmbasamento, 1);
+    expect(caVencidos(semTorre).map((c) => c.justificativa)).toEqual([JUST]);
+  });
+
+  it("reler o mesmo modelo não apaga o Ca manual", () => {
+    const doc = base();
+    const relido = soEstrutura([predioA({ pavimentos: torre(10, 2.8, retangulo(40, 20)) })], doc);
+    expect(entradaDoEstudo(relido).entrada!.caManual).toEqual({ "0:90": { valor: 1.3, justificativa: JUST } });
+  });
+});
+
+describe("I5 — o aviso do terreno fica no documento", () => {
+  const MAR = "trecho sem dado tratado como mar (cota 0 m)";
+  const plano = Array.from({ length: 11 }, (_, i) => ({ distancia: (i - 5) * 30, cota: 10 }));
+
+  it("sobrevive a salvar e reabrir e aparece nos avisos do estudo, enquanto os perfis valem", () => {
+    const base = lido();
+    const doc = aplicarTerreno(base, { perfis: { 0: plano, 90: plano, 180: plano, 270: plano }, avisos: { 90: MAR } }, EM, lugarDaLeitura(base));
+    const reaberto = conteudoSchema.parse(JSON.parse(JSON.stringify(doc)));
+    expect(reaberto.terreno.avisos).toEqual({ 90: MAR });
+    expect(calculoDoEstudo(reaberto).avisos).toContain(`Terreno, vento a 90°: ${MAR}.`);
+    const girado = { ...reaberto, eixos: { anguloGraus: 30 } };
+    expect(calculoDoEstudo(girado).avisos.join()).not.toContain(MAR);
+    // Documento gravado antes deste campo continua abrindo.
+    const { perfis, lidoEm, lidoPara } = doc.terreno;
+    expect(conteudoSchema.safeParse({ ...doc, terreno: { perfis, lidoEm, lidoPara } }).success).toBe(true);
   });
 });

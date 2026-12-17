@@ -54,6 +54,11 @@ describe("caDoAbaco", () => {
     expect(Math.round(valor * 100) / 100).toBe(valor);
   });
 
+  it("valor que arredonda para o limite sai com a casa que mostra por que ficou fora", () => {
+    expect(MOTIVO_CA_FORA_DO_ABACO(30.2 / 6.2, 6.2 / 24.9)).toContain("h/ℓ1 = 4,87 e ℓ1/ℓ2 = 0,249 ficam fora");
+    expect(MOTIVO_CA_FORA_DO_ABACO(1.2, 4.001)).toContain("ℓ1/ℓ2 = 4,001 ficam fora");
+  });
+
   it("fora do ábaco devolve a frase com os limites da figura", () => {
     expect(caDoAbaco("baixa", 0.25, 2)).toEqual({
       ok: false,

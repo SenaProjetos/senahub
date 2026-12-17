@@ -22,6 +22,7 @@ import {
 } from "./acesso";
 import { lerConteudo as lerConteudoVento, type ConteudoVento } from "./vento/conteudo";
 import {
+  avisosDoTerreno,
   calculoDoEstudo,
   confirmacoesValidas,
   contornoDosEixos,
@@ -64,9 +65,31 @@ function origemDasEntradas(doc: ConteudoVento): Record<string, string> {
   return origem;
 }
 
+/** Arquivos que o estudo leu, pelo id gravado: nome, versão e data da leitura, mesmo se já houver versão nova. */
+async function modelosLidos(projetoId: string, doc: ConteudoVento): Promise<NonNullable<ContextoMemoriaVento["modelos"]>> {
+  const { estruturalUploadId, arquiteturaUploadId, lidoEm } = doc.modelos;
+  const saida: NonNullable<ContextoMemoriaVento["modelos"]> = [];
+  for (const [papel, id] of [["Estrutura", estruturalUploadId], ["Arquitetura", arquiteturaUploadId]] as const) {
+    if (id === null) continue;
+    // `findUnique` enxerga a lixeira e a versão substituída; o id vem do documento, então o projeto é conferido.
+    const u = await prisma.upload.findUnique({
+      where: { id },
+      select: { nomeArquivo: true, versao: true, disciplina: { select: { projetoId: true } } },
+    });
+    const doProjeto = u !== null && u.disciplina.projetoId === projetoId;
+    saida.push({
+      papel,
+      arquivo: doProjeto ? u.nomeArquivo : "arquivo que não está mais no projeto",
+      versao: doProjeto ? u.versao : null,
+      lidoEm,
+    });
+  }
+  return saida;
+}
+
 /**
  * Memória do estudo de vento (o mesmo `memoriaEdificio` da calculadora, com o contexto do estudo: origem das entradas,
- * itens confirmados, perfis, planta e local). Com pendência (do estudo, do motor ou da validação do motor, conferida
+ * itens confirmados, arquivos lidos, avisos das leituras, perfis, planta e local). Com pendência (do estudo, do motor ou da validação do motor, conferida
  * aqui de novo com o Zod do motor) lança `MemoriaBloqueadaError`. `null` = estudo inexistente ou documento ilegível.
  */
 export async function memoriaDoEstudoVento(user: SessionUser, estudoId: string): Promise<MemoriaDoEstudoVento | null> {
@@ -103,6 +126,9 @@ export async function memoriaDoEstudoVento(user: SessionUser, estudoId: string):
   const ctx: ContextoMemoriaVento = {
     origem: origemDasEntradas(doc),
     confirmacoes: confirmacoesValidas(doc),
+    modelos: await modelosLidos(estudo.projetoId, doc),
+    avisosModelos: calc.geometria.ok ? calc.geometria.avisos : [],
+    avisosTerreno: avisosDoTerreno(doc),
     perfis: perfisValidos(doc) ?? undefined,
     planta: { contorno: contornoDosEixos(doc), anguloGraus: doc.eixos.anguloGraus, norteGraus: doc.local.norteGraus },
     local: latitude !== null && longitude !== null ? { lat: latitude, lon: longitude } : undefined,

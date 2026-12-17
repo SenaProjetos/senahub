@@ -5,9 +5,8 @@
  * Cada seta é um `<g data-pavimento="i">` (índice do pavimento na entrada) para a tela destacar a linha da tabela.
  */
 
-import { eixoDaDirecao, ladosDaDirecao, type EntradaEdificio, type LinhaPavimento, type ResultadoEdificio } from "../../calc/vento/edificio";
+import { alturasDasFaixas, eixoDaDirecao, ladosDaDirecao, type EntradaEdificio, type LinhaPavimento, type ResultadoEdificio } from "../../calc/vento/edificio";
 import { esforcosAcumulados } from "../../calc/vento/esforcos";
-import { alturaDaFaixa } from "../../calc/vento/geometria";
 import type { Direcao } from "../../calc/vento/tipos";
 import { fmtFixo, fmtNum } from "../index";
 import { abrirSvg, c, corDaSerie, escSvg, larguraDoTexto, PALETA_VENTO, quebrarTexto, textoEmLinhas } from "./vento-comum";
@@ -57,7 +56,8 @@ function quaisCabem(ys: number[], vao: number, sempre: (i: number) => boolean = 
 
 const encurtar = (texto: string, max: number) => (texto.length > max ? `${texto.slice(0, max - 1)}…` : texto);
 
-type FaixaDesenho = { nome: string; zIni: number; zFim: number; l1: number; cor: string };
+/** `k` = índice da faixa na entrada. Faixa sem altura (só a laje do terreno) não é desenhada. */
+type FaixaDesenho = { k: number; nome: string; zIni: number; zFim: number; l1: number; cor: string };
 
 function setaHorizontal(x1: number, x2: number, y: number, cor: string, largura: number): string {
   const ponta = 7;
@@ -119,14 +119,17 @@ export function svgElevacao(
 ): string {
   const titulo = `Vento a ${direcao}° — forças por pavimento`;
   const h = e.topo - e.cotaTerreno;
-  const cotas = e.pavimentos.map((p) => p.cota);
-  const faixas: FaixaDesenho[] = e.faixas.map((f, k) => ({
-    nome: f.nome,
-    zIni: k === 0 ? 0 : alturaDaFaixa(k - 1, e.faixas, cotas, e.cotaTerreno, e.topo),
-    zFim: alturaDaFaixa(k, e.faixas, cotas, e.cotaTerreno, e.topo),
-    l1: ladosDaDirecao(direcao, f).l1,
-    cor: corDaSerie(k),
-  }));
+  const alturas = alturasDasFaixas(e);
+  const faixas: FaixaDesenho[] = e.faixas
+    .map((f, k) => ({
+      k,
+      nome: f.nome,
+      zIni: k === 0 ? 0 : alturas[k - 1].altura,
+      zFim: alturas[k].altura,
+      l1: ladosDaDirecao(direcao, f).l1,
+      cor: corDaSerie(k),
+    }))
+    .filter((f) => alturas[f.k].recebeForca);
   const H = Y_BASE + 44 + (Math.max(1, faixas.length) + 1) * 16;
   const l1Max = Math.max(1e-9, ...faixas.map((f) => f.l1));
   const sv = h > 0 ? (Y_BASE - Y_TOPO) / h : 1;
@@ -147,11 +150,11 @@ export function svgElevacao(
   );
 
   // Silhueta: uma faixa por retângulo, centradas no mesmo eixo.
-  for (const [k, f] of faixas.entries()) {
+  for (const f of faixas) {
     if (!(f.zFim > f.zIni)) continue;
     const meia = (f.l1 * sh) / 2;
     partes.push(
-      `<rect data-faixa="${k}" x="${c(X_PREDIO - meia)}" y="${c(py(f.zFim))}" width="${c(2 * meia)}" height="${c((f.zFim - f.zIni) * sv)}" ` +
+      `<rect data-faixa="${f.k}" x="${c(X_PREDIO - meia)}" y="${c(py(f.zFim))}" width="${c(2 * meia)}" height="${c((f.zFim - f.zIni) * sv)}" ` +
         `fill="${f.cor}" fill-opacity="0.16" stroke="${f.cor}" stroke-width="1.6"/>`,
     );
   }
@@ -162,8 +165,11 @@ export function svgElevacao(
     acima.map((p) => yTexto(py(p.cota - e.cotaTerreno))),
     VAO_TEXTO,
   );
-  const faixaDoPavimento = (i: number) => Math.max(0, e.faixas.findIndex((f) => i >= f.primeiro && i <= f.ultimo));
-  const meiaDoPavimento = (i: number) => (faixas[faixaDoPavimento(i)]?.l1 ?? 0) * sh * 0.5;
+  /** Meia-largura na altura do pavimento; a laje do terreno sem faixa própria desenhada usa a da faixa seguinte. */
+  const meiaDoPavimento = (i: number) => {
+    const daFaixa = e.faixas.findIndex((f) => i >= f.primeiro && i <= f.ultimo);
+    return ((faixas.find((f) => f.k >= daFaixa) ?? faixas[0])?.l1 ?? 0) * sh * 0.5;
+  };
   const xRotulos = X_PREDIO + MEIA_LARGURA_MAX + 10;
   acima.forEach((p, k) => {
     const y = py(p.cota - e.cotaTerreno);

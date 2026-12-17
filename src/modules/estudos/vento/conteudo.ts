@@ -4,7 +4,7 @@ import { ITENS_CONFIRMAVEIS, type ItemConfirmavel } from "@/modules/ferramentas/
 import type { ParametrosS1 } from "@/modules/ferramentas/calc/vento/s1";
 import type { Categoria, Direcao } from "@/modules/ferramentas/calc/vento/tipos";
 
-import type { GeometriaIfc } from "./geometria-ifc";
+import { MAX_FAIXAS, type GeometriaIfc } from "./geometria-ifc";
 import type { AmostraPerfil } from "./terreno/perfil";
 
 /**
@@ -25,7 +25,7 @@ export const MAX_GEOMETRIAS = 2;
 export const MAX_PREDIOS = 20;
 export const MAX_PAVIMENTOS_IFC = 300;
 export const MAX_PONTOS_CONTORNO = 5000;
-export const MAX_FAIXAS = 6;
+export { MAX_FAIXAS };
 export const MAX_AMOSTRAS_PERFIL = 400;
 
 const numero = (rotulo: string) => z.number({ error: `${rotulo}: informe um número.` });
@@ -100,6 +100,10 @@ const confirmacaoSchema = z.object({ assinatura: z.string().max(200_000), por: t
 const caManualSchema = z.object({
   valor: z.number().min(0),
   justificativa: z.string().max(500, "A justificativa do Ca manual aceita até 500 caracteres."),
+  /** A faixa para a qual foi justificado (`baseDoCa`): mudou, o valor sai da conta até a pessoa reusar ou descartar. */
+  base: texto(300).nullable().default(null),
+  /** Nome da faixa e vento de quando foi digitado, para a lista dos vencidos. */
+  rotulo: texto(200).default(""),
 });
 
 const ITENS = ITENS_CONFIRMAVEIS as [ItemConfirmavel, ...ItemConfirmavel[]];
@@ -126,6 +130,8 @@ export const conteudoSchema = z.object({
   eixos: z.object({ anguloGraus: numero("O giro dos eixos U/V") }),
   cotaTerreno: numero("A cota do terreno"),
   faixas: z.array(faixaSchema).max(MAX_FAIXAS, `O estudo aceita até ${MAX_FAIXAS} faixas.`),
+  /** Giro dos eixos em que as larguras das faixas foram medidas ou conferidas; nulo = ainda sem medida. */
+  largurasMedidasEm: z.number().nullable().default(null),
   terreno: z.object({
     perfis: z.object({ 0: perfilSchema, 90: perfilSchema, 180: perfilSchema, 270: perfilSchema }).nullable(),
     lidoEm: texto(40).nullable(),
@@ -134,6 +140,11 @@ export const conteudoSchema = z.object({
       .object({ latitude: z.number().nullable(), longitude: z.number().nullable(), norteGraus: z.number(), anguloEixoUGraus: z.number() })
       .nullable()
       .default(null),
+    /** Avisos da leitura por direção (trecho sem dado tratado como mar): valem enquanto os perfis valem. */
+    avisos: z
+      .object({ 0: texto(500), 90: texto(500), 180: texto(500), 270: texto(500) })
+      .partial()
+      .default({}),
   }),
   s1: z.object({ 0: s1Schema, 90: s1Schema, 180: s1Schema, 270: s1Schema }),
   /** Sem padrão: nula é a pendência "Escolha a categoria de rugosidade." */
@@ -144,7 +155,7 @@ export const conteudoSchema = z.object({
   fv: numero("O fator FV"),
   ct: z.union([z.literal(0.01), z.literal(0.02), z.literal(0.04)]),
   sistema: z.enum(["concreto_sem_cortinas", "concreto_com_cortinas", "aco_soldada"]),
-  /** Chave `${faixa}:${0 | 90}`, a mesma do motor. */
+  /** Chave `${faixa}:${0 | 90}`, a mesma do motor; índice além das faixas = Ca guardado de uma faixa que saiu. */
   caManual: z.record(z.string().regex(/^\d+:(0|90)$/), caManualSchema),
   confirmacoes: z.partialRecord(z.enum(ITENS), confirmacaoSchema),
   observacoes: z.string().trim().max(2000, "As observações aceitam até 2000 caracteres.").optional(),
@@ -173,7 +184,8 @@ export function conteudoVazio(): ConteudoVento {
     eixos: { anguloGraus: 0 },
     cotaTerreno: 0,
     faixas: [],
-    terreno: { perfis: null, lidoEm: null, lidoPara: null },
+    largurasMedidasEm: null,
+    terreno: { perfis: null, lidoEm: null, lidoPara: null, avisos: {} },
     s1: { 0: { ...PLANO }, 90: { ...PLANO }, 180: { ...PLANO }, 270: { ...PLANO } },
     categoria: null,
     grupoS3: "3",

@@ -104,3 +104,23 @@ describe("blocoTqs — S1 e eixos", () => {
     expect(bloco(e).linhas.find((l) => l.angulo === 0)!.ca).toBeNull();
   });
 });
+
+describe("blocoTqs — faixa sem altura (laje do terreno)", () => {
+  it("fica fora da tabela; a torre começa na cota 0, sem Def Cot", () => {
+    const b = bloco(
+      predio({
+        faixas: [
+          { nome: "Laje do térreo", primeiro: 0, ultimo: 0, larguraU: 60, larguraV: 60 },
+          { nome: "Torre", primeiro: 1, ultimo: 9, larguraU: 20, larguraV: 10 },
+        ],
+      }),
+    );
+    expect(b.linhas.map((l) => [l.angulo, l.defCot, l.cotIni])).toEqual([
+      [90, false, 0],
+      [270, false, 0],
+      [0, false, 0],
+      [180, false, 0],
+    ]);
+    expect(b.avisos).toEqual([]);
+  });
+});

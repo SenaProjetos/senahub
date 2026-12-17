@@ -13,25 +13,32 @@ import { CampoNumero } from "@/components/estudos/cargas-demanda/campos";
 import { CabecalhoCartao } from "@/components/ferramentas/cartoes-condicoes";
 import { fmtTela } from "@/components/ferramentas/tabela-cargas";
 import { formatarDataHora } from "@/lib/utils";
-import type { Faixa } from "@/modules/ferramentas/calc/vento/geometria";
 import { svgPlanta } from "@/modules/ferramentas/memoria/diagramas/vento-planta";
 import { lerModelosVentoAction } from "@/modules/estudos/vento/acoes-vento";
 import { MAX_FAIXAS, type ConteudoVento } from "@/modules/estudos/vento/conteudo";
 import {
   aplicarLeituraDosModelos,
+  avisoDasLarguras,
   contornoDosEixos,
-  encadearFaixas,
   escolherPredio,
+  inserirFaixaEmbaixo,
   modeloMudou,
+  mudarCotaTerreno,
+  mudarFaixa,
+  remedirLarguras,
+  removerFaixa,
   reproporFaixas,
   sugestaoDosModelos,
   type GeometriaDoDocumento,
 } from "@/modules/estudos/vento/entrada-do-estudo";
 import { MOTIVO_MESMO_MODELO, preSelecao, vigentesNaTela, type ModeloIfcOpcao } from "@/modules/estudos/vento/modelos-ifc";
 
+import { chamarAcao } from "./chamar-acao";
 import { Aviso, BotaoConfirmar, idDoAlvo, RotuloCampo, type PropsEtapa } from "./comum";
 
 const SEM_ARQUITETURA = "__sem__";
+const FALHA_LEITURA =
+  "A leitura dos modelos não terminou: o servidor não respondeu a tempo. O que está na tela continua aqui; espere um pouco e leia de novo.";
 
 type Props = PropsEtapa & {
   estudoId: string;
@@ -71,11 +78,16 @@ export function EtapaModelos(p: Props) {
     if (!ids.estrutural) return;
     const estruturalUploadId = ids.estrutural;
     startLeitura(async () => {
-      const r = await lerModelosVentoAction({ estudoId, estruturalUploadId, arquiteturaUploadId: ids.arquitetura });
+      const r = await chamarAcao(() => lerModelosVentoAction({ estudoId, estruturalUploadId, arquiteturaUploadId: ids.arquitetura }), FALHA_LEITURA);
       if (!r.ok) return void toast.error(r.error);
       const lidoEm = new Date().toISOString();
       atualizar((d) => aplicarLeituraDosModelos(d, { geometrias: r.data.geometrias, estruturalUploadId, arquiteturaUploadId: ids.arquitetura, lidoEm }));
-      toast.success("Modelos lidos. Confira o pareamento, a planta e as faixas, e salve o estudo.");
+      const predios = r.data.geometrias.find((g) => g.uploadId === estruturalUploadId)?.predios.length ?? 0;
+      toast.success(
+        predios > 1
+          ? `Modelos lidos. O modelo estrutural tem ${predios} prédios: confira o prédio do estudo.`
+          : "Modelos lidos. Confira o pareamento, a planta e as faixas, e salve o estudo.",
+      );
     });
   }
 
@@ -198,21 +210,11 @@ function ModelosLidos(p: Props & { geo: GeoOk }) {
   const planta = useMemo(() => svgPlanta(contornoDosEixos(doc), doc.eixos.anguloGraus, doc.local.norteGraus), [doc]);
   const nomePav = (i: number) => (geo.pavimentos[i] ? `${geo.pavimentos[i].nome} (${fmtTela(geo.pavimentos[i].cota, 2)} m)` : "—");
 
-  const comFaixas = (d: ConteudoVento, faixas: Faixa[], cota = d.cotaTerreno) => {
-    const pa = geo.pavimentos.findIndex((pv) => pv.cota >= cota);
-    return encadearFaixas(faixas, pa, n);
-  };
-  const setFaixa = (k: number, patch: Partial<Faixa>) =>
-    atualizar((d) => ({ ...d, faixas: comFaixas(d, d.faixas.map((f, i) => (i === k ? { ...f, ...patch } : f))) }));
-  // Mudar quais faixas existem muda as chaves do Ca manual (índice da faixa): ele recomeça.
-  const adicionarFaixa = () =>
-    atualizar((d) => {
-      const base = d.faixas[0];
-      const nova: Faixa = { nome: "Embasamento", primeiro: 0, ultimo: 0, larguraU: base?.larguraU ?? 0, larguraV: base?.larguraV ?? 0 };
-      return { ...d, faixas: comFaixas(d, [nova, ...d.faixas]), caManual: {} };
-    });
-  const removerFaixa = (k: number) => atualizar((d) => ({ ...d, faixas: comFaixas(d, d.faixas.filter((_, i) => i !== k)), caManual: {} }));
-  const setCota = (v: number | null) => atualizar((d) => ({ ...d, cotaTerreno: v ?? 0, faixas: comFaixas(d, d.faixas, v ?? 0) }));
+  const setFaixa = (k: number, patch: Parameters<typeof mudarFaixa>[2]) => atualizar((d) => mudarFaixa(d, k, patch));
+  // Campo apagado não é zero: fica o valor de antes (o campo o mostra de novo ao sair).
+  const setLargura = (k: number, eixo: "larguraU" | "larguraV", v: number | null) => v !== null && setFaixa(k, { [eixo]: v });
+  const setCota = (v: number | null) => v !== null && atualizar((d) => mudarCotaTerreno(d, v));
+  const larguras = avisoDasLarguras(doc);
 
   const linhas = [...(geo.pareamento ?? geo.estrutural.pavimentos.map((_, i) => ({ estrutural: i, arquitetura: null, diferenca: null })))].reverse();
 
@@ -275,7 +277,7 @@ function ModelosLidos(p: Props & { geo: GeoOk }) {
             <div className="flex flex-wrap items-end gap-2">
               <div className="w-36 space-y-1">
                 <RotuloCampo htmlFor="vento-eixos">Giro do eixo U (°)</RotuloCampo>
-                <CampoNumero id="vento-eixos" rotulo="Giro do eixo U em graus, anti-horário a partir do +X" valor={doc.eixos.anguloGraus} casas={0} maximoCasas={2} desabilitado={!podeEditar} onChange={(v) => atualizar((d) => ({ ...d, eixos: { anguloGraus: v ?? 0 } }))} />
+                <CampoNumero id="vento-eixos" rotulo="Giro do eixo U em graus, anti-horário a partir do +X" valor={doc.eixos.anguloGraus} casas={0} maximoCasas={2} desabilitado={!podeEditar} onChange={(v) => v !== null && atualizar((d) => ({ ...d, eixos: { anguloGraus: v } }))} />
               </div>
               {doc.eixos.anguloGraus !== sugestao.anguloGraus && (
                 <Button type="button" size="sm" variant="outline" disabled={!podeEditar} onClick={() => atualizar((d) => ({ ...d, eixos: { anguloGraus: sugestao.anguloGraus } }))}>
@@ -283,6 +285,11 @@ function ModelosLidos(p: Props & { geo: GeoOk }) {
                 </Button>
               )}
             </div>
+            {larguras && (
+              <p className="text-xs text-warning-text">
+                As larguras das faixas ainda são as medidas a {fmtTela(larguras.medidas, 1)}°: veja o cartão 5 antes de confirmar.
+              </p>
+            )}
             <BotaoConfirmar {...p} item="eixos" />
           </div>
         </Card>
@@ -323,6 +330,16 @@ function ModelosLidos(p: Props & { geo: GeoOk }) {
 
         <Card id={idDoAlvo("faixas")} tabIndex={-1} className="min-w-0 gap-0 py-0 outline-none">
           <CabecalhoCartao n={5} titulo="Faixas (embasamento e torre)" />
+          {larguras && (
+            <div role="alert" className="flex flex-wrap items-center gap-3 border-b border-warning/40 bg-warning/10 px-4 py-3 text-sm text-warning-text">
+              <span className="min-w-0 flex-1">
+                As larguras abaixo foram medidas com os eixos a {fmtTela(larguras.medidas, 1)}° e agora eles estão a {fmtTela(larguras.agora, 1)}°. Meça de novo pelo modelo (troca o que foi digitado nas larguras; nomes e limites ficam) ou corrija à mão e confirme.
+              </span>
+              <Button type="button" size="sm" variant="outline" disabled={!podeEditar} onClick={() => atualizar(remedirLarguras)}>
+                <RefreshCw aria-hidden className="mr-1.5 size-4" /> Medir as larguras de novo
+              </Button>
+            </div>
+          )}
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead className="text-left text-[11px] font-bold tracking-wide text-muted-foreground uppercase">
@@ -368,14 +385,14 @@ function ModelosLidos(p: Props & { geo: GeoOk }) {
                           )}
                         </td>
                         <td className="px-2 py-1.5">
-                          <CampoNumero rotulo={`Largura em U da faixa ${f.nome}`} valor={f.larguraU} casas={2} desabilitado={!podeEditar} className="w-24" onChange={(v) => setFaixa(k, { larguraU: v ?? 0 })} />
+                          <CampoNumero rotulo={`Largura em U da faixa ${f.nome}`} valor={f.larguraU} casas={2} desabilitado={!podeEditar} className="w-24" onChange={(v) => setLargura(k, "larguraU", v)} />
                         </td>
                         <td className="px-2 py-1.5">
-                          <CampoNumero rotulo={`Largura em V da faixa ${f.nome}`} valor={f.larguraV} casas={2} desabilitado={!podeEditar} className="w-24" onChange={(v) => setFaixa(k, { larguraV: v ?? 0 })} />
+                          <CampoNumero rotulo={`Largura em V da faixa ${f.nome}`} valor={f.larguraV} casas={2} desabilitado={!podeEditar} className="w-24" onChange={(v) => setLargura(k, "larguraV", v)} />
                         </td>
                         <td className="py-1.5 pr-2">
                           {doc.faixas.length > 1 && (
-                            <Button type="button" variant="ghost" size="icon" className="size-7" disabled={!podeEditar} aria-label={`Remover a faixa ${f.nome}`} onClick={() => removerFaixa(k)}>
+                            <Button type="button" variant="ghost" size="icon" className="size-7" disabled={!podeEditar} aria-label={`Remover a faixa ${f.nome}`} onClick={() => atualizar((d) => removerFaixa(d, k))}>
                               <Trash2 aria-hidden />
                             </Button>
                           )}
@@ -393,7 +410,7 @@ function ModelosLidos(p: Props & { geo: GeoOk }) {
                 variant="outline"
                 size="sm"
                 disabled={!podeEditar || doc.faixas.length >= MAX_FAIXAS || primeiroAcima < 0 || doc.faixas.length >= n - Math.max(primeiroAcima, 0)}
-                onClick={adicionarFaixa}
+                onClick={() => atualizar(inserirFaixaEmbaixo)}
               >
                 <Plus aria-hidden className="mr-1.5 size-4" /> Faixa embaixo
               </Button>
@@ -402,7 +419,8 @@ function ModelosLidos(p: Props & { geo: GeoOk }) {
               </Button>
             </div>
             <p className="text-xs text-muted-foreground">
-              De cima para baixo; uma faixa por mudança de planta. As larguras são medidas nos eixos U/V: depois de girar os eixos, proponha as faixas de novo. Mudar as faixas apaga o Ca manual.
+              De cima para baixo; uma faixa por mudança de planta, com as larguras medidas nos eixos U/V. A laje na cota do terreno entra na faixa de cima sem dar largura. Mudar uma faixa tira da conta o Ca manual dela, e o texto fica guardado na etapa Resultado.
+              {doc.faixas.length >= MAX_FAIXAS && ` O estudo aceita até ${MAX_FAIXAS} faixas: as de plantas mais parecidas foram juntadas, com a maior largura.`}
             </p>
             <BotaoConfirmar {...p} item="faixas" />
           </div>

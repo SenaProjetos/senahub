@@ -157,3 +157,42 @@ describe("geometriaDoEstudo", () => {
     expect(g.avisos).toContain("Térreo (estrutura): k1");
   });
 });
+
+describe("geometriaDoEstudo: pavimentos na mesma cota viram um (Ruling 32)", () => {
+  const ret = (x0: number, y0: number, x1: number, y1: number): Ponto2[] => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
+  const juntar = (a: Ponto2[], b: Ponto2[], cotaB = 30.4) => {
+    const est = predio([pav("Tipo", 27), pav("ROOFTOP", 30.4, a), pav("Fundo da piscina", cotaB, b)], 34);
+    return geometriaDoEstudo(est, null, parearPorCota(est.pavimentos, []));
+  };
+
+  it("junta os nomes, avisa e fica com o contorno maior quando ele contém o outro (folga de 0,05 m)", () => {
+    const g = juntar(ret(0, 0, 20, 12), ret(5, -0.04, 12, 6), 30.45);
+    expect(g.pavimentos.map((p) => p.nome)).toEqual(["Tipo", "ROOFTOP / Fundo da piscina"]);
+    expect(g.pavimentos[1]).toMatchObject({ cota: 30.4, contorno: ret(0, 0, 20, 12) });
+    const aviso = g.avisos.find((a) => a.includes("Fundo da piscina") && a.includes("ROOFTOP"));
+    expect(aviso).toMatch(/mesma cota/);
+    expect(aviso).toContain("30,40");
+  });
+
+  it("contornos que não se contêm: fecho convexo dos dois", () => {
+    const g = juntar(ret(0, 0, 10, 10), ret(8, 0, 16, 10));
+    const xs = g.pavimentos[1].contorno.map((p) => p[0]);
+    expect([Math.min(...xs), Math.max(...xs)]).toEqual([0, 16]);
+  });
+
+  it("um deles sem planta: fica a planta que existe; diferença de 0,06 m não junta", () => {
+    expect(juntar([], ret(0, 0, 10, 10)).pavimentos[1].contorno).toEqual(ret(0, 0, 10, 10));
+    expect(juntar(ret(0, 0, 20, 12), ret(0, 0, 10, 10), 30.46).pavimentos).toHaveLength(3);
+  });
+
+  it("nível sem nome no IFC ganha um pela cota", () => {
+    const est = predio([pav(" ", 2.8)], 6);
+    expect(geometriaDoEstudo(est, null, parearPorCota(est.pavimentos, [])).pavimentos[0].nome).toBe("Nível 2,80");
+  });
+
+  it("pavimento sem planta em nenhum modelo: aviso de que usa a largura da faixa vizinha", () => {
+    const est = predio([pav("Térreo", 0), pav("Barrilete", 3, [])], 6);
+    const g = geometriaDoEstudo(est, null, parearPorCota(est.pavimentos, []));
+    expect(g.avisos.some((a) => a.startsWith("Barrilete:") && a.includes("faixa vizinha"))).toBe(true);
+  });
+});

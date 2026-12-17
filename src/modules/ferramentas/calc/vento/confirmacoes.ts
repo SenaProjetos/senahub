@@ -1,10 +1,20 @@
 /**
- * Itens automáticos do estudo de vento que o engenheiro confirma (V0, S1 por direção, pareamento dos modelos, faixas,
- * eixos, cota do terreno). A confirmação guarda a ASSINATURA do valor confirmado: mudou o valor, a assinatura não bate
+ * Itens do estudo de vento que o engenheiro confirma: os automáticos (V0, S1 por direção, pareamento dos modelos,
+ * faixas, eixos, cota do terreno) e as escolhas que nascem com um padrão. A confirmação guarda a ASSINATURA do valor confirmado: mudou o valor, a assinatura não bate
  * e o item volta a pendente. Puro: sem I/O.
  */
 
-export type ItemConfirmavel = "v0" | "s1_0" | "s1_90" | "s1_180" | "s1_270" | "pareamento" | "faixas" | "eixos" | "cota_terreno";
+export type ItemConfirmavel =
+  | "v0"
+  | "s1_0"
+  | "s1_90"
+  | "s1_180"
+  | "s1_270"
+  | "pareamento"
+  | "faixas"
+  | "eixos"
+  | "cota_terreno"
+  | "escolhas";
 
 /** Ordem fixa (a da tela e a da memória). */
 export const ITENS_CONFIRMAVEIS: readonly ItemConfirmavel[] = [
@@ -17,6 +27,7 @@ export const ITENS_CONFIRMAVEIS: readonly ItemConfirmavel[] = [
   "faixas",
   "eixos",
   "cota_terreno",
+  "escolhas",
 ];
 
 export const ROTULO_ITEM_CONFIRMAVEL: Record<ItemConfirmavel, string> = {
@@ -29,6 +40,7 @@ export const ROTULO_ITEM_CONFIRMAVEL: Record<ItemConfirmavel, string> = {
   faixas: "Faixas (embasamento e torre)",
   eixos: "Eixos U/V do prédio",
   cota_terreno: "Cota do terreno (z = 0)",
+  escolhas: "Escolhas (categoria, S3, turbulência, vizinhança, fv, Ct e sistema estrutural)",
 };
 
 export type Confirmacao = { assinatura: string; por: string; em: string };

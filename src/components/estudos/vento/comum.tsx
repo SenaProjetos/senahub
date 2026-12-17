@@ -27,16 +27,18 @@ export type PropsEtapa = {
 export const idDoAlvo = (alvo: string) => `estudo-vento-${alvo.replace(/[^a-z0-9_]/gi, "-")}`;
 
 /**
- * Confirmar um valor sugerido (V0, S1, pareamento, faixas, eixos, cota do terreno): grava `{ assinatura, por, em }` do
- * valor ATUAL. Confirmado com outro valor ("mudou") pede a confirmação de novo — a mesma regra das pendências.
+ * Confirmar um item (V0, S1, pareamento, faixas, eixos, cota do terreno, escolhas): grava `{ assinatura, por, em }` do
+ * valor ATUAL. Confirmado com outro valor ("mudou") pede a confirmação de novo — a mesma regra das pendências. `comId`
+ * quando o próprio botão é o destino do "Ir para"; nos outros itens quem leva o id do alvo é o cartão.
  */
-export function BotaoConfirmar({ doc, atualizar, podeEditar, valores, quem, item }: PropsEtapa & { item: ItemConfirmavel }) {
+export function BotaoConfirmar({ doc, atualizar, podeEditar, valores, quem, item, comId }: PropsEtapa & { item: ItemConfirmavel; comId?: boolean }) {
   const situacao = situacaoDaConfirmacao(doc, item, valores);
+  const id = comId ? idDoAlvo(item) : undefined;
   const c = doc.confirmacoes[item];
   const confirmar = () => atualizar((d) => confirmarItem(d, item, quem, new Date().toISOString()));
   if (situacao === "confirmado" && c) {
     return (
-      <p id={idDoAlvo(item)} tabIndex={-1} className="flex items-center gap-1.5 text-xs text-success-text outline-none">
+      <p id={id} tabIndex={-1} className="flex items-center gap-1.5 text-xs text-success-text outline-none">
         <CircleCheck aria-hidden className="size-3.5 shrink-0" />
         Confirmado por {c.por} em {formatarDataHora(c.em)}
       </p>
@@ -48,11 +50,11 @@ export function BotaoConfirmar({ doc, atualizar, podeEditar, valores, quem, item
       {situacao === "mudou" && (
         <span className="flex items-center gap-1 text-xs text-warning-text">
           <TriangleAlert aria-hidden className="size-3.5 shrink-0" />
-          Mudou desde a confirmação
+          Mudou desde a confirmação (o valor ou algo de que ele depende)
         </span>
       )}
       <Button
-        id={idDoAlvo(item)}
+        id={id}
         type="button"
         size="sm"
         variant="outline"

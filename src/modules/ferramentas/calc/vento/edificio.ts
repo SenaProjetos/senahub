@@ -115,6 +115,26 @@ export function ladosDaDirecao(
 /** O Ca é o mesmo nas duas direções opostas: 0/180 usam a chave 0 e 90/270 a chave 90. */
 export const eixoDaDirecao = (d: Direcao): 0 | 90 => (d === 0 || d === 180 ? 0 : 90);
 
+/**
+ * Altura de cada faixa acima do terreno, com a marca das que recebem força. Uma faixa só com a laje na cota do terreno
+ * tem altura zero: não recebe vento, então não precisa de Ca, não entra na classe do S2 nem no bloco do TQS.
+ */
+export function alturasDasFaixas(
+  e: Pick<EntradaEdificio, "faixas" | "pavimentos" | "cotaTerreno" | "topo">,
+): { altura: number; recebeForca: boolean }[] {
+  const cotas = e.pavimentos.map((p) => p.cota);
+  return e.faixas.map((_, i) => {
+    const altura = alturaDaFaixa(i, e.faixas, cotas, e.cotaTerreno, e.topo);
+    return { altura, recebeForca: altura > 1e-9 };
+  });
+}
+
+/** Maior largura exposta na direção, entre as faixas que recebem força (dimensão horizontal da classe do S2). */
+export function maiorLarguraFrontal(e: EntradaEdificio, d: Direcao): number {
+  const alturas = alturasDasFaixas(e);
+  return Math.max(0, ...e.faixas.filter((_, i) => alturas[i].recebeForca).map((f) => ladosDaDirecao(d, f).l1));
+}
+
 /** Ca de uma face (manual vence o ábaco), com o motivo quando o ábaco não cobre e não há manual. */
 export function lerCa(
   faixa: number,
@@ -146,15 +166,16 @@ export function calcularEdificio(e: EntradaEdificio): ResultadoEdificio {
   if (h > LIMITE_ALTURA) pendencias.push(pendenciaAltura(h));
 
   const cotas = e.pavimentos.map((p) => p.cota);
-  const alturas = e.faixas.map((_, i) => alturaDaFaixa(i, e.faixas, cotas, e.cotaTerreno, e.topo));
+  const alturas = alturasDasFaixas(e);
 
   // Ca por faixa e eixo (0 = vento ao longo de U, 90 = ao longo de V).
   const ca: CaDaFaixa[] = [];
   e.faixas.forEach((faixa, i) => {
+    if (!alturas[i].recebeForca) return;
     for (const eixo of [0, 90] as const) {
       const { l1, l2 } = ladosDaDirecao(eixo, faixa);
       const { ca: caFaixa, motivo } = lerCa(
-        i, eixo, l1, l2, alturas[i], e.turbulencia, e.caManual[`${i}:${eixo}`] ?? null,
+        i, eixo, l1, l2, alturas[i].altura, e.turbulencia, e.caManual[`${i}:${eixo}`] ?? null,
       );
       ca.push(caFaixa);
       if (motivo) pendencias.push(pendenciaCaForaDoAbaco(i, faixa.nome, eixo, motivo));
@@ -168,8 +189,7 @@ export function calcularEdificio(e: EntradaEdificio): ResultadoEdificio {
   // Classe pela maior dimensão: maior largura frontal entre as faixas ou a altura total.
   const classe = {} as Record<Direcao, Classe>;
   for (const d of DIRECOES) {
-    const frontal = Math.max(0, ...e.faixas.map((f) => ladosDaDirecao(d, f).l1));
-    classe[d] = classePelaDimensao(Math.max(frontal, h));
+    classe[d] = classePelaDimensao(Math.max(maiorLarguraFrontal(e, d), h));
   }
 
   const fracaoEcc = e.vizinhanca ? EXCENTRICIDADE_VIZINHANCA : EXCENTRICIDADE;
@@ -226,8 +246,8 @@ export function calcularEdificio(e: EntradaEdificio): ResultadoEdificio {
   // Atrito (6.1.5): ℓ2/h > 4 ou ℓ2/ℓ1 > 4, com q no topo da faixa. Não leva fv (fórmula da norma).
   const atrito: AtritoDaFaixa[] = [];
   e.faixas.forEach((faixa, i) => {
-    const hFaixa = alturas[i];
-    if (!(hFaixa > 0)) return;
+    if (!alturas[i].recebeForca) return;
+    const hFaixa = alturas[i].altura;
     for (const d of DIRECOES) {
       const { l1, l2 } = ladosDaDirecao(d, faixa);
       if (!(l2 / hFaixa > 4 || l2 / l1 > 4)) continue;

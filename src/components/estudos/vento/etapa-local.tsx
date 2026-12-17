@@ -25,7 +25,7 @@ function v0Sugerido(lat: number | null, lon: number | null): number | null {
   return r.foraDoBrasil || !Number.isFinite(r.arredondado) ? null : r.arredondado;
 }
 
-/** Troca o local e recalcula o V0 sugerido (o valor digitado fica; a confirmação dele é que pode caducar). */
+/** Troca o local e recalcula o V0 sugerido: o valor digitado fica, mas a confirmação dele cai (vale para o ponto). */
 function comLocal(d: ConteudoVento, local: ConteudoVento["local"]): ConteudoVento {
   return { ...d, local, v0: { ...d.v0, sugerido: v0Sugerido(local.latitude, local.longitude) } };
 }
@@ -53,8 +53,11 @@ export function EtapaLocal(p: PropsEtapa & { localizacaoProjeto: LocalizacaoDoPr
     return svgMapa({ lat: latitude, lon: longitude }, azimutes);
   }, [latitude, longitude, norteGraus, doc.eixos.anguloGraus]);
 
-  const digitar = (campo: "latitude" | "longitude" | "norteGraus", v: number | null) =>
-    atualizar((d) => comLocal(d, { ...d.local, [campo]: campo === "norteGraus" ? (v ?? 0) : v, deOndeVeio: "digitado" }));
+  // Apagar a coordenada é uma resposta (sem local); apagar o norte não é norte 0: o campo volta ao valor de antes.
+  const digitar = (campo: "latitude" | "longitude" | "norteGraus", v: number | null) => {
+    if (campo === "norteGraus" && v === null) return;
+    atualizar((d) => comLocal(d, { ...d.local, [campo]: v, deOndeVeio: "digitado" }));
+  };
   const usarDoProjeto = () =>
     proj && atualizar((d) => comLocal(d, { latitude: proj.latitude, longitude: proj.longitude, norteGraus: proj.norteGraus, deOndeVeio: "projeto" }));
 
@@ -127,7 +130,7 @@ export function EtapaLocal(p: PropsEtapa & { localizacaoProjeto: LocalizacaoDoPr
                   maximoCasas={1}
                   placeholder="digite"
                   desabilitado={!podeEditar}
-                  onChange={(v) => atualizar((d) => ({ ...d, v0: { ...d.v0, valor: v ?? 0 } }))}
+                  onChange={(v) => v !== null && atualizar((d) => ({ ...d, v0: { ...d.v0, valor: v } }))}
                 />
               </div>
               {doc.v0.sugerido !== null && doc.v0.valor !== doc.v0.sugerido && (

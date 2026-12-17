@@ -135,6 +135,31 @@ describe("propostaDeFaixas", () => {
     ]);
   });
 
+  it("a laje na cota do terreno entra na faixa seguinte sem emprestar a largura (Ruling 33)", () => {
+    const pavs = pavimentos([0.03, 3, 6, 9], (i) => (i === 0 ? retanguloGirado(60, 40, 0) : retanguloGirado(20, 10, 0)));
+    const faixas = propostaDeFaixas(pavs, 0, 0);
+    expect(faixas).toHaveLength(1);
+    expect(faixas[0]).toMatchObject({ nome: "Torre", primeiro: 0, ultimo: 3 });
+    expect(faixas[0].larguraU).toBeCloseTo(20, 6);
+    expect(faixas[0].larguraV).toBeCloseTo(10, 6);
+    // Só a laje do terreno: ela é a planta que existe.
+    const so = propostaDeFaixas(pavs.slice(0, 1), 0, 0);
+    expect(so).toHaveLength(1);
+    expect(so[0].larguraU).toBeCloseTo(60, 6);
+  });
+
+  it("pavimento sem planta não abre faixa: fica na vizinha, com a largura dela (I2)", () => {
+    const vazios = [0, 4, 9, 15];
+    const pavs = pavimentos(
+      Array.from({ length: 16 }, (_, i) => (i + 1) * 3),
+      (i) => (vazios.includes(i) ? [] : retanguloGirado(20, 10, 0)),
+    );
+    const faixas = propostaDeFaixas(pavs, 0, 0);
+    expect(faixas).toHaveLength(1);
+    expect(faixas[0]).toMatchObject({ primeiro: 0, ultimo: 15 });
+    expect(faixas[0].larguraU).toBeCloseTo(20, 6);
+  });
+
   it("sem pavimento acima do terreno devolve lista vazia", () => {
     expect(propostaDeFaixas([], 0)).toEqual([]);
     expect(propostaDeFaixas(pavimentos([-3], () => retanguloGirado(10, 10, 0)), 0, 0)).toEqual([]);

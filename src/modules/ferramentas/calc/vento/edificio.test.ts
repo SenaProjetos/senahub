@@ -3,6 +3,7 @@ import { caDoAbaco } from "./abaco-ca";
 import { calcularEdificio, ladosDaDirecao, type EntradaEdificio } from "./edificio";
 import { pressaoDinamica, s2, vk } from "./fatores";
 import type { Faixa } from "./geometria";
+import { predioDeReferencia } from "./predio-de-teste";
 import type { Direcao } from "./tipos";
 
 const PLANO = { tipo: "plano" } as const;
@@ -287,5 +288,34 @@ describe("calcularEdificio — terreno acima de zero e subsolo", () => {
     expect(linhas.map((l) => l.nome)).toEqual(["Térreo", "P2", "P3"]);
     expect(linhas.map((l) => l.z)).toEqual([0, 3, 6]);
     expect(r.h).toBe(9);
+  });
+});
+
+describe("faixa sem altura (só a laje do terreno) — Ruling 33", () => {
+  // Torre 20 × 10 de 10 pavimentos; a laje do terreno ganha uma faixa própria de 60 × 60.
+  const torre = predioDeReferencia();
+  const comLaje = predioDeReferencia({
+    faixas: [
+      { nome: "Laje do térreo", primeiro: 0, ultimo: 0, larguraU: 60, larguraV: 60 },
+      { nome: "Torre", primeiro: 1, ultimo: 9, larguraU: 20, larguraV: 10 },
+    ],
+  });
+
+  it("a laje de 60 m no chão não muda as forças nem a classe da torre", () => {
+    const a = calcularEdificio(torre);
+    const b = calcularEdificio(comLaje);
+    expect(a.classe[0]).toBe("B");
+    expect(b.classe).toEqual(a.classe);
+    for (const d of [0, 90, 180, 270] as const) {
+      expect(b.porDirecao[d]?.map((l) => l.forca)).toEqual(a.porDirecao[d]!.map((l) => l.forca));
+    }
+  });
+
+  it("não pede Ca manual nem condena a alta turbulência por causa dela", () => {
+    const r = calcularEdificio(comLaje);
+    expect(r.pendencias).toEqual([]);
+    expect(r.ca.map((c) => c.faixa)).toEqual([1, 1]);
+    const fina = { ...comLaje, turbulencia: "alta" as const, faixas: [{ ...comLaje.faixas[0], larguraV: 5 }, comLaje.faixas[1]] };
+    expect(calcularEdificio(fina).pendencias.filter((p) => p.alvo?.startsWith("0:"))).toEqual([]);
   });
 });

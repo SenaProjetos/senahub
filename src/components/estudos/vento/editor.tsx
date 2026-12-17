@@ -23,6 +23,7 @@ import { conteudoVazio, type ConteudoVento } from "@/modules/estudos/vento/conte
 import { calculoDoEstudo, etapaDoAlvo, valoresConfirmaveis } from "@/modules/estudos/vento/entrada-do-estudo";
 import type { ModeloIfcOpcao } from "@/modules/estudos/vento/modelos-ifc";
 
+import { chamarAcao } from "./chamar-acao";
 import { idDoAlvo } from "./comum";
 import { EtapaEscolhas } from "./etapa-escolhas";
 import { EtapaLocal, type LocalizacaoDoProjeto } from "./etapa-local";
@@ -55,6 +56,10 @@ const ETAPAS: { id: Etapa; rotulo: string; guia: string }[] = [
   { id: "escolhas", rotulo: "Escolhas", guia: "Escolha a categoria de rugosidade, o grupo do S3, a turbulência, a vizinhança, o fv, o Ct e o sistema estrutural." },
   { id: "resultado", rotulo: "Resultado", guia: "Resolva as pendências, confira o Ca e as forças por pavimento e exporte a memória." },
 ];
+
+const FALHA_AO_SALVAR =
+  "O estudo não foi salvo: o servidor não respondeu. O que você fez continua na tela; confira a conexão e salve de novo, sem fechar a página.";
+const FALHA_GERAL = "O servidor não respondeu. Confira a conexão e tente de novo.";
 
 type Estado = { nome: string; conteudo: ConteudoVento };
 const assinatura = (e: Estado) => JSON.stringify([e.nome, e.conteudo]);
@@ -100,7 +105,7 @@ export function EstudoVentoEditor(props: Props) {
     }
     const assin = assinatura(estado);
     startTransition(async () => {
-      const r = await salvarEstudoAction({ id: estudo.id, versao, nome: estado.nome.trim(), conteudo: doc });
+      const r = await chamarAcao(() => salvarEstudoAction({ id: estudo.id, versao, nome: estado.nome.trim(), conteudo: doc }), FALHA_AO_SALVAR);
       if (!r.ok) {
         if (r.error === MOTIVO_ALTERADO_POR_OUTRA_PESSOA) setConflito(true);
         toast.error(r.error);
@@ -150,7 +155,7 @@ export function EstudoVentoEditor(props: Props) {
   function irPara(alvo: string) {
     setEtapa(etapaDoAlvo(alvo));
     const chaveCa = /^(?:ca:)?(\d+:(?:0|90))$/.exec(alvo)?.[1];
-    const ids = chaveCa ? [idCampo.caManual(chaveCa, "valor"), idDoAlvo("ca")] : [idDoAlvo(alvo)];
+    const ids = chaveCa ? [idDoAlvo(`ca-vencido-${chaveCa}`), idCampo.caManual(chaveCa, "valor"), idDoAlvo("ca")] : [idDoAlvo(alvo)];
     // Depois de a etapa aparecer na tela.
     requestAnimationFrame(() =>
       requestAnimationFrame(() => {
@@ -176,12 +181,12 @@ export function EstudoVentoEditor(props: Props) {
     startTransition(async () => {
       if (item.id === ACAO_ESTUDO_DUPLICAR) {
         if (alterado) return void toast.error("Salve as alterações antes de duplicar: a cópia sai da última versão salva.");
-        const r = await duplicarEstudoAction({ id: estudo.id });
+        const r = await chamarAcao(() => duplicarEstudoAction({ id: estudo.id }), FALHA_GERAL);
         if (!r.ok) return void toast.error(r.error);
         toast.success("Estudo duplicado.");
         router.push(hrefDoEstudo(projetoId, r.data.id));
       } else if (item.id === ACAO_ESTUDO_EXCLUIR) {
-        const r = await excluirEstudoAction({ id: estudo.id });
+        const r = await chamarAcao(() => excluirEstudoAction({ id: estudo.id }), FALHA_GERAL);
         if (!r.ok) return void toast.error(r.error);
         toast.success("Estudo excluído.");
         setSalvo(assinatura(estado));

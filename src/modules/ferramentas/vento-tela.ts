@@ -387,7 +387,11 @@ export function pendenciasDoCaManual(st: EstadoVento): PendenciaTela[] {
     if (st.comForca) conferir(CHAVE_FACE, "Face", st.caManualFace);
     return saida;
   }
-  for (const f of st.faixas) {
+  const terreno = num(st.cotaTerreno);
+  for (const { faixa: f, ultimo } of faixasComIndices(st)) {
+    // Faixa só com a laje do terreno não tem Ca na tela nem na conta: nada a cobrar dela.
+    const ehTopo = f === st.faixas[st.faixas.length - 1];
+    if (!ehTopo && num(st.pavimentos[ultimo]?.cota ?? "") <= terreno) continue;
     for (const eixo of [0, 90] as const) {
       const chave = `${f.chave}:${eixo}`;
       conferir(chave, `Faixa "${f.nome || "sem nome"}", vento a ${eixo}° e ${eixo + 180}°`, st.caManual[chave]);

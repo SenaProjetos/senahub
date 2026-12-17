@@ -45,6 +45,13 @@ export const ROTULO_GRUPO_S3: Record<GrupoS3, string> = {
 /** Nota da Tabela 4: vale para os cinco grupos. */
 export const NOTA_GRUPO_S3 = "Cada grupo inclui as vedações das suas edificações.";
 
+/** Ct do atrito (6.1.5), pelo acabamento da superfície paralela ao vento. */
+export const ROTULO_CT: Record<"0.01" | "0.02" | "0.04", string> = {
+  "0.01": "0,01 — superfície lisa, sem nervuras transversais ao vento",
+  "0.02": "0,02 — nervuras arredondadas (ondulações) transversais ao vento",
+  "0.04": "0,04 — nervuras retangulares transversais ao vento",
+};
+
 export const ROTULO_SISTEMA: Record<SistemaEstrutural, string> = {
   concreto_sem_cortinas: "Concreto aporticado sem cortinas",
   concreto_com_cortinas: "Concreto com cortinas",

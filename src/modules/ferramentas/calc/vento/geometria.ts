@@ -39,6 +39,8 @@ export type Influencia = {
 
 /** Variação de largura, entre pavimentos consecutivos, que abre uma nova faixa. */
 const LIMITE_VARIACAO_FAIXA = 0.1;
+/** Folga (m) para dizer que dois níveis são o mesmo (pavimentos repetidos, laje na cota do terreno). */
+export const FOLGA_DE_COTA = 0.05;
 /** Abaixo disso o ábaco pressupõe planta retangular o bastante. */
 export const APROVEITAMENTO_MINIMO = 0.85;
 const EPS = 1e-9;
@@ -133,7 +135,7 @@ export function retanguloMinimo(pontos: Ponto2[]): RetanguloMinimo {
 }
 
 /** Área do polígono pela fórmula do cadarço (sempre ≥ 0). */
-function areaDoPoligono(contorno: Ponto2[]): number {
+export function areaDoPoligono(contorno: Ponto2[]): number {
   let soma = 0;
   for (let i = 0; i < contorno.length; i++) {
     const [x1, y1] = contorno[i];
@@ -165,11 +167,42 @@ function largurasNosEixos(contorno: Ponto2[], anguloGraus: number) {
 const mudouMaisQueOLimite = (anterior: number, atual: number) =>
   Math.abs(atual - anterior) > LIMITE_VARIACAO_FAIXA * anterior + EPS;
 
+type Larguras = { larguraU: number; larguraV: number };
+
+/**
+ * Larguras do pavimento que contam para a faixa dele, ou `null`: sem planta não há o que medir, e a laje na cota do
+ * terreno não recebe vento (a planta dela não é fachada).
+ */
+function largurasUteis(pav: PavimentoGeo, anguloGraus: number, cotaTerreno: number): Larguras | null {
+  if (pav.contorno.length < 3 || pav.cota <= cotaTerreno + FOLGA_DE_COTA + EPS) return null;
+  return largurasNosEixos(pav.contorno, anguloGraus);
+}
+
+/**
+ * Larguras de uma faixa já definida, medidas nos eixos dados: a maior entre os pavimentos dela que contam. `null`
+ * quando nenhum conta (só a laje do terreno ou pavimentos sem planta).
+ */
+export function largurasDaFaixa(
+  pavs: readonly PavimentoGeo[],
+  faixa: { primeiro: number; ultimo: number },
+  anguloGraus: number,
+  cotaTerreno = -Infinity,
+): Larguras | null {
+  const medidas = pavs
+    .slice(faixa.primeiro, faixa.ultimo + 1)
+    .map((p) => largurasUteis(p, anguloGraus, cotaTerreno))
+    .filter((l): l is Larguras => l !== null);
+  if (medidas.length === 0) return null;
+  return { larguraU: Math.max(...medidas.map((l) => l.larguraU)), larguraV: Math.max(...medidas.map((l) => l.larguraV)) };
+}
+
 /**
  * Propõe as faixas (embasamento, torre) pelas mudanças de largura de um pavimento ao
  * seguinte. `pavs` em ordem crescente de cota; pavimentos com cota < `cotaTerreno`
  * (subsolos) ficam de fora, mas os índices das faixas seguem o array recebido. A largura
  * de cada faixa é a maior entre os seus pavimentos. Sem pavimento acima do terreno: [].
+ * O pavimento na cota do terreno (folga de 0,05 m) e o sem planta não abrem faixa nem dão largura: entram na faixa
+ * vizinha (a seguinte, no começo; a de baixo, no meio). Se nenhum pavimento conta, vale a planta que houver.
  * Nomes: 1 faixa "Torre"; 2 "Embasamento" e "Torre"; 3+ "Faixa 1", "Faixa 2", …, a de cima "Torre".
  */
 export function propostaDeFaixas(
@@ -178,13 +211,32 @@ export function propostaDeFaixas(
   cotaTerreno = -Infinity,
 ): Faixa[] {
   const faixas: Faixa[] = [];
-  let anterior: { larguraU: number; larguraV: number } | null = null;
-  pavs.forEach((pav, i) => {
-    if (pav.cota < cotaTerreno) return;
-    const larg = largurasNosEixos(pav.contorno, anguloGraus);
+  const acima = pavs.map((pav, i) => ({ pav, i })).filter(({ pav }) => pav.cota >= cotaTerreno);
+  const medidas = acima.map(({ pav }) => largurasUteis(pav, anguloGraus, cotaTerreno));
+  if (acima.length > 0 && medidas.every((m) => m === null)) {
+    // Só a laje do terreno (ou nenhuma planta): uma faixa com a maior planta que existir.
+    const todas = acima.map(({ pav }) => largurasNosEixos(pav.contorno, anguloGraus));
+    return [
+      {
+        nome: "Torre",
+        primeiro: acima[0].i,
+        ultimo: acima[acima.length - 1].i,
+        larguraU: Math.max(...todas.map((l) => l.larguraU)),
+        larguraV: Math.max(...todas.map((l) => l.larguraV)),
+      },
+    ];
+  }
+  let anterior: Larguras | null = null;
+  acima.forEach(({ i }, k) => {
+    const larg = medidas[k];
     const atual = faixas[faixas.length - 1];
-    if (
-      !atual ||
+    if (larg === null) {
+      if (atual) atual.ultimo = i;
+      return;
+    }
+    if (!atual) {
+      faixas.push({ nome: "", primeiro: acima[0].i, ultimo: i, ...larg });
+    } else if (
       !anterior ||
       mudouMaisQueOLimite(anterior.larguraU, larg.larguraU) ||
       mudouMaisQueOLimite(anterior.larguraV, larg.larguraV)
@@ -198,12 +250,15 @@ export function propostaDeFaixas(
     anterior = larg;
   });
 
-  faixas.forEach((f, k) => {
-    if (k === faixas.length - 1) f.nome = "Torre";
-    else if (faixas.length === 2) f.nome = "Embasamento";
-    else f.nome = `Faixa ${k + 1}`;
-  });
-  return faixas;
+  return nomearFaixas(faixas);
+}
+
+/** Nomes pela posição: a de cima "Torre"; com duas, a de baixo "Embasamento"; com mais, "Faixa 1", "Faixa 2"… */
+export function nomearFaixas(faixas: readonly Faixa[]): Faixa[] {
+  return faixas.map((f, k) => ({
+    ...f,
+    nome: k === faixas.length - 1 ? "Torre" : faixas.length === 2 ? "Embasamento" : `Faixa ${k + 1}`,
+  }));
 }
 
 /** Índice da faixa que contém o pavimento, ou -1. */

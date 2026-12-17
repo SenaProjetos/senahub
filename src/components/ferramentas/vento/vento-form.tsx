@@ -28,7 +28,7 @@ import { entradaFerramentaSchema } from "@/modules/ferramentas/calc/vento/entrad
 import { esforcosAcumulados } from "@/modules/ferramentas/calc/vento/esforcos";
 import { MOTIVO_EXPORTAR_COM_PENDENCIAS } from "@/modules/ferramentas/calc/vento/pendencias";
 import { calcularPressao, type EntradaPressao, type ResultadoPressao } from "@/modules/ferramentas/calc/vento/pressao";
-import { ROTULO_CATEGORIA, ROTULO_GRUPO_S3, ROTULO_SISTEMA } from "@/modules/ferramentas/calc/vento/tabelas";
+import { ROTULO_CATEGORIA, ROTULO_CT, ROTULO_GRUPO_S3, ROTULO_SISTEMA } from "@/modules/ferramentas/calc/vento/tabelas";
 import { blocoTqs } from "@/modules/ferramentas/calc/vento/tqs";
 import { DIRECOES, type Categoria, type Classe, type Direcao, type GrupoS3, type SistemaEstrutural } from "@/modules/ferramentas/calc/vento/tipos";
 import { getGuia } from "@/modules/ferramentas/guia-meta";
@@ -50,7 +50,6 @@ import {
   tituloSugerido,
   verificacoesDoEdificio,
   type CaManualTela,
-  type Ct,
   type EstadoVento,
   type FaixaTela,
   type ModoVento,
@@ -95,11 +94,6 @@ const OPCOES_TURBULENCIA = [
   { valor: "alta", rotulo: "Alta (Figura 5)" },
 ] as const;
 const OPCOES_DIRECAO = DIRECOES.map((d) => ({ valor: String(d) as `${Direcao}`, rotulo: ROTULO_DIRECAO[d] }));
-const ROTULO_CT: Record<Ct, string> = {
-  "0.01": "0,01 — superfícies lisas",
-  "0.02": "0,02 — nervuras transversais",
-  "0.04": "0,04 — ondulações ou nervuras",
-};
 const ROTULO_CLASSE: Record<Classe, string> = { A: "A (até 20 m)", B: "B (20 a 50 m)", C: "C (acima de 50 m)" };
 /** Rótulo curto do grupo do S3 (o da tabela é a definição inteira da norma). */
 const GRUPO_S3_CURTO = Object.fromEntries(

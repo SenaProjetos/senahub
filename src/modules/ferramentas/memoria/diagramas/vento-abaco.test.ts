@@ -27,6 +27,13 @@ describe("svgAbaco", () => {
     expect(svg).not.toContain("<b>");
   });
 
+  it("a legenda diz fora do ábaco exatamente quando o cálculo diz (a figura é desenhada além do domínio)", () => {
+    // Deck de 24,9 × 6,2 m de uma torre real: ℓ1/ℓ2 = 0,249, abaixo de 0,25, mas dentro do desenho (0,2 a 4).
+    expect(svgAbaco("baixa", [{ hSobreL1: 30.2 / 6.2, l1SobreL2: 6.2 / 24.9, rotulo: "Deck", ca: 1.2 }])).toContain("fora do ábaco");
+    expect(svgAbaco("alta", [{ hSobreL1: 6.3, l1SobreL2: 1, rotulo: "Torre", ca: 1.2 }])).toContain("fora do ábaco");
+    expect(svgAbaco("baixa", [{ hSobreL1: 2, l1SobreL2: 1, rotulo: "Torre", ca: 1.2 }])).not.toContain("fora do ábaco");
+  });
+
   it("ponto fora do ábaco é marcado na borda, com o aviso no rótulo", () => {
     const svg = svgAbaco("baixa", [{ hSobreL1: 0.2, l1SobreL2: 1.5, rotulo: "Embasamento 0°/180°" }]);
     expect(conta(svg, "<circle")).toBe(1);

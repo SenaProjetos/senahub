@@ -62,6 +62,16 @@ describe("entradaEdificioSchema", () => {
     expect(erroDe(e)).toContain("devem crescer");
   });
 
+  it("a frase diferencia cota repetida de pavimento fora de ordem (M5)", () => {
+    const repetida = valida();
+    repetida.pavimentos[3].cota = repetida.pavimentos[2].cota;
+    expect(erroDe(repetida)).toContain("mesma cota");
+    const fora = valida();
+    fora.pavimentos[3].cota = 1;
+    expect(erroDe(fora)).toContain("abaixo");
+    expect(erroDe(fora)).not.toContain("mesma cota");
+  });
+
   it("recusa último pavimento acima do topo", () => {
     expect(erroDe({ ...valida(), topo: 20 })).toContain("acima da cota do topo");
   });
