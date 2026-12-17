@@ -816,6 +816,34 @@ describe("envoltória por altura (Ruling 30)", () => {
       expect(r.descricao).toContain(AVISO_DEGRAU_FUNDIDO);
       expect(falhasDaEnvoltoria(perfil, elevacoes)).toEqual([]);
     });
+
+    it("talude de trás suave (5–9°), terraço de 30–45 m, degrau curto íngreme: em cada z a norma, ou o aviso de encosta curta", () => {
+      const falhas: string[] = [];
+      for (const H of [35, 45, 60])
+        for (const theta of [5, 6, 7, 8, 9])
+          for (const terraco of [30, 35, 40, 45])
+            for (const h of [11, 12.5, 14])
+              for (const theta2 of [18, 24, 30])
+                for (const depois of [0, 8, 16]) {
+                  const { perfil, elevacoes } = terracoCurto(H, theta, terraco, h, theta2, depois);
+                  const r = classificarPerfil(perfil);
+                  if (r.descricao.includes(AVISO_ENCOSTA_CURTA)) continue;
+                  const pior = Math.min(
+                    ...ZS.map((z) => s1NoPonto(r.params, z) - Math.max(...elevacoes.map((e) => e.norma(z)))),
+                  );
+                  if (pior < -0.005)
+                    falhas.push(`H ${H} θ ${theta} terraço ${terraco} h ${h} θ2 ${theta2} depois ${depois}: ${pior.toFixed(3)}`);
+                }
+      expect(falhas).toEqual([]);
+    });
+
+    it("patamar só inferido entre amostras (nenhum trecho de 30 m abaixo de 3°): a descrição diz que foi inferido", () => {
+      const { perfil } = terracoCurto(54, 7.2, 35, 12.8, 22, 8);
+      const r = classificarPerfil(perfil);
+      expect(r.descricao).toContain(AVISO_DEGRAU_FUNDIDO);
+      expect(r.descricao).toContain("patamar inferido entre amostras");
+      expect(r.descricao).not.toContain("separado dela por um patamar");
+    });
   });
 
   describe("encosta côncava lisa, sem patamar: nenhum degrau fundido", () => {

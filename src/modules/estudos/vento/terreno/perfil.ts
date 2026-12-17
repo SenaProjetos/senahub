@@ -145,14 +145,14 @@ function fimDaSubida(p: readonly AmostraPerfil[], i: number): number {
 
 /**
  * O que `FRACAO_PATAMAR` mede: a queda da inclinação de um trecho de 30 m em relação à vizinha (a corda do degrau já
- * descido, em `peCurto`; a subida que volta a barlavento, em `temPatamar`). Abaixo desta fração o trecho é CANDIDATO a
+ * descido, em `peCurto`; a subida que volta a barlavento, em `patamarAntes`). Abaixo desta fração o trecho é CANDIDATO a
  * patamar: um patamar de 30–60 m pode não ter um trecho de 30 m inteiro nele e só baixar a inclinação de um trecho à
  * metade. A queda sozinha não prova patamar (numa encosta côncava a inclinação também cai a barlavento): quem decide é
- * `temPatamar`.
+ * `patamarAntes`.
  */
 const FRACAO_PATAMAR = 0.65;
 /**
- * Comprimento mínimo (m) do trecho abaixo de 3° estimado entre o degrau e a subida a barlavento (`temPatamar`). A conta
+ * Comprimento mínimo (m) do trecho abaixo de 3° estimado entre o degrau e a subida a barlavento (`patamarAntes`). A conta
  * é um limite inferior (supõe o resto na inclinação mais suave dos dois lados), por isso fica abaixo do passo de 30 m:
  * um terraço de 35 m entre amostras sai com ~13 m.
  */
@@ -180,15 +180,21 @@ function peCurto(r: readonly AmostraPerfil[], i: number, iMin: number): number {
 
 /**
  * Há um PATAMAR de verdade (trecho abaixo de 3°) a barlavento do pé `iPe` do degrau (topo `topo`), antes de `iFim` (o
- * pé da leitura de 90 m)? Três condições:
+ * pé da leitura de 90 m)?
  * 1. A inclinação, trecho a trecho de 30 m, cai e depois VOLTA a subir mais que 3° e mais que 1/`FRACAO_PATAMAR` do
- *    mínimo (a encosta de trás). Numa encosta côncava ela só cai a barlavento: isso não é degrau.
- * 2. Com mais de 60 m entre o degrau e a subida, algum trecho de 30 m está inteiro abaixo de 3° (senão é um ombro da
- *    encosta, mais suave mas ainda inclinado).
- * 3. O trecho plano estimado pela queda de cota entre o degrau e a subida (o que a inclinação mais suave dos dois lados
- *    não explica) tem ao menos `PATAMAR_MINIMO` m.
+ *    mínimo (a encosta de trás). Numa encosta côncava ela só cai a barlavento: isso não é degrau (`null`).
+ * 2. Algum trecho de 30 m entre o degrau e a subida está abaixo de 3°: o patamar foi VISTO (`"visto"`).
+ * 3. Nenhum abaixo de 3°: o patamar pode ter caído entre as amostras só até 60 m entre o degrau e a subida (mais que
+ *    isso é um ombro da encosta, mais suave mas ainda inclinado). Aí ele é INFERIDO (`"inferido"`) se o trecho plano
+ *    estimado pela queda de cota (o que a inclinação mais suave dos dois lados não explica) tem ao menos
+ *    `PATAMAR_MINIMO` m. Senão a queda e a volta existem, mas o patamar não se confirma (`"duvida"`).
  */
-function temPatamar(r: readonly AmostraPerfil[], iPe: number, iFim: number, topo: number): boolean {
+function patamarAntes(
+  r: readonly AmostraPerfil[],
+  iPe: number,
+  iFim: number,
+  topo: number,
+): "visto" | "inferido" | "duvida" | null {
   const inclinacao = (j: number, l: number) => (r[l].cota - r[j].cota) / (r[l].distancia - r[j].distancia);
   // Inclinação do degrau: o maior trecho de 30 m dele (a corda inteira inclui o topo e o pé, mais suaves).
   let degrau = RAMPA_3_GRAUS;
@@ -202,15 +208,15 @@ function temPatamar(r: readonly AmostraPerfil[], iPe: number, iFim: number, topo
     }
     if (g < RAMPA_3_GRAUS || FRACAO_PATAMAR * g < minimo) continue;
     // Volta a subir: a encosta de trás começa em w. A inclinação dela é a maior das duas amostras seguintes.
-    const tras = w - 2 >= iFim ? Math.max(g, inclinacao(w - 2, w - 1)) : g;
-    // Até 60 m o patamar pode cair entre as amostras e só aparecer na conta do trecho plano.
+    if (minimo < RAMPA_3_GRAUS) return "visto";
     const largura = r[iPe].distancia - r[w].distancia;
-    if (largura > 2 * PASSO + 1e-9 && minimo >= RAMPA_3_GRAUS) return false;
+    if (largura > 2 * PASSO + 1e-9) return "duvida";
+    const tras = w - 2 >= iFim ? Math.max(g, inclinacao(w - 2, w - 1)) : g;
     const queda = r[iPe].cota - r[w].cota;
     const plano = largura - Math.max(0, queda) / Math.min(degrau, tras);
-    return plano >= PATAMAR_MINIMO - 1e-9;
+    return plano >= PATAMAR_MINIMO - 1e-9 ? "inferido" : "duvida";
   }
-  return false;
+  return null;
 }
 
 /** Pé da subida que termina em `i`, indo a barlavento até `iMin`: o mesmo critério de 3° em 90 m. */
@@ -467,7 +473,7 @@ export function s1Medio(params: ParametrosS1, alturaRef: number): number {
  * Início da frase do degrau junto ao prédio que a leitura de 90 m funde com a elevação atrás do patamar: lido à parte
  * (`peCurto`) e posto na envoltória.
  */
-export const AVISO_DEGRAU_FUNDIDO = "Degrau junto ao prédio separado da elevação de trás por um patamar";
+export const AVISO_DEGRAU_FUNDIDO = "Degrau junto ao prédio lido à parte da elevação de trás";
 
 /** Alturas (m) em que a segunda leitura tem de aumentar o S1 para entrar: de 0 a 200 m, de 5 em 5 m. */
 const ALTURAS_AUMENTO = Array.from({ length: 41 }, (_, i) => 5 * i);
@@ -502,11 +508,26 @@ function descreverFeicao(p: ParametrosS1Feicao): string {
     : `Talude: ${forma}.${curta}`;
 }
 
-/** Frase do degrau junto ao prédio lido à parte do patamar (`AVISO_DEGRAU_FUNDIDO`). */
-function avisarDegrauFundido(p: ParametrosS1Feicao): string {
+/** Frase do degrau junto ao prédio lido à parte (`AVISO_DEGRAU_FUNDIDO`), pelo patamar visto ou inferido. */
+function avisarDegrauFundido(p: ParametrosS1Feicao, patamar: "visto" | "inferido"): string {
+  const como =
+    patamar === "visto"
+      ? "separado dela por um patamar"
+      : "com um patamar inferido entre amostras (nenhum trecho de 30 m abaixo de 3°)";
   return (
-    ` ${AVISO_DEGRAU_FUNDIDO} (dt = ${fmt(p.dt)} m, θ = ${fmt(p.thetaGraus)}°, ${posicaoDoPredio(p)}): a leitura da ` +
-    "encosta pelo pé de 90 m junta os dois, e ele foi lido à parte; confira no perfil."
+    ` ${AVISO_DEGRAU_FUNDIDO}, ${como} (dt = ${fmt(p.dt)} m, θ = ${fmt(p.thetaGraus)}°, ${posicaoDoPredio(p)}): a ` +
+    "leitura da encosta pelo pé de 90 m junta os dois; confira no perfil."
+  );
+}
+
+/**
+ * Frase do trecho íngreme curto junto ao prédio que a leitura de 30 m achou mas que ficou FORA da sugestão (nenhum
+ * patamar confirmado entre ele e a encosta de trás): nenhum degrau achado some sem o aviso de encosta curta.
+ */
+function avisarDegrauDeFora(p: ParametrosS1Feicao): string {
+  return (
+    ` Trecho íngreme curto junto ao prédio, fora da sugestão por não haver patamar confirmado atrás dele (dt = ` +
+    `${fmt(p.dt)} m, θ = ${fmt(p.thetaGraus)}°, ${posicaoDoPredio(p)}). ${AVISO_ENCOSTA_CURTA}.`
   );
 }
 
@@ -531,9 +552,10 @@ function avisarDegrauFundido(p: ParametrosS1Feicao): string {
  * 5. Terreno em degraus: do pé dessa encosta a busca continua a barlavento (crista, pé, leitura, até −2000 m). E a
  *    encosta junto ao prédio é lida de novo com o pé pela amostra vizinha (`peCurto`, janela de 30 m), que para no
  *    primeiro patamar: o pé de 90 m atravessa patamar de até ~100 m e junta o degrau do prédio com a elevação de trás.
- *    Se essa leitura acha o pé mais de 90 m adiante e entre os dois há um patamar de verdade (`temPatamar`: abaixo de 3°,
- *    com a encosta de trás voltando a subir; encosta côncava não é degrau), o degrau é outra elevação (com o aviso
- *    `AVISO_DEGRAU_FUNDIDO`).
+ *    Se essa leitura acha o pé mais de 90 m adiante e entre os dois há um patamar de verdade (`patamarAntes`: abaixo de 3°,
+ *    visto ou inferido entre amostras, com a encosta de trás voltando a subir; encosta côncava não é degrau), o degrau é
+ *    outra elevação (com o aviso `AVISO_DEGRAU_FUNDIDO`, que diz se o patamar foi visto ou inferido). Sem patamar, o
+ *    trecho íngreme curto (AB < 100 m) fica de fora, mas leva o `AVISO_ENCOSTA_CURTA` com o dt e o θ dele.
  * 6. As elevações cuja zona de influência contém o prédio (de A até C = B + 4·dt no talude, até o pé a sotavento no
  *    morro) entram todas: com duas ou mais, o S1 é a ENVOLTÓRIA delas (`FRASE_ENVOLTORIA`: o degrau junto ao prédio
  *    governa os andares baixos, a elevação maior os altos), na ordem do maior S1 médio no prédio de z = 0 a
@@ -590,10 +612,9 @@ export function classificarPerfil(
   const topoPerto = indiceDoMaximo(r, Math.max(iMin, iCristaPerto - 3), Math.min(iCristaPerto + 1, r.length - 1));
   const iPeCurto = peCurto(r, topoPerto, iMin);
   let fundido: Feicao | null = null;
-  if (
-    r[iPeCurto].distancia - r[leituras[0].iBase].distancia > TRECHO_ENCOSTA + 1e-9 &&
-    temPatamar(r, iPeCurto, leituras[0].iBase, topoPerto)
-  ) {
+  let patamar: "visto" | "inferido" | "duvida" | null = null;
+  let deFora: Feicao | null = null;
+  if (r[iPeCurto].distancia - r[leituras[0].iBase].distancia > TRECHO_ENCOSTA + 1e-9) {
     // O teste de morro conta do B dela (não do prédio): numa encosta longe, o ruído do platô até o prédio não a faz morro.
     const l = lerFeicao(r, s, iCristaPerto, iMin, false, iPeCurto);
     // É a encosta JUNTO ao prédio: ele fica de A até 4·dt depois de B, mesmo num morro (cuja zona iria até o pé a
@@ -601,16 +622,28 @@ export function classificarPerfil(
     // chegar; a longa, só se aumenta o S1 de alguma altura.
     const junto = (f: Feicao) => f.xA <= 1e-9 && -f.params.distanciaDeB + 4 * f.params.dt >= -1e-9;
     const entra = (f: Feicao) => f.params.distanciaAB < ENCOSTA_CURTA || aumentaOS1(f.params, naZona);
-    if ("feicao" in l && junto(l.feicao) && entra(l.feicao)) fundido = l.feicao;
+    if ("feicao" in l && junto(l.feicao)) {
+      patamar = patamarAntes(r, iPeCurto, leituras[0].iBase, topoPerto);
+      if ((patamar === "visto" || patamar === "inferido") && entra(l.feicao)) fundido = l.feicao;
+      // Sem patamar confirmado, o trecho íngreme curto fica fora da sugestão, mas não some sem o aviso.
+      else if (l.feicao.params.distanciaAB < ENCOSTA_CURTA) deFora = l.feicao;
+    }
   }
   const candidatas = fundido ? [fundido, ...naZona] : naZona;
+  const avisoDeFora = deFora ? avisarDegrauDeFora(deFora.params) : "";
 
   if (candidatas.length === 0) {
     const perto = leituras[0];
-    if (!("feicao" in perto)) return plano(perto.plano);
-    return { params: perto.feicao.params, descricao: descreverFeicao(perto.feicao.params) };
+    if (!("feicao" in perto)) {
+      const p = plano(perto.plano);
+      return { ...p, descricao: p.descricao + avisoDeFora };
+    }
+    return { params: perto.feicao.params, descricao: descreverFeicao(perto.feicao.params) + avisoDeFora };
   }
-  const aviso = fundido ? avisarDegrauFundido(fundido.params) : "";
+  const aviso =
+    fundido && (patamar === "visto" || patamar === "inferido")
+      ? avisarDegrauFundido(fundido.params, patamar)
+      : avisoDeFora;
   if (candidatas.length === 1) {
     return { params: candidatas[0].params, descricao: descreverFeicao(candidatas[0].params) + aviso };
   }
