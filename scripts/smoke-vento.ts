@@ -9,7 +9,11 @@
  * criado com um prefixo único e apagado no `finally` (linhas e arquivos), que também confere que nada sobrou.
  * O terreno (folhas do ANADEM) fica de fora: as folhas podem não estar neste computador.
  *
- * Uso: npm run smoke:vento
+ * Uso: npm run smoke:vento                  (sem o Chrome, o caso do PDF é PULADO e a última linha diz que ficou incompleto)
+ *      npm run smoke:vento -- --exigir-pdf  (o caso do PDF pulado vira falha: saída diferente de zero)
+ *
+ * Antes de começar, apaga o que uma execução morta (Ctrl+C, queda de energia) deixou: só linhas com o prefixo
+ * `SMKVENTO_` de mais de uma hora, para não pegar uma execução que esteja rodando ao mesmo tempo.
  */
 import "dotenv/config";
 import childProcess from "node:child_process";
@@ -61,13 +65,19 @@ function garantirAmbienteDev() {
 }
 
 let falhas = 0;
-let pulados = 0;
+const pulados: string[] = [];
+const EXIGIR_PDF = process.argv.includes("--exigir-pdf");
+const PREFIXO = "SMKVENTO_";
 function check(nome: string, ok: boolean, detalhe?: unknown) {
   console.log(`${ok ? "[OK]" : "[FALHA]"} ${nome}${!ok && detalhe !== undefined ? ` — ${JSON.stringify(detalhe)}` : ""}`);
   if (!ok) falhas++;
 }
 function pular(nome: string, motivo: string) {
-  pulados++;
+  if (EXIGIR_PDF) {
+    check(`${nome} (pedido com --exigir-pdf)`, false, motivo);
+    return;
+  }
+  pulados.push(nome);
   console.log(`[PULADO] ${nome} — ${motivo}`);
 }
 async function erroDe(p: Promise<unknown>): Promise<string | null> {
@@ -128,7 +138,8 @@ const perto = (a: number, b: number, tolerancia: number) => Math.abs(a - b) <= t
 
 async function main() {
   garantirAmbienteDev();
-  const tag = `SMKVENTO_${Date.now()}`;
+  await limparSobrasAntigas();
+  const tag = `${PREFIXO}${Date.now()}`;
   const admin = await prisma.user.findFirst({
     where: { superUsuario: true, ativo: true, tipo: "interno" },
     select: { id: true, name: true, email: true },
@@ -244,7 +255,15 @@ async function main() {
       ...aplicarLeituraDosModelos(novo.doc, { geometrias, estruturalUploadId: ifcEst, arquiteturaUploadId: ifcArq, lidoEm: em }),
       local: { latitude: -8.05, longitude: -34.9, norteGraus: 0, deOndeVeio: "digitado" },
       v0: { sugerido: null, valor: ENTRADA_A_MAO.v0 },
+      // Todas as escolhas vêm da entrada escrita à mão (não dos padrões do estudo vazio), para a comparação das forças
+      // continuar independente se esses padrões mudarem.
       categoria: ENTRADA_A_MAO.categoria,
+      grupoS3: ENTRADA_A_MAO.grupoS3,
+      turbulencia: ENTRADA_A_MAO.turbulencia,
+      vizinhanca: ENTRADA_A_MAO.vizinhanca,
+      fv: ENTRADA_A_MAO.fv,
+      ct: ENTRADA_A_MAO.ct,
+      sistema: ENTRADA_A_MAO.sistema,
     };
     const confirmarTudo = (doc: ConteudoVento) => ITENS_CONFIRMAVEIS.reduce((d, item) => confirmarItem(d, item, tag, em), doc);
     const codigos = (doc: ConteudoVento) => calculoDoEstudo(doc).pendencias.map((p) => `${p.codigo}:${p.alvo}`);
@@ -336,14 +355,49 @@ async function main() {
     await limpar(tag, criados);
   }
 
-  console.log(falhas === 0 ? `\nTUDO CERTO${pulados > 0 ? ` (${pulados} caso(s) pulado(s))` : ""}` : `\n${falhas} FALHA(S)`);
+  if (falhas > 0) console.log(`\n${falhas} FALHA(S)`);
+  else if (pulados.length > 0) {
+    console.log(
+      `\nINCOMPLETO — ${pulados.length} caso(s) NÃO rodado(s): ${pulados.join("; ")}. O resto passou. ` +
+        "Para exigir o caso do PDF, rode com --exigir-pdf num computador com o Chrome (CHROME_PATH).",
+    );
+  } else console.log("\nTUDO CERTO");
   process.exitCode = falhas === 0 ? 0 : 1;
+}
+
+/**
+ * Sobras de execuções mortas: as linhas com o prefixo do smoke e carimbo de mais de uma hora. Só o que tem o prefixo, nunca
+ * por id de fora; a limpeza é a mesma do fim de cada execução (`limpar`), por prefixo de cada execução antiga.
+ */
+async function limparSobrasAntigas() {
+  const limite = Date.now() - 60 * 60 * 1000;
+  const comPrefixo = { startsWith: PREFIXO };
+  const nomes = [
+    ...(await prisma.user.findMany({ where: { name: comPrefixo }, select: { name: true } })).map((x) => x.name),
+    ...(await prisma.cliente.findMany({ where: { nome: comPrefixo }, select: { nome: true } })).map((x) => x.nome),
+    ...(await prisma.projeto.findMany({ where: { nome: comPrefixo }, select: { nome: true } })).map((x) => x.nome),
+    ...(await prisma.calculoFerramenta.findMany({ where: { titulo: comPrefixo }, select: { titulo: true } })).map((x) => x.titulo),
+  ];
+  const tags = [...new Set(nomes.map((n) => new RegExp(`^${PREFIXO}(\\d+)`).exec(n ?? "")?.[0]).filter((t): t is string => !!t))]
+    .filter((t) => Number(t.slice(PREFIXO.length)) < limite);
+  for (const antiga of tags) {
+    const doTag = { startsWith: antiga };
+    const criados = {
+      usuarios: (await prisma.user.findMany({ where: { name: doTag }, select: { id: true } })).map((x) => x.id),
+      clientes: (await prisma.cliente.findMany({ where: { nome: doTag }, select: { id: true } })).map((x) => x.id),
+      projetos: (await prisma.projeto.findMany({ where: { nome: doTag }, select: { id: true } })).map((x) => x.id),
+      calculos: (await prisma.calculoFerramenta.findMany({ where: { titulo: doTag }, select: { id: true } })).map((x) => x.id),
+    };
+    console.log(`Sobras da execução ${antiga}: apagando.`);
+    await limpar(antiga, criados, `sobras de ${antiga} apagadas`);
+  }
 }
 
 /** Apaga as linhas e os arquivos do smoke e confere que nada sobrou. Um passo que falha não impede os outros. */
 async function limpar(
   tag: string,
   criados: { usuarios: string[]; clientes: string[]; projetos: string[]; calculos: string[] },
+  rotulo = "limpeza: nenhuma linha e nenhum arquivo do smoke ficou",
 ) {
   const passo = async (nome: string, fn: () => Promise<unknown>) => {
     const erro = await erroDe(fn());
@@ -374,7 +428,7 @@ async function limpar(
     calculos: await prisma.calculoFerramenta.count({ where: { titulo: { startsWith: tag } } }),
     pastas: pastas.filter((p) => existsSync(resolverCaminho(p))).length,
   };
-  check("limpeza: nenhuma linha e nenhum arquivo do smoke ficou", Object.values(sobras).every((n) => n === 0), sobras);
+  check(rotulo, Object.values(sobras).every((n) => n === 0), sobras);
 }
 
 main()
