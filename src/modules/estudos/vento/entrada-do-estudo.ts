@@ -499,7 +499,8 @@ export function caManualAtual(doc: ConteudoVento, geo: GeometriaDoDocumento = ge
 
 /**
  * O vencido da chave contra a faixa de agora. `podeUsar` (volta com um clique): é a mesma faixa, com o mesmo nome e o giro
- * dentro da folga. `antigo`: gravado antes desta versão do estudo, sem a base ou sem o giro, e nada diz que a faixa mudou.
+ * dentro da folga (base sem giro: as mesmas larguras). `antigo`: gravado antes desta versão do estudo, sem a base ou sem o
+ * giro, e nada diz que a faixa mudou.
  */
 function situacaoDoVencido(doc: ConteudoVento, geo: GeometriaDoDocumento, chave: string): { podeUsar: boolean; antigo: boolean } {
   const c = doc.caManual[chave];
@@ -508,7 +509,11 @@ function situacaoDoVencido(doc: ConteudoVento, geo: GeometriaDoDocumento, chave:
   const p = partesDaChave(chave);
   const agora = p ? baseAtual(doc, geo, p.faixa) : null;
   const mesma = agora !== null && mesmaFaixa(base, agora) && c.rotulo === rotuloDoCa(doc, chave);
-  if (base.giro === null) return { podeUsar: mesma, antigo: mesma };
+  if (base.giro === null) {
+    // Sem giro gravado, só as larguras dizem que a face é a mesma (20 × 12 que virou 12 × 20 é um giro de 90°).
+    const mesmasLarguras = agora !== null && base.larguraU === agora.larguraU && base.larguraV === agora.larguraV;
+    return { podeUsar: mesma && mesmasLarguras, antigo: mesma && mesmasLarguras };
+  }
   return { podeUsar: mesma && girosPerto(base.giro, agora.giro ?? 0), antigo: false };
 }
 
@@ -544,6 +549,17 @@ export function caVencidos(doc: ConteudoVento, geo: GeometriaDoDocumento = geome
     });
 }
 
+/** Cabeçalho do cartão de Ca fora da conta: todos antigos, nenhum antigo, ou a mistura. */
+export function fraseDosCaVencidos(vencidos: readonly Pick<CaVencido, "antigo">[]): string {
+  const antigos = vencidos.filter((c) => c.antigo).length;
+  if (antigos === vencidos.length) return "Estes valores foram digitados antes desta versão do estudo e precisam de conferência.";
+  if (antigos === 0) return "A faixa, os eixos, a cota do terreno ou a turbulência mudaram depois que estes valores foram justificados.";
+  return (
+    "Parte destes valores foi digitada antes desta versão do estudo e precisa de conferência; nos outros, a faixa, os " +
+    "eixos, a cota do terreno ou a turbulência mudaram depois que foram justificados."
+  );
+}
+
 /** A base como vai para o documento. */
 function baseGravada(doc: ConteudoVento, geo: GeometriaDoDocumento, k: number): string | null {
   const base = baseAtual(doc, geo, k);
@@ -558,8 +574,15 @@ export function definirCaManual(doc: ConteudoVento, chave: string, c: { valor: n
   const caManual = { ...doc.caManual };
   const anterior = caManual[chave];
   if (anterior && caPreenchido(anterior) && !caVale(doc, geo, chave)) caManual[chaveGuardada(caManual, p.eixo)] = anterior;
+  // Mudou só a justificativa de um Ca que ainda vale: a base é a de quando ele foi justificado (senão giros pequenos,
+  // cada um com uma edição, somariam além da folga).
+  const soJustificativa = anterior !== undefined && anterior.valor === c.valor && caVale(doc, geo, chave);
   if (caPreenchido(c)) {
-    caManual[chave] = { ...c, base: baseGravada(doc, geo, p.faixa), rotulo: rotuloDoCa(doc, chave) ?? "" };
+    caManual[chave] = {
+      ...c,
+      base: soJustificativa ? anterior.base : baseGravada(doc, geo, p.faixa),
+      rotulo: rotuloDoCa(doc, chave) ?? "",
+    };
   } else delete caManual[chave];
   return { ...doc, caManual };
 }

@@ -36,6 +36,7 @@ import {
   PENDENCIA_CATEGORIA,
   PENDENCIA_LER_MODELOS,
   sugestaoDoS1,
+  fraseDosCaVencidos,
   valoresConfirmaveis,
 } from "./entrada-do-estudo";
 import type { GeometriaIfc, PavimentoIfc } from "./geometria-ifc";
@@ -716,6 +717,13 @@ describe("R2 — Ca manual de antes desta versão do estudo", () => {
     expect(caVencidos(outroNome)).toEqual([expect.objectContaining({ podeUsar: false })]);
   });
 
+  it("m1: base antiga sem giro com as larguras trocadas (sinal de giro de 90°): sem botão, e não é 'antigo'", () => {
+    const trocada = JSON.stringify(["A", 10, 20, 29, 0, 25.2, 0, "baixa"]);
+    const doc = comBase(trocada);
+    expect(caVencidos(doc)).toEqual([expect.objectContaining({ antigo: false, podeUsar: false })]);
+    expect(reusarCaManual(doc, "0:90")).toBe(doc);
+  });
+
   it("base da rodada anterior (com o giro, sem os nomes dos pavimentos) continua valendo", () => {
     const doc = comBase(JSON.stringify(["A", 20, 10, 29, 0, 25.2, 0, "baixa", 0]));
     expect(entradaDoEstudo(doc).pendencias).toEqual([]);
@@ -788,9 +796,41 @@ describe("R3 — o Ca manual segue a faixa dele", () => {
     expect(alvos(girado).includes("ca:0:90")).toBe(!vale);
   });
 
+  it("m3: corrigir só a justificativa mantém a base gravada; giros pequenos com edições seguidas não somam", () => {
+    const d = definirCaManual(soEstrutura([predioA()]), "0:90", { valor: 1.3, justificativa: "x" });
+    const base = d.caManual["0:90"].base;
+    let atual = d;
+    for (const anguloGraus of [0.9, 1.8]) {
+      atual = { ...atual, eixos: { anguloGraus } };
+      if (valendo(atual)["0:90"] === undefined) break;
+      atual = definirCaManual(atual, "0:90", { valor: 1.3, justificativa: `x ${anguloGraus}` });
+      expect(atual.caManual["0:90"].base).toBe(base);
+    }
+    expect(valendo({ ...atual, eixos: { anguloGraus: 1.8 } })).toEqual({});
+    // Trocar o valor regrava a base com a faixa de agora.
+    const girado = { ...d, eixos: { anguloGraus: 0.9 } };
+    expect(definirCaManual(girado, "0:90", { valor: 1.4, justificativa: "x" }).caManual["0:90"].base).not.toBe(base);
+  });
+
   it("giros pequenos seguidos não somam: a conta é sempre com o giro em que o Ca foi justificado", () => {
     const d = definirCaManual(soEstrutura([predioA()]), "0:90", { valor: 1.3, justificativa: "x" });
     const doisPassos = [0.8, 1.6].reduce((a, anguloGraus) => ({ ...a, eixos: { anguloGraus } }), d);
     expect(valendo(doisPassos)).toEqual({});
+  });
+});
+
+describe("m2 — frase do cartão de Ca fora da conta", () => {
+  const v = (antigo: boolean) => ({ chave: "0:0", rotulo: "", valor: 1, justificativa: "", podeUsar: false, antigo, guardado: false });
+  it("todos antigos, nenhum antigo e mistura têm frases próprias", () => {
+    expect(fraseDosCaVencidos([v(true), v(true)])).toBe(
+      "Estes valores foram digitados antes desta versão do estudo e precisam de conferência.",
+    );
+    expect(fraseDosCaVencidos([v(false)])).toBe(
+      "A faixa, os eixos, a cota do terreno ou a turbulência mudaram depois que estes valores foram justificados.",
+    );
+    expect(fraseDosCaVencidos([v(true), v(false)])).toBe(
+      "Parte destes valores foi digitada antes desta versão do estudo e precisa de conferência; nos outros, a faixa, os " +
+        "eixos, a cota do terreno ou a turbulência mudaram depois que foram justificados.",
+    );
   });
 });

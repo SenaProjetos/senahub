@@ -28,6 +28,7 @@ import {
   definirCaManual,
   descartarCaManual,
   MOTIVO_PENDENCIAS_NA_MEMORIA,
+  fraseDosCaVencidos,
   reusarCaManual,
   type CalculoDoEstudo,
   type CaVencido,
@@ -252,9 +253,7 @@ function CaVencidos({ vencidos, podeEditar, atualizar }: { vencidos: CaVencido[]
     <Card className="gap-0 border-warning/40 py-0">
       <CabecalhoCartao titulo={`Ca manual fora da conta (${vencidos.length})`} />
       <p className="border-b px-4 py-2 text-xs text-muted-foreground">
-        {vencidos.every((c) => c.antigo)
-          ? "Estes valores foram digitados antes desta versão do estudo e precisam de conferência."
-          : "A faixa, os eixos, a cota do terreno ou a turbulência mudaram depois que estes valores foram justificados."}{" "}
+        {fraseDosCaVencidos(vencidos)}{" "}
         O cálculo voltou ao ábaco.
       </p>
       <ul>
