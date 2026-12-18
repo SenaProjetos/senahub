@@ -439,11 +439,13 @@ function secaoS2(e: EntradaEdificio, r: ResultadoEdificio): MemoriaSecao {
   const cat = e.categoria;
   for (const classe of classes) {
     const { bm, p } = PARAMS_S2[cat][classe];
-    const zTopo = Math.min(Math.max(r.h, cat === "V" ? 10 : 5), ZG[cat]);
-    const valor = s2(r.h, cat, classe);
+    // Topo da faixa mais alta com esta classe (a classe da torre vai até h; a do embasamento, até o topo dele).
+    const zClasse = Math.max(...r.classes.filter((c) => c.classe === classe).map((c) => c.altura));
+    const zTopo = Math.min(Math.max(zClasse, cat === "V" ? 10 : 5), ZG[cat]);
+    const valor = s2(zClasse, cat, classe);
     valores.push({
       simbolo: "S2",
-      descricao: `S2 no topo (z = ${fx(r.h, 2)} m), categoria ${cat}, classe ${classe}`,
+      descricao: `S2 no topo das faixas de classe ${classe} (z = ${fx(zClasse, 2)} m), categoria ${cat}`,
       valor: fx(valor, 3),
       formula: "S2 = bm·Fr·(z/10)^p",
       substituicao: `${fmtNum(bm, 3)}·${fmtNum(FR[classe], 2)}·(${fmtNum(zTopo, 2)}/10)^${fmtNum(p, 3)}`,
@@ -732,7 +734,8 @@ function secaoAtrito(e: EntradaEdificio, r: ResultadoEdificio): MemoriaSecao | n
     const { l1, l2 } = ladosDaDirecao(a.direcao, faixa);
     const h = alturaDaFaixa(a.faixa, e.faixas, cotas, e.cotaTerreno, e.topo);
     const ref = Math.min(h, l1);
-    const q = pressaoDinamica(vk(e.v0, s1NoPonto(e.s1[a.direcao], h), s2(h, e.categoria, classeDaFaixa(r, a.faixa, eixoDaDirecao(a.direcao)) ?? "C"), r.s3));
+    const classe = classeDaFaixa(r, a.faixa, eixoDaDirecao(a.direcao))!; // atrito só existe em faixa com força
+    const q = pressaoDinamica(vk(e.v0, s1NoPonto(e.s1[a.direcao], h), s2(h, e.categoria, classe), r.s3));
     return {
       simbolo: "F'",
       descricao: `Atrito — ${faixa.nome}, vento a ${a.direcao}° (aplicado na cota ${fx(a.cota, 2)} m)`,

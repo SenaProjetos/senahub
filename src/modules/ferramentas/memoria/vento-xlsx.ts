@@ -42,6 +42,7 @@ export function preencherAbaForcas(
     "z (m)",
     ...DIRECOES.flatMap((d) => [`F ${d}° (kN)`, `Mt+ ${d}° (kN·m)`, `Mt− ${d}° (kN·m)`]),
     "Faixa",
+    ...DIRECOES.map((d) => `Classe ${d}°`),
   ];
   ws.addRow(cabecalho).font = NEGRITO;
   const pavimentos = [
@@ -56,6 +57,7 @@ export function preencherAbaForcas(
       celulas.push(l ? r2(l.forca) : null, l ? r2(l.momento) : null, l ? r2(-l.momento) : null);
     }
     celulas.push(e.faixas.find((f) => p.pavimento >= f.primeiro && p.pavimento <= f.ultimo)?.nome ?? "");
+    for (const d of DIRECOES) celulas.push(r.porDirecao[d]?.find((x) => x.pavimento === p.pavimento)?.classe ?? null);
     ws.addRow(celulas);
   }
   const semTabela = DIRECOES.filter((d) => r.porDirecao[d] === null);
