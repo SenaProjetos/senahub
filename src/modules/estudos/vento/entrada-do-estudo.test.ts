@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { calcularEdificio, type EntradaEdificio } from "@/modules/ferramentas/calc/vento/edificio";
 import { entradaEdificioSchema } from "@/modules/ferramentas/calc/vento/entrada";
+import { NOTA_TERRENO_GRADE } from "@/modules/ferramentas/calc/vento/s1";
 
 import { conteudoSchema, conteudoVazio, MAX_FAIXAS, type ConteudoVento } from "./conteudo";
 import {
@@ -153,6 +154,12 @@ describe("entradaDoEstudo", () => {
     const itens = entradaDoEstudo(comTerreno).pendencias.map((p) => p.alvo);
     expect(itens).toEqual(["s1_0", "s1_90", "s1_180", "s1_270"]);
     expect(sugestaoDoS1(comTerreno, 0)?.params).toEqual({ tipo: "plano" });
+  });
+
+  it("toda sugestão do terreno, também a de plano, leva a nota da grade de 30 m", () => {
+    const plano = Array.from({ length: 11 }, (_, i) => ({ distancia: (i - 5) * 30, cota: 10 }));
+    const comTerreno = aplicarTerreno(lido(), { perfis: { 0: plano, 90: plano, 180: plano, 270: plano }, avisos: {} }, EM, lugarDaLeitura(lido()));
+    expect(sugestaoDoS1(comTerreno, 0)?.nota).toBe(NOTA_TERRENO_GRADE);
   });
 
   it("a geometria do documento pareia os pavimentos e avisa o que precisa", () => {

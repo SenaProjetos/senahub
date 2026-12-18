@@ -25,7 +25,7 @@ import {
 } from "@/modules/ferramentas/calc/vento/geometria";
 import type { Pendencia } from "@/modules/ferramentas/calc/vento/pendencias";
 import { problemasDaEntrada, problemasDosFatores, type ProblemaDaEntrada } from "@/modules/ferramentas/calc/vento/regras-entrada";
-import type { ParametrosS1, ParametrosS1Feicao } from "@/modules/ferramentas/calc/vento/s1";
+import { NOTA_TERRENO_GRADE, type ParametrosS1, type ParametrosS1Feicao } from "@/modules/ferramentas/calc/vento/s1";
 import { DIRECOES, type Direcao } from "@/modules/ferramentas/calc/vento/tipos";
 
 import type { ConteudoVento } from "./conteudo";
@@ -637,17 +637,20 @@ export function perfisValidos(doc: ConteudoVento): Record<Direcao, AmostraPerfil
 /** Avisos da leitura do terreno por direção, enquanto os perfis valem. */
 export const avisosDoTerreno = (doc: ConteudoVento): ConteudoVento["terreno"]["avisos"] => (perfisValidos(doc) ? doc.terreno.avisos : {});
 
-/** Sugestão do S1 pelo perfil lido da direção (com a descrição, que pode trazer avisos); `null` sem perfil. */
+/**
+ * Sugestão do S1 pelo perfil lido da direção (com a descrição, que pode trazer avisos, e a nota fixa da grade de 30 m,
+ * que a tela mostra ao lado de toda sugestão, também a de plano); `null` sem perfil.
+ */
 export function sugestaoDoS1(
   doc: ConteudoVento,
   d: Direcao,
   altura: number | undefined = alturaDeReferencia(doc),
-): { params: ParametrosS1; descricao: string } | null {
+): { params: ParametrosS1; descricao: string; nota: string } | null {
   const perfil = perfisValidos(doc)?.[d];
   if (!perfil || perfil.length === 0) return null;
   try {
     const s = classificarPerfil(perfil, altura);
-    return { ...s, params: aoCentesimo(s.params) };
+    return { ...s, params: aoCentesimo(s.params), nota: NOTA_TERRENO_GRADE };
   } catch {
     return null; // perfil sem a amostra do prédio: sem sugestão
   }

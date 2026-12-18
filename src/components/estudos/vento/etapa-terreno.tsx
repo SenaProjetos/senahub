@@ -134,6 +134,7 @@ function CartaoDirecao(p: Props & { direcao: Direcao; aviso?: string }) {
               <span className="font-semibold">Sugestão do terreno: </span>
               {sugestao.descricao}
             </p>
+            <p className="break-words text-muted-foreground">{sugestao.nota}</p>
             {!igualSugestao && (
               <Button type="button" size="sm" variant="outline" disabled={!podeEditar} onClick={() => setS1(sugestao.params)}>
                 Usar a sugestão do terreno
