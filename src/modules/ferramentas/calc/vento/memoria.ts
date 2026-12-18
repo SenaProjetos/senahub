@@ -46,9 +46,9 @@ import {
 import { v0NoPonto } from "./isopletas";
 import { LIMITE_ALTURA, LIMITE_T1 } from "./pendencias";
 import { calcularPressao, type EntradaPressao } from "./pressao";
-import { feicoesDoS1, FRASE_ENVOLTORIA, s1NoPonto, type ParametrosS1, type ParametrosS1Feicao } from "./s1";
+import { feicoesDoS1, FRASE_ENVOLTORIA, NOTA_TERRENO_GRADE, s1NoPonto, type ParametrosS1, type ParametrosS1Feicao } from "./s1";
 import { FR, PARAMS_S2, ROTULO_CATEGORIA, ROTULO_CT, ROTULO_GRUPO_S3, ROTULO_SISTEMA, ZG } from "./tabelas";
-import { blocoTqs, NOTA_COT_INI_TQS } from "./tqs";
+import { blocoTqs, NOTA_COT_INI_TQS, notaDoAtritoNaDirecao } from "./tqs";
 import { DIRECOES, type Categoria, type Classe, type Direcao } from "./tipos";
 
 export type ContextoMemoriaVento = {
@@ -244,6 +244,7 @@ function secaoS1(e: EntradaEdificio, r: ResultadoEdificio, ctx: ContextoMemoriaV
     );
   }
 
+  if (ctx.perfis) notas.push(NOTA_TERRENO_GRADE);
   for (const d of DIRECOES) {
     const aviso = ctx.avisosTerreno?.[d];
     if (aviso) notas.push(`Vento a ${d}°: ${aviso}. Confira o S1 dessa direção.`);
@@ -622,6 +623,8 @@ function secaoForcas(e: EntradaEdificio, r: ResultadoEdificio): MemoriaSecao {
       paragrafos.push(
         `Vento a ${d}°: sem a tabela de forças — ${motivos.length > 0 ? motivos.join(" ") : "falta o Ca de alguma faixa."}`,
       );
+      const atritoSemTabela = notaDoAtritoNaDirecao(e, r, d);
+      if (atritoSemTabela) paragrafos.push(`Vento a ${d}°: ${atritoSemTabela}`);
       continue;
     }
     const esforcos = esforcosAcumulados(linhas);
@@ -671,6 +674,8 @@ function secaoForcas(e: EntradaEdificio, r: ResultadoEdificio): MemoriaSecao {
       `Vento a ${d}°: na base (cota do terreno), cortante ${fx(base.cortante, 2)} kN e momento ${fx(base.momento, 2)} kN·m ` +
         "(só o arrasto; o atrito, quando há, está na sua seção).",
     );
+    const atrito = notaDoAtritoNaDirecao(e, r, d);
+    if (atrito) paragrafos.push(`Vento a ${d}°: ${atrito}`);
   }
 
   return {
@@ -734,7 +739,8 @@ function secaoAtrito(e: EntradaEdificio, r: ResultadoEdificio): MemoriaSecao | n
   return {
     titulo: "Atrito (6.1.5)",
     paragrafos: [
-      "Faixas com ℓ2/h > 4 ou ℓ2/ℓ1 > 4. q no topo da faixa; a força age na direção do vento, somada à tabela de forças.",
+      "Faixas com ℓ2/h > 4 ou ℓ2/ℓ1 > 4. q no topo da faixa; a força age na direção do vento e NÃO está incluída nas " +
+        "forças da tabela nem no bloco do TQS: aplique-a à parte, além das forças por pavimento.",
     ],
     valores,
     notas: ["A fórmula de 6.1.5 não leva o fator de vizinhança FV."],

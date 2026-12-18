@@ -356,3 +356,79 @@ describe("faixa até 0,05 m acima do terreno — N3", () => {
     expect(r.porDirecao[0]![0].area).toBeCloseTo(10 * 12.02, 9);
   });
 });
+
+describe("calcularEdificio — classe subida pela largura de outra faixa (Ruling 42)", () => {
+  // Base 60 × 60 até 9 m e torre 20 × 20 até 45 m: a classe usada é C (60 m); pela torre, B (45 m de altura).
+  const torreSobreBase = (categoria: EntradaEdificio["categoria"]) =>
+    predio({
+      categoria,
+      pavimentos: pavimentosDe(15),
+      topo: 45,
+      faixas: [
+        { nome: "Base", primeiro: 0, ultimo: 3, larguraU: 60, larguraV: 60 },
+        { nome: "Torre", primeiro: 4, ultimo: 14, larguraU: 20, larguraV: 20 },
+      ],
+      caManual: { "0:0": { valor: 1.1, justificativa: "teste" }, "0:90": { valor: 1.1, justificativa: "teste" } },
+    });
+
+  /** Efeito independente: Σ q·área das partes da torre com C ÷ com B − 1 (Ca e fv saem da razão). */
+  function efeitoNaTorre(e: EntradaEdificio): number {
+    const r = calcularEdificio(e);
+    const linhas = r.porDirecao[0]!;
+    let comC = 0;
+    let comB = 0;
+    for (const l of linhas) {
+      if (l.z < 12 - 1e-9) continue; // linhas só da torre (a de transição, 9 m, fica de fora; efeito por altura)
+      const area = l.area;
+      comC += pressaoDinamica(vk(e.v0, 1, s2(l.z, e.categoria, "C"), 1)) * area;
+      comB += pressaoDinamica(vk(e.v0, 1, s2(l.z, e.categoria, "B"), 1)) * area;
+    }
+    return (1 - comC / comB) * 100;
+  }
+
+  it("categoria IV: avisa na torre com as duas classes e o efeito (cerca de 6%); a base não", () => {
+    const e = torreSobreBase("IV");
+    const r = calcularEdificio(e);
+    expect(r.classe).toEqual({ 0: "C", 90: "C", 180: "C", 270: "C" });
+    const aviso = r.avisos.find((a) => a.startsWith('Faixa "Torre"'));
+    expect(aviso).toBeDefined();
+    expect(aviso).toContain("classe usada é C");
+    expect(aviso).toContain('largura da faixa "Base" (60,00 m)');
+    expect(aviso).toContain("seria B");
+    expect(aviso).toContain("vento a 0°, 90°, 180° e 270°");
+    const efeito = Number(/cerca de (\d+,\d)% menor/.exec(aviso!)![1].replace(",", "."));
+    expect(efeito).toBeGreaterThan(5.5);
+    expect(efeito).toBeLessThan(7.5);
+    expect(Math.abs(efeito - efeitoNaTorre(e))).toBeLessThan(0.3);
+    expect(r.avisos.some((a) => a.startsWith('Faixa "Base"'))).toBe(false);
+  });
+
+  it("categoria II: efeito menor (cerca de 4%)", () => {
+    const e = torreSobreBase("II");
+    const aviso = calcularEdificio(e).avisos.find((a) => a.startsWith('Faixa "Torre"'))!;
+    const efeito = Number(/cerca de (\d+,\d)% menor/.exec(aviso)![1].replace(",", "."));
+    expect(Math.abs(efeito - efeitoNaTorre(e))).toBeLessThan(0.3);
+    expect(efeito).toBeGreaterThan(3);
+    expect(efeito).toBeLessThan(5);
+  });
+
+  it("não muda as forças: só avisa", () => {
+    const e = torreSobreBase("IV");
+    const r = calcularEdificio(e);
+    const l = r.porDirecao[0]!.find((x) => x.z === 30)!;
+    expect(l.s2).toBeCloseTo(s2(30, "IV", "C"), 12);
+  });
+
+  it("classe da torre pela altura igual à usada: sem aviso", () => {
+    // Torre 20 × 20 até 60 m: pela altura já é C.
+    const e = predio({
+      pavimentos: pavimentosDe(20),
+      topo: 60,
+      faixas: [
+        { nome: "Base", primeiro: 0, ultimo: 3, larguraU: 60, larguraV: 60 },
+        { nome: "Torre", primeiro: 4, ultimo: 19, larguraU: 20, larguraV: 20 },
+      ],
+    });
+    expect(calcularEdificio(e).avisos.some((a) => a.includes("classe usada"))).toBe(false);
+  });
+});

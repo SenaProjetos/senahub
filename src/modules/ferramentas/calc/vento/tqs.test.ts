@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { calcularEdificio, type EntradaEdificio } from "./edificio";
 import { pavimentosDe, predioComEmbasamento, predioDeReferencia } from "./predio-de-teste";
 import { s1NoPonto } from "./s1";
-import { blocoTqs } from "./tqs";
+import { avisoDoAtrito, blocoTqs, notaDoAtritoNaDirecao } from "./tqs";
+import { fmtFixo } from "../../memoria";
 
 const PLANO = { tipo: "plano" } as const;
 const predio = predioDeReferencia;
@@ -122,5 +123,78 @@ describe("blocoTqs — faixa sem altura (laje do terreno)", () => {
       [180, false, 0],
     ]);
     expect(b.avisos).toEqual([]);
+  });
+});
+
+describe("blocoTqs — classe (Ruling 41: a menor classe, a de mais vento)", () => {
+  // 60 (U) × 15 (V), h 45: a 0°/180° a face tem 15 m (classe pela altura, B); a 90°/270°, 60 m (C).
+  const largo = predio({
+    pavimentos: pavimentosDe(15),
+    topo: 45,
+    faixas: [{ nome: "Torre", primeiro: 0, ultimo: 14, larguraU: 60, larguraV: 15 }],
+  });
+
+  it("60 × 15 m, h 45: classes B/C por direção; o TQS recebe B, com aviso de cada direção", () => {
+    const r = calcularEdificio(largo);
+    expect(r.classe).toEqual({ 0: "B", 90: "C", 180: "B", 270: "C" });
+    const b = blocoTqs(largo, r);
+    expect(b.classe).toBe("B");
+    expect(b.avisos).toContain(
+      "A classe muda com a direção (0° B, 90° C, 180° B, 270° C): o TQS recebe uma só, e vai a menor (B), a de mais " +
+        "vento. Com ela, o TQS dá a 90° e 270° forças maiores que as da tabela; para a classe de cada direção, lance as " +
+        "forças da tabela por pavimento.",
+    );
+  });
+
+  it("55 × 18 m, h 18: A a 0°/180° e C a 90°/270°; o TQS recebe A", () => {
+    const e = predio({
+      pavimentos: pavimentosDe(6),
+      topo: 18,
+      faixas: [{ nome: "Torre", primeiro: 0, ultimo: 5, larguraU: 55, larguraV: 18 }],
+    });
+    const r = calcularEdificio(e);
+    expect(r.classe).toEqual({ 0: "A", 90: "C", 180: "A", 270: "C" });
+    const b = blocoTqs(e, r);
+    expect(b.classe).toBe("A");
+    expect(b.avisos.some((a) => a.startsWith("A classe muda com a direção (0° A, 90° C, 180° A, 270° C)"))).toBe(true);
+  });
+
+  it("mesma classe nas quatro direções: sem aviso de classe", () => {
+    expect(bloco(predio()).avisos.some((a) => a.includes("classe"))).toBe(false);
+  });
+});
+
+describe("blocoTqs — atrito (6.1.5) fora da tabela", () => {
+  // Base 60 (U) × 20 (V), h 9: a 0°, ℓ2/h = 60/9 > 4 → atrito.
+  const base = predio({
+    pavimentos: pavimentosDe(3),
+    topo: 9,
+    faixas: [{ nome: "Base", primeiro: 0, ultimo: 2, larguraU: 60, larguraV: 20 }],
+    caManual: { "0:0": { valor: 1.2, justificativa: "teste" }, "0:90": { valor: 0.8, justificativa: "teste" } },
+  });
+
+  it("avisa com os valores de F' e diz que não estão nas forças da tabela", () => {
+    const r = calcularEdificio(base);
+    expect(r.atrito.length).toBeGreaterThan(0);
+    const b = blocoTqs(base, r);
+    const aviso = avisoDoAtrito(base, r)!;
+    expect(b.avisos).toContain(aviso);
+    expect(aviso).toMatch(/^O atrito \(6\.1\.5\) NÃO está incluído nas forças da tabela nem no bloco do TQS/);
+    for (const a of r.atrito) expect(aviso).toContain(`${fmtFixo(a.forca, 2)} kN`);
+  });
+
+  it("nota por direção só onde há F' > 0", () => {
+    const r = calcularEdificio(base);
+    const com = r.atrito[0].direcao;
+    expect(notaDoAtritoNaDirecao(base, r, com)).toContain("não incluído nesta tabela");
+    const sem = ([0, 90, 180, 270] as const).find((d) => !r.atrito.some((a) => a.direcao === d))!;
+    expect(notaDoAtritoNaDirecao(base, r, sem)).toBeNull();
+  });
+
+  it("sem atrito: nenhum aviso de atrito", () => {
+    const e = predio();
+    const r = calcularEdificio(e);
+    expect(r.atrito).toEqual([]);
+    expect(avisoDoAtrito(e, r)).toBeNull();
   });
 });

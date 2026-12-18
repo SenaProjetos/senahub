@@ -16,7 +16,7 @@ import { ListaPendencias } from "@/components/ferramentas/vento/lista-pendencias
 import { PainelCa, type LinhaCa } from "@/components/ferramentas/vento/painel-ca";
 import { TabelaForcas } from "@/components/ferramentas/vento/tabela-forcas";
 import { esforcosAcumulados } from "@/modules/ferramentas/calc/vento/esforcos";
-import { blocoTqs } from "@/modules/ferramentas/calc/vento/tqs";
+import { blocoTqs, notaDoAtritoNaDirecao } from "@/modules/ferramentas/calc/vento/tqs";
 import { DIRECOES, type Direcao } from "@/modules/ferramentas/calc/vento/tipos";
 import { geometriaDaSobreposicao } from "@/modules/coordenacao/viewer/vento-sobreposicao";
 import { num, verificacoesDoEdificio, type CaManualTela } from "@/modules/ferramentas/vento-tela";
@@ -207,7 +207,13 @@ export function EtapaResultado(p: Props) {
               />
               {linhasDir ? (
                 <div className="min-w-0 space-y-2">
-                  <TabelaForcas entrada={entrada} linhas={linhasDir} destacar={destacar} onDestacar={setDestacar} />
+                  <TabelaForcas
+                  entrada={entrada}
+                  linhas={linhasDir}
+                  destacar={destacar}
+                  onDestacar={setDestacar}
+                  notaAtrito={notaDoAtritoNaDirecao(entrada, resultado, direcao)}
+                />
                   {linhaDaBase}
                 </div>
               ) : (
@@ -218,7 +224,13 @@ export function EtapaResultado(p: Props) {
             <div className="grid items-start gap-4 p-4 2xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
               <ElevacaoForcas entrada={entrada} resultado={resultado} direcao={direcao} destacar={destacar} onDestacar={setDestacar} />
               <div className="min-w-0 space-y-2">
-                <TabelaForcas entrada={entrada} linhas={linhasDir} destacar={destacar} onDestacar={setDestacar} />
+                <TabelaForcas
+                  entrada={entrada}
+                  linhas={linhasDir}
+                  destacar={destacar}
+                  onDestacar={setDestacar}
+                  notaAtrito={notaDoAtritoNaDirecao(entrada, resultado, direcao)}
+                />
                 {linhaDaBase}
               </div>
             </div>

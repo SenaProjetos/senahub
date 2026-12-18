@@ -17,11 +17,14 @@ export function TabelaForcas({
   linhas,
   destacar,
   onDestacar,
+  notaAtrito,
 }: {
   entrada: EntradaEdificio;
   linhas: LinhaPavimento[];
   destacar: number | null;
   onDestacar: (pavimento: number | null) => void;
+  /** Linha do atrito (6.1.5) desta direção, que NÃO entra na tabela (`notaDoAtritoNaDirecao`); nula sem atrito. */
+  notaAtrito?: string | null;
 }) {
   const deCimaParaBaixo = [...linhas].sort((a, b) => b.cota - a.cota);
   const totalF = linhas.reduce((s, l) => s + l.forca, 0);
@@ -87,6 +90,9 @@ export function TabelaForcas({
           </tr>
         </tfoot>
       </table>
+      {notaAtrito && (
+        <p className="mt-2 rounded-sm border border-warning/60 bg-warning/15 px-2.5 py-1.5 text-xs break-words">{notaAtrito}</p>
+      )}
     </div>
   );
 }

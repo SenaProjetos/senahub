@@ -9,8 +9,8 @@
 import type { Turbulencia } from "./abaco-ca";
 import { alturasDasFaixas, eixoDaDirecao, type EntradaEdificio, type ResultadoEdificio } from "./edificio";
 import { s1NoPonto } from "./s1";
-import { fmtNum } from "../../memoria";
-import { DIRECOES, type Categoria, type Classe } from "./tipos";
+import { fmtFixo, fmtNum } from "../../memoria";
+import { DIRECOES, type Categoria, type Classe, type Direcao } from "./tipos";
 
 export type LinhaTqs = { angulo: 90 | 270 | 0 | 180; ca: number | null; defCot: boolean; cotIni: number };
 
@@ -38,7 +38,41 @@ const EPS = 1e-9;
 const ORDEM_CLASSE: Record<Classe, number> = { A: 0, B: 1, C: 2 };
 
 /**
- * Bloco do TQS. S1 = o maior entre direções e pavimentos (o TQS aceita um só); classe = a maior das direções;
+ * Atrito (6.1.5) fora da tabela: a frase com cada F' > 0 (faixa, direção, cota), para o bloco do TQS, a memória e a
+ * planilha. O atrito NÃO entra nas forças por pavimento nem no TQS: quem lança precisa aplicá-lo à parte. Nulo sem atrito.
+ */
+export function avisoDoAtrito(e: EntradaEdificio, r: ResultadoEdificio): string | null {
+  const lista = r.atrito.filter((a) => a.forca > 0);
+  if (lista.length === 0) return null;
+  const itens = lista.map(
+    (a) =>
+      `F' = ${fmtFixo(a.forca, 2)} kN (faixa "${nomeDaFaixa(e, a.faixa)}", vento a ${a.direcao}°, ` +
+      `na cota ${fmtFixo(a.cota, 2)} m)`,
+  );
+  return (
+    "O atrito (6.1.5) NÃO está incluído nas forças da tabela nem no bloco do TQS: aplique à parte, na direção do " +
+    `vento, ${itens.join("; ")}.`
+  );
+}
+
+/** Linha embaixo da tabela de forças de uma direção: o F' dela, se houver (nulo sem atrito nessa direção). */
+export function notaDoAtritoNaDirecao(e: EntradaEdificio, r: ResultadoEdificio, d: Direcao): string | null {
+  const lista = r.atrito.filter((a) => a.direcao === d && a.forca > 0);
+  if (lista.length === 0) return null;
+  const itens = lista.map(
+    (a) => `F' = ${fmtFixo(a.forca, 2)} kN na faixa "${nomeDaFaixa(e, a.faixa)}", cota ${fmtFixo(a.cota, 2)} m`,
+  );
+  return (
+    `Atrito (6.1.5), não incluído nesta tabela nem na cortante da base: ${itens.join("; ")}. ` +
+    "Aplique à parte, na direção do vento."
+  );
+}
+
+const nomeDaFaixa = (e: EntradaEdificio, k: number) => e.faixas[k]?.nome || `Faixa ${k + 1}`;
+
+/**
+ * Bloco do TQS. S1 = o maior entre direções e pavimentos (o TQS aceita um só); classe = a MENOR das direções (a de S2
+ * maior, a favor da segurança; Ruling 41), com aviso quando elas diferem;
  * uma linha por faixa em cada ângulo: a de baixo a partir da cota 0, as de cima com "Def Cot" e "Cot ini" no topo
  * da faixa de baixo, medido do terreno (Ruling 9). Faixa no nível do terreno não recebe força própria e fica de fora.
  * `anguloEixoUGraus` ≠ 0 avisa que o 0° do TQS é o +X do modelo.
@@ -52,7 +86,8 @@ export function blocoTqs(e: EntradaEdificio, r: ResultadoEdificio, anguloEixoUGr
   const s1VariaComDirecao =
     !s1VariaComAltura && s1PorDirecao.some((lista) => lista.length > 0 && Math.abs(lista[0] - s1) > EPS);
 
-  const classe = DIRECOES.map((d) => r.classe[d]).reduce((a, b) => (ORDEM_CLASSE[b] > ORDEM_CLASSE[a] ? b : a));
+  const classe = DIRECOES.map((d) => r.classe[d]).reduce((a, b) => (ORDEM_CLASSE[b] < ORDEM_CLASSE[a] ? b : a));
+  const direcoesComOutraClasse = DIRECOES.filter((d) => r.classe[d] !== classe);
 
   const alturas = alturasDasFaixas(e);
   const comForca = alturas.map((_, k) => k).filter((k) => alturas[k].recebeForca);
@@ -81,6 +116,18 @@ export function blocoTqs(e: EntradaEdificio, r: ResultadoEdificio, anguloEixoUGr
         "Para o S1 de cada direção, lance as forças da tabela por pavimento.",
     );
   }
+  if (direcoesComOutraClasse.length > 0) {
+    const porDirecao = DIRECOES.map((d) => `${d}° ${r.classe[d]}`).join(", ");
+    const outras = direcoesComOutraClasse.map((d) => `${d}°`);
+    const listaOutras = outras.length === 1 ? outras[0] : `${outras.slice(0, -1).join(", ")} e ${outras.at(-1)}`;
+    avisos.push(
+      `A classe muda com a direção (${porDirecao}): o TQS recebe uma só, e vai a menor (${classe}), a de mais vento. ` +
+        `Com ela, o TQS dá a ${listaOutras} forças maiores que as da tabela; para a classe de cada direção, lance as ` +
+        "forças da tabela por pavimento.",
+    );
+  }
+  const atrito = avisoDoAtrito(e, r);
+  if (atrito) avisos.push(atrito);
   if (linhas.some((l) => l.ca === null)) {
     avisos.push("Há C.A. sem valor (fora do ábaco): informe o Ca manual antes de lançar.");
   }

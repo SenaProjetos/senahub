@@ -3,7 +3,8 @@ import type { MemoriaDoc, MemoriaSecao } from "../../memoria";
 import { calcularEdificio, type EntradaEdificio } from "./edificio";
 import { memoriaEdificio, memoriaPressao, type ContextoMemoriaVento } from "./memoria";
 import { predioComEmbasamento, predioDeReferencia } from "./predio-de-teste";
-import { NOTA_COT_INI_TQS } from "./tqs";
+import { NOTA_COT_INI_TQS, notaDoAtritoNaDirecao } from "./tqs";
+import { NOTA_TERRENO_GRADE } from "./s1";
 import { DIRECOES } from "./tipos";
 
 const BASE = {
@@ -294,5 +295,50 @@ describe("memoriaEdificio — o que a revisão da Task 12 pediu", () => {
     expect(texto(secao(doc, "Coeficiente de arrasto"))).not.toMatch(/Laje do térreo/);
     const faixas = secao(doc, "Identificação").tabelas!.find((t) => t.titulo?.startsWith("Faixas"))!;
     expect(faixas.linhas[0].join(" | ")).toMatch(/Laje do térreo.*não recebe força/);
+  });
+});
+
+describe("memoriaEdificio — onda final (atrito, classe por outra faixa, terreno de 30 m)", () => {
+  it("atrito: a seção diz que F' NÃO está na tabela, e a seção de forças traz a linha da direção", () => {
+    const e = predioDeReferencia({
+      pavimentos: [
+        { nome: "Térreo", cota: 0 },
+        { nome: "Cobertura", cota: 3 },
+      ],
+      topo: 6,
+      faixas: [{ nome: "Galpão", primeiro: 0, ultimo: 1, larguraU: 10, larguraV: 60 }],
+    });
+    const r = calcularEdificio(e);
+    const doc = memoriaEdificio(e, r, CTX, BASE);
+    expect(texto(secao(doc, "Atrito (6.1.5)"))).toMatch(/NÃO está incluída nas forças da tabela nem no bloco do TQS/);
+    expect(texto(secao(doc, "Atrito (6.1.5)"))).not.toMatch(/somada à tabela/);
+    const forcas = texto(secao(doc, "Forças por pavimento"));
+    for (const d of DIRECOES) {
+      const nota = notaDoAtritoNaDirecao(e, r, d);
+      if (nota) expect(forcas).toContain(`Vento a ${d}°: ${nota}`);
+    }
+    expect(DIRECOES.some((d) => notaDoAtritoNaDirecao(e, r, d) !== null)).toBe(true);
+  });
+
+  it("a classe subida pela largura de outra faixa entra nas verificações", () => {
+    const e = predioDeReferencia({
+      pavimentos: Array.from({ length: 15 }, (_, i) => ({ nome: `P${i + 1}`, cota: i * 3 })),
+      topo: 45,
+      faixas: [
+        { nome: "Base", primeiro: 0, ultimo: 3, larguraU: 60, larguraV: 60 },
+        { nome: "Torre", primeiro: 4, ultimo: 14, larguraU: 20, larguraV: 20 },
+      ],
+      caManual: { "0:0": { valor: 1.1, justificativa: "t" }, "0:90": { valor: 1.1, justificativa: "t" } },
+    });
+    const r = calcularEdificio(e);
+    const aviso = r.avisos.find((a) => a.startsWith('Faixa "Torre"'))!;
+    expect(texto(secao(memoriaEdificio(e, r, CTX, BASE), "Verificações"))).toContain(aviso);
+  });
+
+  it("terreno lido (perfis): a nota da grade de 30 m sai no S1, também com terreno plano", () => {
+    const plano = [-300, -100, 0, 200].map((distancia) => ({ distancia, cota: 10 }));
+    const doc = memoria(predioDeReferencia(), { ...CTX, perfis: { 0: plano, 90: plano, 180: plano, 270: plano } });
+    expect(secao(doc, "Fator topográfico").notas).toContain(NOTA_TERRENO_GRADE);
+    expect(secao(memoria(predioDeReferencia()), "Fator topográfico").notas ?? []).not.toContain(NOTA_TERRENO_GRADE);
   });
 });

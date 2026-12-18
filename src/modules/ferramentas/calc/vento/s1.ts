@@ -30,6 +30,14 @@ export type ParametrosS1 =
 /** Regra da envoltória, na descrição da sugestão, na memória e no desenho do perfil. */
 export const FRASE_ENVOLTORIA = "S1 de cada altura = o maior entre as elevações";
 
+/**
+ * Limite do terreno lido (ANADEM, grade de 30 m), ao lado de toda sugestão de S1 do estudo (também a de plano) e na
+ * memória: degrau ou corte pequeno junto ao prédio pode não aparecer.
+ */
+export const NOTA_TERRENO_GRADE =
+  "O terreno é lido numa grade de 30 m: taludes, cortes e degraus pequenos junto ao prédio podem não aparecer. " +
+  "Confira o S1 com o levantamento topográfico da obra.";
+
 const S1_VALE = 0.9;
 /** Acima de 45° o coeficiente do termo de θ é constante. */
 const COEF_45 = 0.31;

@@ -76,3 +76,53 @@ describe("preencherAbaForcas — arredondamento e nota do TQS", () => {
     expect(textoDaAba(tqs)).toContain(NOTA_COT_INI_TQS);
   });
 });
+
+describe("preencherAbaForcas — atrito e avisos do cálculo", () => {
+  it("Forças: linhas de F' fora das forças da tabela, só com atrito", () => {
+    const e = predioDeReferencia({
+      pavimentos: [0, 3, 6].map((cota, i) => ({ nome: `P${i + 1}`, cota })),
+      topo: 9,
+      faixas: [{ nome: "Base", primeiro: 0, ultimo: 2, larguraU: 60, larguraV: 20 }],
+      caManual: { "0:0": { valor: 1.2, justificativa: "t" }, "0:90": { valor: 0.8, justificativa: "t" } },
+    });
+    const r = calcularEdificio(e);
+    expect(r.atrito.length).toBeGreaterThan(0);
+    const wb = new Excel.Workbook();
+    preencherAbaForcas(wb, e, r);
+    const forcas = wb.getWorksheet("Forças")!;
+    const texto = textoDaAba(forcas);
+    expect(texto).toContain("Atrito (6.1.5) — NÃO incluído nas forças acima nem na base | Vento | Cota (m) | F' (kN)");
+    for (const a of r.atrito) {
+      const linha = forcas.getRows(1, forcas.rowCount)!.find(
+        (row) => row.getCell(1).value === "Base" && row.getCell(2).value === `${a.direcao}°`,
+      )!;
+      expect(linha.getCell(4).value).toBeCloseTo(a.forca, 2);
+    }
+    expect(texto.some((l) => l.startsWith("O atrito (6.1.5) NÃO está incluído"))).toBe(true);
+  });
+
+  it("sem atrito: nenhuma linha de atrito", () => {
+    const e = predioDeReferencia();
+    const wb = new Excel.Workbook();
+    preencherAbaForcas(wb, e, calcularEdificio(e));
+    expect(textoDaAba(wb.getWorksheet("Forças")!).some((l) => l.includes("Atrito"))).toBe(false);
+  });
+
+  it("Resumo: os avisos do cálculo (a classe subida pela largura de outra faixa)", () => {
+    const e = predioDeReferencia({
+      pavimentos: Array.from({ length: 15 }, (_, i) => ({ nome: `P${i + 1}`, cota: i * 3 })),
+      topo: 45,
+      faixas: [
+        { nome: "Base", primeiro: 0, ultimo: 3, larguraU: 60, larguraV: 60 },
+        { nome: "Torre", primeiro: 4, ultimo: 14, larguraU: 20, larguraV: 20 },
+      ],
+      caManual: { "0:0": { valor: 1.1, justificativa: "t" }, "0:90": { valor: 1.1, justificativa: "t" } },
+    });
+    const r = calcularEdificio(e);
+    const wb = new Excel.Workbook();
+    preencherAbaForcas(wb, e, r);
+    const resumo = textoDaAba(wb.getWorksheet("Resumo")!);
+    const aviso = r.avisos.find((a) => a.startsWith('Faixa "Torre"'))!;
+    expect(resumo).toContain(`Aviso: ${aviso}`);
+  });
+});

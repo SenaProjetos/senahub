@@ -1,6 +1,6 @@
 /**
  * Abas do vento no Excel (NBR 6123:2023): "Forças" (uma linha por pavimento, força e momento torsor ± de cada
- * direção, prontas para digitar no TQS/CYPE), "Resumo" (parâmetros e Ca por faixa) e "TQS" (o bloco "Lançar no
+ * direção, prontas para digitar no TQS/CYPE, e o atrito à parte), "Resumo" (parâmetros, Ca por faixa e avisos) e "TQS" (o bloco "Lançar no
  * TQS"). Recebe o Workbook já criado (a rota usa createRequire, como `render-xlsx.ts`); só `import type` do exceljs.
  */
 
@@ -8,7 +8,7 @@ import type ExcelJS from "exceljs";
 import type { EntradaEdificio, ResultadoEdificio } from "../calc/vento/edificio";
 import { esforcosAcumulados } from "../calc/vento/esforcos";
 import { ROTULO_CATEGORIA, ROTULO_SISTEMA } from "../calc/vento/tabelas";
-import { blocoTqs, NOTA_COT_INI_TQS } from "../calc/vento/tqs";
+import { avisoDoAtrito, blocoTqs, NOTA_COT_INI_TQS } from "../calc/vento/tqs";
 import { DIRECOES } from "../calc/vento/tipos";
 
 const NEGRITO = { bold: true } as const;
@@ -72,6 +72,15 @@ export function preencherAbaForcas(
     const base = esforcos[esforcos.length - 1];
     ws.addRow([`Vento a ${d}°`, r2(base.cortante), r2(base.momento)]);
   }
+  const atrito = r.atrito.filter((a) => a.forca > 0);
+  if (atrito.length > 0) {
+    ws.addRow([]);
+    ws.addRow(["Atrito (6.1.5) — NÃO incluído nas forças acima nem na base", "Vento", "Cota (m)", "F' (kN)"]).font = NEGRITO;
+    for (const a of atrito) {
+      ws.addRow([e.faixas[a.faixa]?.nome || `Faixa ${a.faixa + 1}`, `${a.direcao}°`, r2(a.cota), r2(a.forca)]);
+    }
+    ws.addRow([avisoDoAtrito(e, r)]);
+  }
   larguras(ws, 22, 14);
 
   // ---- Resumo
@@ -103,6 +112,11 @@ export function preencherAbaForcas(
       c.ca === null ? null : r2(c.ca),
       c.manual?.justificativa ?? "",
     ]);
+  }
+  if (r.avisos.length > 0) {
+    rs.addRow([]);
+    rs.addRow(["Avisos do cálculo"]).font = NEGRITO;
+    for (const aviso of r.avisos) rs.addRow([`Aviso: ${aviso}`]);
   }
   larguras(rs, 30, 14);
 

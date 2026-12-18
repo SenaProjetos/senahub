@@ -156,6 +156,81 @@ export function lerCa(
   };
 }
 
+const ORDEM_CLASSE: Record<Classe, number> = { A: 0, B: 1, C: 2 };
+
+const listaDeDirecoes = (ds: Direcao[]) => {
+  const t = ds.map((d) => `${d}°`);
+  return t.length === 1 ? t[0] : `${t.slice(0, -1).join(", ")} e ${t.at(-1)}`;
+};
+
+/**
+ * Ruling 42 (só aviso, as forças não mudam): a classe do S2 é uma para o edifício todo, pela maior largura frontal ou
+ * pela altura. Quando a largura de OUTRA faixa sobe a classe de uma faixa acima da que as dimensões dela dão (a maior
+ * entre a largura frontal dela e a altura usada para ela), a frase diz as duas classes e o efeito aproximado na força
+ * dessa faixa (Σ q·área das partes dela com cada classe; Ca e fv se cancelam). Uma frase por faixa e situação, com as
+ * direções juntas e o maior efeito entre elas.
+ */
+function avisosDaClassePorOutraFaixa(
+  e: EntradaEdificio,
+  alturas: { altura: number; recebeForca: boolean }[],
+  classe: Record<Direcao, Classe>,
+  infl: ReturnType<typeof influencias>,
+  grupo3: number,
+): string[] {
+  type Achado = { chave: string; direcoes: Direcao[]; efeito: number; texto: (efeito: number, ds: Direcao[]) => string };
+  const achados: Achado[] = [];
+  e.faixas.forEach((faixa, i) => {
+    if (!alturas[i].recebeForca) return;
+    const altura = alturas[i].altura;
+    for (const d of DIRECOES) {
+      const l1 = ladosDaDirecao(d, faixa).l1;
+      const propria = classePelaDimensao(Math.max(l1, altura));
+      let outra = -1;
+      let larguraOutra = 0;
+      e.faixas.forEach((f, j) => {
+        const lj = ladosDaDirecao(d, f).l1;
+        if (j !== i && alturas[j].recebeForca && lj > larguraOutra) {
+          outra = j;
+          larguraOutra = lj;
+        }
+      });
+      if (outra < 0 || larguraOutra <= l1) continue;
+      if (ORDEM_CLASSE[classePelaDimensao(Math.max(larguraOutra, altura))] <= ORDEM_CLASSE[propria]) continue;
+      const usada = classe[d];
+      let comUsada = 0;
+      let comPropria = 0;
+      for (const inf of infl) {
+        const s1z = s1NoPonto(e.s1[d], inf.z);
+        for (const parte of [inf.abaixo, inf.acima]) {
+          if (!parte || parte.faixa !== i) continue;
+          const area = l1 * parte.altura;
+          comUsada += pressaoDinamica(vk(e.v0, s1z, s2(inf.z, e.categoria, usada), grupo3)) * area;
+          comPropria += pressaoDinamica(vk(e.v0, s1z, s2(inf.z, e.categoria, propria), grupo3)) * area;
+        }
+      }
+      const efeito = comPropria > 0 ? (1 - comUsada / comPropria) * 100 : 0;
+      const chave = `${i}|${usada}|${propria}|${outra}|${fmtFixo(l1, 2)}`;
+      const existente = achados.find((a) => a.chave === chave);
+      if (existente) {
+        existente.direcoes.push(d);
+        existente.efeito = Math.max(existente.efeito, efeito);
+        continue;
+      }
+      achados.push({
+        chave,
+        direcoes: [d],
+        efeito,
+        texto: (ef, ds) =>
+          `Faixa "${faixa.nome}", vento a ${listaDeDirecoes(ds)}: a classe usada é ${usada}, pela largura da faixa ` +
+          `"${e.faixas[outra].nome}" (${fmtFixo(larguraOutra, 2)} m). Pelas dimensões da própria faixa (largura ` +
+          `${fmtFixo(l1, 2)} m, altura ${fmtFixo(altura, 2)} m) seria ${propria}: com ${usada}, a força nesta faixa fica ` +
+          `cerca de ${fmtFixo(ef, 1)}% menor. Se a faixa for separada das outras por junta, avalie a classe dela (5.3.2).`,
+      });
+    }
+  });
+  return achados.map((a) => a.texto(a.efeito, a.direcoes));
+}
+
 export function calcularEdificio(e: EntradaEdificio): ResultadoEdificio {
   const h = e.topo - e.cotaTerreno;
   const t1 = periodoFundamental(e.sistema, h);
@@ -195,6 +270,7 @@ export function calcularEdificio(e: EntradaEdificio): ResultadoEdificio {
 
   const fracaoEcc = e.vizinhanca ? EXCENTRICIDADE_VIZINHANCA : EXCENTRICIDADE;
   const infl = influencias(cotas, e.cotaTerreno, e.topo, e.faixas);
+  avisos.push(...avisosDaClassePorOutraFaixa(e, alturas, classe, infl, grupo3));
 
   const porDirecao = {} as Record<Direcao, LinhaPavimento[] | null>;
   for (const d of DIRECOES) {

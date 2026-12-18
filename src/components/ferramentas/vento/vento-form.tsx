@@ -29,7 +29,7 @@ import { esforcosAcumulados } from "@/modules/ferramentas/calc/vento/esforcos";
 import { MOTIVO_EXPORTAR_COM_PENDENCIAS } from "@/modules/ferramentas/calc/vento/pendencias";
 import { calcularPressao, type EntradaPressao, type ResultadoPressao } from "@/modules/ferramentas/calc/vento/pressao";
 import { ROTULO_CATEGORIA, ROTULO_CT, ROTULO_GRUPO_S3, ROTULO_SISTEMA } from "@/modules/ferramentas/calc/vento/tabelas";
-import { blocoTqs } from "@/modules/ferramentas/calc/vento/tqs";
+import { blocoTqs, notaDoAtritoNaDirecao } from "@/modules/ferramentas/calc/vento/tqs";
 import { DIRECOES, type Categoria, type Classe, type Direcao, type GrupoS3, type SistemaEstrutural } from "@/modules/ferramentas/calc/vento/tipos";
 import { getGuia } from "@/modules/ferramentas/guia-meta";
 import { getFerramenta, situacaoValidacao, versaoCalcDe } from "@/modules/ferramentas/registry";
@@ -718,7 +718,13 @@ function ModoEdificio(p: PropsEdificio) {
             <div className="grid items-start gap-4 p-4 2xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
               <ElevacaoForcas entrada={calculo.e} resultado={calculo.r} direcao={p.direcao} destacar={p.destacar} onDestacar={p.setDestacar} />
               <div className="min-w-0 space-y-2">
-                <TabelaForcas entrada={calculo.e} linhas={linhasDir} destacar={p.destacar} onDestacar={p.setDestacar} />
+                <TabelaForcas
+                  entrada={calculo.e}
+                  linhas={linhasDir}
+                  destacar={p.destacar}
+                  onDestacar={p.setDestacar}
+                  notaAtrito={notaDoAtritoNaDirecao(calculo.e, calculo.r, p.direcao)}
+                />
                 {base && (
                   <p className="text-sm">
                     Na base: cortante <strong className="font-mono tabular-nums">{fmtTela(base.cortante, 2)} kN</strong> e momento{" "}
