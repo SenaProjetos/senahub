@@ -41,12 +41,14 @@ Para uma conta rápida, sem modelo nem projeto, use a calculadora **Ação do Ve
 1. Escolha o IFC da **Estrutura** (dá a cota das lajes) e o da **Arquitetura** (dá a fachada e o topo). Só aparecem os
    modelos deste projeto; IFC recebido do cliente não entra.
 2. Clique em **Ler os modelos**. Se o arquivo tem mais de um prédio, escolha qual.
-3. Confira e confirme os quatro quadros:
-   - **Pareamento:** os pavimentos da estrutura ao lado dos da arquitetura. Diferença de cota até 0,20 m é aceita.
-   - **Planta e eixos:** o retângulo que envolve o prédio e o **Giro do eixo U**. U é o eixo mais próximo do X do modelo.
-   - **Cota do terreno:** o nível onde o vento começa a contar (z = 0).
-   - **Faixas:** os trechos com largura diferente, como **Embasamento** e **Torre**. Dá para mudar o limite, o nome e as
-     larguras, ou pedir de novo a proposta do modelo.
+3. Confira e confirme os quadros:
+   - **Pareamento dos pavimentos:** os pavimentos da estrutura ao lado dos da arquitetura. Diferença de cota até 0,20 m é
+     aceita. Sem o IFC da arquitetura o quadro vira **Pavimentos do modelo estrutural** e não tem confirmação: são três
+     confirmações em vez de quatro.
+   - **Planta, eixos U/V e norte:** o retângulo que envolve o prédio e o **Giro do eixo U**. U é o eixo mais próximo do X do modelo.
+   - **Cota do terreno (z = 0):** o nível onde o vento começa a contar.
+   - **Faixas (embasamento e torre):** os trechos com largura diferente, como **Embasamento** e **Torre**. Dá para mudar o
+     limite, o nome e as larguras, ou pedir de novo a proposta do modelo.
 
 Se o arquivo ganhar uma revisão, o estudo avisa que o modelo mudou. Use **Ler de novo**.
 
@@ -54,9 +56,13 @@ Se o arquivo ganhar uma revisão, o estudo avisa que o modelo mudou. Use **Ler d
 
 1. **Ler o terreno** traça o perfil de 3 km do lado de onde vem o vento, nas quatro direções.
 2. Cada direção traz um fator de relevo **S1** sugerido (plano, talude, morro ou vários degraus). Use a sugestão ou digite o seu.
-3. **Confirme cada direção.** Olhe o desenho do perfil antes: é o item que mais depende de julgamento.
+3. **Confirme cada direção.** Olhe o desenho do perfil antes: é o item que mais depende de julgamento. Ao lado de toda sugestão,
+   também da de terreno plano, o estudo lembra que o terreno é lido numa grade de 30 m: talude, corte ou degrau pequeno junto ao
+   prédio pode não aparecer. Confira com o levantamento topográfico da obra.
 
-Se a folha do terreno da região não está no servidor, quem gere as ferramentas pede para baixar. Enquanto isso, informe o S1 à mão.
+Se a folha do terreno da região não está no servidor, a leitura feita por quem gere as ferramentas já pede a baixa sozinha (com o
+servidor completo no ar); os demais veem a frase de que um gestor precisa baixar a folha. Não há botão de pedir. Enquanto isso,
+informe o S1 à mão.
 
 ### 4. Escolhas
 
@@ -66,10 +72,15 @@ Categoria do terreno, grupo do **S3**, sistema estrutural (para o período T1), 
 ### 5. Resultado
 
 - **Pendências:** o que falta, com **Ir para**. Enquanto houver uma, a memória não sai.
-- **Lançar no TQS:** os valores na ordem da tela do TQS.
+- **Lançar no TQS:** os valores na ordem da tela do TQS, com os avisos (classe, S1 e atrito).
 - **Coeficiente de arrasto (Ca):** um por faixa e direção, lido no ábaco. Fora do ábaco, informe o **Ca manual** e a justificativa.
-- **Verificações:** período T1, altura, esbeltez e atrito.
-- **Forças por pavimento** em cada direção, com a cortante e o momento na base, o desenho da elevação e a vista **3D**.
+- **Verificações:** período T1, altura, atrito e desprendimento de vórtices.
+- **Forças por pavimento** em cada direção, com a cortante e o momento na base, o desenho da elevação e a vista **3D**. Quando
+  há **atrito** (6.1.5), uma linha embaixo da tabela dá o F' da direção: ele **não** está nas forças da tabela nem na cortante da
+  base, e é aplicado à parte.
+- **Avisos:** entre eles, o de **classe subida por outra faixa**: um embasamento largo sobe a classe usada para a torre (C em vez
+  de B, por exemplo) e a força da torre fica alguns por cento menor. O aviso diz as duas classes e o efeito; as forças não mudam.
+  Se torre e embasamento estão separados por junta, avalie a classe de cada parte (NBR 6123, 5.3.2).
 - **Memória** em PDF, Word ou Excel, ou **Salvar nos arquivos do projeto** (aba Arquivos → Geral → **Memórias de
   cálculo**). Salve o estudo antes: a memória sai do que está gravado.
 
@@ -94,7 +105,7 @@ O **Ca manual** segue a mesma ideia: se o prédio mudar, ele sai da conta e espe
 
 No TQS, abra os dados do edifício, em **Cargas → Vento**, e copie o quadro **Lançar no TQS**:
 
-1. Lance V0, S1, categoria, classe, S3, fv e a excentricidade em % (7,5, ou 15 com efeito de vizinhança).
+1. Lance V0, S1, categoria, classe, S3, fv, a excentricidade em % (7,5, ou 15 com efeito de vizinhança) e a turbulência.
 2. Deixe o **Cálculo automático de CA desmarcado**.
 3. Preencha a tabela na ordem dos ângulos **90°, 270°, 0° e 180°**:
 
@@ -103,10 +114,14 @@ No TQS, abra os dados do edifício, em **Cargas → Vento**, e copie o quadro **
 | Embasamento (ou prédio de uma faixa só) | o Ca da faixa | Não | 0 |
 | Torre (e qualquer faixa de cima) | o Ca da faixa | Sim | o topo da faixa de baixo, medido do terreno |
 
-- **0° é o vento no sentido +X do modelo**, 90° no sentido +Y, 180° no −X e 270° no −Y. Se os eixos do prédio estão girados em
-  relação ao X e ao Y, o quadro avisa.
+- Com o **giro do eixo U em 0°**, **0° é o vento no sentido +X do modelo**, 90° no sentido +Y, 180° no −X e 270° no −Y. No
+  estudo, 0° é o +U: se os eixos do prédio estão girados em relação ao X e ao Y, o quadro avisa.
 - O TQS recebe **um S1 só**. Quando o S1 muda com a altura ou a direção, o quadro leva o **maior** e avisa. Para usar o S1 de cada
   altura, lance as forças da tabela por pavimento.
+- O TQS recebe também **uma classe só**. Quando ela muda com a direção (prédio largo num sentido e estreito no outro), o quadro
+  leva a **menor**, a de mais vento, e avisa a classe de cada direção. Nas direções de classe maior o TQS dá forças um pouco
+  maiores que a tabela; para a classe de cada direção, lance as forças da tabela por pavimento.
+- O **atrito** (6.1.5), quando há, não entra no quadro: o aviso traz cada F' (faixa, direção e cota), para lançar à parte.
 
 ## A vista 3D
 
@@ -126,7 +141,9 @@ O modelo aparece quando o IFC já foi convertido e você tem acesso à Coordena�
 - **Planta não retangular:** o cálculo usa o retângulo que envolve o prédio e avisa. Muro, poste ou elemento solto longe do prédio aumenta a
   largura lida; corrija nas faixas.
 - **Embasamento baixo e largo** costuma ficar fora do ábaco do Ca (altura menor que metade da largura). Aí o Ca é manual.
-- **Origens diferentes:** o estudo compara só as **cotas** dos dois modelos. Se estão deslocados em planta, com as mesmas cotas, ele não percebe.
+- **Origens diferentes:** o estudo compara só as **cotas** dos dois modelos. Se estão deslocados em planta, com as mesmas cotas, ele não percebe,
+  e a vista 3D abre a arquitetura deslocada. Quando percebe origens diferentes, o topo do prédio vem só da estrutura.
+- **Classe uma só por direção:** um embasamento largo sobe a classe da torre; o estudo avisa, mas não calcula classe por faixa.
 - **Lajes a até 0,05 m uma da outra** viram um pavimento, com os nomes juntos.
 - **Alguns IFC não abrem** no leitor. Exporte o arquivo de novo ou use a calculadora avulsa.
 - **Vórtices:** em torre esbelta o estudo só avisa; a verificação é feita fora dele.

@@ -70,10 +70,11 @@ exportação.
 
 Dois modos, escolhidos no alto da tela:
 
-- **Pressão numa altura:** V0, S1, S3, categoria, classe e a altura z dão S2, Vk e q. Marque
+- **Pressão numa altura:** V0, S1, S3, categoria, classe e a altura z dão S2, Vk e q. A categoria e a classe
+  **não vêm preenchidas**, de propósito: até escolher, ficam como pendência. Marque
   "Calcular a força numa face" para ter também a força numa face de largura ℓ1 e altura h.
 - **Edifício por pavimento:** informe os pavimentos (digitados um a um ou gerados por "n pavimentos ×
-  pé-direito"), a cota do terreno e a do topo, as faixas (torre, embasamento) com a largura em X e em Y, e o
+  pé-direito"), a categoria (sem padrão, como no estudo), a cota do terreno e a do topo, as faixas (torre, embasamento) com a largura em X e em Y, e o
   S1 de cada direção (plano, talude, morro, vale ou valor direto). A tela mostra o Ca de cada faixa pelo
   ábaco, as forças por pavimento nas quatro direções (0° = vento no sentido +X do modelo, como no TQS),
   a elevação com uma seta por pavimento e o quadro **Lançar no TQS**, com o botão **Copiar valores**.

@@ -161,7 +161,10 @@ metálicas e de madeira (galpões, quadras, pórticos, pergolados) — etapas 2 
   ≥ 1; θt ≥ 45° → S1(z) = 1 + (2,5 − z/dt)·0,31; interpolar 3–6° e 17–45°; A e C = 1,0 com interpolação linear
   A–B e B–C; vale profundo 0,9. S1 varia com z, então é calculado **por pavimento**.
 - **S2:** Tabela 1 (bm, p por categoria e classe) e Tabela 2 (Fr), zg da Tabela 5; categoria V constante até 10 m.
-  Classe pela maior dimensão (A ≤ 20 m, B ≤ 50 m, C > 50 m).
+  Classe pela maior dimensão (A ≤ 20 m, B ≤ 50 m, C > 50 m), uma para o edifício todo em cada direção: a maior largura
+  frontal entre as faixas ou a altura total. Quando a largura de outra faixa sobe a classe de uma faixa acima da que as
+  dimensões dela dão (a maior entre a largura frontal dela e a altura usada para ela), aviso com as duas classes e o
+  efeito aproximado na força dessa faixa; as forças não mudam — classe por faixa é decisão do dono (Ruling 42).
 - **S3 (Tabela 4 de 2023):** G1 1,11 · G2 1,06 (aglomerações > 300 pessoas, creches > 150, escolas > 250) · G3 1,00 ·
   G4 0,95 · G5 0,83.
 - **Ca:** Figura 4 (baixa turbulência) e Figura 5 (alta) por h/ℓ1 e ℓ1/ℓ2, digitalizadas e interpoladas. Fora do
@@ -191,11 +194,14 @@ metálicas e de madeira (galpões, quadras, pórticos, pergolados) — etapas 2 
   tabelas).
 - **Bloco "Lançar no TQS"** (pedido do dono, 2026-12-15, com a tela Dados do edifício › Cargas › Vento): na tela, no
   XLSX e na memória, na ordem do TQS — V0, S1 (um só: quando S1 varia com a altura, o maior, com aviso de que o S1
-  de cada altura só entra lançando as forças da tabela), categoria, classe, S3, FV, excentricidade em % (7,5 ou 15),
+  de cada altura só entra lançando as forças da tabela), categoria, classe (uma só: a MENOR entre as direções, a de
+  S2 maior, a favor da segurança, com aviso que diz a classe de cada direção quando elas diferem — Ruling 41,
+  2026-12-17; a regra anterior, "a maior", dava ao TQS até 14% menos cortante sem aviso), S3, FV, excentricidade em % (7,5 ou 15),
   turbulência, "Cálculo automático de CA" desmarcado e a tabela Ângulo | C.A. | Def Cot | Cot ini na ordem 90, 270,
   0, 180 (embasamento a partir da cota 0; torre com Def Cot "Sim" e Cot ini = topo do embasamento). Convenção de
   direção do TQS: 0° = vento no sentido +X do modelo (+U), 90° = +Y (+V). Eixos U/V girados em relação ao X/Y do
-  modelo geram aviso.
+  modelo geram aviso. O atrito (6.1.5), quando há, não entra na tabela de forças nem no bloco do TQS: aviso com cada
+  F' no bloco, linhas próprias na aba Forças do XLSX e uma linha embaixo da tabela de forças da direção.
 - **Visualização** (pedido do dono, 2026-12-16 — "faz todos"):
   - **Elevação com as forças** (avulsa e estudo, e na memória): silhueta lateral com os pavimentos nas cotas, faixas
     em cores, uma seta por laje proporcional à força da direção escolhida, com o valor; ao lado o perfil q(z) e os

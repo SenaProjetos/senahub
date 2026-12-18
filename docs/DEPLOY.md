@@ -419,6 +419,37 @@ entrou em produção mais tarde, passe também `--desde=<hora daquele deploy>`: 
 Cada pino corrigido ganha uma linha no `AuditLog` (`corrigir-giro-pendencia`, com o antes e o depois) — é ela que
 impede corrigir duas vezes, e é por ela que se desfaz uma linha.
 
+### 9.3 Release do vento (NBR 6123:2023) — terreno do ANADEM (uma vez por ambiente)
+
+Sem migração. A dependência nova (`geotiff`) entra pelo `npm ci` normal. O estudo de vento lê o relevo de cada direção nas
+folhas do **ANADEM** (modelo de terreno de 30 m da ANA/UFRGS), que ficam no servidor. Sem a folha, nada quebra: o estudo pede a
+folha ou o S1 digitado.
+
+**Duas travas antes de liberar o vento para todos** (a assinatura da ficha `docs/engenharia/validacao/vento-nbr6123-2023.md`
+continua sendo a trava do motor):
+
+1. **Licença do ANADEM confirmada** — as páginas lidas dizem só que o dado é livre; confirmar no guia do usuário / artigo
+   (Remote Sensing, 2024, doi 10.3390/rs16132321) ou com os autores (UFRGS/HGE), e anotar aqui quem confirmou e quando.
+2. **Uma folha real baixada pela fila** — com o serviço no ar, um usuário com `ferramentas:gerir` abre um estudo de vento de
+   uma região SEM folha em disco e clica em **Ler o terreno**: a leitura enfileira o job `baixar-folha-terreno`. Conferir no
+   log o fim do job e o arquivo em `<STORAGE_BASE_PATH>\terreno\anadem\`, e ler o terreno de novo (agora com o perfil).
+
+**Rede:** saída HTTPS (porta 443) do servidor para `metadados.snirh.gov.br`. Só o NOME da folha sai do servidor (o arquivo
+inteiro é baixado, nunca um trecho), então a coordenada do projeto não sai. Sem essa saída, copie as folhas à mão para a pasta
+abaixo, com o mesmo nome (`anadem_v1_<folha>.tif`).
+
+**Pré-carga das regiões onde o escritório trabalha** (caminho principal; a baixa sob demanda é a reserva):
+
+    npm run terreno:baixar -- --folhas=25L,25M,24L     # folhas MGRS das regiões (exemplo)
+    npm run terreno:baixar -- --ponto=-8.05,-34.9      # ou a folha de um ponto, mostrando a cota lida nele
+
+Folha já em disco é pulada; rodar de novo não baixa outra vez. A baixa passa por `.parcial` e só vira `.tif` completa.
+
+**Onde ficam e quanto ocupam:** `<STORAGE_BASE_PATH>\terreno\anadem\anadem_v1_<folha>.tif` (a pasta nasce sozinha). Cada
+folha tem de **58 a 133 MB**. Como estão dentro de `STORAGE_BASE_PATH`, o **espelho de arquivos** do backup (seção 8) também as
+copia: conte esse espaço no disco do `STORAGE_BACKUP_PATH`. O espelho é aditivo, então uma folha apagada continua lá. As folhas
+podem ser baixadas de novo a qualquer hora, então não precisam de backup.
+
 ---
 
 ## 10. Deploy automático noturno (opcional)
