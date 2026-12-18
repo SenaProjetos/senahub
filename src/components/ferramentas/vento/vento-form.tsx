@@ -153,15 +153,18 @@ function CampoEscolha<T extends string>({
   opcoes,
   curtos,
   onChange,
+  placeholder,
   className,
 }: {
   id: string;
   rotulo: string;
-  valor: T;
+  /** Vazio = nada escolhido (campo âmbar com o `placeholder`, e a pendência da validação). */
+  valor: T | "";
   opcoes: Record<T, string>;
   /** Texto do campo fechado (a lista mostra o rótulo inteiro). */
   curtos?: Record<T, string>;
   onChange: (v: T) => void;
+  placeholder?: string;
   className?: string;
 }) {
   return (
@@ -169,9 +172,9 @@ function CampoEscolha<T extends string>({
       <Label htmlFor={id} className="text-xs text-muted-foreground">
         {rotulo}
       </Label>
-      <Select items={curtos ?? opcoes} value={valor} onValueChange={(v) => v && onChange(v as T)}>
-        <SelectTrigger id={id} className="h-8 w-full rounded-sm">
-          <SelectValue />
+      <Select items={curtos ?? opcoes} value={valor === "" ? null : valor} onValueChange={(v) => v && onChange(v as T)}>
+        <SelectTrigger id={id} className={cn("h-8 w-full rounded-sm", valor === "" && "border-warning/60 bg-warning/15")}>
+          <SelectValue placeholder={placeholder} />
         </SelectTrigger>
         <SelectContent>
           {(Object.keys(opcoes) as T[]).map((k) => (
@@ -511,6 +514,7 @@ function ModoEdificio(p: PropsEdificio) {
                 valor={st.categoria}
                 opcoes={ROTULO_CATEGORIA}
                 curtos={CATEGORIA_CURTA}
+                placeholder="Escolha a categoria"
                 onChange={(v) => set("categoria", v)}
                 className="col-span-2 sm:col-span-1"
               />
@@ -871,9 +875,17 @@ function ModoPressao({
             valor={st.categoria}
             opcoes={ROTULO_CATEGORIA}
             curtos={CATEGORIA_CURTA}
+            placeholder="Escolha a categoria"
             onChange={(v) => set("categoria", v)}
           />
-          <CampoEscolha id={idCampo.geral("classe")} rotulo="Classe" valor={st.classe} opcoes={ROTULO_CLASSE} onChange={(v) => set("classe", v)} />
+          <CampoEscolha
+            id={idCampo.geral("classe")}
+            rotulo="Classe"
+            valor={st.classe}
+            opcoes={ROTULO_CLASSE}
+            placeholder="Escolha a classe"
+            onChange={(v) => set("classe", v)}
+          />
           <CampoEscolha
             id={idCampo.geral("grupoS3")}
             rotulo="Grupo do S3 (Tabela 4)"

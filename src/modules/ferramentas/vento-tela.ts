@@ -38,7 +38,8 @@ export type CaManualTela = { valor: string; justificativa: string };
 export type EstadoVento = {
   modo: ModoVento;
   v0: string;
-  categoria: Categoria;
+  /** Sem padrão (como no estudo): vazia é a pendência "Escolha a categoria de rugosidade." */
+  categoria: Categoria | "";
   grupoS3: GrupoS3;
   turbulencia: Turbulencia;
   // Edifício
@@ -55,7 +56,8 @@ export type EstadoVento = {
   caManual: Record<string, CaManualTela>;
   // Pressão numa altura
   z: string;
-  classe: Classe;
+  /** Sem padrão: vazia é a pendência "Escolha a classe da edificação." */
+  classe: Classe | "";
   s1Pressao: EstadoS1;
   comForca: boolean;
   l1: string;
@@ -100,7 +102,7 @@ export function estadoInicialVento(): EstadoVento {
   return {
     modo: "edificio",
     v0: "",
-    categoria: "IV",
+    categoria: "",
     grupoS3: "3",
     turbulencia: "baixa",
     fv: "1",
@@ -114,7 +116,7 @@ export function estadoInicialVento(): EstadoVento {
     s1: { 0: { ...S1_PLANO }, 90: { ...S1_PLANO }, 180: { ...S1_PLANO }, 270: { ...S1_PLANO } },
     caManual: {},
     z: "",
-    classe: "B",
+    classe: "",
     s1Pressao: { ...S1_PLANO },
     comForca: false,
     l1: "",
@@ -155,14 +157,14 @@ export function estadoDeEntradas(e?: Record<string, unknown>): EstadoVento {
     ...base,
     modo: e.modo === "pressao" ? "pressao" : "edificio",
     v0: texto(e.v0),
-    categoria: umDe(e.categoria, ["I", "II", "III", "IV", "V"] as const, base.categoria),
+    categoria: umDe<Categoria | "">(e.categoria, ["I", "II", "III", "IV", "V"], base.categoria),
     grupoS3: umDe(e.grupoS3, ["1", "2", "3", "4", "5"] as const, base.grupoS3),
   };
   if (st.modo === "pressao") {
     const forca = ehObjeto(e.forca) ? e.forca : null;
     return {
       ...st,
-      classe: umDe(e.classe, ["A", "B", "C"] as const, base.classe),
+      classe: umDe<Classe | "">(e.classe, ["A", "B", "C"], base.classe),
       z: texto(e.z),
       s1Pressao: s1DaEntrada(e.s1),
       comForca: forca !== null,

@@ -209,3 +209,36 @@ describe("vento-tela — resultado", () => {
     expect(linhas[3].faixa).toBe("Torre");
   });
 });
+
+describe("vento-tela — categoria e classe sem padrão (como no estudo)", () => {
+  it("o estado inicial nasce sem categoria nem classe", () => {
+    const st = estadoInicialVento();
+    expect(st.categoria).toBe("");
+    expect(st.classe).toBe("");
+  });
+
+  it("edifício sem categoria: a validação pede a categoria no campo dela, com a frase do estudo", () => {
+    const st = estadoDeEntradas({ modo: "edificio", ...predioDeReferencia() });
+    const semCategoria = { ...st, categoria: "" as const };
+    const r = entradaFerramentaSchema.safeParse(entradaDaTela(semCategoria));
+    expect(r.success).toBe(false);
+    const issue = r.error!.issues.find((i) => i.message === "Escolha a categoria de rugosidade.")!;
+    expect(issue).toBeDefined();
+    expect(campoDoCaminho(semCategoria, issue.path)).toBe(idCampo.geral("categoria"));
+  });
+
+  it("pressão sem categoria e sem classe: as duas viram pendência", () => {
+    const st = { ...estadoInicialVento(), modo: "pressao" as const, v0: "35", z: "10" };
+    const r = entradaFerramentaSchema.safeParse(entradaDaTela(st));
+    expect(r.success).toBe(false);
+    const mensagens = r.error!.issues.map((i) => i.message);
+    expect(mensagens).toContain("Escolha a categoria de rugosidade.");
+    expect(mensagens).toContain("Escolha a classe da edificação.");
+  });
+
+  it("cálculo salvo sem categoria abre sem categoria; com categoria, mantém a dele", () => {
+    expect(estadoDeEntradas({ modo: "edificio" }).categoria).toBe("");
+    expect(estadoDeEntradas({ modo: "edificio", ...predioDeReferencia({ categoria: "II" }) }).categoria).toBe("II");
+    expect(estadoDeEntradas({ modo: "pressao", categoria: "III", classe: "C" }).classe).toBe("C");
+  });
+});
