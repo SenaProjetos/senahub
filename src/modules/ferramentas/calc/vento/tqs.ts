@@ -7,7 +7,7 @@
  */
 
 import type { Turbulencia } from "./abaco-ca";
-import { alturasDasFaixas, eixoDaDirecao, type EntradaEdificio, type ResultadoEdificio } from "./edificio";
+import { alturasDasFaixas, eixoDaDirecao, menorClasse, type EntradaEdificio, type ResultadoEdificio } from "./edificio";
 import { s1NoPonto } from "./s1";
 import { fmtFixo, fmtNum } from "../../memoria";
 import { DIRECOES, type Categoria, type Classe, type Direcao } from "./tipos";
@@ -35,7 +35,6 @@ export const ANGULOS_TQS = [90, 270, 0, 180] as const;
 export const NOTA_COT_INI_TQS = "Cot ini das faixas de cima = topo da faixa de baixo, medido do terreno.";
 
 const EPS = 1e-9;
-const ORDEM_CLASSE: Record<Classe, number> = { A: 0, B: 1, C: 2 };
 
 /**
  * Atrito (6.1.5) fora da tabela: a frase com cada F' > 0 (faixa, direção, cota), para o bloco do TQS, a memória e a
@@ -70,9 +69,23 @@ export function notaDoAtritoNaDirecao(e: EntradaEdificio, r: ResultadoEdificio, 
 
 const nomeDaFaixa = (e: EntradaEdificio, k: number) => e.faixas[k]?.nome || `Faixa ${k + 1}`;
 
+/** "0° e 180° B, 90° e 270° C" por faixa ("Torre: …; Base: …"); sem o nome quando há uma faixa só. */
+export function listaDeClasses(e: EntradaEdificio, r: ResultadoEdificio): string {
+  const faixas = [...new Set(r.classes.map((c) => c.faixa))];
+  const porFaixa = faixas.map((k) => {
+    const eixos = r.classes.filter((c) => c.faixa === k);
+    const iguais = eixos.every((c) => c.classe === eixos[0].classe);
+    const texto = iguais
+      ? `${eixos[0].classe} nas quatro direções`
+      : eixos.map((c) => `${c.direcao}° e ${c.direcao + 180}° ${c.classe}`).join(", ");
+    return faixas.length > 1 ? `${nomeDaFaixa(e, k)}: ${texto}` : texto;
+  });
+  return porFaixa.join("; ");
+}
+
 /**
- * Bloco do TQS. S1 = o maior entre direções e pavimentos (o TQS aceita um só); classe = a MENOR das direções (a de S2
- * maior, a favor da segurança; Ruling 41), com aviso quando elas diferem;
+ * Bloco do TQS. S1 = o maior entre direções e pavimentos (o TQS aceita um só); classe = a MENOR entre faixas e direções
+ * (a de S2 maior, a favor da segurança; Rulings 41 e 44), com aviso quando elas diferem;
  * uma linha por faixa em cada ângulo: a de baixo a partir da cota 0, as de cima com "Def Cot" e "Cot ini" no topo
  * da faixa de baixo, medido do terreno (Ruling 9). Faixa no nível do terreno não recebe força própria e fica de fora.
  * `anguloEixoUGraus` ≠ 0 avisa que o 0° do TQS é o +X do modelo.
@@ -86,8 +99,8 @@ export function blocoTqs(e: EntradaEdificio, r: ResultadoEdificio, anguloEixoUGr
   const s1VariaComDirecao =
     !s1VariaComAltura && s1PorDirecao.some((lista) => lista.length > 0 && Math.abs(lista[0] - s1) > EPS);
 
-  const classe = DIRECOES.map((d) => r.classe[d]).reduce((a, b) => (ORDEM_CLASSE[b] < ORDEM_CLASSE[a] ? b : a));
-  const direcoesComOutraClasse = DIRECOES.filter((d) => r.classe[d] !== classe);
+  const classe = r.classes.length > 0 ? menorClasse(r.classes.map((c) => c.classe)) : "C";
+  const classeVaria = r.classes.some((c) => c.classe !== classe);
 
   const alturas = alturasDasFaixas(e);
   const comForca = alturas.map((_, k) => k).filter((k) => alturas[k].recebeForca);
@@ -116,14 +129,11 @@ export function blocoTqs(e: EntradaEdificio, r: ResultadoEdificio, anguloEixoUGr
         "Para o S1 de cada direção, lance as forças da tabela por pavimento.",
     );
   }
-  if (direcoesComOutraClasse.length > 0) {
-    const porDirecao = DIRECOES.map((d) => `${d}° ${r.classe[d]}`).join(", ");
-    const outras = direcoesComOutraClasse.map((d) => `${d}°`);
-    const listaOutras = outras.length === 1 ? outras[0] : `${outras.slice(0, -1).join(", ")} e ${outras.at(-1)}`;
+  if (classeVaria) {
     avisos.push(
-      `A classe muda com a direção (${porDirecao}): o TQS recebe uma só, e vai a menor (${classe}), a de mais vento. ` +
-        `Com ela, o TQS dá a ${listaOutras} forças maiores que as da tabela; para a classe de cada direção, lance as ` +
-        "forças da tabela por pavimento.",
+      `A classe muda com a faixa ou a direção (${listaDeClasses(e, r)}): o TQS recebe uma só, e vai a menor ` +
+        `(${classe}), a de mais vento. Com ela, o TQS dá forças maiores que as da tabela onde a classe é outra; para a ` +
+        "classe de cada faixa e direção, lance as forças da tabela por pavimento.",
     );
   }
   const atrito = avisoDoAtrito(e, r);

@@ -126,7 +126,7 @@ describe("blocoTqs — faixa sem altura (laje do terreno)", () => {
   });
 });
 
-describe("blocoTqs — classe (Ruling 41: a menor classe, a de mais vento)", () => {
+describe("blocoTqs — classe (Rulings 41 e 44: a menor classe entre faixas e direções, a de mais vento)", () => {
   // 60 (U) × 15 (V), h 45: a 0°/180° a face tem 15 m (classe pela altura, B); a 90°/270°, 60 m (C).
   const largo = predio({
     pavimentos: pavimentosDe(15),
@@ -136,13 +136,13 @@ describe("blocoTqs — classe (Ruling 41: a menor classe, a de mais vento)", () 
 
   it("60 × 15 m, h 45: classes B/C por direção; o TQS recebe B, com aviso de cada direção", () => {
     const r = calcularEdificio(largo);
-    expect(r.classe).toEqual({ 0: "B", 90: "C", 180: "B", 270: "C" });
+    expect(r.classes.map((c) => [c.direcao, c.classe])).toEqual([[0, "B"], [90, "C"]]);
     const b = blocoTqs(largo, r);
     expect(b.classe).toBe("B");
     expect(b.avisos).toContain(
-      "A classe muda com a direção (0° B, 90° C, 180° B, 270° C): o TQS recebe uma só, e vai a menor (B), a de mais " +
-        "vento. Com ela, o TQS dá a 90° e 270° forças maiores que as da tabela; para a classe de cada direção, lance as " +
-        "forças da tabela por pavimento.",
+      "A classe muda com a faixa ou a direção (0° e 180° B, 90° e 270° C): o TQS recebe uma só, e vai a menor (B), a " +
+        "de mais vento. Com ela, o TQS dá forças maiores que as da tabela onde a classe é outra; para a classe de cada " +
+        "faixa e direção, lance as forças da tabela por pavimento.",
     );
   });
 
@@ -153,10 +153,29 @@ describe("blocoTqs — classe (Ruling 41: a menor classe, a de mais vento)", () 
       faixas: [{ nome: "Torre", primeiro: 0, ultimo: 5, larguraU: 55, larguraV: 18 }],
     });
     const r = calcularEdificio(e);
-    expect(r.classe).toEqual({ 0: "A", 90: "C", 180: "A", 270: "C" });
+    expect(r.classes.map((c) => [c.direcao, c.classe])).toEqual([[0, "A"], [90, "C"]]);
     const b = blocoTqs(e, r);
     expect(b.classe).toBe("A");
-    expect(b.avisos.some((a) => a.startsWith("A classe muda com a direção (0° A, 90° C, 180° A, 270° C)"))).toBe(true);
+    expect(b.avisos.some((a) => a.startsWith("A classe muda com a faixa ou a direção (0° e 180° A, 90° e 270° C)"))).toBe(true);
+  });
+
+  it("base 60 × 60 (C) e torre 20 × 20 até 45 m (B): o TQS recebe B, com a classe de cada faixa no aviso", () => {
+    const e = predio({
+      pavimentos: pavimentosDe(15),
+      topo: 45,
+      faixas: [
+        { nome: "Base", primeiro: 0, ultimo: 3, larguraU: 60, larguraV: 60 },
+        { nome: "Torre", primeiro: 4, ultimo: 14, larguraU: 20, larguraV: 20 },
+      ],
+      caManual: { "0:0": { valor: 1.1, justificativa: "t" }, "0:90": { valor: 1.1, justificativa: "t" } },
+    });
+    const b = blocoTqs(e, calcularEdificio(e));
+    expect(b.classe).toBe("B");
+    expect(
+      b.avisos.some((a) =>
+        a.startsWith("A classe muda com a faixa ou a direção (Base: C nas quatro direções; Torre: B nas quatro direções)"),
+      ),
+    ).toBe(true);
   });
 
   it("mesma classe nas quatro direções: sem aviso de classe", () => {

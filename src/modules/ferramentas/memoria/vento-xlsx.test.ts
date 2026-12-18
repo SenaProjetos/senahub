@@ -108,7 +108,7 @@ describe("preencherAbaForcas — atrito e avisos do cálculo", () => {
     expect(textoDaAba(wb.getWorksheet("Forças")!).some((l) => l.includes("Atrito"))).toBe(false);
   });
 
-  it("Resumo: os avisos do cálculo (a classe subida pela largura de outra faixa)", () => {
+  it("Resumo: a classe de cada faixa na tabela do Ca", () => {
     const e = predioDeReferencia({
       pavimentos: Array.from({ length: 15 }, (_, i) => ({ nome: `P${i + 1}`, cota: i * 3 })),
       topo: 45,
@@ -122,7 +122,8 @@ describe("preencherAbaForcas — atrito e avisos do cálculo", () => {
     const wb = new Excel.Workbook();
     preencherAbaForcas(wb, e, r);
     const resumo = textoDaAba(wb.getWorksheet("Resumo")!);
-    const aviso = r.avisos.find((a) => a.startsWith('Faixa "Torre"'))!;
-    expect(resumo).toContain(`Aviso: ${aviso}`);
+    expect(resumo.some((l) => l.startsWith("Base | 0° e 180° |") && l.includes("| C |"))).toBe(true);
+    expect(resumo.some((l) => l.startsWith("Torre | 90° e 270° |") && l.includes("| B |"))).toBe(true);
+    expect(resumo.some((l) => l.startsWith("Classe a "))).toBe(false);
   });
 });

@@ -78,9 +78,9 @@ Categoria do terreno, grupo do **S3**, sistema estrutural (para o período T1), 
 - **Forças por pavimento** em cada direção, com a cortante e o momento na base, o desenho da elevação e a vista **3D**. Quando
   há **atrito** (6.1.5), uma linha embaixo da tabela dá o F' da direção: ele **não** está nas forças da tabela nem na cortante da
   base, e é aplicado à parte.
-- **Avisos:** entre eles, o de **classe subida por outra faixa**: um embasamento largo sobe a classe usada para a torre (C em vez
-  de B, por exemplo) e a força da torre fica alguns por cento menor. O aviso diz as duas classes e o efeito; as forças não mudam.
-  Se torre e embasamento estão separados por junta, avalie a classe de cada parte (NBR 6123, 5.3.2).
+- **Classe do S2 por faixa:** cada faixa tem a sua classe (NBR 6123, 5.3.2, "parte de edificação"): a maior entre a largura da
+  face exposta e a altura da faixa desde o terreno. Um embasamento largo não baixa o vento da torre. No pavimento onde duas faixas
+  se encontram vale a menor das duas classes, a de mais vento. A coluna **Classe** da tabela de forças mostra a de cada pavimento.
 - **Memória** em PDF, Word ou Excel, ou **Salvar nos arquivos do projeto** (aba Arquivos → Geral → **Memórias de
   cálculo**). Salve o estudo antes: a memória sai do que está gravado.
 
@@ -118,9 +118,9 @@ No TQS, abra os dados do edifício, em **Cargas → Vento**, e copie o quadro **
   estudo, 0° é o +U: se os eixos do prédio estão girados em relação ao X e ao Y, o quadro avisa.
 - O TQS recebe **um S1 só**. Quando o S1 muda com a altura ou a direção, o quadro leva o **maior** e avisa. Para usar o S1 de cada
   altura, lance as forças da tabela por pavimento.
-- O TQS recebe também **uma classe só**. Quando ela muda com a direção (prédio largo num sentido e estreito no outro), o quadro
-  leva a **menor**, a de mais vento, e avisa a classe de cada direção. Nas direções de classe maior o TQS dá forças um pouco
-  maiores que a tabela; para a classe de cada direção, lance as forças da tabela por pavimento.
+- O TQS recebe também **uma classe só**. Quando ela muda com a faixa (embasamento e torre) ou com a direção (prédio largo num
+  sentido e estreito no outro), o quadro leva a **menor**, a de mais vento, e avisa a classe de cada faixa e direção. Onde a
+  classe é maior, o TQS dá forças um pouco maiores que a tabela; para a classe de cada faixa, lance as forças da tabela por pavimento.
 - O **atrito** (6.1.5), quando há, não entra no quadro: o aviso traz cada F' (faixa, direção e cota), para lançar à parte.
 
 ## A vista 3D
@@ -143,7 +143,6 @@ O modelo aparece quando o IFC já foi convertido e você tem acesso à Coordena�
 - **Embasamento baixo e largo** costuma ficar fora do ábaco do Ca (altura menor que metade da largura). Aí o Ca é manual.
 - **Origens diferentes:** o estudo compara só as **cotas** dos dois modelos. Se estão deslocados em planta, com as mesmas cotas, ele não percebe,
   e a vista 3D abre a arquitetura deslocada. Quando percebe origens diferentes, o topo do prédio vem só da estrutura.
-- **Classe uma só por direção:** um embasamento largo sobe a classe da torre; o estudo avisa, mas não calcula classe por faixa.
 - **Lajes a até 0,05 m uma da outra** viram um pavimento, com os nomes juntos.
 - **Alguns IFC não abrem** no leitor. Exporte o arquivo de novo ou use a calculadora avulsa.
 - **Vórtices:** em torre esbelta o estudo só avisa; a verificação é feita fora dele.

@@ -26,8 +26,8 @@ import { azimuteDaDirecao } from "./direcoes";
 import {
   alturasDasFaixas,
   eixoDaDirecao,
+  classeDaFaixa,
   ladosDaDirecao,
-  maiorLarguraFrontal,
   type CaDaFaixa,
   type EntradaEdificio,
   type LinhaPavimento,
@@ -424,15 +424,16 @@ function secaoV0(e: EntradaEdificio, ctx: ContextoMemoriaVento): MemoriaSecao {
 // S2 e S3
 
 function secaoS2(e: EntradaEdificio, r: ResultadoEdificio): MemoriaSecao {
-  const classes = [...new Set(DIRECOES.map((d) => r.classe[d]))].sort() as Classe[];
+  const classes = [...new Set(r.classes.map((c) => c.classe))].sort() as Classe[];
   const valores: MemoriaValor[] = [];
-  for (const d of DIRECOES) {
-    const frontal = maiorLarguraFrontal(e, d);
+  for (const c of r.classes) {
     valores.push({
-      descricao: `Classe para vento a ${d}° (maior entre a largura frontal e a altura)`,
-      valor: r.classe[d],
+      descricao:
+        `Classe — faixa "${e.faixas[c.faixa]?.nome || `Faixa ${c.faixa + 1}`}", vento a ${c.direcao}° e ` +
+        `${c.direcao + 180}° (maior entre a largura frontal e a altura da faixa)`,
+      valor: c.classe,
       formula: "A ≤ 20 m; B ≤ 50 m; C > 50 m",
-      substituicao: `max(${fx(frontal, 2)}; ${fx(r.h, 2)}) = ${fx(Math.max(frontal, r.h), 2)} m`,
+      substituicao: `max(${fx(c.l1, 2)}; ${fx(c.altura, 2)}) = ${fx(Math.max(c.l1, c.altura), 2)} m`,
     });
   }
   const cat = e.categoria;
@@ -465,6 +466,9 @@ function secaoS2(e: EntradaEdificio, r: ResultadoEdificio): MemoriaSecao {
       },
     ],
     notas: [
+      "Cada faixa tem a sua classe, como parte da edificação (5.3.2): a maior dimensão da superfície frontal dela, entre " +
+        "a largura frontal e a altura desde o terreno (a mesma altura do Ca). No pavimento onde duas faixas se encontram, " +
+        "vale a menor das duas classes (a de S2 maior), a favor da segurança. A classe de cada pavimento está na tabela de forças.",
       `Abaixo de ${cat === "V" ? 10 : 5} m vale o S2 de ${cat === "V" ? 10 : 5} m; acima de zg = ${ZG[cat]} m, o de zg.`,
     ],
   };
@@ -636,6 +640,7 @@ function secaoForcas(e: EntradaEdificio, r: ResultadoEdificio): MemoriaSecao {
         "Cota (m)",
         "z (m)",
         "Faixa",
+        "Classe",
         "S1",
         "S2",
         "Vk (m/s)",
@@ -655,6 +660,7 @@ function secaoForcas(e: EntradaEdificio, r: ResultadoEdificio): MemoriaSecao {
           fx(l.cota, 2),
           fx(l.z, 2),
           nomeDaFaixaDoPavimento(e, l.pavimento),
+          l.classe,
           fx(l.s1, 3),
           fx(l.s2, 3),
           fx(l.vk, 2),
@@ -726,7 +732,7 @@ function secaoAtrito(e: EntradaEdificio, r: ResultadoEdificio): MemoriaSecao | n
     const { l1, l2 } = ladosDaDirecao(a.direcao, faixa);
     const h = alturaDaFaixa(a.faixa, e.faixas, cotas, e.cotaTerreno, e.topo);
     const ref = Math.min(h, l1);
-    const q = pressaoDinamica(vk(e.v0, s1NoPonto(e.s1[a.direcao], h), s2(h, e.categoria, r.classe[a.direcao]), r.s3));
+    const q = pressaoDinamica(vk(e.v0, s1NoPonto(e.s1[a.direcao], h), s2(h, e.categoria, classeDaFaixa(r, a.faixa, eixoDaDirecao(a.direcao)) ?? "C"), r.s3));
     return {
       simbolo: "F'",
       descricao: `Atrito — ${faixa.nome}, vento a ${a.direcao}° (aplicado na cota ${fx(a.cota, 2)} m)`,

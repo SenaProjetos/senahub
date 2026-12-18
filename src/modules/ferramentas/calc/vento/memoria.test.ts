@@ -298,7 +298,7 @@ describe("memoriaEdificio — o que a revisão da Task 12 pediu", () => {
   });
 });
 
-describe("memoriaEdificio — onda final (atrito, classe por outra faixa, terreno de 30 m)", () => {
+describe("memoriaEdificio — onda final (atrito, classe por faixa, terreno de 30 m)", () => {
   it("atrito: a seção diz que F' NÃO está na tabela, e a seção de forças traz a linha da direção", () => {
     const e = predioDeReferencia({
       pavimentos: [
@@ -320,7 +320,7 @@ describe("memoriaEdificio — onda final (atrito, classe por outra faixa, terren
     expect(DIRECOES.some((d) => notaDoAtritoNaDirecao(e, r, d) !== null)).toBe(true);
   });
 
-  it("a classe subida pela largura de outra faixa entra nas verificações", () => {
+  it("classe por faixa: a seção do S2 dá a de cada faixa e a tabela de forças, a de cada pavimento", () => {
     const e = predioDeReferencia({
       pavimentos: Array.from({ length: 15 }, (_, i) => ({ nome: `P${i + 1}`, cota: i * 3 })),
       topo: 45,
@@ -331,8 +331,18 @@ describe("memoriaEdificio — onda final (atrito, classe por outra faixa, terren
       caManual: { "0:0": { valor: 1.1, justificativa: "t" }, "0:90": { valor: 1.1, justificativa: "t" } },
     });
     const r = calcularEdificio(e);
-    const aviso = r.avisos.find((a) => a.startsWith('Faixa "Torre"'))!;
-    expect(texto(secao(memoriaEdificio(e, r, CTX, BASE), "Verificações"))).toContain(aviso);
+    const doc = memoriaEdificio(e, r, CTX, BASE);
+    const s2 = secao(doc, "classe e S2");
+    const valor = (trecho: string) => s2.valores!.find((v) => v.descricao.includes(trecho))!;
+    expect(valor('faixa "Base", vento a 0° e 180°').valor).toBe("C");
+    expect(valor('faixa "Torre", vento a 90° e 270°').valor).toBe("B");
+    expect(valor('faixa "Torre", vento a 90° e 270°').substituicao).toBe("max(20,00; 45,00) = 45,00 m");
+    expect(s2.notas!.some((n) => n.includes("vale a menor das duas classes"))).toBe(true);
+    const tabela = secao(doc, "Forças por pavimento").tabelas!.find((t) => t.titulo === "Forças por pavimento — vento a 0°")!;
+    const col = tabela.colunas.indexOf("Classe");
+    expect(tabela.linhas.find((l) => l[0] === "P4")![col]).toBe("B"); // 9 m: base encontra torre
+    expect(tabela.linhas.find((l) => l[0] === "P3")![col]).toBe("C");
+    expect(tabela.linhas.find((l) => l[0] === "P15")![col]).toBe("B");
   });
 
   it("terreno lido (perfis): a nota da grade de 30 m sai no S1, também com terreno plano", () => {

@@ -2,9 +2,9 @@
 
 Registro do que ficou para depois ao fechar o plano `2026-12-15-calculadora-vento-torres.md` (2026-12-18).
 
-## Decisão do dono em aberto
+## Decisão do dono
 
-- Embasamento largo sobe a classe da torre (S2 menor, −4 a −6% na força da torre). Hoje: classe única para o prédio e aviso com o efeito. Alternativa: classe por faixa (5.3.2 só admite classe única para edificação contínua).
+- 2026-12-18: **classe por faixa**, a favor da segurança (Ruling 44, substitui o aviso do Ruling 42). Cada faixa: a maior entre a largura frontal e a altura dela desde o terreno (a do Ca); no pavimento onde duas faixas se encontram, a menor das duas; o TQS recebe a menor entre faixas e direções. A 5.3.2 admite "parte de edificação".
 
 ## Fora do código
 
@@ -40,8 +40,9 @@ Para: `punching, rebar-anchorage, unit-convert, …), each `*.test.ts`-covered. 
 `vento-nbr6123-2023` (a chave `acao-vento`, da norma de 1988, foi removida e nunca é reaproveitada) e o estudo `vento` do projeto, que
 lê estrutura e arquitetura dos IFC (`leitura.ts` → processo filho, só upload DESTE projeto), sugere V0 pelas isopletas e S1 pelo
 terreno. **Direção num ponto só** (`ladosDaDirecao`): 0° = vento no sentido +U (o +X do modelo só com o giro do eixo U em 0°; girado,
-o bloco do TQS avisa), a convenção do TQS; a face exposta a 0°/180° tem `larguraV`. O bloco do TQS leva UM S1 (o maior) e UMA
-classe (a MENOR entre as direções, a de S2 maior — Ruling 41), com aviso quando variam; o atrito (6.1.5) fica fora da tabela e do
+o bloco do TQS avisa), a convenção do TQS; a face exposta a 0°/180° tem `larguraV`. A classe do S2 é POR FAIXA (`ResultadoEdificio.classes`, 5.3.2): a maior entre a largura frontal e a altura da faixa
+desde o terreno; no pavimento de transição, a menor das duas (`LinhaPavimento.classe`). O bloco do TQS leva UM S1 (o maior) e
+UMA classe (a MENOR entre faixas e direções, a de S2 maior — Rulings 41 e 44), com aviso quando variam; o atrito (6.1.5) fica fora da tabela e do
 TQS, em aviso com cada F'. O vão entre dois pavimentos é da faixa do pavimento de CIMA; laje no nível do terreno não recebe força pela largura dela.
 Cada um dos dez `ITENS_CONFIRMAVEIS` guarda a ASSINATURA do que foi conferido: mudou o valor ou algo de que ele depende, caduca — um
 campo novo que entra na conta entra também na assinatura. Pendência bloqueia toda saída da memória, também no servidor

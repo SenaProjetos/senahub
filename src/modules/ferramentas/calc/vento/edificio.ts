@@ -63,6 +63,8 @@ export type LinhaPavimento = {
   cota: number;
   /** Cota relativa ao terreno. */
   z: number;
+  /** Classe do S2 na linha: a da faixa; no pavimento onde duas faixas se encontram, a menor das duas (S2 maior). */
+  classe: Classe;
   s1: number;
   s2: number;
   vk: number;
@@ -77,13 +79,20 @@ export type LinhaPavimento = {
   momento: number;
 };
 
+/**
+ * Classe do S2 de uma faixa num eixo (5.3.2, "parte de edificação"): a maior entre a largura frontal dela (ℓ1) e a altura
+ * dela desde o terreno (a mesma do Ca). Igual nas duas direções opostas, como o Ca: 0/180 usam o eixo 0 e 90/270 o 90.
+ */
+export type ClasseDaFaixa = { faixa: number; direcao: 0 | 90; l1: number; altura: number; classe: Classe };
+
 /** Atrito da faixa (6.1.5), aplicado na cota absoluta do topo dela. */
 export type AtritoDaFaixa = { faixa: number; direcao: Direcao; forca: number; cota: number };
 
 export type ResultadoEdificio = {
   h: number;
   t1: number;
-  classe: Record<Direcao, Classe>;
+  /** Uma por faixa que recebe força e eixo (Ruling 44: classe por faixa, decisão do dono em 2026-12-18). */
+  classes: ClasseDaFaixa[];
   s3: number;
   ca: CaDaFaixa[];
   /** Nulo quando algum Ca necessário falta (pendência `ca_fora_do_abaco`). */
@@ -130,12 +139,6 @@ export function alturasDasFaixas(
   });
 }
 
-/** Maior largura exposta na direção, entre as faixas que recebem força (dimensão horizontal da classe do S2). */
-export function maiorLarguraFrontal(e: EntradaEdificio, d: Direcao): number {
-  const alturas = alturasDasFaixas(e);
-  return Math.max(0, ...e.faixas.filter((_, i) => alturas[i].recebeForca).map((f) => ladosDaDirecao(d, f).l1));
-}
-
 /** Ca de uma face (manual vence o ábaco), com o motivo quando o ábaco não cobre e não há manual. */
 export function lerCa(
   faixa: number,
@@ -156,80 +159,15 @@ export function lerCa(
   };
 }
 
-const ORDEM_CLASSE: Record<Classe, number> = { A: 0, B: 1, C: 2 };
+export const ORDEM_CLASSE: Record<Classe, number> = { A: 0, B: 1, C: 2 };
 
-const listaDeDirecoes = (ds: Direcao[]) => {
-  const t = ds.map((d) => `${d}°`);
-  return t.length === 1 ? t[0] : `${t.slice(0, -1).join(", ")} e ${t.at(-1)}`;
-};
+/** A menor classe da lista (a de S2 maior, a favor da segurança). */
+export const menorClasse = (lista: Classe[]): Classe =>
+  lista.reduce((a, b) => (ORDEM_CLASSE[b] < ORDEM_CLASSE[a] ? b : a));
 
-/**
- * Ruling 42 (só aviso, as forças não mudam): a classe do S2 é uma para o edifício todo, pela maior largura frontal ou
- * pela altura. Quando a largura de OUTRA faixa sobe a classe de uma faixa acima da que as dimensões dela dão (a maior
- * entre a largura frontal dela e a altura usada para ela), a frase diz as duas classes e o efeito aproximado na força
- * dessa faixa (Σ q·área das partes dela com cada classe; Ca e fv se cancelam). Uma frase por faixa e situação, com as
- * direções juntas e o maior efeito entre elas.
- */
-function avisosDaClassePorOutraFaixa(
-  e: EntradaEdificio,
-  alturas: { altura: number; recebeForca: boolean }[],
-  classe: Record<Direcao, Classe>,
-  infl: ReturnType<typeof influencias>,
-  grupo3: number,
-): string[] {
-  type Achado = { chave: string; direcoes: Direcao[]; efeito: number; texto: (efeito: number, ds: Direcao[]) => string };
-  const achados: Achado[] = [];
-  e.faixas.forEach((faixa, i) => {
-    if (!alturas[i].recebeForca) return;
-    const altura = alturas[i].altura;
-    for (const d of DIRECOES) {
-      const l1 = ladosDaDirecao(d, faixa).l1;
-      const propria = classePelaDimensao(Math.max(l1, altura));
-      let outra = -1;
-      let larguraOutra = 0;
-      e.faixas.forEach((f, j) => {
-        const lj = ladosDaDirecao(d, f).l1;
-        if (j !== i && alturas[j].recebeForca && lj > larguraOutra) {
-          outra = j;
-          larguraOutra = lj;
-        }
-      });
-      if (outra < 0 || larguraOutra <= l1) continue;
-      if (ORDEM_CLASSE[classePelaDimensao(Math.max(larguraOutra, altura))] <= ORDEM_CLASSE[propria]) continue;
-      const usada = classe[d];
-      let comUsada = 0;
-      let comPropria = 0;
-      for (const inf of infl) {
-        const s1z = s1NoPonto(e.s1[d], inf.z);
-        for (const parte of [inf.abaixo, inf.acima]) {
-          if (!parte || parte.faixa !== i) continue;
-          const area = l1 * parte.altura;
-          comUsada += pressaoDinamica(vk(e.v0, s1z, s2(inf.z, e.categoria, usada), grupo3)) * area;
-          comPropria += pressaoDinamica(vk(e.v0, s1z, s2(inf.z, e.categoria, propria), grupo3)) * area;
-        }
-      }
-      const efeito = comPropria > 0 ? (1 - comUsada / comPropria) * 100 : 0;
-      const chave = `${i}|${usada}|${propria}|${outra}|${fmtFixo(l1, 2)}`;
-      const existente = achados.find((a) => a.chave === chave);
-      if (existente) {
-        existente.direcoes.push(d);
-        existente.efeito = Math.max(existente.efeito, efeito);
-        continue;
-      }
-      achados.push({
-        chave,
-        direcoes: [d],
-        efeito,
-        texto: (ef, ds) =>
-          `Faixa "${faixa.nome}", vento a ${listaDeDirecoes(ds)}: a classe usada é ${usada}, pela largura da faixa ` +
-          `"${e.faixas[outra].nome}" (${fmtFixo(larguraOutra, 2)} m). Pelas dimensões da própria faixa (largura ` +
-          `${fmtFixo(l1, 2)} m, altura ${fmtFixo(altura, 2)} m) seria ${propria}: com ${usada}, a força nesta faixa fica ` +
-          `cerca de ${fmtFixo(ef, 1)}% menor. Se a faixa for separada das outras por junta, avalie a classe dela (5.3.2).`,
-      });
-    }
-  });
-  return achados.map((a) => a.texto(a.efeito, a.direcoes));
-}
+/** Classe de uma faixa num eixo (nula para faixa que não recebe força). */
+export const classeDaFaixa = (r: Pick<ResultadoEdificio, "classes">, faixa: number, eixo: 0 | 90): Classe | null =>
+  r.classes.find((c) => c.faixa === faixa && c.direcao === eixo)?.classe ?? null;
 
 export function calcularEdificio(e: EntradaEdificio): ResultadoEdificio {
   const h = e.topo - e.cotaTerreno;
@@ -262,15 +200,21 @@ export function calcularEdificio(e: EntradaEdificio): ResultadoEdificio {
   });
   const caDe = (faixa: number, eixo: 0 | 90) => ca.find((c) => c.faixa === faixa && c.direcao === eixo)?.ca ?? null;
 
-  // Classe pela maior dimensão: maior largura frontal entre as faixas ou a altura total.
-  const classe = {} as Record<Direcao, Classe>;
-  for (const d of DIRECOES) {
-    classe[d] = classePelaDimensao(Math.max(maiorLarguraFrontal(e, d), h));
-  }
+  // Classe por faixa (Ruling 44): a maior entre a largura frontal e a altura da faixa desde o terreno.
+  const classes: ClasseDaFaixa[] = [];
+  e.faixas.forEach((faixa, i) => {
+    if (!alturas[i].recebeForca) return;
+    for (const eixo of [0, 90] as const) {
+      const { l1 } = ladosDaDirecao(eixo, faixa);
+      const altura = alturas[i].altura;
+      classes.push({ faixa: i, direcao: eixo, l1, altura, classe: classePelaDimensao(Math.max(l1, altura)) });
+    }
+  });
+  const classeDe = (faixa: number, eixo: 0 | 90): Classe =>
+    classeDaFaixa({ classes }, faixa, eixo) ?? classePelaDimensao(h);
 
   const fracaoEcc = e.vizinhanca ? EXCENTRICIDADE_VIZINHANCA : EXCENTRICIDADE;
   const infl = influencias(cotas, e.cotaTerreno, e.topo, e.faixas);
-  avisos.push(...avisosDaClassePorOutraFaixa(e, alturas, classe, infl, grupo3));
 
   const porDirecao = {} as Record<Direcao, LinhaPavimento[] | null>;
   for (const d of DIRECOES) {
@@ -285,7 +229,12 @@ export function calcularEdificio(e: EntradaEdificio): ResultadoEdificio {
     porDirecao[d] = infl.map((i) => {
       const cota = cotas[i.pavimento];
       const s1z = s1NoPonto(e.s1[d], i.z);
-      const s2z = s2(i.z, e.categoria, classe[d]);
+      const partes = [i.abaixo, i.acima].filter((p) => p !== null);
+      const classe =
+        partes.length > 0
+          ? menorClasse(partes.map((p) => classeDe(p.faixa, eixo)))
+          : menorClasse(classes.filter((c) => c.direcao === eixo).map((c) => c.classe).concat(classePelaDimensao(h)));
+      const s2z = s2(i.z, e.categoria, classe);
       const vkz = vk(e.v0, s1z, s2z, grupo3);
       const q = pressaoDinamica(vkz);
       let area = 0;
@@ -308,6 +257,7 @@ export function calcularEdificio(e: EntradaEdificio): ResultadoEdificio {
         nome: e.pavimentos[i.pavimento].nome,
         cota,
         z: i.z,
+        classe,
         s1: s1z,
         s2: s2z,
         vk: vkz,
@@ -329,7 +279,7 @@ export function calcularEdificio(e: EntradaEdificio): ResultadoEdificio {
       const { l1, l2 } = ladosDaDirecao(d, faixa);
       if (!(l2 / hFaixa > 4 || l2 / l1 > 4)) continue;
       const q = pressaoDinamica(
-        vk(e.v0, s1NoPonto(e.s1[d], hFaixa), s2(hFaixa, e.categoria, classe[d]), grupo3),
+        vk(e.v0, s1NoPonto(e.s1[d], hFaixa), s2(hFaixa, e.categoria, classeDe(i, eixoDaDirecao(d))), grupo3),
       );
       const referencia = Math.min(hFaixa, l1);
       const forca = (e.ct * q * (l1 + 2 * hFaixa) * (l2 - 4 * referencia)) / 1000;
@@ -357,5 +307,5 @@ export function calcularEdificio(e: EntradaEdificio): ResultadoEdificio {
     );
   }
 
-  return { h, t1, classe, s3: grupo3, ca, porDirecao, atrito, avisos, pendencias };
+  return { h, t1, classes, s3: grupo3, ca, porDirecao, atrito, avisos, pendencias };
 }

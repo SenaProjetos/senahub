@@ -5,7 +5,7 @@
  */
 
 import type ExcelJS from "exceljs";
-import type { EntradaEdificio, ResultadoEdificio } from "../calc/vento/edificio";
+import { classeDaFaixa, type EntradaEdificio, type ResultadoEdificio } from "../calc/vento/edificio";
 import { esforcosAcumulados } from "../calc/vento/esforcos";
 import { ROTULO_CATEGORIA, ROTULO_SISTEMA } from "../calc/vento/tabelas";
 import { avisoDoAtrito, blocoTqs, NOTA_COT_INI_TQS } from "../calc/vento/tqs";
@@ -96,9 +96,8 @@ export function preencherAbaForcas(
   rs.addRow(["Sistema estrutural", ROTULO_SISTEMA[e.sistema]]);
   rs.addRow(["Altura h (m)", r2(r.h)]);
   rs.addRow(["T1 (s)", r3(r.t1)]);
-  for (const d of DIRECOES) rs.addRow([`Classe a ${d}°`, r.classe[d]]);
   rs.addRow([]);
-  rs.addRow(["Faixa", "Vento", "ℓ1 (m)", "ℓ2 (m)", "h (m)", "h/ℓ1", "ℓ1/ℓ2", "Ca do ábaco", "Ca usado", "Justificativa"]).font = NEGRITO;
+  rs.addRow(["Faixa", "Vento", "ℓ1 (m)", "ℓ2 (m)", "h (m)", "h/ℓ1", "ℓ1/ℓ2", "Ca do ábaco", "Ca usado", "Classe", "Justificativa"]).font = NEGRITO;
   for (const c of r.ca) {
     rs.addRow([
       e.faixas[c.faixa]?.nome ?? `Faixa ${c.faixa + 1}`,
@@ -110,9 +109,11 @@ export function preencherAbaForcas(
       r2(c.l1SobreL2),
       c.abaco === null ? null : r2(c.abaco),
       c.ca === null ? null : r2(c.ca),
+      classeDaFaixa(r, c.faixa, c.direcao) ?? "",
       c.manual?.justificativa ?? "",
     ]);
   }
+  rs.addRow(["Classe por faixa (5.3.2): a maior entre a largura frontal e a altura da faixa; no pavimento de transição, a menor das duas."]);
   if (r.avisos.length > 0) {
     rs.addRow([]);
     rs.addRow(["Avisos do cálculo"]).font = NEGRITO;

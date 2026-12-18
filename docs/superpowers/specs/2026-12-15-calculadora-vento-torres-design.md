@@ -161,10 +161,9 @@ metálicas e de madeira (galpões, quadras, pórticos, pergolados) — etapas 2 
   ≥ 1; θt ≥ 45° → S1(z) = 1 + (2,5 − z/dt)·0,31; interpolar 3–6° e 17–45°; A e C = 1,0 com interpolação linear
   A–B e B–C; vale profundo 0,9. S1 varia com z, então é calculado **por pavimento**.
 - **S2:** Tabela 1 (bm, p por categoria e classe) e Tabela 2 (Fr), zg da Tabela 5; categoria V constante até 10 m.
-  Classe pela maior dimensão (A ≤ 20 m, B ≤ 50 m, C > 50 m), uma para o edifício todo em cada direção: a maior largura
-  frontal entre as faixas ou a altura total. Quando a largura de outra faixa sobe a classe de uma faixa acima da que as
-  dimensões dela dão (a maior entre a largura frontal dela e a altura usada para ela), aviso com as duas classes e o
-  efeito aproximado na força dessa faixa; as forças não mudam — classe por faixa é decisão do dono (Ruling 42).
+  Classe pela maior dimensão (A ≤ 20 m, B ≤ 50 m, C > 50 m), **por faixa** (decisão do dono em 2026-12-18, Ruling 44, que
+  substitui o aviso do Ruling 42): a maior entre a largura frontal da faixa e a altura dela desde o terreno (a do Ca); no
+  pavimento onde duas faixas se encontram, a menor das duas. O TQS recebe a menor entre faixas e direções.
 - **S3 (Tabela 4 de 2023):** G1 1,11 · G2 1,06 (aglomerações > 300 pessoas, creches > 150, escolas > 250) · G3 1,00 ·
   G4 0,95 · G5 0,83.
 - **Ca:** Figura 4 (baixa turbulência) e Figura 5 (alta) por h/ℓ1 e ℓ1/ℓ2, digitalizadas e interpoladas. Fora do

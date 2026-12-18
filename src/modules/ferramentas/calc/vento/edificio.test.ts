@@ -4,7 +4,7 @@ import { calcularEdificio, ladosDaDirecao, type EntradaEdificio } from "./edific
 import { pressaoDinamica, s2, vk } from "./fatores";
 import type { Faixa } from "./geometria";
 import { predioDeReferencia } from "./predio-de-teste";
-import type { Direcao } from "./tipos";
+import { DIRECOES, type Direcao } from "./tipos";
 
 const PLANO = { tipo: "plano" } as const;
 
@@ -58,7 +58,8 @@ describe("calcularEdificio — prédio de referência 20×10×30", () => {
   it("altura, T1 e classe", () => {
     expect(r.h).toBe(30);
     expect(r.t1).toBeCloseTo(0.5, 10);
-    expect(r.classe[0]).toBe("B");
+    expect(r.classes.map((c) => [c.faixa, c.direcao, c.classe])).toEqual([[0, 0, "B"], [0, 90, "B"]]);
+    expect(r.porDirecao[0]!.every((l) => l.classe === "B")).toBe(true);
     expect(r.s3).toBe(1);
     expect(r.pendencias).toEqual([]);
     expect(r.atrito).toEqual([]);
@@ -240,8 +241,18 @@ describe("calcularEdificio — embasamento e torre", () => {
     expect(linha.excentricidade).toBeCloseTo(linha.momento / linha.forca, 12);
   });
 
-  it("a classe usa a maior largura frontal ou a altura total", () => {
-    expect(r.classe[0]).toBe("B"); // max(16, 10, 27) = 27
+  it("classe por faixa (Ruling 44): embasamento A (16 e 20 m sobre 12 m), torre B (27 m); transição com a menor", () => {
+    expect(r.classes.map((c) => [c.faixa, c.direcao, c.l1, c.altura, c.classe])).toEqual([
+      [0, 0, 16, 12, "A"],
+      [0, 90, 20, 12, "A"],
+      [1, 0, 10, 27, "B"],
+      [1, 90, 12, 27, "B"],
+    ]);
+    for (const l of r.porDirecao[0]!) {
+      const esperada = l.cota <= 12 ? "A" : "B"; // a 12 m o embasamento (A) encontra a torre (B): vale A
+      expect(l.classe).toBe(esperada);
+      expect(l.s2).toBeCloseTo(s2(l.z, "IV", esperada), 12);
+    }
   });
 });
 
@@ -304,8 +315,9 @@ describe("faixa sem altura (só a laje do terreno) — Ruling 33", () => {
   it("a laje de 60 m no chão não muda as forças nem a classe da torre", () => {
     const a = calcularEdificio(torre);
     const b = calcularEdificio(comLaje);
-    expect(a.classe[0]).toBe("B");
-    expect(b.classe).toEqual(a.classe);
+    expect(a.classes.map((c) => c.classe)).toEqual(["B", "B"]);
+    expect(b.classes.map((c) => c.faixa)).toEqual([1, 1]);
+    expect(b.classes.map((c) => c.classe)).toEqual(a.classes.map((c) => c.classe));
     for (const d of [0, 90, 180, 270] as const) {
       expect(b.porDirecao[d]?.map((l) => l.forca)).toEqual(a.porDirecao[d]!.map((l) => l.forca));
     }
@@ -333,7 +345,8 @@ describe("faixa até 0,05 m acima do terreno — N3", () => {
     const a = calcularEdificio(so(terreno));
     const b = calcularEdificio(comLaje(terreno));
     expect(b.pendencias).toEqual([]);
-    expect(b.classe).toEqual(a.classe);
+    expect(b.classes.map((c) => c.faixa)).toEqual([1, 1]);
+    expect(b.classes.map((c) => c.classe)).toEqual(a.classes.map((c) => c.classe));
     expect(b.ca.map((c) => c.faixa)).toEqual([1, 1]);
     for (const d of [0, 90, 180, 270] as const) {
       // O trecho da laje entra com a largura e o Ca da faixa de cima, na própria laje: pavimento a pavimento, tudo igual.
@@ -357,8 +370,8 @@ describe("faixa até 0,05 m acima do terreno — N3", () => {
   });
 });
 
-describe("calcularEdificio — classe subida pela largura de outra faixa (Ruling 42)", () => {
-  // Base 60 × 60 até 9 m e torre 20 × 20 até 45 m: a classe usada é C (60 m); pela torre, B (45 m de altura).
+describe("calcularEdificio — classe por faixa (Ruling 44, decisão do dono em 2026-12-18)", () => {
+  // Base 60 × 60 até 9 m e torre 20 × 20 até 45 m: a base é C (60 m); a torre, B (45 m de altura, 20 de largura).
   const torreSobreBase = (categoria: EntradaEdificio["categoria"]) =>
     predio({
       categoria,
@@ -371,56 +384,35 @@ describe("calcularEdificio — classe subida pela largura de outra faixa (Ruling
       caManual: { "0:0": { valor: 1.1, justificativa: "teste" }, "0:90": { valor: 1.1, justificativa: "teste" } },
     });
 
-  /** Efeito independente: Σ q·área das partes da torre com C ÷ com B − 1 (Ca e fv saem da razão). */
-  function efeitoNaTorre(e: EntradaEdificio): number {
-    const r = calcularEdificio(e);
-    const linhas = r.porDirecao[0]!;
-    let comC = 0;
-    let comB = 0;
-    for (const l of linhas) {
-      if (l.z < 12 - 1e-9) continue; // linhas só da torre (a de transição, 9 m, fica de fora; efeito por altura)
-      const area = l.area;
-      comC += pressaoDinamica(vk(e.v0, 1, s2(l.z, e.categoria, "C"), 1)) * area;
-      comB += pressaoDinamica(vk(e.v0, 1, s2(l.z, e.categoria, "B"), 1)) * area;
+  it("base C, torre B; a 9 m (base encontra torre) vale B; S2 de cada linha pela classe dela", () => {
+    const r = calcularEdificio(torreSobreBase("IV"));
+    expect(r.classes.map((c) => [c.faixa, c.direcao, c.classe])).toEqual([
+      [0, 0, "C"],
+      [0, 90, "C"],
+      [1, 0, "B"],
+      [1, 90, "B"],
+    ]);
+    for (const d of DIRECOES) {
+      for (const l of r.porDirecao[d]!) {
+        const esperada = l.z < 9 - 1e-9 ? "C" : "B";
+        expect(l.classe).toBe(esperada);
+        expect(l.s2).toBeCloseTo(s2(l.z, "IV", esperada), 12);
+      }
     }
-    return (1 - comC / comB) * 100;
-  }
+    expect(r.avisos.some((a) => a.includes("classe usada"))).toBe(false);
+  });
 
-  it("categoria IV: avisa na torre com as duas classes e o efeito (cerca de 6%); a base não", () => {
-    const e = torreSobreBase("IV");
+  it.each(["II", "IV"] as const)("categoria %s: nenhuma força abaixo da classe única antiga (C em tudo); a torre sobe", (cat) => {
+    const e = torreSobreBase(cat);
     const r = calcularEdificio(e);
-    expect(r.classe).toEqual({ 0: "C", 90: "C", 180: "C", 270: "C" });
-    const aviso = r.avisos.find((a) => a.startsWith('Faixa "Torre"'));
-    expect(aviso).toBeDefined();
-    expect(aviso).toContain("classe usada é C");
-    expect(aviso).toContain('largura da faixa "Base" (60,00 m)');
-    expect(aviso).toContain("seria B");
-    expect(aviso).toContain("vento a 0°, 90°, 180° e 270°");
-    const efeito = Number(/cerca de (\d+,\d)% menor/.exec(aviso!)![1].replace(",", "."));
-    expect(efeito).toBeGreaterThan(5.5);
-    expect(efeito).toBeLessThan(7.5);
-    expect(Math.abs(efeito - efeitoNaTorre(e))).toBeLessThan(0.3);
-    expect(r.avisos.some((a) => a.startsWith('Faixa "Base"'))).toBe(false);
+    for (const l of r.porDirecao[0]!) {
+      const qC = pressaoDinamica(vk(e.v0, 1, s2(l.z, cat, "C"), 1));
+      expect(l.q).toBeGreaterThanOrEqual(qC - 1e-9);
+      if (l.z >= 12) expect(l.q / qC).toBeGreaterThan(1.03); // cerca de 4% (II) a 6% (IV) a mais na torre
+    }
   });
 
-  it("categoria II: efeito menor (cerca de 4%)", () => {
-    const e = torreSobreBase("II");
-    const aviso = calcularEdificio(e).avisos.find((a) => a.startsWith('Faixa "Torre"'))!;
-    const efeito = Number(/cerca de (\d+,\d)% menor/.exec(aviso)![1].replace(",", "."));
-    expect(Math.abs(efeito - efeitoNaTorre(e))).toBeLessThan(0.3);
-    expect(efeito).toBeGreaterThan(3);
-    expect(efeito).toBeLessThan(5);
-  });
-
-  it("não muda as forças: só avisa", () => {
-    const e = torreSobreBase("IV");
-    const r = calcularEdificio(e);
-    const l = r.porDirecao[0]!.find((x) => x.z === 30)!;
-    expect(l.s2).toBeCloseTo(s2(30, "IV", "C"), 12);
-  });
-
-  it("classe da torre pela altura igual à usada: sem aviso", () => {
-    // Torre 20 × 20 até 60 m: pela altura já é C.
+  it("torre que pela própria altura já é C (60 m): tudo C, como antes", () => {
     const e = predio({
       pavimentos: pavimentosDe(20),
       topo: 60,
@@ -428,7 +420,26 @@ describe("calcularEdificio — classe subida pela largura de outra faixa (Ruling
         { nome: "Base", primeiro: 0, ultimo: 3, larguraU: 60, larguraV: 60 },
         { nome: "Torre", primeiro: 4, ultimo: 19, larguraU: 20, larguraV: 20 },
       ],
+      caManual: { "0:0": { valor: 1.1, justificativa: "teste" }, "0:90": { valor: 1.1, justificativa: "teste" } },
     });
-    expect(calcularEdificio(e).avisos.some((a) => a.includes("classe usada"))).toBe(false);
+    const r = calcularEdificio(e);
+    expect(new Set(r.classes.map((c) => c.classe))).toEqual(new Set(["C"]));
+    expect(r.porDirecao[0]!.every((l) => l.classe === "C")).toBe(true);
+  });
+
+  it("atrito com a classe da própria faixa", () => {
+    // Base 60 (U) × 20 (V), h 9 + torre 20 × 20 até 30: a 0° a base tem ℓ1 = 20, h 9 → A; atrito com S2 de A.
+    const e = predio({
+      pavimentos: pavimentosDe(10),
+      topo: 30,
+      faixas: [
+        { nome: "Base", primeiro: 0, ultimo: 3, larguraU: 60, larguraV: 20 },
+        { nome: "Torre", primeiro: 4, ultimo: 9, larguraU: 20, larguraV: 20 },
+      ],
+    });
+    const r = calcularEdificio(e);
+    const a = r.atrito.find((x) => x.faixa === 0 && x.direcao === 0)!;
+    const q = pressaoDinamica(vk(30, 1, s2(9, "IV", "A"), 1));
+    expect(a.forca).toBeCloseTo((0.01 * q * (20 + 18) * (60 - 4 * 9)) / 1000, 9);
   });
 });

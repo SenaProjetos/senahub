@@ -7,6 +7,7 @@ const linha = (pavimento: number, cota: number, forca: number, cotaTerreno = 0):
   nome: `P${pavimento + 1}`,
   cota,
   z: cota - cotaTerreno,
+  classe: "B",
   s1: 1,
   s2: 1,
   vk: 30,
