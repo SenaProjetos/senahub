@@ -285,6 +285,32 @@ async function main() {
     check("D2-a: arquivo sem validação impede publicar", /Valide/.test((await recusa(() => publicarNoBanco({ revisaoId: r1.id, quem }))) ?? ""));
     await prisma.upload.updateMany({ where: { revisaoId: r1.id }, data: { validado: true } });
 
+    // ── D2-a, quem publica também valida (dono, 2026-12-17) ──
+    const dVal = await documento("valida-ao-publicar");
+    const rVal = await revisao(dVal.id, 1, { dwg: true });
+    const [jaValidado, faltava] = rVal.uploads;
+    await prisma.upload.update({ where: { id: jaValidado.id }, data: { validado: true } });
+    await enviarParaAnaliseNoBanco({ revisaoId: rVal.id, quem });
+    const publicarValidando = () => publicarNoBanco({ revisaoId: rVal.id, quem, validarArquivos: true });
+    const lerFaltava = () => prisma.upload.findUnique({ where: { id: faltava.id }, select: { validado: true, validadoPorId: true, validadoEm: true } });
+    await prisma.upload.update({ where: { id: faltava.id }, data: { revisaoObs: "Layer errado" } });
+    check(
+      "publicar validando: arquivo com ajuste solicitado recusa, sem validar nem publicar",
+      /ajuste solicitado/.test((await recusa(publicarValidando)) ?? "") && (await estado(rVal.id)) === "compartilhado" && !(await lerFaltava())?.validado,
+    );
+    await prisma.upload.update({ where: { id: faltava.id }, data: { revisaoObs: null } });
+    await prisma.disciplina.update({ where: { id: disciplinaId }, data: { status: "aprovado" } });
+    check("publicar validando: com a disciplina aprovada a validação não muda", /Reabra a disciplina/.test((await recusa(publicarValidando)) ?? ""));
+    await prisma.disciplina.update({ where: { id: disciplinaId }, data: { status: projeto.disciplinas[0].status } });
+    await publicarValidando();
+    const validado = await lerFaltava();
+    check("publicar validando: publica e valida o arquivo que faltava, com quem e quando", (await estado(rVal.id)) === "publicado" && validado?.validado === true && validado.validadoPorId === usuario.id && validado.validadoEm != null);
+    const eventosVal = await prisma.documentoEvento.findMany({ where: { documentoId: dVal.id, tipo: "validacao" }, select: { uploadId: true, revisaoId: true, userId: true } });
+    check(
+      "publicar validando: um evento, só do arquivo que faltava",
+      eventosVal.length === 1 && eventosVal[0].uploadId === faltava.id && eventosVal[0].revisaoId === rVal.id && eventosVal[0].userId === usuario.id,
+    );
+
     // ── I7: bloqueio impede transição ──
     const bloq = await aplicarControleNoBanco({ revisaoId: r1.id, tipo: "bloqueio", quem, motivo: "Aguardando ART", escopos: ["download", "exclusao"] });
     check("I7: bloqueio impede publicar", /bloqueada/.test((await recusa(() => publicarNoBanco({ revisaoId: r1.id, quem }))) ?? ""));

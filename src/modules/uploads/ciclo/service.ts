@@ -58,7 +58,7 @@ const selectRevisao = {
       disciplinaId: true,
       // O tipo diz quais arquivos a publicação exige (Configurações → Nomenclatura → Tipos).
       tipo: { select: { sigla: true, formatosExigidos: true } },
-      disciplina: { select: { projetoId: true, responsaveis: { select: { userId: true } } } },
+      disciplina: { select: { projetoId: true, status: true, responsaveis: { select: { userId: true } } } },
     },
   },
   controles: {
@@ -68,7 +68,7 @@ const selectRevisao = {
   // O que VALE na revisão: fora da lixeira e não substituído por versão posterior.
   uploads: {
     where: { excluidoEm: null, substituidoPorId: null },
-    select: { id: true, nomeArquivo: true, validado: true, autorId: true },
+    select: { id: true, nomeArquivo: true, validado: true, autorId: true, versao: true, revisaoObs: true },
   },
 } satisfies Prisma.DocumentoRevisaoSelect;
 
@@ -80,7 +80,13 @@ function extensao(nome: string): string {
 }
 
 export function arquivosDaRevisao(r: RevisaoCarregada): ArquivoDaRevisao[] {
-  return r.uploads.map((u) => ({ id: u.id, nome: u.nomeArquivo, ext: extensao(u.nomeArquivo), validado: u.validado }));
+  return r.uploads.map((u) => ({
+    id: u.id,
+    nome: u.nomeArquivo,
+    ext: extensao(u.nomeArquivo),
+    validado: u.validado,
+    ajusteSolicitado: u.revisaoObs !== null,
+  }));
 }
 
 export function estadoParaTransicao(r: RevisaoCarregada): EstadoParaTransicao {
@@ -403,6 +409,28 @@ export async function arquivarNoBanco(p: { revisaoId: string; quem: { userId: st
   });
 }
 
+/**
+ * Valida os arquivos que faltavam, em nome de quem publica, com um evento por arquivo (o mesmo `validacao` do
+ * botão Validar). Condicionado ao que foi lido: ajuste pedido ou arquivo trocado no meio recusa a publicação.
+ */
+async function validarNaPublicacaoNoTx(tx: Tx, r: RevisaoCarregada, uploadIds: string[], userId: string): Promise<void> {
+  const { count } = await tx.upload.updateMany({
+    where: { id: { in: uploadIds }, revisaoId: r.id, validado: false, revisaoObs: null, excluidoEm: null, substituidoPorId: null },
+    data: { validado: true, validadoPorId: userId, validadoEm: new Date(), revisaoEm: null, revisaoPorId: null },
+  });
+  if (count !== uploadIds.length) throw new ActionError(MOTIVO_MUDOU);
+  for (const u of r.uploads.filter((x) => uploadIds.includes(x.id))) {
+    await gravarEventoNoTx(tx, {
+      documentoId: r.documentoId,
+      revisaoId: r.id,
+      uploadId: u.id,
+      tipo: "validacao",
+      userId,
+      detalhe: { arquivo: u.nomeArquivo, versao: u.versao, naPublicacao: true },
+    });
+  }
+}
+
 export type ResultadoPublicacao = ResultadoTransicao & {
   /** A1: revisões que saíram do caminho, com o que perderam. */
   substituidas: { revisaoId: string; numero: number; perdeuLiberacaoObra: boolean }[];
@@ -416,6 +444,7 @@ export type ResultadoPublicacao = ResultadoTransicao & {
 
 /**
  * Em análise → publicado (aprovação humana, D2-a/D3-c), com as automações na MESMA transação:
+ *  - D2-a: com `validarArquivos` (quem publica também valida), os arquivos sem validação são validados aqui.
  *  - A1: a publicada anterior e qualquer outra revisão aberta do documento vão para arquivado
  *    ("Substituída pela revisão N") e perdem liberado para obra / enviado ao cliente.
  *  - Envio ao cliente: com a opção do projeto (padrão ligada) a publicada vai ao cliente; desligada, vale a
@@ -431,6 +460,8 @@ export async function publicarNoBanco(p: {
   justificativa?: string | null;
   /** Documento sem tipo e sem DWG: a pessoa confirmou que ele não tem desenho (vira evento). */
   confirmarSemDwg?: boolean;
+  /** Quem publica tem `uploads:validar` (a action confere): publicar valida os arquivos que faltam. */
+  validarArquivos?: boolean;
 }): Promise<ResultadoPublicacao> {
   return emTransacao(async (tx) => {
     const r = await carregarRevisao(tx, p.revisaoId);
@@ -453,8 +484,12 @@ export async function publicarNoBanco(p: {
       confirmarSemDwg: p.confirmarSemDwg,
       siglaTipo: r.documento.tipo?.sigla ?? null,
       justificativa: p.justificativa,
+      // Mesma trava do botão Validar: com a entrega da disciplina finalizada, a validação não muda.
+      disciplinaAprovada: r.documento.disciplina.status === "aprovado",
+      validaNaPublicacao: p.validarArquivos === true,
     });
     if (!decisao.ok) throw new ActionError(decisao.motivo);
+    if (decisao.validarAgora) await validarNaPublicacaoNoTx(tx, r, decisao.validarAgora, p.quem.userId);
 
     // A1 — ANTES de publicar, as revisões anteriores ainda vivas saem do caminho. Nesta ordem porque o
     // índice "uma publicada por documento" é imediato: publicar primeiro veria duas no meio da transação.

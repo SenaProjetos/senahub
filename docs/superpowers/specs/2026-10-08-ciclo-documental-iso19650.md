@@ -36,7 +36,7 @@ sem selo, sem ações, serviço recusa.
 | em andamento | em análise | quem envia na disciplina (`arquivos:enviar` + muralha) | verificações do envio (A4); sem bloqueio |
 | em análise | em andamento (devolver) | `arquivos:publicar` | motivo obrigatório; notifica o autor (A8) |
 | em análise | em andamento (A10) | quem envia a rodada de apontamentos (`uploads:validar`) | automático no envio; sem bloqueio |
-| em análise | publicado | `arquivos:publicar` | todos os arquivos validados (D2-a); apontamentos (D3-c); sem bloqueio |
+| em análise | publicado | `arquivos:publicar` | todos os arquivos validados (D2-a; desde 2026-12-17, quem também tem `uploads:validar` valida os que faltam ao publicar — nunca arquivo com ajuste solicitado nem com a disciplina aprovada); apontamentos (D3-c); sem bloqueio |
 | publicado | arquivado | sistema (A1) ou `arquivos:publicar` com motivo | sem bloqueio |
 | em andamento / em análise | arquivado | só sistema (A1, "Substituída pela revisão N") | — |
 

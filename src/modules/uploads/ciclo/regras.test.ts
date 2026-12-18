@@ -24,6 +24,52 @@ describe("decidirPublicacao", () => {
     });
   });
 
+  describe("quem publica também valida (validaNaPublicacao)", () => {
+    const base = { pendencias: [], permitirComPendencias: false, validaNaPublicacao: true };
+    const dwg = { id: "u2", nome: "A-01.dwg", ext: "dwg", validado: false };
+
+    it("publica e devolve os arquivos que faltava validar", () => {
+      expect(decidirPublicacao({ ...base, arquivos: [arq(true), dwg] })).toEqual({ ok: true, restricao: null, validarAgora: ["u2"] });
+    });
+
+    it("tudo já validado: nada a validar (sem o campo)", () => {
+      expect(decidirPublicacao({ ...base, arquivos: [arq(true)] })).toEqual({ ok: true, restricao: null });
+    });
+
+    it("arquivo com ajuste solicitado recusa e diz qual", () => {
+      expect(decidirPublicacao({ ...base, arquivos: [arq(false), { ...dwg, ajusteSolicitado: true }] })).toEqual({
+        ok: false,
+        motivo: "Há ajuste solicitado em A-01.dwg. Valide o arquivo ou devolva a revisão antes de publicar.",
+      });
+    });
+
+    it("disciplina aprovada: a validação não muda, e a recusa manda reabrir; tudo validado publica", () => {
+      expect(decidirPublicacao({ ...base, disciplinaAprovada: true, arquivos: [dwg] })).toMatchObject({ ok: false, motivo: expect.stringMatching(/Reabra a disciplina.*A-01\.dwg/) });
+      expect(decidirPublicacao({ ...base, disciplinaAprovada: true, arquivos: [arq(true)] })).toEqual({ ok: true, restricao: null });
+    });
+
+    it("os outros bloqueios continuam: impeditivo em aberto não publica nem valida", () => {
+      expect(decidirPublicacao({ ...base, arquivos: [dwg], pendencias: [pend("impeditivo")] })).toMatchObject({ ok: false, motivo: expect.stringMatching(/impeditivo/) });
+    });
+
+    it("com pendências permitidas, a restrição e a validação saem juntas", () => {
+      expect(decidirPublicacao({ ...base, permitirComPendencias: true, justificativa: "prazo", arquivos: [dwg], pendencias: [pend()] })).toEqual({
+        ok: true,
+        restricao: { motivo: "Publicado com 1 apontamento pendente", abertos: 1 },
+        validarAgora: ["u2"],
+      });
+    });
+
+    it("sem tipo e sem DWG confirmado também leva a validação", () => {
+      expect(decidirPublicacao({ ...base, exigidos: "confirmar", confirmarSemDwg: true, arquivos: [arq(false)] })).toEqual({
+        ok: true,
+        restricao: null,
+        semDwgConfirmado: true,
+        validarAgora: ["u1"],
+      });
+    });
+  });
+
   it("arquivos exigidos pelo tipo: falta recusa dizendo o que falta; completo, ou modelo IFC, passa", () => {
     const sem = { pendencias: [], permitirComPendencias: false };
     expect(decidirPublicacao({ ...sem, arquivos: [arq()], exigidos: ["dwg", "pdf"], siglaTipo: "PLB" })).toEqual({

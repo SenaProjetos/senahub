@@ -10,7 +10,14 @@ import type { EstadoParaTransicao } from "./transicoes";
 import { formatosQueFaltam, resumoDosFormatos, rotuloDoFormato, type FormatoExigido } from "./formatos-exigidos";
 
 /** Arquivo que VALE na revisão: fora da lixeira e não substituído por versão mais nova. */
-export type ArquivoDaRevisao = { id: string; nome: string; ext: string; validado: boolean };
+export type ArquivoDaRevisao = {
+  id: string;
+  nome: string;
+  ext: string;
+  validado: boolean;
+  /** "Solicitar ajuste" pendente no arquivo: a publicação não valida por cima dessa decisão. */
+  ajusteSolicitado?: boolean;
+};
 
 export type PendenciaParaGate = { status: string; severidade: string | null; publicadoEm: Date | string | null };
 
@@ -22,6 +29,8 @@ export type DecisaoPublicacao =
       restricao: { motivo: string; abertos: number } | null;
       /** Documento sem tipo publicado sem DWG com a confirmação da pessoa: vira evento no histórico. */
       semDwgConfirmado?: true;
+      /** Arquivos ainda sem validação que a publicação valida (quem publica também valida). */
+      validarAgora?: string[];
     };
 
 /** Mesma frase no servidor (ActionError) e na tela, que reconhece o caso e oferece a confirmação. */
@@ -34,7 +43,9 @@ function plural(n: number, um: string, varios: string): string {
 
 /**
  * Pode publicar (em análise → publicado)?
- *  - D2-a: todos os arquivos da revisão validados — nada não validado chega ao cliente.
+ *  - D2-a: todos os arquivos da revisão validados — nada não validado chega ao cliente. Quem publica e também
+ *    valida (`validaNaPublicacao`, dono 2026-12-17) não precisa validar antes: a publicação valida os que
+ *    faltam (`validarAgora`) — menos o arquivo com ajuste solicitado, que é uma recusa explícita.
  *  - D3-c: apontamento IMPEDITIVO em aberto bloqueia sempre. Os demais bloqueiam, a menos que o
  *    projeto permita publicar com pendências; aí exige justificativa e devolve a restrição a aplicar.
  *  Rascunho de apontamento não conta (`contaComoTrabalho`).
@@ -54,6 +65,10 @@ export function decidirPublicacao(p: {
   /** Sigla do tipo, só para a mensagem. */
   siglaTipo?: string | null;
   justificativa?: string | null;
+  /** Quem publica também tem a permissão de validar: os arquivos sem validação são validados na publicação. */
+  validaNaPublicacao?: boolean;
+  /** Disciplina aprovada: a validação não muda (nem pelo botão Validar) até alguém reabrir a disciplina. */
+  disciplinaAprovada?: boolean;
 }): DecisaoPublicacao {
   if (p.arquivos.length === 0) return { ok: false, motivo: "A revisão não tem arquivo para publicar." };
   const exts = p.arquivos.map((a) => a.ext);
@@ -74,17 +89,34 @@ export function decidirPublicacao(p: {
   const faltaDwg = p.exigidos === "confirmar" && !modelo && !exts.map((e) => e.toLowerCase()).includes("dwg");
   // Sem tipo, a confirmação só é pedida depois de todo o resto estar certo (como a do carimbo):
   // confirmar e cair noutro erro em seguida faria a pessoa confirmar duas vezes.
-  const concluir = (restricao: { motivo: string; abertos: number } | null): DecisaoPublicacao => {
-    if (!faltaDwg) return { ok: true, restricao };
-    if (!p.confirmarSemDwg) return { ok: false, motivo: MOTIVO_SEM_DWG_SEM_TIPO };
-    return { ok: true, restricao, semDwgConfirmado: true };
-  };
   const semValidacao = p.arquivos.filter((a) => !a.validado);
+  const validarAgora = semValidacao.map((a) => a.id);
+  const concluir = (restricao: { motivo: string; abertos: number } | null): DecisaoPublicacao => {
+    const extra = validarAgora.length > 0 ? { validarAgora } : {};
+    if (!faltaDwg) return { ok: true, restricao, ...extra };
+    if (!p.confirmarSemDwg) return { ok: false, motivo: MOTIVO_SEM_DWG_SEM_TIPO };
+    return { ok: true, restricao, semDwgConfirmado: true, ...extra };
+  };
   if (semValidacao.length > 0) {
-    return {
-      ok: false,
-      motivo: `Valide os arquivos antes de publicar: ${semValidacao.map((a) => a.nome).join(", ")}.`,
-    };
+    if (p.disciplinaAprovada) {
+      return {
+        ok: false,
+        motivo: `A disciplina já foi aprovada e a validação dos arquivos não muda. Reabra a disciplina para publicar. Sem validação: ${semValidacao.map((a) => a.nome).join(", ")}.`,
+      };
+    }
+    if (!p.validaNaPublicacao) {
+      return {
+        ok: false,
+        motivo: `Valide os arquivos antes de publicar: ${semValidacao.map((a) => a.nome).join(", ")}.`,
+      };
+    }
+    const comAjuste = semValidacao.filter((a) => a.ajusteSolicitado);
+    if (comAjuste.length > 0) {
+      return {
+        ok: false,
+        motivo: `Há ajuste solicitado em ${comAjuste.map((a) => a.nome).join(", ")}. Valide o arquivo ou devolva a revisão antes de publicar.`,
+      };
+    }
   }
   const abertos = p.pendencias.filter(contaComoTrabalho);
   const impeditivos = abertos.filter((a) => a.severidade === "impeditivo");

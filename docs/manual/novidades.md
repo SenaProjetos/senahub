@@ -20,6 +20,13 @@ funcionalidade, veja a seção correspondente no [manual](README.md).
 > automaticamente a partir dos commits a cada publicação e lista *todas* as mudanças —
 > inclusive as internas. Esta aqui é a leitura em linguagem do dia a dia.
 
+## Publicar já valida os arquivos (dezembro/2026)
+
+- **Um passo a menos:** quem pode publicar e também validar não precisa mais validar cada arquivo antes. Ao
+  **Publicar**, os arquivos da revisão que faltavam são validados em seu nome, e isso fica no histórico do documento.
+- Arquivo com **ajuste solicitado** continua barrando a publicação: valide-o ou devolva a revisão.
+- O botão **Validar** continua existindo, para quem revisa arquivo por arquivo ou não publica.
+
 ## Vento pela NBR 6123:2023 (dezembro/2026)
 
 - **Estudo de vento no projeto:** aba **Estudos** → **Novo estudo** → **Vento (NBR 6123:2023)**. Lê as cotas e as larguras dos IFC da estrutura e da

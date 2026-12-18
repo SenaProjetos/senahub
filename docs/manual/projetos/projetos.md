@@ -712,7 +712,10 @@ ajustes (veja abaixo), e o projetista pode mandar a correção.
   nada. Se a revisão estiver **bloqueada**, os apontamentos são enviados mas ela continua em análise: o sistema
   avisa, e você devolve à mão depois de remover o bloqueio. Para publicar **com** apontamentos em aberto (quando
   o projeto permite), publique antes de enviá-los.
-- **Publicar** — só com todos os arquivos **validados** e com os **arquivos que o tipo do documento exige**
+- **Publicar** — só com todos os arquivos **validados**. Se você também pode validar, não precisa validar antes:
+  publicar valida os que faltam, em seu nome, e isso fica no histórico. Arquivo com **ajuste solicitado** não é
+  validado assim (valide-o ou devolva a revisão), e com a disciplina já **aprovada** a validação não muda (reabra a
+  disciplina). Quem publica sem poder validar continua dependendo de quem valida. Exige também os **arquivos que o tipo do documento exige**
   (Configurações → Nomenclatura → Tipos → ⋯ → *Arquivos exigidos para publicar*): por padrão o PDF; planta
   costuma exigir DWG e PDF; memorial, Word ou Excel e PDF; lista de quantitativo, só o Excel. Faltando algum, a
   mensagem diz qual. Documento **sem tipo** (comum na nomenclatura

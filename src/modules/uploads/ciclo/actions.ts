@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { defineAction, ActionError } from "@/lib/with-action";
+import { can } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
 import { ehAdminDoCiclo, exigirEscopoDaRevisao, exigirEscopoDoControle } from "./acesso";
 import {
@@ -165,6 +166,8 @@ export const publicarRevisao = defineAction(
       quem: { userId: user.id },
       justificativa: input.justificativa,
       confirmarSemDwg: input.confirmarSemDwg === true,
+      // Quem também valida não precisa validar antes: publicar valida os arquivos que faltam (dono, 2026-12-17).
+      validarArquivos: await can(user, "uploads", "validar"),
     });
     await notificarPublicacao(r, user.id);
     return { revisaoId: r.revisaoId, liberacaoObra: r.liberacaoObra, restricaoPendencias: r.restricaoPendencias, envioAoCliente: r.envioAoCliente };

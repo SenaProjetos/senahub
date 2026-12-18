@@ -610,7 +610,9 @@ returns it to `em_andamento` inside the round's transaction — `devolverPelosAp
 `restricao` — removal fills `removidoEm`, never deletes) and every change is a `DocumentoEvento` with `revisaoId` written
 INSIDE the transaction (`gravarEventoNoTx`). Only `ciclo/service.ts` changes state or controls (`updateMany` conditioned
 on the state read; pure table in `transicoes.ts`); the partial index `documento_revisao_um_publicado` enforces one
-publicada per document. Scope = pacote A without `.ifc` (`participaDoCiclo`); outside it the old flow and the
+publicada per document. Publishing needs every file validated; when the publisher also has `uploads:validar`, `publicarNoBanco`
+(`validarArquivos`) validates the missing ones in the same transaction (owner 2026-12-17), never a file with a pending
+"ajuste solicitado" nor in a discipline already `aprovado`. Scope = pacote A without `.ifc` (`participaDoCiclo`); outside it the old flow and the
 `DocumentoStatus` catalog still apply, inside it the catalog is no longer written. A VERSION is an internal re-send
 while the revision is `em_andamento` (`ultimaVersao`, `Upload.versaoNaRevisao`); a replaced file gets
 `substituidoPorId` and is hidden from top-level `upload` reads by the `versaoAtual` Prisma extension (escape:

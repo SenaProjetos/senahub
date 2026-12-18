@@ -26,12 +26,13 @@ const LOTE_UPSERT = 20;
  */
 export async function gravarEventoNoTx(
   tx: Prisma.TransactionClient,
-  e: { documentoId: string; revisaoId: string | null; tipo: TipoEvento; userId: string | null; detalhe?: Detalhe },
+  e: { documentoId: string; revisaoId: string | null; uploadId?: string | null; tipo: TipoEvento; userId: string | null; detalhe?: Detalhe },
 ): Promise<void> {
   await tx.documentoEvento.create({
     data: {
       documentoId: e.documentoId,
       revisaoId: e.revisaoId,
+      uploadId: e.uploadId ?? null,
       tipo: e.tipo,
       categoria: categoriaDoTipo(e.tipo),
       userId: e.userId,

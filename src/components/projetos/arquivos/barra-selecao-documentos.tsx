@@ -53,6 +53,9 @@ type LoteCiclo = "enviar" | "publicar" | "liberar_obra" | "enviar_cliente" | "ma
 /** Aviso da confirmação do lote "Publicar" quando o projeto envia ao cliente o que é publicado. */
 export const AVISO_PUBLICAR_ENVIA_AO_CLIENTE = "As revisões publicadas vão para o cliente.";
 
+/** Confirmação de "Publicar" para quem também valida: o servidor valida os arquivos que faltam. */
+export const AVISO_PUBLICAR_VALIDA = "Arquivo ainda sem validação é validado junto, em seu nome.";
+
 /** Embaixo do campo de "Marcar em revisão" (uma revisão ou o lote): o motivo sai no link público. */
 export const AVISO_MOTIVO_EM_REVISAO_PUBLICO = "O texto aparece para o cliente e para a obra no link dos arquivos.";
 
@@ -471,7 +474,7 @@ export function useAcoesSelecaoDocumentos({
           </DialogTitle>
           <DialogDescription>
             {loteCiclo === "publicar"
-              ? `${paraPublicar.length} ${paraPublicar.length === 1 ? "revisão em análise será publicada" : "revisões em análise serão publicadas"}. Publicado não volta; a revisão anterior de cada documento é arquivada.${envioAutomaticoAoCliente ? ` ${AVISO_PUBLICAR_ENVIA_AO_CLIENTE}` : ""}`
+              ? `${paraPublicar.length} ${paraPublicar.length === 1 ? "revisão em análise será publicada" : "revisões em análise serão publicadas"}. Publicado não volta; a revisão anterior de cada documento é arquivada.${podeValidar ? ` ${AVISO_PUBLICAR_VALIDA}` : ""}${envioAutomaticoAoCliente ? ` ${AVISO_PUBLICAR_ENVIA_AO_CLIENTE}` : ""}`
               : loteCiclo === "liberar_obra"
                 ? `${totalDoLote} ${totalDoLote === 1 ? "revisão publicada será liberada" : "revisões publicadas serão liberadas"} para obra. A equipe de obra passa a ver e é avisada; a que não puder (restrição, bloqueio) aparece no relatório com o motivo.`
                 : loteCiclo === "enviar_cliente"

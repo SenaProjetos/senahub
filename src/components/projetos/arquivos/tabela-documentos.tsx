@@ -579,7 +579,7 @@ export function TabelaDocumentos({
             description: "Envie o primeiro arquivo para começar.",
           };
     return (
-      <EnvioAoClienteProvider ativo={envioAutomaticoAoCliente} ehAdmin={ehAdmin}>
+      <EnvioAoClienteProvider ativo={envioAutomaticoAoCliente} ehAdmin={ehAdmin} podeValidar={podeValidar}>
         <div className="rounded-md border border-border bg-card">
           <EmptyState icon={temFiltroAtivo ? SearchX : FileX2} title={vazio.title} description={vazio.description} />
           {/* Excluir a última linha cai aqui: o diálogo em curso não pode sumir no meio. */}
@@ -592,7 +592,7 @@ export function TabelaDocumentos({
 
   return (
     // O diálogo do ciclo (do hook e do painel de detalhes) lê daqui se "Publicar" envia ao cliente.
-    <EnvioAoClienteProvider ativo={envioAutomaticoAoCliente} ehAdmin={ehAdmin}>
+    <EnvioAoClienteProvider ativo={envioAutomaticoAoCliente} ehAdmin={ehAdmin} podeValidar={podeValidar}>
     <div className="space-y-3">
       <DicaMenuContexto />
 

@@ -38,7 +38,7 @@ import {
   type DescricaoDoCarimbo,
 } from "@/modules/uploads/ciclo/envio-regras";
 import { CONFIRMACOES_DO_CICLO, confirmacaoDaRecusa, type ConfirmacaoDoCiclo } from "@/modules/uploads/ciclo/confirmacoes";
-import { AVISO_MOTIVO_EM_REVISAO_PUBLICO, AVISO_PUBLICAR_ENVIA_AO_CLIENTE } from "@/components/projetos/arquivos/barra-selecao-documentos";
+import { AVISO_MOTIVO_EM_REVISAO_PUBLICO, AVISO_PUBLICAR_ENVIA_AO_CLIENTE, AVISO_PUBLICAR_VALIDA } from "@/components/projetos/arquivos/barra-selecao-documentos";
 
 /**
  * O projeto envia ao cliente o que é publicado — o mesmo sinal que chega à barra de seleção. Vai por contexto
@@ -46,16 +46,31 @@ import { AVISO_MOTIVO_EM_REVISAO_PUBLICO, AVISO_PUBLICAR_ENVIA_AO_CLIENTE } from
  */
 const EnvioAoClienteDoProjeto = createContext(false);
 
-export function EnvioAoClienteProvider({ ativo, ehAdmin = false, children }: { ativo: boolean; ehAdmin?: boolean; children: ReactNode }) {
+export function EnvioAoClienteProvider({
+  ativo,
+  ehAdmin = false,
+  podeValidar = false,
+  children,
+}: {
+  ativo: boolean;
+  ehAdmin?: boolean;
+  podeValidar?: boolean;
+  children: ReactNode;
+}) {
   return (
     <EnvioAoClienteDoProjeto.Provider value={ativo}>
-      <AdminDoCiclo.Provider value={ehAdmin}>{children}</AdminDoCiclo.Provider>
+      <AdminDoCiclo.Provider value={ehAdmin}>
+        <ValidaAoPublicar.Provider value={podeValidar}>{children}</ValidaAoPublicar.Provider>
+      </AdminDoCiclo.Provider>
     </EnvioAoClienteDoProjeto.Provider>
   );
 }
 
 /** Só administrador vê a "exceção" do envio para análise. A trava de verdade é do servidor (`excecaoAdmin`). */
 const AdminDoCiclo = createContext(false);
+
+/** Quem publica também valida: o diálogo avisa que publicar valida os arquivos que faltam. Só texto — quem decide é o servidor. */
+const ValidaAoPublicar = createContext(false);
 
 /** O que a linha manda abrir: a escolha do menu e o ciclo da revisão. */
 export type PedidoCiclo = { escolha: EscolhaCiclo; ciclo: CicloDaLinha; nome: string };
@@ -71,7 +86,7 @@ type Config = {
   destrutivo?: boolean;
 };
 
-function configDe(p: PedidoCiclo, envioAutomaticoAoCliente: boolean): Config {
+function configDe(p: PedidoCiclo, envioAutomaticoAoCliente: boolean, validaAoPublicar: boolean): Config {
   const rev = p.ciclo.numero ? rotuloRevisao(p.ciclo.numero) : "";
   const e = p.escolha;
   if (e.tipo === "transicao") {
@@ -90,7 +105,7 @@ function configDe(p: PedidoCiclo, envioAutomaticoAoCliente: boolean): Config {
       case "publicar":
         return {
           titulo: `Publicar ${rev}`,
-          descricao: `Publicado não volta: correção vira uma nova revisão. A revisão anterior é arquivada e perde a liberação para obra.${envioAutomaticoAoCliente ? ` ${AVISO_PUBLICAR_ENVIA_AO_CLIENTE}` : ""}`,
+          descricao: `Publicado não volta: correção vira uma nova revisão. A revisão anterior é arquivada e perde a liberação para obra.${validaAoPublicar ? ` ${AVISO_PUBLICAR_VALIDA}` : ""}${envioAutomaticoAoCliente ? ` ${AVISO_PUBLICAR_ENVIA_AO_CLIENTE}` : ""}`,
           campo: { rotulo: "Justificativa (só se houver apontamentos em aberto e o projeto permitir publicar assim)", obrigatorio: false, placeholder: "Ex.: prazo da obra; pendências não afetam a execução" },
           botao: "Publicar",
         };
@@ -224,6 +239,7 @@ export function CicloAcaoDialog({ pedido, onFechar }: { pedido: PedidoCiclo | nu
   const router = useRouter();
   const envioAutomaticoAoCliente = useContext(EnvioAoClienteDoProjeto);
   const ehAdmin = useContext(AdminDoCiclo);
+  const validaAoPublicar = useContext(ValidaAoPublicar);
   const [pendente, start] = useTransition();
   // Exceção de administrador no envio para análise: pula nome, descrição e carimbo, com motivo.
   const [excecao, setExcecao] = useState(false);
@@ -273,7 +289,7 @@ export function CicloAcaoDialog({ pedido, onFechar }: { pedido: PedidoCiclo | nu
     setMotivoExcecao("");
   }
 
-  const cfgBase = pedido ? configDe(pedido, envioAutomaticoAoCliente) : null;
+  const cfgBase = pedido ? configDe(pedido, envioAutomaticoAoCliente, validaAoPublicar) : null;
   // R01 em diante: até a prévia chegar não há campo; com o carimbo lido, o campo só aparece contestando.
   const previaAtual = revisaoDoEnvio && previa?.revisaoId === revisaoDoEnvio ? previa : null;
   const lendoCarimbo = revisaoDoEnvio !== null && previaAtual === null;
