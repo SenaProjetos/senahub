@@ -274,6 +274,9 @@ documento (R00, R01, R02…), com o nome `CÓDIGO-FEDERADO-R00.ifc`.
 
 ## Se algo der errado
 
+- **"Não foi possível iniciar o 3D neste navegador"** — o navegador não conseguiu usar a placa de vídeo. Ative a
+  **aceleração de hardware** nas configurações do navegador, feche outras abas com modelos 3D e clique em **Tentar de
+  novo**. Os apontamentos e o resto da tela continuam funcionando sem o modelo.
 - **"Já há uma geração em andamento"** — só uma geração por projeto de cada vez; espere terminar.
 - **Geração presa** — se o servidor reiniciar no meio, a geração é liberada sozinha depois de
   45 minutos e dá para tentar de novo.

@@ -47,6 +47,8 @@ export function VistaVento3D({
 }) {
   const [engine, setEngine] = useState<ViewerEngine | null>(null);
   const [abertos, setAbertos] = useState(false);
+  /** O 3D não iniciou neste navegador: o aviso fica no lugar do modelo e nada está abrindo. */
+  const [sem3d, setSem3d] = useState(false);
   const [falha, setFalha] = useState<string | null>(null);
   const [baixando, setBaixando] = useState(false);
   /** A câmera anda para a vista de lado: a imagem baixada no meio do caminho sairia torta. */
@@ -129,7 +131,7 @@ export function VistaVento3D({
           {baixando ? <Loader2 aria-hidden className="mr-1.5 size-4 animate-spin" /> : <Download aria-hidden className="mr-1.5 size-4" />}
           Baixar imagem
         </Button>
-        {!abertos && modelos.length > 0 && (
+        {!abertos && !sem3d && modelos.length > 0 && (
           <span role="status" className="flex items-center gap-1.5 text-xs text-muted-foreground">
             <Loader2 aria-hidden className="size-3.5 animate-spin" />
             Abrindo o modelo…
@@ -143,7 +145,7 @@ export function VistaVento3D({
         </p>
       )}
       <div className="h-[60svh] min-h-80 w-full overflow-hidden rounded-md border">
-        <Viewer3D onReady={setEngine} onSelecionar={() => undefined} rotulo={`Vista 3D do estudo de vento a ${direcao}°`} />
+        <Viewer3D onReady={setEngine} onSelecionar={() => undefined} onFalha={setSem3d} rotulo={`Vista 3D do estudo de vento a ${direcao}°`} />
       </div>
       <p className="text-xs text-muted-foreground">
         Caixas: as faixas do estudo.{" "}

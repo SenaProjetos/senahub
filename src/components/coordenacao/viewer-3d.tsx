@@ -1,6 +1,9 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import { MonitorX } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
 import { ViewerEngine, type CaixaDeCorte, type SelecaoInfo } from "@/modules/coordenacao/viewer/engine";
 import { atalhoDeVistaPermitido } from "@/modules/coordenacao/viewer/vistas";
 import { comandoDeHistorico } from "@/modules/coordenacao/historico-realinhamento";
@@ -20,6 +23,8 @@ import { ehArrasteDeArea, ehDuploClique, retanguloDe } from "@/modules/coordenac
  * Clique vs. órbita: só dispara seleção se o ponteiro moveu < 5px (vale também no modo andar, onde arrastar gira o olhar).
  * Duplo clique enquadra o elemento; Shift + arrastar seleciona os elementos dentro do retângulo; passar o mouse realça o
  * elemento e o giro seguinte é em volta do ponto sob o cursor.
+ * Sem WebGL (aceleração de hardware desligada, acesso remoto, abas 3D demais) o motor não nasce: fica um aviso no lugar
+ * do modelo e o resto da tela segue. Deixar o erro escapar do efeito derrubaria a página inteira.
  */
 export default function Viewer3D({
   onReady,
@@ -29,6 +34,7 @@ export default function Viewer3D({
   onHistoricoVisibilidade,
   onQualidadeAutomatica,
   onCaixaDeCorte,
+  onFalha,
   duploCliqueEnquadra = true,
   rotulo = "Visualizador 3D dos modelos",
   contexto = "coordenacao",
@@ -45,6 +51,8 @@ export default function Viewer3D({
   onQualidadeAutomatica?: (qualidade: QualidadeViewer) => void;
   /** A pessoa arrastou um lado da caixa de corte na tela. */
   onCaixaDeCorte?: (caixa: CaixaDeCorte) => void;
+  /** O 3D não iniciou (`true`) ou a pessoa pediu para tentar de novo (`false`). O aviso já aparece aqui dentro. */
+  onFalha?: (falhou: boolean) => void;
   /** Duplo clique enquadra o elemento (desligue onde cada clique já é uma ação, como marcar um pedido). */
   duploCliqueEnquadra?: boolean;
   /** Nome acessível da área 3D (o canvas não tem texto; o foco não entra nele, então é uma imagem). */
@@ -62,6 +70,7 @@ export default function Viewer3D({
     onHistoricoVisibilidade,
     onQualidadeAutomatica,
     onCaixaDeCorte,
+    onFalha,
   });
   callbacksRef.current = {
     onReady,
@@ -71,26 +80,38 @@ export default function Viewer3D({
     onHistoricoVisibilidade,
     onQualidadeAutomatica,
     onCaixaDeCorte,
+    onFalha,
   };
   const contextoRef = useRef(contexto);
   const duploRef = useRef(duploCliqueEnquadra);
   duploRef.current = duploCliqueEnquadra;
 
+  const [falhou, setFalhou] = useState(false);
+
   useEffect(() => {
+    // Com a falha na tela não há container; "Tentar de novo" monta outro e este efeito roda outra vez.
     const container = containerRef.current;
     if (!container) return;
 
-    const engine = new ViewerEngine(container, {
-      onSelecionar: (info) => callbacksRef.current.onSelecionar(info),
-      onAndar: (andando) => callbacksRef.current.onAndar?.(andando),
-      onGiro: (girando) => callbacksRef.current.onGiro?.(girando),
-      onHistoricoVisibilidade: (pode) => callbacksRef.current.onHistoricoVisibilidade?.(pode),
-      onQualidadeAutomatica: (q) => callbacksRef.current.onQualidadeAutomatica?.(q),
-      onCaixaDeCorte: (c) => callbacksRef.current.onCaixaDeCorte?.(c),
-      qualidade: lerQualidadeDoNavegador(),
-      fundo: lerFundoDoNavegador(),
-      estilo: lerEstiloDoNavegador(contextoRef.current),
-    });
+    let engine: ViewerEngine;
+    try {
+      engine = new ViewerEngine(container, {
+        onSelecionar: (info) => callbacksRef.current.onSelecionar(info),
+        onAndar: (andando) => callbacksRef.current.onAndar?.(andando),
+        onGiro: (girando) => callbacksRef.current.onGiro?.(girando),
+        onHistoricoVisibilidade: (pode) => callbacksRef.current.onHistoricoVisibilidade?.(pode),
+        onQualidadeAutomatica: (q) => callbacksRef.current.onQualidadeAutomatica?.(q),
+        onCaixaDeCorte: (c) => callbacksRef.current.onCaixaDeCorte?.(c),
+        qualidade: lerQualidadeDoNavegador(),
+        fundo: lerFundoDoNavegador(),
+        estilo: lerEstiloDoNavegador(contextoRef.current),
+      });
+    } catch (err) {
+      console.error("[viewer 3D] o motor não iniciou:", err);
+      setFalhou(true);
+      callbacksRef.current.onFalha?.(true);
+      return;
+    }
     engineRef.current = engine;
     callbacksRef.current.onReady(engine);
 
@@ -261,7 +282,33 @@ export default function Viewer3D({
       engineRef.current = null;
       void engine.dispose();
     };
-  }, []);
+  }, [falhou]);
+
+  if (falhou) {
+    // z-[5]: por cima dos avisos que a tela põe sobre o modelo ("Carregando…"), por baixo da barra de ferramentas (z-10).
+    return (
+      <div role="alert" className="relative z-[5] flex size-full overflow-y-auto bg-background p-4">
+        <EmptyState
+          icon={MonitorX}
+          title="Não foi possível iniciar o 3D neste navegador"
+          description="Ative a aceleração de hardware nas configurações do navegador, feche outras abas com modelos 3D e tente de novo. Se continuar, use outro navegador ou computador."
+          className="m-auto max-w-md"
+          action={
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setFalhou(false);
+                onFalha?.(false);
+              }}
+            >
+              Tentar de novo
+            </Button>
+          }
+        />
+      </div>
+    );
+  }
 
   return <div ref={containerRef} role="img" aria-label={rotulo} className="relative size-full" />;
 }

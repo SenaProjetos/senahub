@@ -69,7 +69,7 @@ export function VerNoModeloDialog({
           </DialogDescription>
         </DialogHeader>
         <div className="relative flex-1">
-          {open && <Viewer3D onReady={onReady} onSelecionar={() => {}} />}
+          {open && <Viewer3D onReady={onReady} onSelecionar={() => {}} onFalha={(falhou) => setCarregando(!falhou)} />}
           {carregando && (
             <div className="absolute inset-0 flex items-center justify-center bg-background/60 text-sm text-muted-foreground">
               Carregando modelo…
