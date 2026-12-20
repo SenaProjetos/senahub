@@ -69,6 +69,21 @@ export const importarTopicoBcfSchema = z.object({
   texto: z.string().trim().max(1000),
   guids: z.array(z.string()).max(500),
   camera: cameraSchema,
+  /** Status do tópico no BCF, já traduzido (`statusDeBcf`). Só vale para o apontamento novo. */
+  status: z.enum(["aberta", "resolvida", "fechada"]).default("aberta"),
+  /** Última alteração do tópico no outro software (ISO). Na reimportação, decide se o status do arquivo entra. */
+  alteradoEm: z.string().datetime().nullable().default(null),
+  comentarios: z
+    .array(
+      z.object({
+        guid: z.string().trim().min(1).max(100),
+        autor: z.string().trim().max(200),
+        data: z.string().datetime().nullable(),
+        texto: z.string().trim().min(1).max(4000),
+      }),
+    )
+    .max(500)
+    .default([]),
 });
 
 export const editarApontamentoSchema = z.object({

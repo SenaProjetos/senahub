@@ -8642,6 +8642,9 @@ model ApontamentoCoordenacao {
   snapshotPath   String?
   /// aberta | resolvida | fechada | descartada
   status         String      @default("aberta")
+  /// Última mudança de status (escrita só por `mudarStatusApontamentoNoTx` e pela criação). A reimportação BCF compara
+  /// com a data de alteração do tópico: vale a mais recente.
+  statusAlteradoEm DateTime  @default(now())
   prioridade     String?
   /// Guid do Topic gerado no export BCF (habilita round-trip futuro).
   bcfGuid        String?
@@ -8653,11 +8656,33 @@ model ApontamentoCoordenacao {
   fechadoPorId   String?
   fechadoEm      DateTime?
   createdAt      DateTime    @default(now())
+  comentarios    ComentarioApontamentoCoordenacao[]
 
   @@index([projetoId, status])
   @@index([projetoId, numero])
   @@index([disciplinaId])
   @@map("apontamento_coordenacao")
+}
+
+/// Comentário de um apontamento 3D. Hoje só nasce da importação BCF (o `<Comment>` do tópico, vindo do Navisworks,
+/// Solibri, BIMcollab…): `autorNome` é o texto do BCF (às vezes um e-mail) e `autorId` fica nulo. `bcfGuid` é o Guid do
+/// comentário no BCF — reimportar o mesmo arquivo (ou um mais novo) só acrescenta os comentários que faltam.
+model ComentarioApontamentoCoordenacao {
+  id            String                 @id @default(cuid())
+  apontamentoId String
+  apontamento   ApontamentoCoordenacao @relation(fields: [apontamentoId], references: [id], onDelete: Cascade)
+  bcfGuid       String?
+  /// Usuário do SenaHub que escreveu; nulo quando veio de outro software (BCF).
+  autorId       String?
+  autorNome     String
+  texto         String
+  /// Quando foi escrito (a data do BCF, não a da importação).
+  data          DateTime
+  createdAt     DateTime               @default(now())
+
+  @@unique([apontamentoId, bcfGuid])
+  @@index([apontamentoId, data])
+  @@map("comentario_apontamento_coordenacao")
 }
 
 /// Teste de conflitos salvo (o "teste" do Clash Detective do Navisworks): Seleção A × Seleção B por CRITÉRIOS

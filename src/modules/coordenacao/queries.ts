@@ -184,6 +184,8 @@ export type ApontamentoView = {
   autorImage: string | null;
   tarefaId: string | null;
   createdAt: string;
+  /** Comentários (hoje só os vindos de BCF), do mais antigo ao mais novo. */
+  comentarios: { id: string; autor: string; data: string; texto: string }[];
 };
 
 /**
@@ -206,6 +208,19 @@ export async function apontamentosDoProjeto(projetoId: string): Promise<Apontame
       ? prisma.disciplina.findMany({ where: { id: { in: disciplinaIds } }, select: { id: true, disciplinaTextoLegado: true } })
       : Promise.resolve([]),
   ]);
+  const comentarios = rows.length
+    ? await prisma.comentarioApontamentoCoordenacao.findMany({
+        where: { apontamentoId: { in: rows.map((r) => r.id) } },
+        orderBy: [{ data: "asc" }, { createdAt: "asc" }],
+        select: { id: true, apontamentoId: true, autorNome: true, data: true, texto: true },
+      })
+    : [];
+  const comentariosPorApontamento = new Map<string, ApontamentoView["comentarios"]>();
+  for (const c of comentarios) {
+    const lista = comentariosPorApontamento.get(c.apontamentoId) ?? [];
+    lista.push({ id: c.id, autor: c.autorNome, data: c.data.toISOString(), texto: c.texto });
+    comentariosPorApontamento.set(c.apontamentoId, lista);
+  }
   const nome = new Map(users.map((u) => [u.id, u.name]));
   const imagemAutor = new Map(users.map((u) => [u.id, u.image]));
   const nomeDisciplina = new Map(disciplinas.map((d) => [d.id, d.disciplinaTextoLegado]));
@@ -227,6 +242,7 @@ export async function apontamentosDoProjeto(projetoId: string): Promise<Apontame
     autorImage: imagemAutor.get(r.autorId) ?? null,
     tarefaId: r.tarefaId,
     createdAt: r.createdAt.toISOString(),
+    comentarios: comentariosPorApontamento.get(r.id) ?? [],
   }));
 }
 

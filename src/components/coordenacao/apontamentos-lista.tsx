@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Check, ChevronDown, Download, Pencil, RotateCcw, Trash2, Undo2 } from "lucide-react";
+import { Check, ChevronDown, Download, MessageSquare, Pencil, RotateCcw, Trash2, Undo2 } from "lucide-react";
 import type { ApontamentoView } from "@/modules/coordenacao/queries";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -9,7 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { AvatarUsuario } from "@/components/ui/avatar-usuario";
 import { Label } from "@/components/ui/label";
-import { cn } from "@/lib/utils";
+import { cn, formatarDataHora } from "@/lib/utils";
 
 const STATUS_META: Record<string, { label: string; cls: string }> = {
   aberta: { label: "Aberta", cls: "text-warning border-warning/40" },
@@ -60,6 +60,15 @@ export function ApontamentosLista({
   onDescartar: (id: string) => void;
 }) {
   const [aberto, setAberto] = useState(true);
+  const [comentariosAbertos, setComentariosAbertos] = useState<Set<string>>(() => new Set());
+  function alternarComentarios(id: string) {
+    setComentariosAbertos((atual) => {
+      const novo = new Set(atual);
+      if (novo.has(id)) novo.delete(id);
+      else novo.add(id);
+      return novo;
+    });
+  }
   const ordenados = apontamentos.slice().sort((a, b) => a.numero - b.numero);
   const todosMarcados = apontamentos.length > 0 && selecaoExport.size === apontamentos.length;
 
@@ -141,6 +150,32 @@ export function ApontamentosLista({
                     {a.disciplinaNome}
                   </p>
                   <p className="mt-1 whitespace-pre-wrap break-words text-xs">{a.texto}</p>
+                  {a.comentarios.length > 0 && (
+                    <div className="mt-1" onClick={(e) => e.stopPropagation()}>
+                      <button
+                        type="button"
+                        className="flex items-center gap-1 text-[11px] text-muted-foreground hover:text-foreground"
+                        aria-expanded={comentariosAbertos.has(a.id)}
+                        aria-controls={`comentarios-${a.id}`}
+                        onClick={() => alternarComentarios(a.id)}
+                      >
+                        <MessageSquare className="size-3" aria-hidden="true" />
+                        {a.comentarios.length === 1 ? "1 comentário" : `${a.comentarios.length} comentários`}
+                      </button>
+                      {comentariosAbertos.has(a.id) && (
+                        <ul id={`comentarios-${a.id}`} className="mt-1 space-y-1.5 border-l-2 pl-2">
+                          {a.comentarios.map((c) => (
+                            <li key={c.id}>
+                              <p className="text-[11px] text-muted-foreground">
+                                {c.autor} · {formatarDataHora(c.data)}
+                              </p>
+                              <p className="whitespace-pre-wrap break-words text-xs">{c.texto}</p>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                  )}
                   <div className="mt-1.5 flex flex-wrap items-center gap-1" onClick={(e) => e.stopPropagation()}>
                     {editavel && (
                       <>

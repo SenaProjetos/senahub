@@ -39,6 +39,19 @@ export async function exportarBcf(
   });
   const nomeAutor = new Map(users.map((u) => [u.id, u.name]));
 
+  // Comentários (hoje só os vindos de BCF): exportados com o Guid original, para o outro software não duplicar.
+  const comentarios = await prisma.comentarioApontamentoCoordenacao.findMany({
+    where: { apontamentoId: { in: apontamentos.map((a) => a.id) } },
+    orderBy: { data: "asc" },
+    select: { apontamentoId: true, bcfGuid: true, autorNome: true, data: true, texto: true },
+  });
+  const comentariosPorApontamento = new Map<string, { guid: string; data: string; autor: string; texto: string }[]>();
+  for (const c of comentarios) {
+    const lista = comentariosPorApontamento.get(c.apontamentoId) ?? [];
+    lista.push({ guid: c.bcfGuid ?? randomUUID(), data: c.data.toISOString(), autor: c.autorNome, texto: c.texto });
+    comentariosPorApontamento.set(c.apontamentoId, lista);
+  }
+
   // Garante um bcfGuid estável por apontamento (grava se ainda não tem).
   const topicGuid = new Map<string, string>();
   for (const a of apontamentos) {
@@ -90,9 +103,11 @@ export async function exportarBcf(
             status: a.status,
             creationDate: a.createdAt.toISOString(),
             creationAuthor: nomeAutor.get(a.autorId) ?? "—",
+            modifiedDate: a.statusAlteradoEm.toISOString(),
             temViewpoint: true,
             temSnapshot: !!snapshot,
             viewpointGuid,
+            comentarios: comentariosPorApontamento.get(a.id),
           }),
           { name: `${guid}/markup.bcf` },
         );

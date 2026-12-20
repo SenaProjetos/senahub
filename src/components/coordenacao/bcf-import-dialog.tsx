@@ -29,6 +29,12 @@ export type ModeloBcfImport = { uploadId: string; disciplinaId: string | null; l
 
 type TopicoResolvido = { topico: TopicoComSnapshot; modeloId: string | null };
 
+const ROTULO_STATUS: Record<string, string> = { aberta: "Aberto", resolvida: "Resolvido", fechada: "Fechado" };
+
+function cortar(s: string, max: number): string {
+  return s.length > max ? `${s.slice(0, max - 1)}…` : s;
+}
+
 async function enviarSnapshot(apontamentoId: string, bytes: Uint8Array) {
   const fd = new FormData();
   fd.append("apontamentoId", apontamentoId);
@@ -78,7 +84,8 @@ export function BcfImportDialog({
       }
       setResolvidos(lista);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Falha ao ler o arquivo .bcfzip.");
+      console.error("[bcf] leitura do .bcfzip:", err);
+      toast.error("Não foi possível ler o arquivo. Confira se é um .bcfzip válido.");
     } finally {
       setProcessando(false);
     }
@@ -94,6 +101,8 @@ export function BcfImportDialog({
     let criados = 0;
     let duplicados = 0;
     let semModelo = 0;
+    let comentariosNovos = 0;
+    let statusAtualizados = 0;
     try {
       for (const { topico, modeloId } of resolvidos) {
         const alvoId = modeloId ?? modeloFallbackId;
@@ -108,15 +117,21 @@ export function BcfImportDialog({
           disciplinaId: modelo?.disciplinaId ?? undefined,
           uploadId: alvoId,
           bcfGuid: topico.guid,
-          titulo: topico.title,
-          texto: topico.description,
+          // Limites do apontamento (200/1000): um tópico do Navisworks com descrição longa entra cortado, não recusado.
+          titulo: cortar(topico.title.trim(), 200),
+          texto: cortar(topico.description.trim(), 1000),
           guids: topico.guids,
           camera,
+          status: topico.status,
+          alteradoEm: topico.alteradoEm,
+          comentarios: topico.comentarios,
         });
         if (!r.ok) {
           toast.error(`"${topico.title || topico.guid}": ${r.error}`);
           continue;
         }
+        comentariosNovos += r.data.comentariosNovos;
+        if (r.data.statusAtualizado) statusAtualizados++;
         if (r.data.duplicado) {
           duplicados++;
           continue;
@@ -127,6 +142,8 @@ export function BcfImportDialog({
       toast.success(
         `${criados} apontamento(s) importado(s)` +
           (duplicados > 0 ? `, ${duplicados} já existiam` : "") +
+          (comentariosNovos > 0 ? `, ${comentariosNovos} comentário(s) novo(s)` : "") +
+          (statusAtualizados > 0 ? `, ${statusAtualizados} status atualizado(s) pelo arquivo` : "") +
           (semModelo > 0 ? `, ${semModelo} sem modelo (pulados)` : "") +
           ".",
       );
@@ -175,7 +192,12 @@ export function BcfImportDialog({
                     )}
                     <div className="min-w-0 flex-1">
                       <p className="truncate font-medium">{topico.title || "(sem título)"}</p>
-                      <p className="truncate text-muted-foreground">{nomeModelo(modeloId) ?? "sem correspondência"}</p>
+                      <p className="truncate text-muted-foreground">
+                        {nomeModelo(modeloId) ?? "sem correspondência"}
+                        {" · "}
+                        {ROTULO_STATUS[topico.status] ?? "Aberto"}
+                        {topico.comentarios.length > 0 && ` · ${topico.comentarios.length} comentário(s)`}
+                      </p>
                     </div>
                   </div>
                 ))}

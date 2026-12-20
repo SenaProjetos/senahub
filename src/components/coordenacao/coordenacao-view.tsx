@@ -215,6 +215,13 @@ export function CoordenacaoView({
   const [corte, setCorte] = useState<CorteConfig>(null);
 
   const [apontamentos, setApontamentos] = useState<ApontamentoView[]>(apontamentosIniciais);
+  // A lista do servidor chega de novo depois de cada revalidação (importar BCF, enviar…): ela vence o estado local,
+  // senão o apontamento importado e os comentários só apareceriam recarregando a página.
+  const [apontamentosDoServidor, setApontamentosDoServidor] = useState(apontamentosIniciais);
+  if (apontamentosDoServidor !== apontamentosIniciais) {
+    setApontamentosDoServidor(apontamentosIniciais);
+    setApontamentos(apontamentosIniciais);
+  }
   const [apontamentoSelecionadoId, setApontamentoSelecionadoId] = useState<string | null>(null);
   const [draftAberto, setDraftAberto] = useState(false);
   const [draftInfo, setDraftInfo] = useState<DraftInfo | null>(null);
@@ -905,6 +912,7 @@ export function CoordenacaoView({
         autorImage: null,
         tarefaId: null,
         createdAt: new Date().toISOString(),
+        comentarios: [],
       };
       setApontamentos((as) => [...as, novo]);
       setApontamentoSelecionadoId(novo.id);

@@ -117,6 +117,8 @@ export type TopicBcf = {
   status: string; // status interno (aberta|resolvida|…)
   creationDate: string; // ISO 8601
   creationAuthor: string;
+  /** ISO 8601. Apontamento: a última mudança de status — a reimportação compara a data que o outro software devolver. */
+  modifiedDate?: string;
   temViewpoint: boolean;
   temSnapshot: boolean;
   viewpointGuid: string;
@@ -129,6 +131,8 @@ export type TopicBcf = {
   assignedTo?: string;
   /** Nome do arquivo da imagem (padrão `snapshot.png`; o BCF 2.1 aceita PNG ou JPEG). */
   snapshot?: string;
+  /** Comentários do tópico (o Guid é o mesmo da importação, então o outro software não os duplica). */
+  comentarios?: readonly { guid: string; data: string; autor: string; texto: string }[];
 };
 
 export function markupXml(t: TopicBcf): string {
@@ -145,9 +149,20 @@ export function markupXml(t: TopicBcf): string {
     `    <CreationDate>${escaparXml(t.creationDate)}</CreationDate>`,
     `    <CreationAuthor>${escaparXml(t.creationAuthor)}</CreationAuthor>`,
   );
+  if (t.modifiedDate) linhas.push(`    <ModifiedDate>${escaparXml(t.modifiedDate)}</ModifiedDate>`);
   if (t.assignedTo) linhas.push(`    <AssignedTo>${escaparXml(t.assignedTo)}</AssignedTo>`);
   if (t.description.trim()) linhas.push(`    <Description>${escaparXml(t.description)}</Description>`);
   linhas.push(`  </Topic>`);
+  // XSD 2.1: Topic, Comment*, Viewpoints* — e dentro do Comment: Date, Author, Comment.
+  for (const c of t.comentarios ?? []) {
+    linhas.push(
+      `  <Comment Guid="${escaparXml(c.guid)}">`,
+      `    <Date>${escaparXml(c.data)}</Date>`,
+      `    <Author>${escaparXml(c.autor)}</Author>`,
+      `    <Comment>${escaparXml(c.texto)}</Comment>`,
+      `  </Comment>`,
+    );
+  }
   if (t.temViewpoint) {
     linhas.push(`  <Viewpoints Guid="${escaparXml(t.viewpointGuid)}">`);
     linhas.push(`    <Viewpoint>viewpoint.bcfv</Viewpoint>`);

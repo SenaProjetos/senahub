@@ -6,7 +6,12 @@ import { prisma } from "@/lib/prisma";
 import { notificarMuitos } from "@/lib/notificar";
 import { enfileirarConversao, enfileirarConversaoDocumento } from "@/modules/coordenacao/service";
 import { realinharModelo } from "@/modules/coordenacao/deslocamento";
-import { criarApontamentoCoordenacaoNoTx } from "@/modules/coordenacao/apontamento-service";
+import {
+  criarApontamentoCoordenacaoNoTx,
+  mudarStatusApontamentoNoTx,
+  travarApontamentosDoProjetoNoTx,
+  type StatusApontamento,
+} from "@/modules/coordenacao/apontamento-service";
 import { lerGeorrefUpload, gravarGeorrefUpload } from "@/modules/coordenacao/georreferenciamento";
 import { parseModeloId } from "@/modules/coordenacao/modelo-ref";
 import { ORIGEM_MODELO_FEDERADO } from "@/modules/documentos-cliente/origens";
@@ -16,6 +21,7 @@ import { getSession, type SessionUser } from "@/lib/session";
 import { can, podeAtuarEmDisciplinaAlheia } from "@/lib/permissions";
 import { modelosCoordenacao, versoesConvertidasDoUpload } from "@/modules/coordenacao/queries";
 import { veModelosDoProjeto } from "@/modules/coordenacao/acesso";
+import { statusNaReimportacao } from "@/modules/coordenacao/bcf/status-reimportacao";
 import {
   converterModeloSchema,
   modeloNaCompatibilizacaoSchema,
@@ -292,18 +298,61 @@ const baseVer = { modulo: "coordenacao", recurso: "coordenacao", permissao: "ver
  * Importa 1 tópico BCF como apontamento — dedup por `bcfGuid` (reimportar o mesmo
  * .bcfzip não duplica). O chamador (dialog de import) já resolveu qual modelo/
  * disciplina ancora o tópico (por guids, ou fallback escolhido pelo usuário).
+ * O apontamento novo nasce no status do tópico; os comentários entram com o Guid do BCF, então
+ * reimportar (o mesmo arquivo ou um mais novo) só acrescenta os que faltam. Num apontamento que já
+ * existe vale a mudança mais recente (`statusNaReimportacao`): o status do arquivo só entra se o tópico
+ * foi alterado lá depois da última mudança de status aqui.
  */
 export const importarTopicoBcf = defineAction(
   { ...baseGerir, acao: "importar-topico-bcf", schema: importarTopicoBcfSchema, entidadeId: (d) => (d as { id: string }).id },
   async (input, { user }) => {
-    const existente = await prisma.apontamentoCoordenacao.findFirst({
-      where: { projetoId: input.projetoId, bcfGuid: input.bcfGuid },
-      select: { id: true, numero: true },
-    });
-    if (existente) return { id: existente.id, numero: existente.numero, duplicado: true };
+    const comentarios = (apontamentoId: string) =>
+      input.comentarios.map((c) => ({
+        apontamentoId,
+        bcfGuid: c.guid,
+        autorNome: c.autor || "Sem autor no BCF",
+        texto: c.texto,
+        data: c.data ? new Date(c.data) : new Date(),
+      }));
 
-    const apontamento = await prisma.$transaction((tx) =>
-      criarApontamentoCoordenacaoNoTx(tx, {
+    // A trava vem ANTES de procurar o tópico: duas importações do mesmo arquivo ao mesmo tempo (duplo clique, duas
+    // abas) esperam uma pela outra, e a segunda acha o apontamento da primeira em vez de criar outro.
+    const r = await prisma.$transaction(async (tx) => {
+      await travarApontamentosDoProjetoNoTx(tx, input.projetoId);
+      const existente = await tx.apontamentoCoordenacao.findFirst({
+        where: { projetoId: input.projetoId, bcfGuid: input.bcfGuid },
+        select: { id: true, numero: true, status: true, statusAlteradoEm: true, tarefaItemId: true },
+      });
+      if (existente) {
+        const { count } = await tx.comentarioApontamentoCoordenacao.createMany({
+          data: comentarios(existente.id),
+          skipDuplicates: true,
+        });
+        const novo = statusNaReimportacao({
+          local: existente.status,
+          localEm: existente.statusAlteradoEm,
+          bcf: input.status,
+          bcfEm: input.alteradoEm,
+        });
+        // Condicionado ao status lido: se alguém mudou aqui nesse meio-tempo, a mudança dele é a mais recente.
+        const mudou =
+          novo !== null &&
+          (await mudarStatusApontamentoNoTx(tx, {
+            id: existente.id,
+            de: existente.status,
+            para: novo,
+            porId: user.id,
+            tarefaItemId: existente.tarefaItemId,
+          }));
+        return {
+          id: existente.id,
+          numero: existente.numero,
+          duplicado: true,
+          comentariosNovos: count,
+          statusAtualizado: mudou ? novo : null,
+        };
+      }
+      const a = await criarApontamentoCoordenacaoNoTx(tx, {
         projetoId: input.projetoId,
         disciplinaId: input.disciplinaId ?? null,
         uploadId: input.uploadId,
@@ -313,10 +362,17 @@ export const importarTopicoBcf = defineAction(
         camera: input.camera,
         autorId: user.id,
         bcfGuid: input.bcfGuid,
-      }),
-    );
-    revalidarCoordenacao(input.projetoId);
-    return { id: apontamento.id, numero: apontamento.numero, duplicado: false };
+        status: input.status,
+      });
+      const { count } = await tx.comentarioApontamentoCoordenacao.createMany({
+        data: comentarios(a.id),
+        skipDuplicates: true,
+      });
+      return { id: a.id, numero: a.numero, duplicado: false, comentariosNovos: count, statusAtualizado: null };
+    });
+    if (!r.duplicado || r.comentariosNovos > 0 || r.statusAtualizado) revalidarCoordenacao(input.projetoId);
+    if (r.statusAtualizado) revalidatePath("/tarefas");
+    return r;
   },
 );
 
@@ -373,6 +429,21 @@ export const excluirApontamentoCoordenacao = defineAction(
   },
 );
 
+/** Muda o status pelo escritor único; se outra pessoa mudou antes (o status lido já não vale), recusa. */
+async function mudarStatusOuRecusar(
+  a: { id: string; status: string; tarefaItemId: string | null },
+  para: StatusApontamento,
+  porId: string,
+): Promise<void> {
+  const ok = await prisma.$transaction((tx) =>
+    mudarStatusApontamentoNoTx(tx, { id: a.id, de: a.status, para, porId, tarefaItemId: a.tarefaItemId }),
+  );
+  if (ok) return;
+  // Dois cliques pedindo o mesmo status: o segundo acha o status já lá e não é erro.
+  const agora = await prisma.apontamentoCoordenacao.findUnique({ where: { id: a.id }, select: { status: true } });
+  if (agora?.status !== para) throw new ActionError("O status deste apontamento mudou enquanto você agia. Recarregue a página.");
+}
+
 /** Projetista/responsável marca o apontamento como resolvido; sincroniza o item de checklist. */
 export const resolverApontamentoCoordenacao = defineAction(
   { ...baseVer, acao: "resolver-apontamento", schema: idApontamentoSchema, entidadeId: (_d, i) => i.id },
@@ -384,17 +455,9 @@ export const resolverApontamentoCoordenacao = defineAction(
     if (a.status === "fechada" || a.status === "descartada") {
       throw new ActionError("Apontamento já encerrado.");
     }
-    await prisma.$transaction(async (tx) => {
-      await tx.apontamentoCoordenacao.update({
-        where: { id: a.id },
-        data: { status: "resolvida", resolvidoPorId: user.id, resolvidoEm: new Date() },
-      });
-      // `updateMany` (não `update`): `tarefaItemId` é ponteiro SEM FK e pode estar órfão — o
-      // item de checklist some junto com a tarefa. Com `update`, o P2025 do Prisma não é
-      // `ActionError` e derrubaria a mudança de estado com um erro genérico. Mesma correção
-      // aplicada em `modules/projetos/pendencias/actions.ts#transicionar`.
-      if (a.tarefaItemId) await tx.tarefaItem.updateMany({ where: { id: a.tarefaItemId }, data: { concluido: true } });
-    });
+    // Já resolvido: não regrava quem/quando (a data de status é a que a reimportação BCF compara).
+    if (a.status === "resolvida") return { id: a.id };
+    await mudarStatusOuRecusar(a, "resolvida", user.id);
     revalidarCoordenacao(a.projetoId);
     revalidatePath("/tarefas");
     return { id: a.id };
@@ -410,13 +473,7 @@ export const reabrirApontamentoCoordenacao = defineAction(
     if (a.disciplinaId) await exigirResponsavelOuGlobal(a.disciplinaId, user);
     else await exigirMembroOuGlobal(a.projetoId, user); // IFC recebido: gate por membro do projeto
     if (a.status !== "resolvida") throw new ActionError("Só apontamentos resolvidos podem ser reabertos.");
-    await prisma.$transaction(async (tx) => {
-      await tx.apontamentoCoordenacao.update({
-        where: { id: a.id },
-        data: { status: "aberta", resolvidoPorId: null, resolvidoEm: null },
-      });
-      if (a.tarefaItemId) await tx.tarefaItem.updateMany({ where: { id: a.tarefaItemId }, data: { concluido: false } });
-    });
+    await mudarStatusOuRecusar(a, "aberta", user.id);
     revalidarCoordenacao(a.projetoId);
     revalidatePath("/tarefas");
     return { id: a.id };
@@ -430,13 +487,7 @@ export const fecharApontamentoCoordenacao = defineAction(
     const a = await prisma.apontamentoCoordenacao.findUnique({ where: { id: input.id } });
     if (!a) throw new ActionError("Apontamento não encontrado.");
     if (a.status === "fechada") return { id: a.id };
-    await prisma.$transaction(async (tx) => {
-      await tx.apontamentoCoordenacao.update({
-        where: { id: a.id },
-        data: { status: "fechada", fechadoPorId: user.id, fechadoEm: new Date() },
-      });
-      if (a.tarefaItemId) await tx.tarefaItem.updateMany({ where: { id: a.tarefaItemId }, data: { concluido: true } });
-    });
+    await mudarStatusOuRecusar(a, "fechada", user.id);
     revalidarCoordenacao(a.projetoId);
     revalidatePath("/tarefas");
     return { id: a.id };
@@ -450,13 +501,7 @@ export const descartarApontamentoCoordenacao = defineAction(
     const a = await prisma.apontamentoCoordenacao.findUnique({ where: { id: input.id } });
     if (!a) throw new ActionError("Apontamento não encontrado.");
     if (a.status === "descartada") return { id: a.id };
-    await prisma.$transaction(async (tx) => {
-      await tx.apontamentoCoordenacao.update({
-        where: { id: a.id },
-        data: { status: "descartada", fechadoPorId: user.id, fechadoEm: new Date() },
-      });
-      if (a.tarefaItemId) await tx.tarefaItem.updateMany({ where: { id: a.tarefaItemId }, data: { concluido: true } });
-    });
+    await mudarStatusOuRecusar(a, "descartada", user.id);
     revalidarCoordenacao(a.projetoId);
     revalidatePath("/tarefas");
     return { id: a.id };

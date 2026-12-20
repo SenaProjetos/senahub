@@ -16,7 +16,9 @@ export type Vec3 = [number, number, number];
 const DISTANCIA_ALVO = 10;
 
 /** BCF TopicStatus → status interno (inverso de statusParaBcf do writer). */
-const STATUS_INTERNO: Record<string, string> = {
+export type StatusImportado = "aberta" | "resolvida" | "fechada";
+
+const STATUS_INTERNO: Record<string, StatusImportado> = {
   open: "aberta",
   "in progress": "aberta",
   active: "aberta",
@@ -24,7 +26,7 @@ const STATUS_INTERNO: Record<string, string> = {
   closed: "fechada",
 };
 
-export function statusDeBcf(bcfStatus: string | null): string {
+export function statusDeBcf(bcfStatus: string | null): StatusImportado {
   if (!bcfStatus) return "aberta";
   return STATUS_INTERNO[bcfStatus.trim().toLowerCase()] ?? "aberta";
 }
@@ -33,14 +35,29 @@ export type TopicoImportado = {
   guid: string;
   title: string;
   description: string;
-  status: string; // interno (aberta|resolvida|fechada)
+  status: StatusImportado;
   creationAuthor: string;
   creationDate: string;
+  /** Última alteração do tópico no outro software (ISO): `ModifiedDate` do Topic, senão `CreationDate`; null se ilegível. */
+  alteradoEm: string | null;
   guids: string[]; // IfcGuids selecionados no viewpoint
   camera: { position: Vec3; target: Vec3 } | null;
   /** Nome do arquivo de snapshot referenciado no markup (F2 lê os bytes do zip). */
   snapshotFile: string | null;
+  /** `<Comment>` do tópico, na ordem do arquivo (só os que têm Guid e texto). */
+  comentarios: ComentarioImportado[];
 };
+
+export type ComentarioImportado = {
+  guid: string;
+  autor: string;
+  /** ISO 8601 (UTC) ou null quando o BCF não traz data legível. */
+  data: string | null;
+  texto: string;
+};
+
+/** Limite do texto de um comentário importado (o resto é cortado com "…"). */
+export const MAX_TEXTO_COMENTARIO = 4000;
 
 // ── Helpers de parsing tolerante ────────────────────────────────
 
@@ -115,6 +132,50 @@ function guidsDoViewpoint(xml: string): string[] {
   return guids;
 }
 
+/** Data do BCF (xs:dateTime) → ISO; ilegível → null. */
+function dataIso(s: string | null): string | null {
+  if (!s) return null;
+  const d = new Date(s);
+  return Number.isNaN(d.getTime()) ? null : d.toISOString();
+}
+
+/**
+ * Comentários do markup. O BCF usa a MESMA tag duas vezes: o bloco `<Comment Guid="…">` (com Date, Author,
+ * Viewpoint…) e, dentro dele, o texto em `<Comment>` sem atributo. Por isso o bloco vai de uma abertura com
+ * Guid até a próxima (ou o fim), e o texto é o `<Comment>` sem atributo dentro dele. Guid repetido fica com o primeiro.
+ */
+export function comentariosDoMarkup(xml: string): ComentarioImportado[] {
+  const aberturas = [...xml.matchAll(/<(?:[\w.-]+:)?Comment\s[^>]*?\bGuid="([^"]*)"[^>]*>/gi)];
+  const lista: ComentarioImportado[] = [];
+  const vistos = new Set<string>();
+  aberturas.forEach((m, i) => {
+    const inicio = (m.index ?? 0) + m[0].length;
+    const fim = i + 1 < aberturas.length ? (aberturas[i + 1].index ?? xml.length) : xml.length;
+    const bloco = xml.slice(inicio, fim);
+    const guid = desescaparXml(m[1]).trim();
+    const t = bloco.match(/<(?:[\w.-]+:)?Comment>([\s\S]*?)<\/(?:[\w.-]+:)?Comment>/i);
+    let texto = t ? desescaparXml(t[1].trim()) : "";
+    if (!guid || guid.length > 100 || !texto || vistos.has(guid)) return; // Guid fora do padrão: o comentário fica de fora, não o tópico
+    vistos.add(guid);
+    if (texto.length > MAX_TEXTO_COMENTARIO) texto = `${texto.slice(0, MAX_TEXTO_COMENTARIO - 1)}…`;
+    lista.push({ guid, autor: (conteudo(bloco, "Author") ?? "").slice(0, 200), data: dataIso(conteudo(bloco, "Date")), texto });
+  });
+  return lista;
+}
+
+/**
+ * Data da última alteração do tópico. Só olha o trecho do Topic ANTES dos comentários: no BCF 3.0 eles ficam dentro do
+ * Topic, e o `ModifiedDate` de um comentário não é o do tópico.
+ */
+function alteracaoDoTopico(xml: string): string | null {
+  const abre = xml.search(/<(?:[\w.-]+:)?Topic[\s>]/i);
+  if (abre < 0) return null;
+  const resto = xml.slice(abre);
+  const corte = resto.search(/<(?:[\w.-]+:)?(?:Comments?\b|\/(?:[\w.-]+:)?Topic>)/i);
+  const topico = corte < 0 ? resto : resto.slice(0, corte);
+  return dataIso(conteudo(topico, "ModifiedDate")) ?? dataIso(conteudo(topico, "CreationDate"));
+}
+
 /**
  * Compõe um tópico importado a partir do markup.bcf (obrigatório) e do
  * viewpoint.bcfv (opcional). Sem Guid ou Title válidos → retorna null (tópico
@@ -142,8 +203,10 @@ export function lerTopico(markupXml: string, viewpointXml: string | null): Topic
     status: statusDeBcf(bcfStatus),
     creationAuthor: conteudo(markupXml, "CreationAuthor") ?? "",
     creationDate: conteudo(markupXml, "CreationDate") ?? "",
+    alteradoEm: alteracaoDoTopico(markupXml),
     guids,
     camera,
     snapshotFile: conteudo(markupXml, "Snapshot"),
+    comentarios: comentariosDoMarkup(markupXml),
   };
 }
