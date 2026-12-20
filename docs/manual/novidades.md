@@ -20,6 +20,15 @@ funcionalidade, veja a seção correspondente no [manual](README.md).
 > automaticamente a partir dos commits a cada publicação e lista *todas* as mudanças —
 > inclusive as internas. Esta aqui é a leitura em linguagem do dia a dia.
 
+## Compatibilização: comentários do BCF e aviso sem 3D (dezembro/2026)
+
+- **Importar BCF traz os comentários** de cada tópico (Navisworks, BIMcollab, Solibri…). Na lista de apontamentos,
+  clique em "N comentários" para ler. Reimportar só acrescenta os que faltam, e o BCF exportado leva os comentários.
+- **Status pela mudança mais recente:** ao reimportar, o status do tópico só vale se ele foi alterado no outro programa
+  depois da última mudança de status feita no SenaHub. Um arquivo antigo não desfaz mais o que foi resolvido aqui.
+- **Sem 3D no navegador, a tela continua:** quando o navegador não consegue usar a placa de vídeo, aparece um aviso no
+  lugar do modelo, com **Tentar de novo**, em vez de a página inteira dar erro. Os apontamentos seguem funcionando.
+
 ## Publicar já valida os arquivos (dezembro/2026)
 
 - **Um passo a menos:** quem pode publicar e também validar não precisa mais validar cada arquivo antes. Ao

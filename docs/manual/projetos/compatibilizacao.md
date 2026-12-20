@@ -172,6 +172,12 @@ Ao lado do **Gerar relatório**, com os mesmos conflitos:
 
 No "um arquivo por responsável", o BCF e o Excel saem num arquivo só, com a coluna do responsável.
 
+**Importar BCF** (no ⋯ dos apontamentos): cada tópico do arquivo vira um apontamento; reimportar o mesmo arquivo não
+duplica. Os **comentários** do tópico (Navisworks, BIMcollab, Solibri…) entram no apontamento — clique em
+"N comentários" na lista para ler — e, ao reimportar, só os que faltam são acrescentados. O **status** (aberto,
+resolvido, fechado) de um apontamento que já existe só muda se o tópico foi alterado no outro programa **depois** da
+última mudança de status feita aqui: vale a mudança mais recente. Os comentários também saem no BCF exportado.
+
 **Ajustes do relatório** (quem gerencia a coordenação, no fim das opções): os limites da gravidade e o logo da faixa
 (SenaHub ou Sena Projetos). Valem para todos os projetos.
 
