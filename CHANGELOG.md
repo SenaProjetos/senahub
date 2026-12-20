@@ -2,6 +2,90 @@
 
 Todas as mudanças relevantes do SenaHub. Formato baseado em Conventional Commits; versionamento SemVer.
 
+## [1.40.0](https://github.com/SenaProjetos/senahub/compare/v1.39.1...v1.40.0) (2026-12-20)
+
+
+### ✨ Funcionalidades
+
+* **arquivos:** botões "Baixar" nas pastas das entregas do cliente ([c4f5654](https://github.com/SenaProjetos/senahub/commit/c4f5654b0296db177ceff0e247169f5eb59ef239))
+* **arquivos:** publicar valida os arquivos que faltam ([c107f20](https://github.com/SenaProjetos/senahub/commit/c107f200391fb20ce0d1732f948fa6972d3a1f34))
+* **coordenacao:** comentários do BCF e status pela mudança mais recente na reimportação ([017f23f](https://github.com/SenaProjetos/senahub/commit/017f23f29673a751f1ab25f55289634a2a2eb9e4))
+* **estudos:** estudo de vento do projeto lendo IFCs, localização e terreno ([32049b0](https://github.com/SenaProjetos/senahub/commit/32049b0b1bf197d7f514687d1817d053c58079e7))
+* **estudos:** extração de pavimentos e contornos dos IFCs para o estudo de vento ([cc93e8f](https://github.com/SenaProjetos/senahub/commit/cc93e8f8123185fc8790dafd41458804dbe1e251))
+* **estudos:** terreno ANADEM e sugestão de S1 por direção ([eac39c0](https://github.com/SenaProjetos/senahub/commit/eac39c0e2fa8ea85a11057112f60991484f86035))
+* **estudos:** vista 3D do estudo de vento com as forças por laje ([6b658ff](https://github.com/SenaProjetos/senahub/commit/6b658ffaf403a98bc454a4cbfb06542baf3cb2e5))
+* **ferramentas:** calculadora de vento pela NBR 6123:2023 ([91ca402](https://github.com/SenaProjetos/senahub/commit/91ca4024298d33ba37850376f87d30dbeafbfdb5))
+* **financeiro:** rentabilidade por projeto em caixa ou competência ([0690266](https://github.com/SenaProjetos/senahub/commit/06902664d1a286133584bc4f7abff7320810889e)), closes [#4](https://github.com/SenaProjetos/senahub/issues/4)
+* **permissoes:** checar várias pessoas contra uma lista de permissões de uma vez ([52a3d3e](https://github.com/SenaProjetos/senahub/commit/52a3d3edcee44ab8710e8438c9bf76e4ec3a373e))
+* **projetos:** fase começa também pela EAP e pelo envio de arquivos ([c6788e6](https://github.com/SenaProjetos/senahub/commit/c6788e6633e7bda21d2338851db0a1aea1b171f7))
+* **projetos:** fase da disciplina começa quando a tarefa começa ([9cec429](https://github.com/SenaProjetos/senahub/commit/9cec42954a77626f85de8d2bfb78bd56aaf40eb1))
+* **treinamentos:** coluna de permissões do vídeo e validação ao gravar ([876c77c](https://github.com/SenaProjetos/senahub/commit/876c77c38d4205d5e84dac4e7e7a801fe3177275))
+* **treinamentos:** escolher quem pode ver o vídeo e selo de restrito ([799d6ce](https://github.com/SenaProjetos/senahub/commit/799d6cefbac7ef69ae6e000c76bc53ea2f6bf7ff))
+* **treinamentos:** esconder vídeo restrito de quem não tem a permissão ([d773035](https://github.com/SenaProjetos/senahub/commit/d77303529d4ef450bc0476859cdb53390736f167))
+* **treinamentos:** regra pura de vídeo restrito por permissão ([f7dff86](https://github.com/SenaProjetos/senahub/commit/f7dff86479815c222fe50fe38f4bf99dbc3b2930))
+* **treinamentos:** relatório só conta quem pode ver o vídeo restrito ([7d98219](https://github.com/SenaProjetos/senahub/commit/7d98219af55aa6f2d8bd3191934a5ca97aba6d2a))
+* **vento:** ábaco de Ca das Figuras 4 e 5 com interpolação entre curvas ([2242f11](https://github.com/SenaProjetos/senahub/commit/2242f111c7879e9b622f19aa3d405fa8d1d9b2a6))
+* **vento:** classe do S2 por faixa ([8a84cca](https://github.com/SenaProjetos/senahub/commit/8a84cca4e89e3b8a40eed41cbd6a63376e899b69))
+* **vento:** confirmações, esforços acumulados, bloco do TQS e direções no mapa ([73f4217](https://github.com/SenaProjetos/senahub/commit/73f42177e50b4570e7cee615c9ed58af7e30d28b))
+* **vento:** desenhos da memória — ábaco, perfil, planta, elevação e mapa ([f7af45a](https://github.com/SenaProjetos/senahub/commit/f7af45ab53ebbdcb228a4cc9ffa446e469cd1313))
+* **vento:** eixos do prédio, faixas de embasamento e torre e alturas de influência ([fe16e19](https://github.com/SenaProjetos/senahub/commit/fe16e195ce306a39625a2d1b8c3bee6c5cdaed95))
+* **vento:** fator topográfico S1(z) para talude, morro, vale e plano ([86dd3a3](https://github.com/SenaProjetos/senahub/commit/86dd3a3fa2f84bb6cf5789b2e850f3117b7c784a))
+* **vento:** fatores S2, S3, Vk, q e T1 da NBR 6123:2023 ([513fdf1](https://github.com/SenaProjetos/senahub/commit/513fdf178fa0312835f244e61d0b3820dcf8d402))
+* **vento:** forças por pavimento, excentricidade, atrito e pendências ([f3c8d4d](https://github.com/SenaProjetos/senahub/commit/f3c8d4db2b57178f034a88c410f692786de89b41))
+* **vento:** memória de cálculo com ábaco, perfis, planta e aba de forças ([fa0b1e2](https://github.com/SenaProjetos/senahub/commit/fa0b1e24fce198464c9ab5834e67640e7c3dcb96))
+* **vento:** S1 pela envoltória das elevações do terreno ([c412072](https://github.com/SenaProjetos/senahub/commit/c4120727461729afde37f83b3caf114d380ca910))
+* **vento:** V0 sugerido pelas isopletas da Figura 1 ([7a9da95](https://github.com/SenaProjetos/senahub/commit/7a9da95057e14443ebade25dc359a2fb19f4a093))
+
+
+### 🐛 Correções
+
+* **arquivos:** motivo da exclusão no diálogo e lixeira no ciclo documental ([21ca6e1](https://github.com/SenaProjetos/senahub/commit/21ca6e105d1f6b8b1e7020e6d9c245eac7cd4345))
+* **ciclo:** carimbo deitado lido um caractere por item confere a revisão certa ([ab299c7](https://github.com/SenaProjetos/senahub/commit/ab299c73efaf80ff708dd7743784ee9540b7d96d))
+* **coordenacao:** aviso no lugar do 3D quando o navegador não inicia o WebGL ([f4de5a9](https://github.com/SenaProjetos/senahub/commit/f4de5a90e7eae126035a293e3e74889e4b1f0864))
+* **estudos:** confirmação do estudo de vento caduca com tudo de que depende ([6f19405](https://github.com/SenaProjetos/senahub/commit/6f19405074efc5be8b21e194a660a568fd6cb3cf))
+* **estudos:** crista pelo limite de 3°, limiar de 10 m no dt refeito e aviso de encosta curta ([d9ffbb7](https://github.com/SenaProjetos/senahub/commit/d9ffbb7d6f7f6102a075305bc1356e59da537769))
+* **estudos:** elevação de maior dt que alcança o prédio em terreno em degraus ([b5578d0](https://github.com/SenaProjetos/senahub/commit/b5578d031b923a4c64c5ecccd593fa2cf1105ede))
+* **estudos:** elevação de maior S1 médio no prédio, sem salto em C ([bb4f6f4](https://github.com/SenaProjetos/senahub/commit/bb4f6f485241e409fd607b953fe9499651ffc374))
+* **estudos:** faixas do vento caducam com a cota do terreno e Ca manual só volta na mesma faixa ([831b4d6](https://github.com/SenaProjetos/senahub/commit/831b4d68a2ab4cb34f9192e22d9deb5c781887c9))
+* **estudos:** pormenores do Ca manual e da vista 3D do estudo de vento ([e8d7626](https://github.com/SenaProjetos/senahub/commit/e8d7626e51b584a8f9c7374c6c6a7168633aa5b2))
+* **estudos:** S1 do terreno pela 5.2 (dt do topo, prédio na encosta, mar) ([5a92aac](https://github.com/SenaProjetos/senahub/commit/5a92aacd29c9a6dd1614d8356c397a7f98a593d0))
+* **estudos:** tempo-limite mata a árvore do leitor IFC e avisos de cota da estrutura ([c59f59d](https://github.com/SenaProjetos/senahub/commit/c59f59dec79274072a5a1b10410a5860d075b9ec))
+* **estudos:** topo e pé da encosta pelo limite de 3° e cota do prédio junto ao mar ([65378da](https://github.com/SenaProjetos/senahub/commit/65378daebb7c8e9ac766bef1d190534dc66e3ba6))
+* **estudos:** vista 3D do vento abre a arquitetura só junto com a estrutura ([b2f4433](https://github.com/SenaProjetos/senahub/commit/b2f4433010561451b7384e4666b8c68a489e0836))
+* **publico:** título longo sem espaço quebra no cabeçalho das páginas públicas ([1cdff1e](https://github.com/SenaProjetos/senahub/commit/1cdff1ea2ebae33f4c298e3f7a898ccdeb448aa0))
+* **treinamentos:** público do relatório só pelas chaves do catálogo e lista normalizada na entrada ([3a9185b](https://github.com/SenaProjetos/senahub/commit/3a9185b30a2b192680a2d7da5fd42d61cc2e5b2f))
+* **treinamentos:** seção "Quem pode ver" abre no erro e chave antiga não se repete ([9ceda63](https://github.com/SenaProjetos/senahub/commit/9ceda63641607e695b3832c6107254bf4fa7031b))
+* **vento:** ábaco de Ca só lê ℓ1/ℓ2 a partir de 0,25, onde há curva desenhada ([ad576d0](https://github.com/SenaProjetos/senahub/commit/ad576d0eda5579bb82b600a337fc450388d8986e))
+* **vento:** cada vão entre pavimentos é da faixa do pavimento de cima ([29e41c9](https://github.com/SenaProjetos/senahub/commit/29e41c93a484ee2034162aa3f80c13c62f6d4d31))
+* **vento:** calculadora nasce sem categoria (e sem classe no modo pressão) ([3aca199](https://github.com/SenaProjetos/senahub/commit/3aca1991556a355f765a01d533aca39974d5298c))
+* **vento:** degrau fundido só com patamar de verdade, nunca em encosta côncava ([3d5340d](https://github.com/SenaProjetos/senahub/commit/3d5340dc68e98eb1be549fed6384f3ed5434e171))
+* **vento:** desenhos e planilha da memória (achados da revisão) e convenção do TQS confirmada ([2b1cf57](https://github.com/SenaProjetos/senahub/commit/2b1cf579f25a76064f6524704a71faea8f75927a))
+* **vento:** ids estáveis entre servidor e navegador e coluna z na tabela de forças ([09c81fd](https://github.com/SenaProjetos/senahub/commit/09c81fdb9658bc8d3457b682950f921411f92a8a))
+* **vento:** nota da grade de 30 m ao lado de toda sugestão de S1 do terreno ([f4fc059](https://github.com/SenaProjetos/senahub/commit/f4fc05946f131fe5e1766d2f4f70c8f93df06e0a))
+* **vento:** patamar visto aceito sem estimativa e degrau curto de fora sempre com aviso ([8648374](https://github.com/SenaProjetos/senahub/commit/86483744f9a499e4e78e00ebf0bb74d9a19d1a12))
+* **vento:** pormenores da classe por faixa na memória, no Excel e na ficha ([a28a601](https://github.com/SenaProjetos/senahub/commit/a28a601198f9b0ddced3d5e966ea01281041dea1))
+* **vento:** pormenores do Ca manual vencido no estudo ([917e755](https://github.com/SenaProjetos/senahub/commit/917e755a429f7158438fa1cfd1d6071964027226))
+* **vento:** rótulos dos grupos de S3 conforme a Tabela 4 e testes de limite do S2 ([b1ea496](https://github.com/SenaProjetos/senahub/commit/b1ea49641a8e2836fbcda58a8b82dc6d95ed24ce))
+* **vento:** smoke diz quando pulou o caso do PDF e limpa sobras antigas ([c845d4f](https://github.com/SenaProjetos/senahub/commit/c845d4f07fd8cacc8d086e368e4dc92c314fd038))
+* **vento:** TQS com a menor classe, atrito fora da tabela e aviso da classe subida por outra faixa ([f4baa5c](https://github.com/SenaProjetos/senahub/commit/f4baa5c1fab9330ccddb34c21244a4872e95d361))
+* **vento:** usa fmtFixo e aplica os bloqueios de h e turbulência na pressão avulsa ([b62d5b5](https://github.com/SenaProjetos/senahub/commit/b62d5b598e3411ee5153a033f47a61610c438934))
+* **vento:** vizinho da isopleta pela faixa (gancho de 45 no RS/SC) ([4d2d098](https://github.com/SenaProjetos/senahub/commit/4d2d098d95e34cfd09cd5258ca9623974318598b))
+
+
+### ⚡ Performance
+
+* **campos:** validação de e-mail sem Zod no navegador ([1d05e11](https://github.com/SenaProjetos/senahub/commit/1d05e11e47cec34bbe15fd531ffca0d9aa79cf47))
+* **chat:** sincronia dos canais de projeto em lote ([3aadf1b](https://github.com/SenaProjetos/senahub/commit/3aadf1b04ce4ac3bf55329008492718b7f034a1d))
+* **cliente:** Zod fora do carregamento de 26 páginas ([2faece7](https://github.com/SenaProjetos/senahub/commit/2faece76236c0ccd5ddeef190de6d4aefb3e7313))
+* **dashboard:** leituras do layout em paralelo e overrides lidos uma vez por render ([cd4299c](https://github.com/SenaProjetos/senahub/commit/cd4299c972ae8e10c19e1f122433188588e5e4b7))
+* **documentos:** Google Fonts só onde o documento usa a família ([3649e1d](https://github.com/SenaProjetos/senahub/commit/3649e1d14b400580a8549109cefab9028b2ee366))
+* **shell:** chat, sair, QR e recorte de foto carregados sob demanda ([246a5de](https://github.com/SenaProjetos/senahub/commit/246a5de4d67d821bb9b129f7122abba73c1bb5ad))
+
+
+### ♻️ Refatorações
+
+* **ferramentas:** remove a calculadora de vento da NBR 6123:1988 ([3d486aa](https://github.com/SenaProjetos/senahub/commit/3d486aaebd9b0d6e399ee1eff6db5e2e70011fbc))
+
 ## [1.39.1](https://github.com/SenaProjetos/senahub/compare/v1.39.0...v1.39.1) (2026-12-09)
 
 
