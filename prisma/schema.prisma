@@ -230,6 +230,8 @@ model User {
   espelhoAceites                EspelhoAceite[]
   ajustesPonto                  AjustePonto[]               @relation("AjustePontoUsuario")
   ajustesPontoEditados          AjustePonto[]               @relation("AjustePontoEditor")
+  pedidosAjustePonto            PedidoAjustePonto[]         @relation("PedidoAjustePontoUsuario")
+  pedidosAjustePontoDecididos   PedidoAjustePonto[]         @relation("PedidoAjustePontoDecisor")
   diarioEntradas                DiarioEntrada[]             @relation("DiarioAutor")
   estudosCriados                EstudoProjeto[]             @relation("EstudoCriador")
   estudosAtualizados            EstudoProjeto[]             @relation("EstudoAtualizador")
@@ -3046,6 +3048,44 @@ model AjustePonto {
   @@index([userId, dia])
   @@index([status])
   @@map("ajuste_ponto")
+}
+
+enum StatusPedidoAjustePonto {
+  aguardando
+  aprovado
+  aprovado_automatico
+  recusado
+  substituido
+  desatualizado
+}
+
+/// Pedido do colaborador para ajustar o PRÓPRIO dia: só vale depois que o RH aprova (ou depois de
+/// 7 dias sem decisão). Enquanto aguarda, as batidas originais continuam valendo. Um `aguardando`
+/// por userId+dia (índice parcial `pedido_ajuste_ponto_um_aguardando`, fora deste arquivo).
+model PedidoAjustePonto {
+  id            String                  @id @default(cuid())
+  userId        String
+  user          User                    @relation("PedidoAjustePontoUsuario", fields: [userId], references: [id], onDelete: Cascade)
+  dia           DateTime                @db.Date
+  justificativa String
+  /// Itens do editor (`ItemEdicaoBatida[]`), reaplicados por `aplicarEdicaoDiaNoTx` ao aprovar.
+  itens         Json
+  /// Foto das batidas do dia no momento do pedido (`FotoBatida[]`): aprovar confere contra ela.
+  fotoAntes     Json
+  /// Resumo do depois para a tela (mesmo formato do `AjustePonto.snapshotDepois`).
+  resumoDepois  Json
+  status        StatusPedidoAjustePonto @default(aguardando)
+  decididoPorId String?
+  decididoPor   User?                   @relation("PedidoAjustePontoDecisor", fields: [decididoPorId], references: [id])
+  decididoEm    DateTime?
+  motivoRecusa  String?
+  /// AjustePonto criado ao aplicar — informativo, sem relação.
+  ajusteId      String?
+  createdAt     DateTime                @default(now())
+
+  @@index([userId, dia])
+  @@index([status, createdAt])
+  @@map("pedido_ajuste_ponto")
 }
 
 /// Dedup de alertas de jornada já enviados — evita reenviar o mesmo alerta em
