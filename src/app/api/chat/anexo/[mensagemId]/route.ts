@@ -1,11 +1,11 @@
 import { getSession } from "@/lib/session";
 import { prisma } from "@/lib/prisma";
-import { lerArquivo, existeArquivo } from "@/lib/storage";
 import { podeObservarCanal } from "@/modules/chat/acesso";
 import { moderadorChat } from "@/modules/chat/moderador";
+import { responderAnexoChat } from "@/modules/chat/anexo-resposta";
 
 /** Serve o anexo de uma mensagem. Requer ser membro do canal ou poder observá-lo (`podeObservarCanal`). */
-export async function GET(_req: Request, { params }: { params: Promise<{ mensagemId: string }> }) {
+export async function GET(req: Request, { params }: { params: Promise<{ mensagemId: string }> }) {
   const session = await getSession();
   if (!session) return new Response("Não autenticado", { status: 401 });
   const { mensagemId } = await params;
@@ -22,15 +22,5 @@ export async function GET(_req: Request, { params }: { params: Promise<{ mensage
     });
     if (!membro) return new Response("Sem acesso", { status: 403 });
   }
-  if (!(await existeArquivo(msg.anexoPath))) return new Response("Arquivo ausente", { status: 404 });
-
-  const buf = await lerArquivo(msg.anexoPath);
-  return new Response(new Uint8Array(buf), {
-    headers: {
-      "Content-Type": "application/octet-stream",
-      "Content-Disposition": `attachment; filename="${encodeURIComponent(msg.anexoNome ?? "anexo")}"`,
-      "X-Content-Type-Options": "nosniff",
-      "Cache-Control": "private, max-age=300",
-    },
-  });
+  return responderAnexoChat(req, { path: msg.anexoPath, nome: msg.anexoNome, mime: msg.anexoMime });
 }

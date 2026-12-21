@@ -11,7 +11,7 @@ import {
   Check, CheckCheck, ChevronDown, Pin, PinOff, Pencil, Trash2, Reply,
   Bell, BellOff, ExternalLink, Search, Users, Settings2, Briefcase, Eye,
   ChevronsDownUp, ChevronsUpDown, Mic, Play, Pause, Forward, ChevronLeft, ChevronRight,
-  ZoomIn, ZoomOut, Info, Bold, Italic, Underline, Highlighter, EyeOff, Zap, Clock, FolderPlus, NotebookPen,
+  ZoomIn, ZoomOut, Info, Bold, Italic, Underline, Highlighter, EyeOff, Zap, Clock, FolderPlus, NotebookPen, Download,
 } from "lucide-react";
 import { formatarCodigo } from "@/modules/projetos/numbering";
 import {
@@ -22,7 +22,7 @@ import {
 } from "@/modules/chat/mencoes";
 import { parseFormatacao, partesComLink, textoParaPreview } from "@/modules/chat/formatacao";
 import { incluirMensagem, mesclarCanais, mesclarMensagens } from "@/modules/chat/sincronia";
-import { ehAudioDoChat } from "@/modules/chat/audio";
+import { ehAudioDoChat, ehVideoDoChat } from "@/modules/chat/audio";
 import { aoPushSemSocket, aoReconectar, getSocket, tocarSom } from "@/lib/chat-client";
 import { precisaChunk, enviarEmChunks } from "@/lib/upload-grande";
 import { PushBanner } from "@/components/notificacoes/push-ativar";
@@ -311,6 +311,32 @@ function ondasDeAudio(seed: string): number[] {
     out.push(0.28 + (h % 1000) / 1000 * 0.72); // 0.28 .. 1.0
   }
   return out;
+}
+
+/**
+ * Vídeo (MP4/WebM) tocado no próprio balão. A rota serve por faixas (`Range`), então o
+ * vídeo começa sem baixar inteiro; `preload="metadata"` só lê o começo até a pessoa tocar.
+ */
+function VideoAnexo({ src, nome }: { src: string; nome: string }) {
+  return (
+    <div className="mb-1 w-[min(20rem,100%)] space-y-0.5">
+      <video
+        src={src}
+        controls
+        preload="metadata"
+        playsInline
+        aria-label={nome}
+        className="max-h-72 w-full rounded-sm border border-current/10 bg-black"
+      />
+      <a
+        href={`${src}?download=1`}
+        className="flex items-center gap-1 text-[11px] opacity-80 underline-offset-2 hover:underline"
+      >
+        <Download className="size-3 shrink-0" />
+        <span className="truncate">{nome}</span>
+      </a>
+    </div>
+  );
 }
 
 /**
@@ -3583,6 +3609,7 @@ function AnexosMensagem({
             );
           }
           if (ehAudioDoChat(a.mime, a.nome)) return <AudioPlayer key={a.id} src={src} autorId={m.autor.id} mensagemId={m.id} meId={meId} />;
+          if (ehVideoDoChat(a.mime, a.nome)) return <VideoAnexo key={a.id} src={src} nome={a.nome} />;
           return (
             <a
               key={a.id}
@@ -3614,6 +3641,7 @@ function AnexosMensagem({
     );
   }
   if (ehAudioDoChat(m.anexoMime, m.anexoNome)) return <AudioPlayer src={src} autorId={m.autor.id} mensagemId={m.id} meId={meId} />;
+  if (ehVideoDoChat(m.anexoMime, m.anexoNome)) return <VideoAnexo src={src} nome={m.anexoNome ?? "vídeo"} />;
   return (
     <a
       href={src}

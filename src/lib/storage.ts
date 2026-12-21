@@ -168,13 +168,15 @@ export async function lerArquivo(relativo: string): Promise<Buffer> {
  */
 export async function arquivoParaStream(
   relativo: string,
-): Promise<{ tamanho: number; abrir: () => ReadableStream<Uint8Array> }> {
+): Promise<{ tamanho: number; abrir: (faixa?: { inicio: number; fim: number }) => ReadableStream<Uint8Array> }> {
   const full = resolverCaminho(relativo);
   const info = await fs.stat(full);
   if (!info.isFile()) throw new Error("Não é um arquivo.");
   return {
     tamanho: info.size,
-    abrir: () => Readable.toWeb(createReadStream(full)) as ReadableStream<Uint8Array>,
+    // `faixa` (bytes inclusivos) serve o pedido `Range` do <video>/<audio> — ver lib/faixa-http.ts.
+    abrir: (faixa) =>
+      Readable.toWeb(createReadStream(full, faixa ? { start: faixa.inicio, end: faixa.fim } : undefined)) as ReadableStream<Uint8Array>,
   };
 }
 

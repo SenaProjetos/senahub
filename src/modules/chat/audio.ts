@@ -11,3 +11,9 @@ export function ehAudioDoChat(mime: string | null | undefined, nome: string | nu
   if (mime.startsWith("audio/")) return true;
   return mime === "video/webm" && /^audio-\d+\.webm$/.test(nome ?? "");
 }
+
+/** Anexo do chat tocado no player de vídeo da própria tela (o que não é nota de voz). */
+export function ehVideoDoChat(mime: string | null | undefined, nome: string | null | undefined): boolean {
+  const base = (mime ?? "").split(";")[0].trim().toLowerCase();
+  return (base === "video/mp4" || base === "video/webm") && !ehAudioDoChat(mime, nome);
+}
