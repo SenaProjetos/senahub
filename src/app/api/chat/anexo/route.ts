@@ -86,7 +86,8 @@ export async function POST(req: Request) {
         await removerArquivo(salvo.caminho);
         return NextResponse.json({ error: "Arquivo muito grande (máximo 500 MB)." }, { status: 400 });
       }
-      const validado = validateGeneralAttachment(nome, await lerInicioArquivo(rel));
+      // 4 KB: no WebM as faixas (áudio × vídeo) vêm depois do cabeçalho EBML.
+      const validado = validateGeneralAttachment(nome, await lerInicioArquivo(rel, 4096));
       if (!validado.ok) {
         await removerArquivo(rel);
         return NextResponse.json({ error: validado.error }, { status: 415 });

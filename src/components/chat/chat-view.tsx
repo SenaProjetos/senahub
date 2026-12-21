@@ -22,6 +22,7 @@ import {
 } from "@/modules/chat/mencoes";
 import { parseFormatacao, partesComLink, textoParaPreview } from "@/modules/chat/formatacao";
 import { incluirMensagem, mesclarCanais, mesclarMensagens } from "@/modules/chat/sincronia";
+import { ehAudioDoChat } from "@/modules/chat/audio";
 import { aoPushSemSocket, aoReconectar, getSocket, tocarSom } from "@/lib/chat-client";
 import { precisaChunk, enviarEmChunks } from "@/lib/upload-grande";
 import { PushBanner } from "@/components/notificacoes/push-ativar";
@@ -3581,7 +3582,7 @@ function AnexosMensagem({
               </button>
             );
           }
-          if (a.mime.startsWith("audio/")) return <AudioPlayer key={a.id} src={src} autorId={m.autor.id} mensagemId={m.id} meId={meId} />;
+          if (ehAudioDoChat(a.mime, a.nome)) return <AudioPlayer key={a.id} src={src} autorId={m.autor.id} mensagemId={m.id} meId={meId} />;
           return (
             <a
               key={a.id}
@@ -3612,7 +3613,7 @@ function AnexosMensagem({
       </button>
     );
   }
-  if (m.anexoMime.startsWith("audio/")) return <AudioPlayer src={src} autorId={m.autor.id} mensagemId={m.id} meId={meId} />;
+  if (ehAudioDoChat(m.anexoMime, m.anexoNome)) return <AudioPlayer src={src} autorId={m.autor.id} mensagemId={m.id} meId={meId} />;
   return (
     <a
       href={src}

@@ -4,6 +4,7 @@ import type { TipoCanal } from "@/generated/prisma/client";
 import { whereAudiencia } from "@/lib/audiencias";
 import { podeObservarCanal, tiposModeracao, type ModeradorChat } from "@/modules/chat/acesso";
 import { nomeCanal } from "@/modules/chat/nome-canal";
+import { ehAudioDoChat } from "@/modules/chat/audio";
 
 export type ReacaoAgregada = {
   emoji: string;
@@ -358,7 +359,8 @@ export async function detalhesMensagem(mensagemId: string, userId: string, moder
       canalId: true,
       createdAt: true,
       anexoMime: true,
-      anexos: { select: { mime: true } },
+      anexoNome: true,
+      anexos: { select: { mime: true, nome: true } },
     },
   });
   if (!msg) return null;
@@ -395,7 +397,7 @@ export async function detalhesMensagem(mensagemId: string, userId: string, moder
   ]);
 
   const temAudio =
-    (msg.anexoMime?.startsWith("audio/") ?? false) || msg.anexos.some((a) => a.mime.startsWith("audio/"));
+    ehAudioDoChat(msg.anexoMime, msg.anexoNome) || msg.anexos.some((a) => ehAudioDoChat(a.mime, a.nome));
 
   const nomePorId = new Map(membros.map((m) => [m.userId, m.user.name]));
   const leuIds = new Set(leituras.map((l) => l.userId));

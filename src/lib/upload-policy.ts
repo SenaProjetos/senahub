@@ -66,9 +66,30 @@ function hasExpectedSignature(extension: string, buffer: Buffer): boolean | null
   }
 }
 
+const CLUSTER_WEBM = Buffer.from([0x1f, 0x43, 0xb6, 0x75]);
+
+/**
+ * WebM é o mesmo contêiner para vídeo e para áudio (a nota de voz do chat sai do
+ * MediaRecorder como WebM só com áudio). Lê o TrackType (ID 0x83, tamanho 1) das faixas
+ * no cabeçalho, antes do primeiro Cluster: só faixas de áudio (2) = `audio/webm`;
+ * alguma faixa de vídeo (1), ou cabeçalho que não deu para ler, = `video/webm`.
+ */
+export function mimeDoWebm(buffer: Buffer): "audio/webm" | "video/webm" {
+  const cluster = buffer.indexOf(CLUSTER_WEBM);
+  const cabecalho = cluster >= 0 ? buffer.subarray(0, cluster) : buffer;
+  let audio = false;
+  for (let i = 0; i + 2 < cabecalho.length; i++) {
+    if (cabecalho[i] !== 0x83 || cabecalho[i + 1] !== 0x81) continue;
+    if (cabecalho[i + 2] === 0x01) return "video/webm";
+    if (cabecalho[i + 2] === 0x02) audio = true;
+  }
+  return audio ? "audio/webm" : "video/webm";
+}
+
 /**
  * Valida uma allowlist e, onde houver assinatura confiável, confere os bytes reais.
- * O MIME retornado é derivado da extensão validada, nunca do cabeçalho enviado pelo navegador.
+ * O MIME retornado é derivado da extensão validada (e, no WebM, das faixas lidas nos
+ * bytes), nunca do cabeçalho enviado pelo navegador.
  */
 export function validateGeneralAttachment(name: string, buffer: Buffer): ValidationResult {
   const extension = extensionOf(name);
@@ -79,5 +100,6 @@ export function validateGeneralAttachment(name: string, buffer: Buffer): Validat
   if (signature === false) {
     return { ok: false, error: "O conteúdo não corresponde ao tipo do arquivo enviado." };
   }
+  if (extension === "webm") return { ok: true, extension, mime: mimeDoWebm(buffer) };
   return { ok: true, extension, mime: MIME_BY_EXTENSION[extension] ?? "application/octet-stream" };
 }
