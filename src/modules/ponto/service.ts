@@ -334,23 +334,24 @@ export async function reconciliarSessoesDoDia(
 
 export type ResultadoEdicao = { ajusteId: string; status: "pendente_ciencia" | null };
 
+/** Batida montada a partir dos itens do editor (`montarBatidasEdicao`). */
+export type BatidaEditada = ReturnType<typeof montarBatidasEdicao>[number];
+
 /**
- * Edita as batidas de um DIA inteiro de forma transacional: valida a sequência,
- * substitui as batidas do dia, reconcilia as sessões (rateio) e registra um
- * AjustePonto com snapshot antes/depois. Edição própria (`proprio`) é aplicada
- * sem ciência; edição de terceiro fica `pendente_ciencia` até o usuário confirmar.
- * Bloqueia meses já fechados no banco de horas (snapshot congelado).
+ * Valida a edição de um DIA e devolve as batidas montadas — tudo que a edição confere antes de
+ * gravar: dia futuro, mês fechado no banco de horas (se `checarMesFechado`), sequência, intervalo
+ * implausível e, na edição do PRÓPRIO dia (`proprio`), o acesso aos projetos (R2). A aprovação de
+ * um pedido de ajuste chama com `checarMesFechado: false` e `proprio: false`: o pedido feito antes
+ * do fechamento ainda pode ser aplicado, e o projeto já foi conferido quando o pedido foi feito.
  */
-export async function editarDia(params: {
+export async function validarEdicaoDia(params: {
   userId: string;
-  editorId: string;
   diaISO: string;
   itens: ItemEdicaoBatida[];
-  justificativa: string;
   proprio: boolean;
-}): Promise<ResultadoEdicao> {
-  const { userId, editorId, diaISO, itens, justificativa, proprio } = params;
-  const dia = new Date(`${diaISO}T00:00:00.000Z`);
+  checarMesFechado: boolean;
+}): Promise<BatidaEditada[]> {
+  const { userId, diaISO, itens, proprio, checarMesFechado } = params;
 
   // Não editar dias futuros.
   if (diaISO > diaLocal(new Date())) {
@@ -358,13 +359,15 @@ export async function editarDia(params: {
   }
 
   // Mês já fechado no banco de horas → snapshot congelado, não reabrir.
-  const [ano, mes] = diaISO.split("-").map(Number);
-  const fechado = await prisma.bancoHorasMensal.findUnique({
-    where: { userId_ano_mes: { userId, ano, mes } },
-    select: { id: true },
-  });
-  if (fechado) {
-    throw new ActionError("Mês já fechado no banco de horas — não pode ser editado.");
+  if (checarMesFechado) {
+    const [ano, mes] = diaISO.split("-").map(Number);
+    const fechado = await prisma.bancoHorasMensal.findUnique({
+      where: { userId_ano_mes: { userId, ano, mes } },
+      select: { id: true },
+    });
+    if (fechado) {
+      throw new ActionError("Mês já fechado no banco de horas — não pode ser editado.");
+    }
   }
 
   const novas = montarBatidasEdicao(diaISO, itens);
@@ -399,58 +402,96 @@ export async function editarDia(params: {
       });
     }
   }
+  return novas;
+}
 
-  const status = proprio ? null : ("pendente_ciencia" as const);
-
-  const ajusteId = await prisma.$transaction(async (tx) => {
-    const antes = await tx.batida.findMany({
-      where: { userId, dia },
-      orderBy: { horario: "asc" },
-      select: { tipo: true, horario: true, projetoId: true, tarefaId: true },
-    });
-
-    await tx.batida.deleteMany({ where: { userId, dia } });
-
-    // F6: a edição recria as batidas do zero — sem isto a tarefa escolhida na entrada sumiria
-    // em silêncio. Herda pelo lugar (tipo + projeto + ordem), não pelo horário corrigido.
-    const tarefasHerdadas = herdarTarefasNaEdicao(antes, novas);
-    const novasComTarefa = novas.map((b, i) => ({ ...b, tarefaId: tarefasHerdadas[i] }));
-
-    const origem: OrigemBatida = proprio ? "ajuste_proprio" : "ajuste_admin";
-    for (const b of novasComTarefa) {
-      await tx.batida.create({
-        data: {
-          userId,
-          dia,
-          tipo: b.tipo,
-          horario: b.horario,
-          projetoId: b.projetoId,
-          tipoAlocacao: b.tipoAlocacao,
-          tarefaId: b.tarefaId,
-          origem,
-          editada: true,
-          criadoPorId: editorId,
-        },
-      });
-    }
-
-    await reconciliarSessoesDoDia(tx, userId, dia, novasComTarefa);
-
-    const ajuste = await tx.ajustePonto.create({
-      data: {
-        userId,
-        editorId,
-        dia,
-        justificativa,
-        snapshotAntes: antes.map((b) => ({ tipo: b.tipo, horario: b.horario.toISOString(), projetoId: b.projetoId })),
-        snapshotDepois: novas.map((b) => ({ tipo: b.tipo, horario: b.horario.toISOString(), projetoId: b.projetoId })),
-        proprio,
-        status,
-      },
-      select: { id: true },
-    });
-    return ajuste.id;
+/**
+ * Grava a edição de um dia já validada, dentro da transação de quem chama: substitui as batidas do
+ * dia, reconcilia as sessões (rateio) e registra o AjustePonto com snapshot antes/depois. Devolve o
+ * id do AjustePonto.
+ */
+export async function aplicarEdicaoDiaNoTx(
+  tx: Prisma.TransactionClient,
+  params: {
+    userId: string;
+    editorId: string;
+    dia: Date;
+    novas: BatidaEditada[];
+    justificativa: string;
+    proprio: boolean;
+    status: "pendente_ciencia" | null;
+  },
+): Promise<string> {
+  const { userId, editorId, dia, novas, justificativa, proprio, status } = params;
+  const antes = await tx.batida.findMany({
+    where: { userId, dia },
+    orderBy: { horario: "asc" },
+    select: { tipo: true, horario: true, projetoId: true, tarefaId: true },
   });
 
+  await tx.batida.deleteMany({ where: { userId, dia } });
+
+  // F6: a edição recria as batidas do zero — sem isto a tarefa escolhida na entrada sumiria
+  // em silêncio. Herda pelo lugar (tipo + projeto + ordem), não pelo horário corrigido.
+  const tarefasHerdadas = herdarTarefasNaEdicao(antes, novas);
+  const novasComTarefa = novas.map((b, i) => ({ ...b, tarefaId: tarefasHerdadas[i] }));
+
+  const origem: OrigemBatida = proprio ? "ajuste_proprio" : "ajuste_admin";
+  for (const b of novasComTarefa) {
+    await tx.batida.create({
+      data: {
+        userId,
+        dia,
+        tipo: b.tipo,
+        horario: b.horario,
+        projetoId: b.projetoId,
+        tipoAlocacao: b.tipoAlocacao,
+        tarefaId: b.tarefaId,
+        origem,
+        editada: true,
+        criadoPorId: editorId,
+      },
+    });
+  }
+
+  await reconciliarSessoesDoDia(tx, userId, dia, novasComTarefa);
+
+  const ajuste = await tx.ajustePonto.create({
+    data: {
+      userId,
+      editorId,
+      dia,
+      justificativa,
+      snapshotAntes: antes.map((b) => ({ tipo: b.tipo, horario: b.horario.toISOString(), projetoId: b.projetoId })),
+      snapshotDepois: novas.map((b) => ({ tipo: b.tipo, horario: b.horario.toISOString(), projetoId: b.projetoId })),
+      proprio,
+      status,
+    },
+    select: { id: true },
+  });
+  return ajuste.id;
+}
+
+/**
+ * Edita as batidas de um DIA inteiro de forma transacional (`validarEdicaoDia` +
+ * `aplicarEdicaoDiaNoTx`). Edição de terceiro fica `pendente_ciencia` até o usuário confirmar.
+ * Bloqueia meses já fechados no banco de horas (snapshot congelado). A edição do PRÓPRIO dia não
+ * passa mais por aqui: vira um pedido que o RH valida (`pedido-ajuste/service.ts`).
+ */
+export async function editarDia(params: {
+  userId: string;
+  editorId: string;
+  diaISO: string;
+  itens: ItemEdicaoBatida[];
+  justificativa: string;
+  proprio: boolean;
+}): Promise<ResultadoEdicao> {
+  const { userId, editorId, diaISO, itens, justificativa, proprio } = params;
+  const dia = new Date(`${diaISO}T00:00:00.000Z`);
+  const novas = await validarEdicaoDia({ userId, diaISO, itens, proprio, checarMesFechado: true });
+  const status = proprio ? null : ("pendente_ciencia" as const);
+  const ajusteId = await prisma.$transaction((tx) =>
+    aplicarEdicaoDiaNoTx(tx, { userId, editorId, dia, novas, justificativa, proprio, status }),
+  );
   return { ajusteId, status };
 }
