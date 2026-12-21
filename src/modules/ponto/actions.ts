@@ -27,7 +27,15 @@ import {
   ajustePontoEquipeSchema,
   cienciaAjusteSchema,
   contestarAjusteSchema,
+  pedidoAjusteIdSchema,
+  recusarPedidoAjusteSchema,
 } from "@/modules/ponto/schemas";
+import {
+  aprovarPedidoAjuste,
+  pedirAjusteProprio,
+  recusarPedidoAjuste,
+} from "@/modules/ponto/pedido-ajuste/service";
+import { MOTIVO_DIA_MUDOU } from "@/modules/ponto/pedido-ajuste/regras";
 import { normalizarAlocacaoPonto } from "@/modules/ponto/alocacao";
 import type { Prisma } from "@/generated/prisma/client";
 import { usaApontamento } from "@/lib/contratacao";
@@ -287,22 +295,48 @@ const revEspelho = () => {
   revalidatePath("/ponto/espelho");
 };
 
-/** Edição do PRÓPRIO ponto de um dia (com justificativa) — aplicada sem ciência. */
+/**
+ * Ajuste do PRÓPRIO ponto de um dia (com justificativa): vira um PEDIDO que o RH valida. Enquanto
+ * aguarda, as batidas originais continuam valendo (spec 2026-12-21, ajuste com validação do RH).
+ */
 export const ajustarPontoProprio = defineAction(
-  { ...base, acao: "ajustar-ponto-proprio", entidade: "AjustePonto", schema: ajustePontoProprioSchema },
+  { ...base, acao: "pedir-ajuste-ponto-proprio", entidade: "PedidoAjustePonto", schema: ajustePontoProprioSchema },
   async (i, { user }) => {
     // Mesmo gate da batida: sem jornada controlada (PJ, sócio) não se cria Batida — nem pela edição do dia.
     if (!controlaJornada(user)) throw new ActionError(MSG_SEM_JORNADA);
-    const r = await editarDia({
+    const r = await pedirAjusteProprio({
       userId: user.id,
-      editorId: user.id,
       diaISO: i.dia,
       itens: i.itens,
       justificativa: i.justificativa,
-      proprio: true,
     });
     revEspelho();
+    revalidatePath("/ponto/ajustes");
     return r;
+  },
+);
+
+/** RH aprova o pedido de ajuste: aplica no dia, se o dia não mudou desde o pedido. */
+export const aprovarPedidoAjustePonto = defineAction(
+  { ...base, gereRh: true, acao: "aprovar-ajuste-ponto", entidade: "PedidoAjustePonto", schema: pedidoAjusteIdSchema },
+  async (i, { user }) => {
+    const { resultado } = await aprovarPedidoAjuste(i.pedidoId, { id: user.id, superUsuario: !!user.superUsuario });
+    revEspelho();
+    revalidatePath("/ponto/ajustes");
+    // O estado "desatualizado" já ficou gravado; a recusa vem depois do commit.
+    if (resultado === "desatualizado") throw new ActionError(MOTIVO_DIA_MUDOU);
+    return { ok: true };
+  },
+);
+
+/** RH recusa o pedido de ajuste com motivo: nada muda no dia. */
+export const recusarPedidoAjustePonto = defineAction(
+  { ...base, gereRh: true, acao: "recusar-ajuste-ponto", entidade: "PedidoAjustePonto", schema: recusarPedidoAjusteSchema },
+  async (i, { user }) => {
+    await recusarPedidoAjuste(i.pedidoId, { id: user.id, superUsuario: !!user.superUsuario }, i.motivo);
+    revEspelho();
+    revalidatePath("/ponto/ajustes");
+    return { ok: true };
   },
 );
 

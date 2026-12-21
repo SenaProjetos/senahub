@@ -25,3 +25,9 @@ export const contestarAjusteSchema = z.object({
   ajusteId: z.string().min(1),
   motivo: z.string().min(5, "Descreva o motivo da contestação (mín. 5 caracteres)."),
 });
+
+export const pedidoAjusteIdSchema = z.object({ pedidoId: z.string().min(1) });
+
+export const recusarPedidoAjusteSchema = pedidoAjusteIdSchema.extend({
+  motivo: z.string().trim().min(5, "Descreva o motivo da recusa (mín. 5 caracteres)."),
+});
