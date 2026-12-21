@@ -2,6 +2,30 @@
 
 Todas as mudanças relevantes do SenaHub. Formato baseado em Conventional Commits; versionamento SemVer.
 
+## [1.41.0](https://github.com/SenaProjetos/senahub/compare/v1.40.0...v1.41.0) (2026-12-21)
+
+
+### ✨ Funcionalidades
+
+* **chat:** vídeo enviado toca no próprio balão ([8b56fb3](https://github.com/SenaProjetos/senahub/commit/8b56fb317989fcc273f76a7d3ec39734818fc164))
+* **ponto:** ajuste próprio vira pedido e ações do RH ([c9a1c7d](https://github.com/SenaProjetos/senahub/commit/c9a1c7d42ccc75f1f8403da552b385415203d67d))
+* **ponto:** aprovação automática em 7 dias e aviso diário ao RH ([aef7f6e](https://github.com/SenaProjetos/senahub/commit/aef7f6ea21b273dea17ec86552754b18dc58aa36))
+* **ponto:** regras puras do pedido de ajuste ([94d7cf8](https://github.com/SenaProjetos/senahub/commit/94d7cf8515b0777f664d5a8488424b847afac272))
+* **ponto:** serviço do pedido de ajuste (pedir, aprovar, recusar) ([02916e0](https://github.com/SenaProjetos/senahub/commit/02916e0ca72bba0dc7116517f32d5ddf1f88a049))
+* **ponto:** tabela de pedidos de ajuste do próprio ponto ([cdcfb63](https://github.com/SenaProjetos/senahub/commit/cdcfb63f639b2054b25e1386cf6db57834f62944))
+* **ponto:** tela de ajustes a validar e pedido no espelho ([210e0c4](https://github.com/SenaProjetos/senahub/commit/210e0c44f402e719fc22943f807ffb671f441d1f))
+
+
+### 🐛 Correções
+
+* **chat:** nota de voz volta a tocar no próprio chat ([687f769](https://github.com/SenaProjetos/senahub/commit/687f769398c828810eaec4e43a826e7f2c6cc10e))
+* **ponto:** revisão do pedido de ajuste (jornada aberta, job, auditoria, recálculo) ([37c15de](https://github.com/SenaProjetos/senahub/commit/37c15de84d658eee9ab21f0f5d4197b13c0c08e3))
+
+
+### ♻️ Refatorações
+
+* **ponto:** separa validação e aplicação da edição do dia ([3744b76](https://github.com/SenaProjetos/senahub/commit/3744b76ffb7673544772a8fc5e6266cf136953d2))
+
 ## [1.40.0](https://github.com/SenaProjetos/senahub/compare/v1.39.1...v1.40.0) (2026-12-20)
 
 
