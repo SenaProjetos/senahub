@@ -70,6 +70,24 @@ e a tarefa continua opcional. Se você não tem nenhuma tarefa em aberto no proj
 ainda não montou o planejamento), não há o que escolher: as horas entram no projeto **sem disciplina** e o ponto
 funciona normalmente. Corrigir o dia no espelho nunca trava: sem tarefa, as horas ficam sem disciplina.
 
+## Corrigir o próprio ponto (pedido ao RH)
+
+Errou ou esqueceu uma batida? No **Espelho**, clique no lápis do dia, corrija os horários, escreva o
+motivo e clique em **Enviar ao RH**. O ajuste vira um **pedido**:
+
+- Enquanto o RH não decide, **valem os horários registrados**: o dia, o saldo, o banco de horas e as horas
+  por projeto não mudam. O dia mostra o selo **Aguardando RH** e, aberto, o pedido com o motivo.
+- O RH confere (por exemplo, pelas câmeras) e **aprova** — o ajuste é aplicado — ou **recusa** com um motivo.
+  Você recebe um aviso nos dois casos.
+- **Sem decisão em 7 dias, o pedido é aprovado automaticamente.**
+- Um novo pedido para o mesmo dia **substitui** o que ainda aguarda.
+- Se o dia for corrigido pelo RH depois do pedido, o pedido **não é aplicado** (aparece como "não aplicado —
+  o dia mudou"). Peça de novo, se ainda precisar.
+- Não dá para pedir ajuste de um mês já fechado no banco de horas. Um pedido feito antes do fechamento ainda
+  pode ser aprovado depois; nesse caso o banco de horas é recalculado.
+
+O aviso diário e a resposta ao seu pedido podem ser desligados em **Preferências → Ajustes de ponto a validar**.
+
 ## Minhas horas
 
 Aba **Minhas horas** (`/ponto/horas`): suas horas registradas no período escolhido (7, 14 ou 30 dias,
@@ -85,6 +103,12 @@ escolhido continua o mesmo ao trocar de pessoa. Os demais veem só as próprias 
 - Quem tem a permissão de ver o rateio vê também o **rateio do mês** — distribuição das horas por projeto,
   reunião interna, reunião externa e sem projeto. Os **valores em reais** só aparecem para o administrador,
   os sócios e quem recebeu a permissão de custo; os demais veem só as horas.
+- A aba **Ajustes a validar** (`/ponto/ajustes`, só para quem tem **Gestão de RH**) lista os pedidos de ajuste
+  dos colaboradores, com o dia antes e depois, o motivo e em quantos dias ele é aprovado sozinho. **Aprovar**
+  aplica (também vários de uma vez, pela seleção); **Recusar** pede um motivo, que vai para o colaborador.
+  Um pedido **Desatualizado** (o dia mudou depois dele) não pode ser aprovado. Ninguém valida o próprio pedido,
+  e o pedido de quem é do RH só um administrador valida. De segunda a sexta, às 08:00, quem pode decidir recebe
+  um aviso com quantos pedidos aguardam.
 - O botão **Gerir fechamentos** abre a tela **RH → Rateio de horas** (`/rh/rateio`), onde cada mês é fechado,
   reaberto ou recalculado.
 
@@ -116,7 +140,8 @@ novo** ou **Fechado — cálculo antigo**), as horas e o custo.
 
 ## FAQ
 
-**Esqueci de encerrar a sessão.** Procure a administração do RH para ajuste (ponto manual).
+**Esqueci de encerrar a sessão (ou de voltar do almoço).** Corrija o dia no **Espelho** e envie o pedido ao RH
+(veja *Corrigir o próprio ponto*). O ajuste só vale depois da validação.
 
 **Posso registrar uma reunião?** Sim. Escolha **Reunião interna** ou **Reunião externa** na
 lista de alocação antes de iniciar a jornada, voltar do descanso ou trocar a alocação. As horas

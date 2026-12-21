@@ -33,6 +33,7 @@ npm run catalogo:claude       # regenera docs/claude/catalogo.md (resumo do sist
 npm run smoke:onda1|onda2|onda3|onda3efg|onda4|onda5   # e2e smokes against the dev DB
 npm run smoke:inputs-link     # link público de inputs: janela da notificação, revogação, expiração
 npm run smoke:aviso-agendado  # aviso agendado: disparo do tick, claim anti-duplicata, cancelamento
+npm run smoke:ajuste-ponto-rh # ajuste do próprio ponto = pedido ao RH: não muda o dia, substitui, corrida = um aplica, dia mudado → desatualizado (manual e job), 7 dias, mês fechado recalcula, quem decide, aviso 1×/dia
 npm run smoke:redefinir-senha # "Esqueci minha senha" por link: token, cotas por IP e pessoa, acesso encerrado, sem SMTP/APP_URL avisa admins 1×/dia, troca derruba sessões e links, link usado recusado
 npm run smoke:sync-pagamento  # pagamento de projetista: sync de valor/responsáveis, cancelamento, total do lote
 npm run smoke:historico-documento  # histórico por documento: agrupamento atômico de acessos, corte de visibilidade, merge
@@ -796,6 +797,15 @@ Spec + 42 decisions: `docs/superpowers/specs/2026-09-23-planejamento-motor-crono
 - Verificação de ponta a ponta: `npm run smoke:eap-integracao`; ensaio em tela: `npm run ensaio:eap` (usuários com perfil de
   acesso + termo aceito, senão o login cai em /sem-permissao ou /termo).
 
+**Ajuste do próprio ponto = pedido ao RH** (`modules/ponto/pedido-ajuste/`, spec `docs/superpowers/specs/2026-12-21-ponto-ajuste-validacao-rh-design.md`):
+`ajustarPontoProprio` NÃO edita o dia: grava um `PedidoAjustePonto` (itens + foto das batidas; um `aguardando` por pessoa+dia,
+índice parcial `pedido_ajuste_ponto_um_aguardando`), e as batidas originais seguem valendo. Escritor único `pedido-ajuste/service.ts`:
+aprovar trava o pedido (`FOR UPDATE`), recusa se o dia mudou desde a foto (`diaMudou` → `desatualizado`, nunca apaga a correção) e
+aplica por `aplicarEdicaoDiaNoTx` (o núcleo de `editarDia`, sem a trava de mês fechado; mês fechado é recalculado depois). Quem decide
+= `bloqueioDeDecisao` (`quem-decide.ts`). Jobs: `aprovar-ajustes-ponto-vencidos` (03:15, > 7 dias) e `aviso-ajustes-ponto` (seg–sex
+08:00, um por pessoa e dia). Tela `/ponto/ajustes` (`requireGestorRh`). A edição do RH no ponto de outro (`ajustarPontoEquipe`) segue
+aplicando na hora, com ciência. Smoke: `npm run smoke:ajuste-ponto-rh`.
+
 **Rateio de horas — custo da hora** (`modules/rh/rateio/`, spec `docs/superpowers/specs/2026-09-15-rateio-horas-decisoes.md`,
 plano `docs/superpowers/plans/2026-10-11-rateio-horas-r1-custo-da-hora.md`, roteiro R1–R5): a partir de `rh.rateio.calculoNovoDesde`
 (`2026-10`) o custo da hora é o custo do MÊS da pessoa ÷ minutos marcados (`custo-hora/encargos.ts` + `distribuicao.ts`, puros, em
@@ -1144,7 +1154,7 @@ a calculadora. A memória exportada (`/api/estudos/[id]/memoria?formato=pdf|docx
 
 **Cross-module pages (not their own module folder):** `/recursos` = resource-allocation matrix built from `modules/planejamento/queries.ts` (`matrizRecursos`, `cargaSemanalPorRecurso`) + `modules/rh/habilidades/queries.ts`, gated `recursos:ver`/`recursos:gerir`.
 
-**Notificação categories:** `lib/notificar.ts` `notificar()`/`notificarMuitos()` accept an optional `categoria` param. Users may opt out per category; `filtrarPorCategoria()` in `modules/usuarios/preferencias/queries.ts` filters recipients before fan-out. Categories include `prazo_disciplina`, `inadimplencia`, `certidao`, `licitacao`, `digest_semanal`, `risco_projeto`, `lembrete_ponto`, `coordenacao`, `aprovacao_arquivo`, `aprovacao_disciplina`, `input_cliente`, `conta_a_pagar`, `impacto_ausencia`, `lifecycle_rh`, `desenvolvimento`, `documento_validade`, `ciclo_documental`, `etapa_proxima`, `atividade_concluida`, `portal_resumo` (só o e-mail do resumo diário do portal; o cliente desliga em Meus projetos), `pedido_revisao_cliente` (pedido de revisão novo do portal, para a coordenação do projeto), `mensagem_cliente` (mensagem nova do cliente no portal, para a coordenação), `portal_mensagem` (só o e-mail de mensagem nova da equipe; o cliente desliga no card), `aprovacao_entrega` (resposta do cliente a um pedido de aprovação de entrega, para a coordenação; aceite/anulação de pacote ligado a parcela, para o financeiro), `ata_reuniao` (resposta do cliente à ata e pendência marcada como feita, para a coordenação), `conflito_recurso` (data real ou Data de Status de outro projeto pôs alguém do cronograma aprovado acima da jornada, para a coordenação dele), `alteracao_cronograma` (quem não coordena o projeto arrastou uma barra ou trocou a pessoa na tela por pessoa de Recursos, para a coordenação), `dicionario_tarefa` (pedido de tarefa nova no dicionário, para as contas principais; a resposta, para quem pediu).
+**Notificação categories:** `lib/notificar.ts` `notificar()`/`notificarMuitos()` accept an optional `categoria` param. Users may opt out per category; `filtrarPorCategoria()` in `modules/usuarios/preferencias/queries.ts` filters recipients before fan-out. Categories include `prazo_disciplina`, `inadimplencia`, `certidao`, `licitacao`, `digest_semanal`, `risco_projeto`, `lembrete_ponto`, `coordenacao`, `aprovacao_arquivo`, `aprovacao_disciplina`, `input_cliente`, `conta_a_pagar`, `impacto_ausencia`, `lifecycle_rh`, `desenvolvimento`, `documento_validade`, `ciclo_documental`, `etapa_proxima`, `atividade_concluida`, `portal_resumo` (só o e-mail do resumo diário do portal; o cliente desliga em Meus projetos), `pedido_revisao_cliente` (pedido de revisão novo do portal, para a coordenação do projeto), `mensagem_cliente` (mensagem nova do cliente no portal, para a coordenação), `portal_mensagem` (só o e-mail de mensagem nova da equipe; o cliente desliga no card), `aprovacao_entrega` (resposta do cliente a um pedido de aprovação de entrega, para a coordenação; aceite/anulação de pacote ligado a parcela, para o financeiro), `ata_reuniao` (resposta do cliente à ata e pendência marcada como feita, para a coordenação), `conflito_recurso` (data real ou Data de Status de outro projeto pôs alguém do cronograma aprovado acima da jornada, para a coordenação dele), `alteracao_cronograma` (quem não coordena o projeto arrastou uma barra ou trocou a pessoa na tela por pessoa de Recursos, para a coordenação), `dicionario_tarefa` (pedido de tarefa nova no dicionário, para as contas principais; a resposta, para quem pediu), `ajuste_ponto` (aviso diário dos pedidos de ajuste do próprio ponto aguardando, para quem decide; a decisão, para quem pediu).
 
 ## Gotchas
 

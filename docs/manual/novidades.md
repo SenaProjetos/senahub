@@ -20,6 +20,15 @@ funcionalidade, veja a seção correspondente no [manual](README.md).
 > automaticamente a partir dos commits a cada publicação e lista *todas* as mudanças —
 > inclusive as internas. Esta aqui é a leitura em linguagem do dia a dia.
 
+## Ponto: correção do próprio dia passa pelo RH (dezembro/2026)
+
+- **Corrigir o próprio ponto agora é um pedido:** no Espelho, o lápis do dia envia o ajuste ao RH. Até a validação,
+  valem os horários registrados, e o dia mostra **Aguardando RH**.
+- **Nova aba "Ajustes a validar"** no Ponto, para quem é do RH: aprovar (um a um ou vários) ou recusar com motivo.
+  Quem pode decidir recebe um aviso por dia, de segunda a sexta, enquanto houver pedidos.
+- **Sem decisão em 7 dias, o pedido é aprovado automaticamente.** Se o dia foi corrigido depois do pedido, ele não é
+  aplicado e o colaborador é avisado.
+
 ## Compatibilização: comentários do BCF e aviso sem 3D (dezembro/2026)
 
 - **Importar BCF traz os comentários** de cada tópico (Navisworks, BIMcollab, Solibri…). Na lista de apontamentos,
