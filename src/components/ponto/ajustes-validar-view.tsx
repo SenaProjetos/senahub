@@ -15,7 +15,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { StatusBadge } from "@/components/ui/status-badge";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import type { AcaoItem, AcaoItemAcao } from "@/components/ui/acoes";
@@ -297,12 +297,12 @@ export function AjustesValidarView({
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>Recusar ajuste</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-3">
-            <p className="text-sm text-muted-foreground">
+            <DialogDescription>
               O ponto de {recusando?.nome} em {recusando ? dataBr(recusando.diaISO) : ""} continua como está. O motivo
               abaixo vai para o colaborador.
-            </p>
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3">
             <div className="space-y-1.5">
               <Label htmlFor="motivo-recusa-ajuste">Motivo</Label>
               <textarea
@@ -311,9 +311,13 @@ export function AjustesValidarView({
                 maxLength={1000}
                 className="w-full resize-y rounded-sm border bg-background px-2 py-1.5 text-sm outline-none focus:border-primary"
                 placeholder="Ex.: pelas câmeras, a volta do almoço foi às 13:40."
+                aria-describedby="motivo-recusa-ajuste-dica"
                 value={motivo}
                 onChange={(e) => setMotivo(e.target.value)}
               />
+              <p id="motivo-recusa-ajuste-dica" className="text-xs text-muted-foreground">
+                Mínimo de 5 caracteres.
+              </p>
             </div>
           </div>
           <DialogFooter>

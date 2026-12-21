@@ -4,6 +4,7 @@ import {
   MOTIVO_PEDIDO_JA_DECIDIDO,
   MOTIVO_PEDIDO_PROPRIO,
   diaMudou,
+  jornadaAberta,
   diasParaAprovarSozinho,
   fotoDasBatidas,
   motivoParaNaoDecidirPedido,
@@ -64,4 +65,11 @@ describe("motivoParaNaoDecidirPedido", () => {
     ));
   it("superusuário decide o próprio", () =>
     expect(motivoParaNaoDecidirPedido(p, { id: "u1", superUsuario: true })).toBeNull());
+});
+
+describe("jornadaAberta", () => {
+  it("sem batidas não está aberta", () => expect(jornadaAberta([])).toBe(false));
+  it("última é saída: fechada", () => expect(jornadaAberta(["entrada", "inicio_descanso", "fim_descanso", "saida"])).toBe(false));
+  it("em descanso: aberta", () => expect(jornadaAberta(["entrada", "inicio_descanso"])).toBe(true));
+  it("só entrada: aberta", () => expect(jornadaAberta(["entrada"])).toBe(true));
 });

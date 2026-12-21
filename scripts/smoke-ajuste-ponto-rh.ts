@@ -21,7 +21,7 @@ import {
   recusarPedidoAjuste,
   TITULO_AVISO_AJUSTES,
 } from "../src/modules/ponto/pedido-ajuste/service";
-import { MOTIVO_PEDIDO_DE_RH, MOTIVO_PEDIDO_JA_DECIDIDO, MOTIVO_PEDIDO_PROPRIO } from "../src/modules/ponto/pedido-ajuste/regras";
+import { MOTIVO_JORNADA_ABERTA, MOTIVO_PEDIDO_DE_RH, MOTIVO_PEDIDO_JA_DECIDIDO, MOTIVO_PEDIDO_PROPRIO } from "../src/modules/ponto/pedido-ajuste/regras";
 
 const tag = `SMKAJP_${Date.now()}`;
 let ok = true;
@@ -174,11 +174,26 @@ async function main() {
     await prisma.pedidoAjustePonto.update({ where: { id: p6.pedidoId }, data: { createdAt: oitoDias } });
     await editarDia({ userId: colabRh.id, editorId: rh.id, diaISO: DIA2, itens: ITENS_B, justificativa: "Correção do RH", proprio: false });
 
+    // Pedido vencido cujos itens não valem mais (sequência quebrada): o job encerra como não aplicado.
+    const DIA4 = "2026-12-18";
+    await batidasOriginais(colab.id, DIA4);
+    const p8 = await pedirAjusteProprio({ userId: colab.id, diaISO: DIA4, itens: ITENS, justificativa: "Esqueci de voltar do almoço" });
+    await prisma.pedidoAjustePonto.update({
+      where: { id: p8.pedidoId },
+      data: { createdAt: oitoDias, itens: [{ tipo: "saida", hora: "17:00" }, { tipo: "entrada", hora: "08:00" }, { tipo: "saida", hora: "18:00" }] },
+    });
+
     await aprovarPedidosVencidos();
+    const s8 = await prisma.pedidoAjustePonto.findUniqueOrThrow({ where: { id: p8.pedidoId } });
+    check("job: pedido inválido não fica aguardando para sempre", s8.status === "desatualizado", s8.status);
     const s4 = await prisma.pedidoAjustePonto.findUniqueOrThrow({ where: { id: p4.pedidoId } });
     const s5 = await prisma.pedidoAjustePonto.findUniqueOrThrow({ where: { id: p5.pedidoId } });
     const s6 = await prisma.pedidoAjustePonto.findUniqueOrThrow({ where: { id: p6.pedidoId } });
     check("7 dias: 8 dias aprova sozinho", s4.status === "aprovado_automatico" && s4.decididoPorId === null && !!s4.ajusteId, s4.status);
+    check(
+      "7 dias: aprovação automática auditada",
+      (await prisma.auditLog.count({ where: { acao: "aprovar-ajuste-ponto-automatico", entidadeId: p4.pedidoId } })) === 1,
+    );
     check("7 dias: 6 dias fica aguardando", s5.status === "aguardando", s5.status);
     check("desatualizado (automático): não aplica", s6.status === "desatualizado", s6.status);
 
@@ -194,6 +209,16 @@ async function main() {
     check(
       "recusar: segunda decisão recusa",
       (await erroDe(recusarPedidoAjuste(p5.pedidoId, { id: rh.id, superUsuario: true }, "de novo"))) === MOTIVO_PEDIDO_JA_DECIDIDO,
+    );
+
+    // Dia de hoje com a jornada aberta: o pedido viraria desatualizado na próxima batida.
+    const hoje = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
+    await prisma.batida.create({ data: { userId: colabRh.id, dia: d(hoje), tipo: "entrada", horario: new Date(Date.now() - 60 * 60 * 1000) } });
+    check(
+      "hoje: jornada aberta recusa o pedido",
+      (await erroDe(
+        pedirAjusteProprio({ userId: colabRh.id, diaISO: hoje, itens: [{ tipo: "entrada", hora: "00:01", projetoId: null }], justificativa: "Esqueci de bater" }),
+      )) === MOTIVO_JORNADA_ABERTA,
     );
 
     // 7. Mês fechado: pedido antes do fechamento, aprovado depois → banco recalculado.
@@ -212,6 +237,8 @@ async function main() {
     check("mês fechado: aprovado", r7.resultado === "aprovado", r7);
     check("mês fechado: banco recalculado", banco.saldoMinutos !== 99999, banco.saldoMinutos);
   } finally {
+    const pedidosIds = (await prisma.pedidoAjustePonto.findMany({ where: { userId: { in: ids } }, select: { id: true } })).map((x) => x.id);
+    await prisma.auditLog.deleteMany({ where: { entidade: "PedidoAjustePonto", entidadeId: { in: pedidosIds } } });
     await prisma.pedidoAjustePonto.deleteMany({ where: { userId: { in: ids } } });
     await prisma.ajustePonto.deleteMany({ where: { OR: [{ userId: { in: ids } }, { editorId: { in: ids } }] } });
     await prisma.batida.deleteMany({ where: { userId: { in: ids } } });

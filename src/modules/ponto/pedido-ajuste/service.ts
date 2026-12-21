@@ -2,6 +2,7 @@ import "server-only";
 import { prisma } from "@/lib/prisma";
 import { ActionError } from "@/lib/action-error";
 import { notificar } from "@/lib/notificar";
+import { logAudit } from "@/lib/audit";
 import { diaLocal } from "@/modules/ponto/engine";
 import {
   aplicarEdicaoDiaNoTx,
@@ -9,10 +10,12 @@ import {
   type ItemEdicaoBatida,
 } from "@/modules/ponto/service";
 import { ehDoRh, idsDoRh } from "@/modules/rh/gestores-rh";
-import { recalcularBancoDaPessoa } from "@/modules/rh/banco/service";
+import { recalcularBancoDaPessoaSemFalhar } from "@/modules/rh/banco/service";
 import {
+  MOTIVO_JORNADA_ABERTA,
   MOTIVO_PEDIDO_JA_DECIDIDO,
   diaMudou,
+  jornadaAberta,
   fotoDasBatidas,
   motivoParaNaoDecidirPedido,
   pedidoVencido,
@@ -68,6 +71,10 @@ export async function pedirAjusteProprio(params: {
   const { userId, diaISO, itens, justificativa } = params;
   const novas = await validarEdicaoDia({ userId, diaISO, itens, proprio: true, checarMesFechado: true });
   const dia = diaDoISO(diaISO);
+  if (diaISO === diaLocal(new Date())) {
+    const hoje = await prisma.batida.findMany({ where: { userId, dia }, orderBy: { horario: "asc" }, select: { tipo: true } });
+    if (jornadaAberta(hoje.map((b) => b.tipo))) throw new ActionError(MOTIVO_JORNADA_ABERTA);
+  }
   try {
     const pedidoId = await prisma.$transaction(async (tx) => {
       await tx.pedidoAjustePonto.updateMany({
@@ -124,15 +131,35 @@ export async function aprovarPedidoAjuste(
   }
 
   const diaISO = isoDoDia(pedido.dia);
-  // O projeto (R2) foi conferido no pedido e o mês fechado não impede: só a forma do dia é revista.
-  const novas = await validarEdicaoDia({
-    userId: pedido.userId,
-    diaISO,
-    itens: pedido.itens as ItemEdicaoBatida[],
-    proprio: false,
-    checarMesFechado: false,
-  });
   const automatico = quem === "automatico";
+  // O projeto (R2) foi conferido no pedido e o mês fechado não impede: só a forma do dia é revista.
+  let novas: Awaited<ReturnType<typeof validarEdicaoDia>>;
+  try {
+    novas = await validarEdicaoDia({
+      userId: pedido.userId,
+      diaISO,
+      itens: pedido.itens as ItemEdicaoBatida[],
+      proprio: false,
+      checarMesFechado: false,
+    });
+  } catch (e) {
+    // O job não pode deixar um pedido que nunca valida aguardando para sempre: encerra como não aplicado.
+    if (!automatico || !(e instanceof ActionError)) throw e;
+    const r = await prisma.pedidoAjustePonto.updateMany({
+      where: { id: pedidoId, status: "aguardando" },
+      data: { status: "desatualizado", decididoEm: new Date() },
+    });
+    if (r.count === 1) {
+      await avisarSemFalhar(
+        pedido.userId,
+        "Ajuste de ponto não aplicado",
+        `O ajuste de ${dataBr(diaISO)} não foi aplicado: ${e.message} Peça de novo, se ainda precisar.`,
+        hrefDoEspelho(diaISO),
+        `pedido-ajuste-${pedidoId}`,
+      );
+    }
+    return { resultado: "desatualizado" };
+  }
 
   const resultado = await prisma.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM pedido_ajuste_ponto WHERE id = ${pedidoId} FOR UPDATE`;
@@ -178,7 +205,21 @@ export async function aprovarPedidoAjuste(
       where: { userId_ano_mes: { userId: pedido.userId, ano, mes } },
       select: { id: true },
     });
-    if (fechado) await recalcularBancoDaPessoa(pedido.userId, pedido.dia);
+    // Melhor esforço: o ajuste já está gravado; uma falha aqui não pode virar erro da aprovação.
+    if (fechado) await recalcularBancoDaPessoaSemFalhar(pedido.userId, pedido.dia);
+  }
+  if (automatico) {
+    // Aprovação sem pessoa (job): fora do defineAction, então a auditoria é gravada aqui.
+    await logAudit({
+      userId: null,
+      modulo: "rh",
+      acao: "aprovar-ajuste-ponto-automatico",
+      entidade: "PedidoAjustePonto",
+      entidadeId: pedidoId,
+      resultado: resultado === "aprovado" ? "sucesso" : "rejeitado",
+      detalhe: { userId: pedido.userId, dia: diaISO, resultado },
+      ip: null,
+    });
   }
 
   const href = hrefDoEspelho(diaISO);
