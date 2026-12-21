@@ -55,7 +55,7 @@ export default async function PontoPage() {
   return (
     <div className="space-y-4">
       <PontoView
-        subnav={<PontoSubnav />}
+        subnav={<PontoSubnav mostrarAjustes={user.gereRh} />}
         estadoDia={estadoDia}
         projetos={projetos}
         espelho={espelho}

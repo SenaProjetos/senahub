@@ -32,7 +32,7 @@ export default async function MinhasHorasPage({
   ]);
   return (
     <MinhasHorasView
-      subnav={<PontoSubnav />}
+      subnav={<PontoSubnav mostrarAjustes={user.gereRh} />}
       horas={horas}
       periodo={periodo}
       hoje={hoje}

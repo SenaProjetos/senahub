@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Clock, CalendarClock, ChartColumnStacked } from "lucide-react";
+import { Clock, CalendarClock, ChartColumnStacked, ShieldCheck } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const ABAS = [
@@ -11,12 +11,18 @@ const ABAS = [
   { href: "/ponto/horas", label: "Minhas horas", icon: ChartColumnStacked },
 ] as const;
 
-/** Sub-abas do módulo Ponto: bater ponto ⇄ espelho ⇄ minhas horas (o espelho saiu do menu e vive aqui). */
-export function PontoSubnav() {
+const ABA_AJUSTES = { href: "/ponto/ajustes", label: "Ajustes a validar", icon: ShieldCheck };
+
+/**
+ * Sub-abas do módulo Ponto: bater ponto ⇄ espelho ⇄ minhas horas (o espelho saiu do menu e vive aqui).
+ * "Ajustes a validar" só para quem é do RH (`mostrarAjustes` = `rh:gerir` da sessão).
+ */
+export function PontoSubnav({ mostrarAjustes = false }: { mostrarAjustes?: boolean }) {
   const pathname = usePathname();
+  const abas = mostrarAjustes ? [...ABAS, ABA_AJUSTES] : ABAS;
   return (
     <div className="flex gap-1 overflow-x-auto border-b">
-      {ABAS.map((a) => {
+      {abas.map((a) => {
         const ativo = pathname === a.href;
         return (
           <Link

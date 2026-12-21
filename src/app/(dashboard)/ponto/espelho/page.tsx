@@ -7,6 +7,7 @@ import { usuariosParaEscala } from "@/modules/rh/escalas/queries";
 import { disciplinasEscreviveisNoProjeto, type DisciplinaEscrevivel } from "@/modules/projetos/diario/queries";
 import { EspelhoView } from "@/components/ponto/espelho-view";
 import { PontoSubnav } from "@/components/ponto/ponto-subnav";
+import { pedidosDoMes } from "@/modules/ponto/pedido-ajuste/queries";
 
 export const metadata: Metadata = { title: "Espelho de ponto" };
 
@@ -30,11 +31,12 @@ export default async function EspelhoPontoPage({
   const targetId = podeVerEquipe && sp.u ? sp.u : user.id;
   const souEuMesmo = targetId === user.id;
 
-  const [detalhe, usuarios, equipe, projetos] = await Promise.all([
+  const [detalhe, usuarios, equipe, projetos, pedidos] = await Promise.all([
     espelhoDetalhado(targetId, ano, mes),
     podeVerEquipe ? usuariosParaEscala() : Promise.resolve(null),
     podeVerEquipe ? equipeAgora() : Promise.resolve(null),
     projetosDoUsuario(targetId),
+    pedidosDoMes(targetId, ano, mes),
   ]);
 
   // Pode editar: o próprio ponto (só quem tem jornada — a ação recusa os demais) ou o de terceiro com `ajustar`.
@@ -60,7 +62,7 @@ export default async function EspelhoPontoPage({
   return (
     <div className="space-y-4">
       <EspelhoView
-        subnav={<PontoSubnav />}
+        subnav={<PontoSubnav mostrarAjustes={user.gereRh} />}
         detalhe={detalhe}
         ano={ano}
         mes={mes}
@@ -71,6 +73,8 @@ export default async function EspelhoPontoPage({
         projetos={projetos}
         podeEditar={podeEditar}
         diarioPorProjeto={diarioPorProjeto}
+        pedidosPorDia={Object.fromEntries(pedidos)}
+        podeValidar={user.gereRh}
       />
     </div>
   );

@@ -754,7 +754,7 @@ function resumoBatidasDia(bat: { tipo: TipoBatida; horario: Date }[]): {
 }
 
 /** Resume um snapshot de batidas (JSON do AjustePonto) em "entrada–saída (· N desc.)". */
-function resumoSnapshot(snap: unknown): string {
+export function resumoSnapshot(snap: unknown): string {
   if (!Array.isArray(snap) || snap.length === 0) return "sem batidas";
   const bat = snap
     .filter(

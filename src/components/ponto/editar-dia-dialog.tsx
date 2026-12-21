@@ -93,7 +93,7 @@ export function EditarDiaDialog({
         ? await ajustarPontoEquipe({ userId, dia: inicial.dia, itens, justificativa })
         : await ajustarPontoProprio({ dia: inicial.dia, itens, justificativa });
       if (r.ok) {
-        toast.success(userId ? "Ponto ajustado — o colaborador dará ciência." : "Ponto ajustado.");
+        toast.success(userId ? "Ponto ajustado — o colaborador dará ciência." : "Pedido enviado ao RH.");
         setOpen(false);
         router.refresh();
       } else {
@@ -125,8 +125,9 @@ export function EditarDiaDialog({
         <DialogHeader>
           <DialogTitle className="capitalize">Editar {dataLabel(inicial.dia)}</DialogTitle>
           <DialogDescription>
-            Corrija os horários da jornada. A alteração fica registrada com o motivo e ajusta o rateio.
-            {userId ? " O colaborador será avisado para dar ciência." : ""}
+            {userId
+              ? "Corrija os horários da jornada. A alteração fica registrada com o motivo e ajusta o rateio. O colaborador será avisado para dar ciência."
+              : "Peça a correção dos horários. O ajuste só vale depois que o RH validar; até lá, valem os horários registrados."}
           </DialogDescription>
         </DialogHeader>
 
@@ -203,7 +204,7 @@ export function EditarDiaDialog({
         <DialogFooter>
           <DialogClose render={<Button variant="outline" disabled={pending} />}>Cancelar</DialogClose>
           <Button onClick={salvar} disabled={pending} loading={pending}>
-            Salvar ajuste
+            {userId ? "Salvar ajuste" : "Enviar ao RH"}
           </Button>
         </DialogFooter>
       </DialogContent>

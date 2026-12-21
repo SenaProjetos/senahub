@@ -23,6 +23,7 @@ import {
 import { aceitarEspelhoMes } from "@/modules/ponto/actions";
 import type { EspelhoDetalhado, DiaEspelhoDetalhe, StatusDiaEspelho, EquipeAgoraItem } from "@/modules/ponto/queries";
 import type { DisciplinaEscrevivel } from "@/modules/projetos/diario/queries";
+import type { PedidoDoDia } from "@/modules/ponto/pedido-ajuste/queries";
 import { DiarioEntradaDialog } from "@/components/projetos/diario-entrada-dialog";
 import { EditarDiaDialog } from "@/components/ponto/editar-dia-dialog";
 import { fmtHoras } from "@/modules/ponto/format";
@@ -133,6 +134,42 @@ function EquipeAgoraCard({ equipe, ano, mes }: { equipe: EquipeAgoraItem[]; ano:
   );
 }
 
+const TITULO_PEDIDO: Record<string, string> = {
+  aguardando: "Ajuste pedido — aguardando validação do RH",
+  recusado: "Ajuste recusado pelo RH",
+  desatualizado: "Ajuste não aplicado — o dia mudou depois do pedido",
+};
+
+/** Pedido de ajuste do próprio dia: enquanto aguarda, os horários acima continuam valendo. */
+function BlocoPedido({ pedido, linkValidar }: { pedido: PedidoDoDia; linkValidar: boolean }) {
+  const aguardando = pedido.status === "aguardando";
+  return (
+    <div
+      className={
+        aguardando
+          ? "flex items-start gap-1.5 rounded-sm border border-warning/40 bg-warning/10 px-2 py-1.5 text-warning-text"
+          : "flex items-start gap-1.5 rounded-sm border border-destructive/30 bg-destructive/5 px-2 py-1.5 text-destructive"
+      }
+    >
+      <History className="mt-0.5 size-3.5 shrink-0" />
+      <div>
+        <span className="font-medium">
+          {TITULO_PEDIDO[pedido.status] ?? "Pedido de ajuste"} · pedido em {formatarDataHora(pedido.criadoEm)}
+        </span>
+        <p className="text-muted-foreground">Motivo: {pedido.justificativa}</p>
+        <p className="font-mono text-muted-foreground">Pedido: {pedido.depois}</p>
+        {pedido.motivoRecusa && <p className="text-muted-foreground">Resposta do RH: {pedido.motivoRecusa}</p>}
+        {aguardando && <p className="text-muted-foreground">Até a validação, valem os horários registrados acima.</p>}
+        {aguardando && linkValidar && (
+          <Link href="/ponto/ajustes" className="font-medium text-primary underline-offset-2 hover:underline">
+            Validar em Ajustes a validar
+          </Link>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function LinhaDia({
   dia,
   projetos,
@@ -140,6 +177,8 @@ function LinhaDia({
   podeEditar,
   controlaJornada,
   diarioPorProjeto,
+  pedido,
+  linkValidar,
 }: {
   dia: DiaEspelhoDetalhe;
   projetos: Projeto[];
@@ -147,11 +186,15 @@ function LinhaDia({
   podeEditar: boolean;
   controlaJornada: boolean;
   diarioPorProjeto: Record<string, DisciplinaEscrevivel[]>;
+  /** Pedido de ajuste do próprio ponto neste dia (aguardando, ou recusado/não aplicado recente). */
+  pedido?: PedidoDoDia;
+  /** Quem vê pode validar: mostra o atalho para "Ajustes a validar". */
+  linkValidar: boolean;
 }) {
   const [aberto, setAberto] = useState(false);
   const primeiro = dia.descansos[0];
   const meta = STATUS_META[dia.status];
-  const podeExpandir = dia.temMultiplosDescansos || dia.batidas.length > 0 || dia.ajustes.length > 0;
+  const podeExpandir = dia.temMultiplosDescansos || dia.batidas.length > 0 || dia.ajustes.length > 0 || !!pedido;
   // Dias futuros (agendados) e fora do vínculo não são editáveis.
   const editavel = podeEditar && dia.status !== "agendado" && dia.status !== "fora_vinculo";
   const colunas = controlaJornada ? 11 : 9;
@@ -214,6 +257,11 @@ function LinhaDia({
                 Ausência {dia.abonoParcial.horaInicio}–{dia.abonoParcial.horaFim}
               </Badge>
             )}
+            {pedido?.status === "aguardando" && (
+              <span title={`Ajuste pedido em ${formatarDataHora(pedido.criadoEm)}: só vale depois que o RH validar.`}>
+                <StatusBadge tone="warning">Aguardando RH</StatusBadge>
+              </span>
+            )}
             {dia.ajustes.length > 0 && (
               <span
                 role="img"
@@ -245,6 +293,7 @@ function LinhaDia({
         <tr className="bg-muted/20">
           <td colSpan={colunas} className="px-4 py-2">
             <div className="flex flex-col gap-2 text-xs">
+              {pedido && <BlocoPedido pedido={pedido} linkValidar={linkValidar} />}
               {dia.ajustes.length > 0 && (
                 <div className="flex flex-col gap-1">
                   {dia.ajustes.length > 1 && (
@@ -369,6 +418,8 @@ export function EspelhoView({
   podeEditar,
   diarioPorProjeto,
   subnav,
+  pedidosPorDia,
+  podeValidar,
 }: {
   /** Sub-abas do módulo, desenhadas depois do cabeçalho (que tem de ser o 1º elemento). */
   subnav?: React.ReactNode;
@@ -382,6 +433,10 @@ export function EspelhoView({
   projetos: Projeto[];
   podeEditar: boolean;
   diarioPorProjeto: Record<string, DisciplinaEscrevivel[]>;
+  /** Pedidos de ajuste do próprio ponto por dia (ISO). */
+  pedidosPorDia: Record<string, PedidoDoDia>;
+  /** Quem vê valida ajustes (`rh:gerir`): atalho no bloco do pedido de outra pessoa. */
+  podeValidar: boolean;
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -601,6 +656,8 @@ export function EspelhoView({
                   podeEditar={podeEditar}
                   controlaJornada={detalhe.controlaJornada}
                   diarioPorProjeto={diarioPorProjeto}
+                  pedido={pedidosPorDia[d.dia]}
+                  linkValidar={podeValidar && !souEuMesmo}
                 />
               ))}
             </tbody>
