@@ -20,6 +20,13 @@ funcionalidade, veja a seção correspondente no [manual](README.md).
 > automaticamente a partir dos commits a cada publicação e lista *todas* as mudanças —
 > inclusive as internas. Esta aqui é a leitura em linguagem do dia a dia.
 
+## Chat: áudio e vídeo tocam na conversa (dezembro/2026)
+
+- **Áudio gravado volta a tocar no próprio chat**, no player com a onda, em vez de aparecer como arquivo para baixar.
+  Vale também para os áudios enviados desde agosto.
+- **Vídeo (MP4 ou WebM) toca dentro da mensagem**, com controles para pausar, avançar e tela cheia, sem precisar
+  baixar antes. Embaixo do vídeo fica o link para baixar o arquivo.
+
 ## Ponto: correção do próprio dia passa pelo RH (dezembro/2026)
 
 - **Corrigir o próprio ponto agora é um pedido:** no Espelho, o lápis do dia envia o ajuste ao RH. Até a validação,
