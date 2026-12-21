@@ -60,6 +60,7 @@ export function PreferenciasView({
   notifPagamento: notifPagamentoInicial,
   notifDespesa: notifDespesaInicial,
   notifContaAPagar: notifContaAPagarInicial,
+  notifAjustePonto: notifAjustePontoInicial,
   notifCustos: notifCustosInicial,
   notifFaturamento: notifFaturamentoInicial,
   notifAcessos: notifAcessosInicial,
@@ -100,6 +101,7 @@ export function PreferenciasView({
   notifPagamento: boolean;
   notifDespesa: boolean;
   notifContaAPagar: boolean;
+  notifAjustePonto: boolean;
   notifCustos: boolean;
   notifFaturamento: boolean;
   notifAcessos: boolean;
@@ -141,6 +143,7 @@ export function PreferenciasView({
   const [notifPagamento, setNotifPagamento] = useState(notifPagamentoInicial);
   const [notifDespesa, setNotifDespesa] = useState(notifDespesaInicial);
   const [notifContaAPagar, setNotifContaAPagar] = useState(notifContaAPagarInicial);
+  const [notifAjustePonto, setNotifAjustePonto] = useState(notifAjustePontoInicial);
   const [notifCustos, setNotifCustos] = useState(notifCustosInicial);
   const [notifFaturamento, setNotifFaturamento] = useState(notifFaturamentoInicial);
   const [notifAcessos, setNotifAcessos] = useState(notifAcessosInicial);
@@ -235,6 +238,13 @@ export function PreferenciasView({
       descricao: "Aviso às 09:15 (dias úteis) se você ainda não iniciou a jornada.",
       valor: notifLembretePonto,
       set: setNotifLembretePonto,
+    },
+    {
+      chave: "notif_ajuste_ponto",
+      titulo: "Ajustes de ponto a validar",
+      descricao: "Aviso diário dos ajustes de ponto aguardando validação do RH e a resposta ao seu pedido de ajuste.",
+      valor: notifAjustePonto,
+      set: setNotifAjustePonto,
     },
     {
       chave: "notif_coordenacao",

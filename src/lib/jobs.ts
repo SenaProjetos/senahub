@@ -62,6 +62,8 @@ import {
   alertasPontoTick,
   resumoPontoEmailDiario,
   encerrarJornadasEsquecidas,
+  aprovarAjustesPontoVencidos,
+  avisoAjustesPontoAguardando,
   automacoesComerciais,
   limpezaPdfsExternos,
   alertaAcessos,
@@ -362,6 +364,24 @@ export async function startJobs(): Promise<PgBoss> {
       handler: async () => {
         const n = await encerrarJornadasEsquecidas();
         if (n > 0) console.log(`[ponto] ${n} jornada(s) esquecida(s) encerrada(s).`);
+      },
+    },
+    {
+      fila: "aprovar-ajustes-ponto-vencidos",
+      cron: "15 3 * * *", // diário 03:15 — pedido de ajuste do próprio ponto sem decisão há mais de 7 dias
+      handler: async () => {
+        const r = await aprovarAjustesPontoVencidos();
+        if (r.aprovados + r.desatualizados + r.falhas > 0) {
+          console.log(`[ponto] ajustes vencidos: ${r.aprovados} aprovado(s), ${r.desatualizados} desatualizado(s), ${r.falhas} falha(s).`);
+        }
+      },
+    },
+    {
+      fila: "aviso-ajustes-ponto",
+      cron: "0 8 * * 1-5", // dias úteis 08:00 — RH: ajustes de ponto aguardando validação
+      handler: async () => {
+        const n = await avisoAjustesPontoAguardando();
+        if (n > 0) console.log(`[ponto] aviso de ajustes aguardando enviado a ${n} pessoa(s).`);
       },
     },
     {

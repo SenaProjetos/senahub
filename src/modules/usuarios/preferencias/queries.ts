@@ -59,6 +59,7 @@ export async function carregarPreferenciasDaConta(userId: string) {
     notifPagamento: prefs.notif_pagamento !== false,
     notifDespesa: prefs.notif_despesa !== false,
     notifContaAPagar: prefs.notif_conta_a_pagar !== false,
+    notifAjustePonto: prefs.notif_ajuste_ponto !== false,
     notifCustos: prefs.notif_custos !== false,
     notifFaturamento: prefs.notif_faturamento !== false,
     notifAcessos: prefs.notif_acessos !== false,

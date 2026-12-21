@@ -71,6 +71,7 @@ import { tituloAvisoCertidao } from "@/modules/certidoes/prazos";
 import { vencimentoEfetivo } from "@/modules/juridico/contrato/estado";
 import { faixaDoDiaUtc, inicioDoDia, inicioDoDiaLocal, inicioDoDiaUtc, prazoVencido } from "@/lib/data";
 import { aplicarDesligamentosVencidos } from "@/modules/usuarios/vinculo/service";
+import { aprovarPedidosVencidos, avisarPedidosAguardando } from "@/modules/ponto/pedido-ajuste/service";
 
 /** Rotinas das automações (chamadas pelos jobs do pg-boss em lib/jobs.ts). */
 
@@ -948,6 +949,16 @@ export async function encerrarJornadasEsquecidas(): Promise<number> {
     n++;
   }
   return n;
+}
+
+/** Pedidos de ajuste do próprio ponto sem decisão há mais de 7 dias → aprovados (spec 2026-12-21). */
+export async function aprovarAjustesPontoVencidos() {
+  return aprovarPedidosVencidos();
+}
+
+/** Aviso diário a quem decide os pedidos de ajuste de ponto aguardando. */
+export async function avisoAjustesPontoAguardando(): Promise<number> {
+  return avisarPedidosAguardando();
 }
 
 /** Alertas de eventos de licitação (datas-chave e recursos) em D-n → gestores. */
