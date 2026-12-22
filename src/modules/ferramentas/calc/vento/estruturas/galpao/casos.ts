@@ -36,20 +36,28 @@ const EPS = 1e-9;
 const ehParede = (z: Zona) => z.superficie.startsWith("parede") || z.superficie.startsWith("empena");
 
 /**
- * Pedaços de uma zona de parede, um por faixa de altura que ela atravessa: o `ret.v` recortado e o q da faixa. A última
- * faixa vai até o topo da zona (a parede alta da uma água passa do h). Pedaço sem altura sai. A zona de empena mantém a
- * marca `recorteTelhado`, para a área continuar recortada pelo perfil do oitão.
+ * Pedaços de uma zona de parede, um por faixa de altura que ela atravessa: o `ret.v` recortado e o q da faixa. O que
+ * passa do topo da última faixa (o oitão acima do beiral h) é um pedaço à parte com o q do topo da edificação (H), o
+ * mesmo da cobertura (decisão 11): nunca fica com o q do beiral. Se esse q é igual ao da última faixa (modo topo), os
+ * dois viram um pedaço só. Pedaço sem altura sai. A zona de empena mantém a marca `recorteTelhado`, para a área
+ * continuar recortada pelo perfil do oitão.
  */
-function pedacosDaParede(z: Zona, faixas: FaixaQ[]): { zona: Zona; q: number }[] {
+function pedacosDaParede(z: Zona, faixas: FaixaQ[], qTopo: number): { zona: Zona; q: number }[] {
   const saida: { zona: Zona; q: number }[] = [];
-  faixas.forEach((f, i) => {
-    const v0 = Math.max(z.ret.v0, f.z0);
-    const v1 = i === faixas.length - 1 ? z.ret.v1 : Math.min(z.ret.v1, f.z1);
-    if (v1 - v0 <= EPS) return;
-    saida.push({ zona: { ...z, ret: { ...z.ret, v0, v1 } }, q: f.q });
-  });
+  const pedaco = (v0: number, v1: number, q: number) => {
+    if (v1 - v0 > EPS) saida.push({ zona: { ...z, ret: { ...z.ret, v0, v1 } }, q });
+  };
+  for (const f of faixas) pedaco(Math.max(z.ret.v0, f.z0), Math.min(z.ret.v1, f.z1), f.q);
+  const ultima = faixas[faixas.length - 1]!;
+  if (z.ret.v1 - ultima.z1 > EPS) {
+    if (Math.abs(ultima.q - qTopo) < EPS && saida.length > 0) saida[saida.length - 1]!.zona.ret.v1 = z.ret.v1;
+    else pedaco(Math.max(z.ret.v0, ultima.z1), z.ret.v1, qTopo);
+  }
   return saida;
 }
+
+/** cpi no identificador do caso: precisão fixa, sem resto de ponto flutuante (vira nome de camada no DXF). */
+const cpiNoId = (cpi: number) => String(Number(cpi.toFixed(3)));
 
 export function casosDeCarga(
   e: EntradaGalpao,
@@ -75,13 +83,13 @@ export function casosDeCarga(
 
     const q = qEstrutura(e, d, e.modoQ, e.cortes, hParedes, hq);
     const zonasQ: { zona: Zona; q: number }[] = z.zonas.flatMap((zona) =>
-      ehParede(zona) ? pedacosDaParede(zona, q.paredes) : [{ zona, q: q.cobertura.q }],
+      ehParede(zona) ? pedacosDaParede(zona, q.paredes, q.cobertura.q) : [{ zona, q: q.cobertura.q }],
     );
     const qLocal = qVedacao(e, d, hq).q;
 
     for (const c of casosDeCpi(e.cpi, d)) {
       casos.push({
-        id: `${d}|${c.cpi}`,
+        id: `${d}|${cpiNoId(c.cpi)}`,
         direcao: d,
         cpi: c.cpi,
         rotuloCpi: c.rotulo,

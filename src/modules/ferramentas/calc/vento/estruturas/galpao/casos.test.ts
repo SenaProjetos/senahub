@@ -92,11 +92,33 @@ describe("casosDeCarga — modo faixas", () => {
     const g = geometriaGalpao(e);
     const c = caso(casosDeCarga(e, g).casos, "0|-0.3");
     const cs = c.zonas.filter((z) => z.nome === "C" && z.superficie === "empena_x0");
-    expect(cs).toHaveLength(2);
+    expect(cs).toHaveLength(3); // [0, 5], [5, 6] e o oitão acima do beiral
     expect(cs.every((z) => z.recorteTelhado === true)).toBe(true);
     const total = cs.reduce((s, z) => s + areaDaZona(z, g, "duas_aguas"), 0);
     const inteira = zonasDaDirecao(g, "duas_aguas", 0, false).zonas.find((z) => z.nome === "C")!;
     expect(total).toBeCloseTo(areaDaZona(inteira, g, "duas_aguas"), 6);
+  });
+
+  it("a empena acima do beiral tem o q do topo (H), igual ao da cobertura e ao do modo topo", () => {
+    const e = galpaoDeReferencia({ grupoS3: "3", modoQ: "faixas", cortes: [5] });
+    const g = geometriaGalpao(e);
+    const c = caso(casosDeCarga(e, g).casos, "0|-0.3");
+    const cs = c.zonas.filter((z) => z.nome === "C" && z.superficie === "empena_x0").sort((m, n) => m.ret.v0 - n.ret.v0);
+    expect(cs.map((z) => [z.ret.v0, z.ret.v1])).toEqual([[0, 5], [5, 6], [6, g.H]]);
+    const topo = cs[2]!;
+    expect(topo.recorteTelhado).toBe(true);
+    expect(topo.q).toBeCloseTo(c.zonas.find((z) => z.nome === "E")!.q, 9);
+    expect(topo.q).toBeGreaterThan(cs[1]!.q);
+    const modoTopo = caso(casosDeCarga(galpaoDeReferencia({ grupoS3: "3" }), g).casos, "0|-0.3");
+    expect(topo.q).toBeCloseTo(modoTopo.zonas.find((z) => z.nome === "C")!.q, 9);
+  });
+
+  it("modo topo: a empena é um pedaço só, com o q de H", () => {
+    const e = galpaoDeReferencia({ grupoS3: "3" });
+    const g = geometriaGalpao(e);
+    const cs = caso(casosDeCarga(e, g).casos, "0|-0.3").zonas.filter((z) => z.nome === "C");
+    expect(cs).toHaveLength(1);
+    expect(cs[0]!.ret.v1).toBeCloseTo(g.H, 9);
   });
 
   it("a cobertura fica numa zona só, com o q em H", () => {
@@ -158,6 +180,16 @@ describe("casosDeCarga — pendências, avisos e coberturas", () => {
     expect(alta.at(-1)!.ret.v1).toBeCloseTo(g.H, 9);
     expect(baixa.at(-1)!.ret.v1).toBeCloseTo(g.h, 9);
     expect(alta.at(-1)!.q).toBeCloseTo(c.zonas.find((z) => z.superficie === "agua_1")!.q, 9);
+  });
+
+  it("o id do caso usa o cpi arredondado (abertura a barlavento interpolada)", () => {
+    const e = galpaoDeReferencia({ cpi: { tipo: "barlavento", proporcao: 4 } });
+    const c = casosDeCarga(e, geometriaGalpao(e)).casos[0]!;
+    expect(c.cpi).toBeCloseTo(2 / 3, 6); // o valor interpolado traz casas demais
+    expect(c.id).toBe("0|0.667");
+    // a pressão usa o cpi inteiro, não o arredondado do id
+    const a1 = c.zonas.find((z) => z.nome === "A1" && z.superficie === "parede_y0")!;
+    expect(a1.pressao).toBeCloseTo((a1.ce - c.cpi) * a1.q, 9);
   });
 
   it("abertura a barlavento com proporção < 1: nenhum caso (a pendência é de quem valida)", () => {
