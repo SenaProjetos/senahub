@@ -113,3 +113,6 @@ docs/calculadora-eletrica/normas-e-catalogos/
 
 # OCR do navegador (copiado de node_modules no postinstall: scripts/sincronizar-tesseract.mjs)
 /public/tesseract/
+
+# Normas técnicas (direito autoral da ABNT): só na máquina, nunca no git
+docs/engenharia/referencias/*.pdf
