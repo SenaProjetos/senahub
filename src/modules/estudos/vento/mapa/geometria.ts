@@ -6,41 +6,17 @@
  * Puro (roda no navegador, sem React).
  */
 
-import { LADO_LADRILHO, ladrilhoDe, latLonDoLadrilho } from "@/modules/coordenacao/viewer/sol";
+import { metrosPorPixel, telaDe, type Vista } from "@/lib/mapa";
 import type { Ponto2 } from "@/modules/ferramentas/calc/vento/geometria";
 import { ISOPLETAS } from "@/modules/ferramentas/calc/vento/isopletas";
 
-export type Vista = { centro: { latitude: number; longitude: number }; zoom: number; largura: number; altura: number };
+export { latLonDaTela, metrosPorPixel, telaDe, type Vista } from "@/lib/mapa";
 
 /** A partir deste zoom o prédio aparece em escala, com a alça e as setas; abaixo, só o marcador da obra. */
 export const ZOOM_CONTORNO = 15;
 
 const RAD = Math.PI / 180;
 const normalizar = (g: number) => ((g % 360) + 360) % 360;
-
-/** Canto superior esquerdo do quadro, em ladrilhos. */
-function origem(v: Vista): { x: number; y: number } {
-  const c = ladrilhoDe(v.centro.latitude, v.centro.longitude, v.zoom);
-  return { x: c.x - v.largura / 2 / LADO_LADRILHO, y: c.y - v.altura / 2 / LADO_LADRILHO };
-}
-
-/** Posição em px no quadro (a partir do canto superior esquerdo). */
-export function telaDe(lat: number, lon: number, v: Vista): [number, number] {
-  const o = origem(v);
-  const p = ladrilhoDe(lat, lon, v.zoom);
-  return [(p.x - o.x) * LADO_LADRILHO, (p.y - o.y) * LADO_LADRILHO];
-}
-
-/** Inverso de `telaDe`. */
-export function latLonDaTela(x: number, y: number, v: Vista): { latitude: number; longitude: number } {
-  const o = origem(v);
-  return latLonDoLadrilho(o.x + x / LADO_LADRILHO, o.y + y / LADO_LADRILHO, v.zoom);
-}
-
-/** Metros no chão por px de ladrilho na latitude e no zoom. */
-export function metrosPorPixel(lat: number, zoom: number): number {
-  return (156543.03392 * Math.cos(lat * RAD)) / 2 ** zoom;
-}
 
 /** Centroide de área do contorno; área ≈ 0 → média dos vértices; vazio → nulo. O último igual ao primeiro sai. */
 export function centroDoContorno(contorno: Ponto2[]): Ponto2 | null {
