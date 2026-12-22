@@ -13,7 +13,10 @@ export type EntradaGalpao = EscolhasVento & {
   a: number;
   /** Largura (m), a menor dimensão em planta. */
   b: number;
-  /** Pé-direito (m): no beiral baixo (uma água), na calha (calha central) ou no beiral (duas águas). */
+  /**
+   * Pé-direito (m): no beiral baixo (uma água) ou no beiral (duas águas; calha central: topo das paredes, a calha fica
+   * em h − c).
+   */
   h: number;
   /**
    * Altura h'p da platibanda acima do beiral (m, ≥ 0), só na calha central (Tabela 9); nas outras coberturas não é
@@ -38,7 +41,10 @@ export type EntradaGalpao = EscolhasVento & {
   altaTurbulencia: boolean;
 };
 
-/** Geometria derivada. Na calha, θ e i são negativos; `c` é sempre a subida (positiva). */
+/**
+ * Geometria derivada. Na calha, θ e i são negativos e `c` é a profundidade do V abaixo do beiral; nas outras coberturas
+ * `c` é a subida (positiva).
+ */
 export type GeometriaGalpao = {
   a: number;
   b: number;
