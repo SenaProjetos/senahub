@@ -896,11 +896,33 @@ function Write-DeployLog {
     Add-Content -Path $logPath -Value $linhaComData -Encoding UTF8
 }
 
+function Invoke-NativoNoLog {
+    # Roda um executavel externo (git, npm, npx) mandando stdout+stderr para o
+    # deploy-automatico.log, com o exit code em $LASTEXITCODE para quem chama decidir.
+    #
+    # Por que nao '& git pull *>> $log' direto: com $ErrorActionPreference='Stop' (topo
+    # deste script), o PS 5.1 transforma CADA linha que o executavel escreve no stderr em
+    # NativeCommandError e ENCERRA o script - mesmo com exit code 0. O git escreve no stderr
+    # o "From https://github.com/..." de todo pull que traz commit novo, e o npm escreve
+    # "npm notice"/"npm warn". Resultado ate 22/12/2026: o deploy automatico NUNCA passou de
+    # um pull com commit novo - parava em "ERRO NAO TRATADO: From https://..." (10, 12, 15 e
+    # 22/12), com o codigo novo baixado e o servico rodando o build antigo.
+    # Aqui o 'Stop' vale so fora deste bloco e cada linha vai para o log como texto puro.
+    param([Parameter(Mandatory)][scriptblock]$Comando)
+    $logPath = Join-Path $LogsDir "deploy-automatico.log"
+    $anterior = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
+    try {
+        & $Comando 2>&1 | ForEach-Object { "$_" } | Add-Content -Path $logPath -Encoding UTF8
+    } finally {
+        $ErrorActionPreference = $anterior
+    }
+}
+
 function Invoke-Notificacao {
     param([string]$Status, [string]$Detalhe)
-    $logPath = Join-Path $LogsDir "deploy-automatico.log"
     try {
-        & npx tsx --tsconfig tsconfig.server.json scripts/notificar-deploy.ts --status $Status --detalhe $Detalhe *>> $logPath
+        Invoke-NativoNoLog { npx tsx --tsconfig tsconfig.server.json scripts/notificar-deploy.ts --status $Status --detalhe $Detalhe }
     } catch {
         Write-DeployLog "[aviso] falha ao notificar por e-mail (nao bloqueia o resultado do deploy): $($_.Exception.Message)"
     }
@@ -1103,7 +1125,7 @@ function Invoke-DeployAutomatico {
             return
         }
 
-        git pull *>> $logPath
+        Invoke-NativoNoLog { git pull }
         if ($LASTEXITCODE -ne 0) {
             Write-DeployLog "ABORTADO: git pull falhou."
             Invoke-Notificacao -Status "falhou" -Detalhe "git pull falhou. Servico NAO foi tocado."
@@ -1122,7 +1144,7 @@ function Invoke-DeployAutomatico {
         Stop-Service -Name "SenaHub" -Force
         Start-Sleep -Seconds 2
 
-        npm ci *>> $logPath
+        Invoke-NativoNoLog { npm ci }
         if ($LASTEXITCODE -ne 0) {
             Write-DeployLog "FALHOU: npm ci. Servico continua PARADO."
             Invoke-Notificacao -Status "falhou" -Detalhe "npm ci falhou no commit $commitDepois. Site FORA DO AR ate correcao manual (menu opcao 4 ou 12)."
@@ -1130,7 +1152,7 @@ function Invoke-DeployAutomatico {
             return
         }
 
-        npm run build *>> $logPath
+        Invoke-NativoNoLog { npm run build }
         if ($LASTEXITCODE -ne 0) {
             Write-DeployLog "FALHOU: npm run build. Servico continua PARADO."
             Invoke-Notificacao -Status "falhou" -Detalhe "Build falhou no commit $commitDepois. Site FORA DO AR ate correcao manual (veja 'Corrigir build corrompido' na opcao 12)."
@@ -1146,7 +1168,7 @@ function Invoke-DeployAutomatico {
             return
         }
 
-        npx prisma migrate deploy *>> $logPath
+        Invoke-NativoNoLog { npx prisma migrate deploy }
         if ($LASTEXITCODE -ne 0) {
             Write-DeployLog "FALHOU: migration. Servico continua PARADO."
             Invoke-Notificacao -Status "falhou" -Detalhe "Migration falhou no commit $commitDepois. Avalie restaurar o backup. Servico PARADO - URGENTE."
@@ -1156,7 +1178,7 @@ function Invoke-DeployAutomatico {
 
         # Seed idempotente: garante permissoes/catalogos novos (ex.: `arquivos:enviar`).
         # NAO bloqueia o deploy - se falhar, o servico sobe mesmo assim (so avisa).
-        npm run db:seed *>> $logPath
+        Invoke-NativoNoLog { npm run db:seed }
         if ($LASTEXITCODE -ne 0) {
             Write-DeployLog "AVISO: db:seed falhou (nao bloqueia). Permissoes/catalogos novos podem faltar ate reaplicar o seed."
             Invoke-Notificacao -Status "falhou" -Detalhe "db:seed falhou no commit $commitDepois. Servico VAI SUBIR, mas permissoes/catalogos novos podem faltar (ex.: erro 'Sem permissao para enviar arquivos'). Reaplique o seed manualmente (menu -> Reaplicar seed)."
@@ -1165,7 +1187,7 @@ function Invoke-DeployAutomatico {
 
         Start-Service -Name "SenaHub"
         Start-Sleep -Seconds 8
-        Invoke-Status *>> $logPath
+        Invoke-NativoNoLog { Invoke-Status *>&1 }
 
         $duracaoMin = [math]::Round(((Get-Date) - $inicio).TotalMinutes, 1)
         Write-DeployLog "OK: deploy automatico concluido ($commitAntes -> $commitDepois, $duracaoMin min)."
