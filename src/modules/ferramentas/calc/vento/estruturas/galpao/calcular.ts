@@ -1,0 +1,123 @@
+/**
+ * Motor do vento em galpão (NBR 6123:2023): junta geometria, q, zonas, casos de carga (direção × cpi), pórticos por
+ * grupo, nós, terças, ações locais e atrito num resultado só. Puro: não lê o banco nem a tela, e não muda a entrada.
+ *
+ * Entrada com problema (`problemasDoGalpao`) devolve só pendências: nada é calculado. Pendências e avisos de todas as
+ * etapas voltam juntos, sem repetir a mesma frase. Toda pendência bloqueia a memória e o DXF (quem exporta confere).
+ */
+
+import type { Pendencia } from "../../pendencias";
+import { DIRECOES, type Direcao } from "../../tipos";
+import { qEstrutura, qVedacao } from "../q";
+import type { FaixaQ } from "../tipos";
+import { atrito, type AtritoDaDirecao } from "./atrito";
+import { casosDeCarga, type CasoCarga } from "./casos";
+import type { EntradaGalpao, GeometriaGalpao } from "./entrada";
+import { geometriaGalpao } from "./geometria";
+import {
+  envoltoriaDasBarras,
+  gruposDePorticos,
+  nosDoPortico,
+  posicoesDosPorticos,
+  type NoDoPortico,
+} from "./porticos";
+import { problemasDoGalpao } from "./regras";
+import { tercasDaCobertura, tercasDoFechamento } from "./tercas";
+import { zonasDiagonaisUmaAgua } from "./zonas";
+
+export type ResultadoGalpao = {
+  geometria: GeometriaGalpao;
+  /**
+   * q da vedação (classe A em z = H) por direção. Com entrada em pendência nada foi calculado e o objeto vem vazio:
+   * quem lê confere `pendencias` antes.
+   */
+  qVedacao: Record<Direcao, FaixaQ>;
+  casos: CasoCarga[];
+  /** Um item por caso, com os grupos de pórticos de mesma carga. */
+  porticos: { caso: string; grupos: ReturnType<typeof gruposDePorticos> }[];
+  /** Maior e menor kN/m por barra entre todos os casos e pórticos. */
+  envoltoria: ReturnType<typeof envoltoriaDasBarras>;
+  /** Forças nos nós do primeiro pórtico de cada grupo; `grupo` é o índice (base 0) em `porticos[caso].grupos`. */
+  nos: { caso: string; grupo: number; nos: NoDoPortico[] }[];
+  tercasCobertura: ReturnType<typeof tercasDaCobertura>;
+  tercasFechamento: ReturnType<typeof tercasDoFechamento>;
+  /** Ce das direções de 45° da uma água; null nas outras coberturas. */
+  diagonais: ReturnType<typeof zonasDiagonaisUmaAgua> | null;
+  /** Atrito das quatro direções, cada uma com o q da estrutura (classe escolhida, z = H) da sua direção. */
+  atrito: AtritoDaDirecao[];
+  pendencias: Pendencia[];
+  avisos: string[];
+};
+
+const vazio = (geometria: GeometriaGalpao, pendencias: Pendencia[]): ResultadoGalpao => ({
+  geometria,
+  qVedacao: {} as Record<Direcao, FaixaQ>,
+  casos: [],
+  porticos: [],
+  envoltoria: [],
+  nos: [],
+  tercasCobertura: [],
+  tercasFechamento: [],
+  diagonais: null,
+  atrito: [],
+  pendencias,
+  avisos: [],
+});
+
+const MENSAGEM_SEM_CASOS =
+  "Nenhum caso de carga pôde ser calculado com a pressão interna escolhida. Confira a condição de permeabilidade.";
+
+export function calcularGalpao(entrada: EntradaGalpao): ResultadoGalpao {
+  // Só o schema Zod preenche a platibanda; numa chamada direta ela pode faltar, e isso não é erro da pessoa.
+  const e: EntradaGalpao = { ...entrada, platibanda: entrada.platibanda ?? 0 };
+  const g = geometriaGalpao(e);
+
+  const problemas = problemasDoGalpao(e);
+  if (problemas.length > 0) {
+    return vazio(
+      g,
+      problemas.map((p) => ({ codigo: "entrada_incompleta", mensagem: p.mensagem, alvo: String(p.caminho[0] ?? "") })),
+    );
+  }
+
+  const { casos, pendencias, avisos } = casosDeCarga(e, g);
+  if (casos.length === 0 && !pendencias.some((p) => p.mensagem === MENSAGEM_SEM_CASOS)) {
+    pendencias.push({ codigo: "entrada_incompleta", mensagem: MENSAGEM_SEM_CASOS, alvo: "cpi" });
+  }
+
+  const posicoes = posicoesDosPorticos(e.a, e.espacamentoPorticos);
+  const porticos = casos.map((c) => ({ caso: c.id, grupos: gruposDePorticos(c, posicoes, g, e.cobertura) }));
+  const nos = porticos.flatMap((p) =>
+    p.grupos.map((grupo, i) => ({
+      caso: p.caso,
+      grupo: i,
+      nos: nosDoPortico(grupo.cargas, g, e.tercasCobertura, e.tercasFechamento),
+    })),
+  );
+
+  // Altura de referência do q da cobertura: o ponto mais alto (H); na calha, o beiral h (mesma regra dos casos).
+  const hq = e.cobertura === "calha_central" ? g.h : g.H;
+  const qDaVedacao = {} as Record<Direcao, FaixaQ>;
+  const atritos: AtritoDaDirecao[] = [];
+  for (const d of DIRECOES) {
+    qDaVedacao[d] = qVedacao(e, d, hq);
+    // Atrito: q da estrutura principal na cobertura (classe escolhida, z = hq), é o q do memorial (6,86 kN a 0°).
+    const qAtrito = qEstrutura(e, d, "topo", [], g.h, hq).cobertura.q;
+    atritos.push(...atrito(g, qAtrito, e.ct, e.cobertura, [d]));
+  }
+
+  return {
+    geometria: g,
+    qVedacao: qDaVedacao,
+    casos,
+    porticos,
+    envoltoria: envoltoriaDasBarras(casos, posicoes, g, e.cobertura),
+    nos,
+    tercasCobertura: tercasDaCobertura(casos, g, e.tercasCobertura),
+    tercasFechamento: tercasDoFechamento(casos, g, e.tercasFechamento),
+    diagonais: e.cobertura === "uma_agua" ? zonasDiagonaisUmaAgua(g) : null,
+    atrito: atritos,
+    pendencias,
+    avisos,
+  };
+}

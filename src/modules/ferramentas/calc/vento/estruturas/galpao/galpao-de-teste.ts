@@ -32,3 +32,14 @@ export function galpaoDeReferencia(sobre: Partial<EntradaGalpao> = {}): EntradaG
     ...sobre,
   };
 }
+
+/**
+ * A entrada do memorial `vento0`: duas águas, a 40, b 30, h 6, θ 8°, pórticos a 5 m, terças de 2,5 m, modo topo,
+ * Ct 0,02, quatro faces permeáveis. Difere de `galpaoDeReferencia()` só no espaçamento, nas terças e no Ct.
+ */
+export const GALPAO_DE_TESTE: EntradaGalpao = galpaoDeReferencia({
+  espacamentoPorticos: 5,
+  tercasCobertura: 2.5,
+  tercasFechamento: 2.5,
+  ct: 0.02,
+});
