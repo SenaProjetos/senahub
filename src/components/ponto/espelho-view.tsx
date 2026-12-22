@@ -26,7 +26,7 @@ import type { DisciplinaEscrevivel } from "@/modules/projetos/diario/queries";
 import type { PedidoDoDia } from "@/modules/ponto/pedido-ajuste/queries";
 import { DiarioEntradaDialog } from "@/components/projetos/diario-entrada-dialog";
 import { EditarDiaDialog } from "@/components/ponto/editar-dia-dialog";
-import { fmtHoras } from "@/modules/ponto/format";
+import { fmtHoras, fmtSaldo } from "@/modules/ponto/format";
 import type { MotivoSemJornada } from "@/modules/ponto/motivo-sem-jornada";
 import { formatarDataHora } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -241,7 +241,11 @@ function LinhaDia({
         )}
         {controlaJornada && (
           <td className="px-2 py-1.5 text-center font-mono">
-            {dia.extrasMin > 0 ? <span className="text-success">{fmtHoras(dia.extrasMin)}</span> : "—"}
+            {dia.saldoMin === null ? "—" : (
+              <span className={dia.saldoMin > 0 ? "text-success" : dia.saldoMin < 0 ? "text-destructive" : "text-muted-foreground"}>
+                {fmtSaldo(dia.saldoMin)}
+              </span>
+            )}
           </td>
         )}
         <td className="px-2 py-1.5 text-center">
@@ -469,7 +473,7 @@ export function EspelhoView({
     const wb = new ExcelJS.Workbook();
     const ws = wb.addWorksheet("Espelho");
     const cabecalho = ["Data", "Entrada", "S.Desc", "V.Desc", "Saída", "Descanso", "Trabalhado"];
-    if (detalhe.controlaJornada) cabecalho.push("Devidas", "Extras");
+    if (detalhe.controlaJornada) cabecalho.push("Esperado", "Saldo");
     cabecalho.push("Status");
     ws.addRow(cabecalho).font = { bold: true };
     for (const d of detalhe.dias) {
@@ -486,7 +490,7 @@ export function EspelhoView({
       if (detalhe.controlaJornada) {
         linha.push(
           d.devidasMin > 0 ? fmtHoras(d.devidasMin) : "—",
-          d.extrasMin > 0 ? fmtHoras(d.extrasMin) : "—",
+          d.saldoMin === null ? "—" : fmtSaldo(d.saldoMin),
         );
       }
       linha.push(STATUS_META[d.status].label);
@@ -638,8 +642,8 @@ export function EspelhoView({
                 <th className="px-2 py-2 text-center font-medium">Trabalhado</th>
                 {detalhe.controlaJornada && (
                   <>
-                    <th className="px-2 py-2 text-center font-medium">Devidas</th>
-                    <th className="px-2 py-2 text-center font-medium">Extras</th>
+                    <th className="px-2 py-2 text-center font-medium">Esperado</th>
+                    <th className="px-2 py-2 text-center font-medium" title="Trabalhado − esperado. Soma com o saldo do mês.">Saldo</th>
                   </>
                 )}
                 <th className="px-2 py-2 text-center font-medium">Status</th>

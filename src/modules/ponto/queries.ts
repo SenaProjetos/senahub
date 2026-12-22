@@ -2,7 +2,7 @@ import "server-only";
 import type { SugestaoDoPonto } from "@/modules/ponto/tarefa-ponto-service";
 import { prisma } from "@/lib/prisma";
 
-import { minutosSessao } from "@/modules/ponto/format";
+import { minutosSessao, saldoDoDia } from "@/modules/ponto/format";
 import {
   agruparRegistrosDiariosProjeto,
   type RegistrosDiariosProjeto,
@@ -701,7 +701,8 @@ export type DiaEspelhoDetalhe = {
   trabalhadoMin: number;
   descansoMin: number;
   devidasMin: number;
-  extrasMin: number;
+  /** trabalhado − devidas (soma com o saldo do mês); nulo em dia futuro ou sem nada devido nem trabalhado. */
+  saldoMin: number | null;
   atrasado: boolean;
   atrasoMin: number;
   /** Ausência parcial aprovada no dia (consulta/compromisso com horário) — justifica o atraso; só abate o esperado se abonada. */
@@ -879,7 +880,7 @@ export async function espelhoDetalhado(
     // MESMA fonte do total do mês (`espelhoMes`): férias, feriado, dia inativo na
     // grade, fora do vínculo e contratação sem jornada controlada já vêm zerados.
     const devidasMin = esp.esperadoPorDia[iso] ?? 0;
-    const extrasMin = Math.max(0, trabalhadoMin - devidasMin);
+    const saldoMin = saldoDoDia(iso, hojeISO, trabalhadoMin, devidasMin);
     // Abono parcial que cobre a hora de entrada da escala (consulta de manhã): o atraso
     // passa a ser medido contra o FIM da janela abonada, não contra a entrada da escala.
     const abonoParcial = abonos.parciais.get(iso) ?? abonos.bancoParciais.get(iso) ?? null;
@@ -928,7 +929,7 @@ export async function espelhoDetalhado(
       trabalhadoMin,
       descansoMin: calc?.descansoMin ?? 0,
       devidasMin,
-      extrasMin,
+      saldoMin,
       atrasado: atraso.atrasado,
       atrasoMin: atraso.atrasoMin,
       abonoParcial,
