@@ -14,7 +14,8 @@ export type ItemConfirmavel =
   | "faixas"
   | "eixos"
   | "cota_terreno"
-  | "escolhas";
+  | "escolhas"
+  | "cpi";
 
 /** Ordem fixa (a da tela e a da memória). */
 export const ITENS_CONFIRMAVEIS: readonly ItemConfirmavel[] = [
@@ -28,6 +29,7 @@ export const ITENS_CONFIRMAVEIS: readonly ItemConfirmavel[] = [
   "eixos",
   "cota_terreno",
   "escolhas",
+  "cpi",
 ];
 
 export const ROTULO_ITEM_CONFIRMAVEL: Record<ItemConfirmavel, string> = {
@@ -40,7 +42,8 @@ export const ROTULO_ITEM_CONFIRMAVEL: Record<ItemConfirmavel, string> = {
   faixas: "Faixas (embasamento e torre)",
   eixos: "Eixos U/V do prédio",
   cota_terreno: "Cota do terreno (z = 0)",
-  escolhas: "Escolhas (categoria, S3, turbulência, vizinhança, fv, Ct e sistema estrutural)",
+  escolhas: "Escolhas (categoria, classe, S3 e demais parâmetros do cálculo)",
+  cpi: "Pressão interna (cpi)",
 };
 
 export type Confirmacao = { assinatura: string; por: string; em: string };

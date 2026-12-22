@@ -61,6 +61,7 @@ export const ETAPA_DO_ITEM: Record<ItemConfirmavel, "local" | "modelos" | "terre
   eixos: "modelos",
   cota_terreno: "modelos",
   escolhas: "escolhas",
+  cpi: "escolhas",
 };
 
 const positivo = (n: number) => Number.isFinite(n) && n > 0;
