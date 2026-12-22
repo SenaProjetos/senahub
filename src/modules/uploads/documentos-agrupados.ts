@@ -212,7 +212,18 @@ export const CICLO_FORA: CicloDaLinha = {
   podePublicar: false,
   podeAlterarPasta: false,
   podeBloquear: false,
+  podeReemitir: false,
+  anterior: null,
 };
+
+/** A revisão imediatamente anterior à da linha (reemissão). Bloqueio = controle `bloqueio` ativo. */
+function anteriorDaLinha(
+  revisoes: readonly { numero: number; estado: string; controles: readonly { tipo: string }[] }[],
+  numero: number,
+): CicloDaLinha["anterior"] {
+  const r = revisoes.find((x) => x.numero === numero - 1);
+  return r ? { numero: r.numero, estado: r.estado as EstadoRevisao, bloqueada: r.controles.some((c) => c.tipo === "bloqueio") } : null;
+}
 
 /** A coluna é texto livre no banco: valor desconhecido vira "sem origem", nunca um aviso falso. */
 function origemDaDescricao(v: string | null): CicloDaLinha["descricaoOrigem"] {
@@ -283,6 +294,8 @@ export async function listarDocumentosAgrupados(opts: {
   /** `arquivos:publicar` e `arquivos:bloquear` — ciclo documental. Ausentes = sem essas ações. */
   podePublicar?: boolean;
   podeBloquear?: boolean;
+  /** Administrador do ciclo (`ehAdminDoCiclo`): reemissão de revisão publicada. */
+  podeReemitir?: boolean;
   filtros: FiltrosDoc;
   skip: number;
   take: number;
@@ -646,6 +659,8 @@ export async function listarDocumentosAgrupados(opts: {
             podePublicar: (opts.podePublicar ?? false) && escreveNaDisciplina,
             podeAlterarPasta: opts.podeAlterarStatus && escreveNaDisciplina,
             podeBloquear: (opts.podeBloquear ?? false) && escreveNaDisciplina,
+            podeReemitir: (opts.podeReemitir ?? false) && escreveNaDisciplina,
+            anterior: anteriorDaLinha(d.revisoes, revDaLinha.numero),
           }
         : CICLO_FORA;
     const publicadaEmRevisao = d.revisoes.find((r) => r.estado === "publicado" && r.controles.some((c) => c.tipo === "em_revisao"));

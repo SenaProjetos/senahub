@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { avisoDaDescricao, escolhaDoCiclo, itensDoCiclo, type CicloDaLinha } from "./acoes";
+import { avisoDaDescricao, escolhaDoCiclo, ID_REEMITIR, itensDoCiclo, type CicloDaLinha } from "./acoes";
+import { MOTIVO_BLOQUEADA } from "./transicoes";
 
 function ciclo(p: Partial<CicloDaLinha> = {}): CicloDaLinha {
   return {
@@ -18,6 +19,8 @@ function ciclo(p: Partial<CicloDaLinha> = {}): CicloDaLinha {
     podePublicar: true,
     podeAlterarPasta: true,
     podeBloquear: true,
+    podeReemitir: false,
+    anterior: null,
     ...p,
   };
 }
@@ -120,5 +123,32 @@ describe("avisoDaDescricao", () => {
     for (const estado of ["em_andamento", "publicado", "arquivado", null] as const) {
       expect(avisoDaDescricao({ estado, descricaoOrigem: "contestada", descricaoCarimbo: "REVISÕES" })).toBeNull();
     }
+  });
+});
+
+describe("itensDoCiclo — reemissão", () => {
+  const publicada = { numero: 1, estado: "publicado" as const, bloqueada: false };
+  const aberta = (p: Partial<CicloDaLinha> = {}) => ciclo({ numero: 2, podeReemitir: true, anterior: publicada, ...p });
+
+  it("administrador, em andamento, anterior publicada: item depois do enviar para análise", () => {
+    const lista = itensDoCiclo(aberta());
+    expect(lista.map((i) => i.id).slice(0, 2)).toEqual(["ciclo:enviar_analise", ID_REEMITIR]);
+    expect((lista[1] as { rotulo: string }).rotulo).toBe("Reemitir como R00…");
+    expect(item(aberta(), ID_REEMITIR)?.desabilitado).toBeUndefined();
+  });
+
+  it("anterior bloqueada: desabilitado com a frase do bloqueio", () => {
+    expect(item(aberta({ anterior: { ...publicada, bloqueada: true } }), ID_REEMITIR)?.desabilitado).toBe(MOTIVO_BLOQUEADA);
+  });
+
+  it("sem permissão, anterior arquivada ou fora de em andamento: sem o item", () => {
+    expect(ids(aberta({ podeReemitir: false }))).not.toContain(ID_REEMITIR);
+    expect(ids(aberta({ anterior: { ...publicada, estado: "arquivado" } }))).not.toContain(ID_REEMITIR);
+    expect(ids(aberta({ estado: "compartilhado" }))).not.toContain(ID_REEMITIR);
+    expect(ids(aberta({ anterior: null }))).not.toContain(ID_REEMITIR);
+  });
+
+  it("escolhaDoCiclo reconhece a reemissão antes do prefixo de transição", () => {
+    expect(escolhaDoCiclo("ciclo:reemitir")).toEqual({ tipo: "reemitir" });
   });
 });

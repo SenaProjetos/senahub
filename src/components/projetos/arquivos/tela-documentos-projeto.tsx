@@ -355,6 +355,7 @@ export async function TelaDocumentosProjeto({
       podeAlterarStatus,
       podePublicar,
       podeBloquear,
+      podeReemitir: ehAdminDoCiclo(user),
       filtros,
       skip: lp.skip,
       take: lp.take,

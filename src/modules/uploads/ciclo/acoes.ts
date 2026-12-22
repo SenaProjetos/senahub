@@ -3,10 +3,11 @@
  * o `...` da linha e o menu de contexto. O que o perfil não permite é OMITIDO; o que o estado não
  * permite fica DESABILITADO com a mesma frase do `ActionError` do servidor (`transicoes.ts`).
  */
-import { ArrowRightLeft, Archive, Ban, BadgeCheck, HardHat, Lock, MessageSquareWarning, Send, ShieldAlert, Undo2, Unlock, UserRoundCheck, UserRoundX } from "lucide-react";
+import { ArrowRightLeft, Archive, Ban, BadgeCheck, HardHat, Lock, MessageSquareWarning, RotateCcw, Send, ShieldAlert, Undo2, Unlock, UserRoundCheck, UserRoundX } from "lucide-react";
 import type { AcaoItem } from "@/components/ui/acoes";
 import { ROTULO_CONTROLE, type EstadoRevisao, type TipoControle } from "./estados";
-import { motivoParaNaoAplicar, motivoParaNaoRemover, motivoParaNaoTransicionar, type AcaoCiclo } from "./transicoes";
+import { rotuloReemitir } from "./reemissao";
+import { MOTIVO_BLOQUEADA, motivoParaNaoAplicar, motivoParaNaoRemover, motivoParaNaoTransicionar, type AcaoCiclo } from "./transicoes";
 
 /** O que a linha da aba Arquivos sabe do ciclo da revisão que mostra. */
 export type ControleDaLinha = {
@@ -38,19 +39,27 @@ export type CicloDaLinha = {
   podePublicar: boolean;
   podeAlterarPasta: boolean;
   podeBloquear: boolean;
+  /** Reemissão (spec 2026-12-22): só administrador do ciclo que escreve na disciplina. */
+  podeReemitir: boolean;
+  /** A revisão imediatamente anterior (`numero - 1`), para a reemissão; `null` = não há. */
+  anterior: { numero: number; estado: EstadoRevisao; bloqueada: boolean } | null;
 };
 
 export const PREFIXO_CICLO = "ciclo:";
 export const PREFIXO_APLICAR = "ciclo:aplicar:";
 export const PREFIXO_REMOVER = "ciclo:remover:";
+/** Reemissão de revisão publicada: lido ANTES do prefixo `ciclo:` (que seria uma transição). */
+export const ID_REEMITIR = "ciclo:reemitir";
 
 export type EscolhaCiclo =
   | { tipo: "transicao"; acao: Exclude<AcaoCiclo, "substituir"> }
   | { tipo: "aplicar"; controle: TipoControle }
-  | { tipo: "remover"; controleId: string };
+  | { tipo: "remover"; controleId: string }
+  | { tipo: "reemitir" };
 
 /** Lê o id de um item do ciclo; `null` = não é deste descritor. */
 export function escolhaDoCiclo(id: string): EscolhaCiclo | null {
+  if (id === ID_REEMITIR) return { tipo: "reemitir" };
   if (id.startsWith(PREFIXO_APLICAR)) return { tipo: "aplicar", controle: id.slice(PREFIXO_APLICAR.length) as TipoControle };
   if (id.startsWith(PREFIXO_REMOVER)) return { tipo: "remover", controleId: id.slice(PREFIXO_REMOVER.length) };
   if (id.startsWith(PREFIXO_CICLO)) return { tipo: "transicao", acao: id.slice(PREFIXO_CICLO.length) as Exclude<AcaoCiclo, "substituir"> };
@@ -77,6 +86,16 @@ export function itensDoCiclo(c: CicloDaLinha, travado?: string): AcaoItem[] {
   const itens: AcaoItem[] = [];
   if (c.podeEnviar && c.estado === "em_andamento") {
     itens.push({ tipo: "acao", id: `${PREFIXO_CICLO}enviar_analise`, rotulo: "Enviar para análise", icone: Send, desabilitado: pode("enviar_analise") });
+  }
+  // Reemissão: o resto da regra (arquivos, nome, carimbo) o diálogo mostra pela prévia do servidor.
+  if (c.podeReemitir && c.estado === "em_andamento" && c.anterior?.estado === "publicado") {
+    itens.push({
+      tipo: "acao",
+      id: ID_REEMITIR,
+      rotulo: rotuloReemitir(c.anterior.numero),
+      icone: RotateCcw,
+      desabilitado: travado ?? (c.anterior.bloqueada ? MOTIVO_BLOQUEADA : undefined),
+    });
   }
   if (c.podePublicar && c.estado === "compartilhado") {
     itens.push({ tipo: "acao", id: `${PREFIXO_CICLO}publicar`, rotulo: "Publicar", icone: BadgeCheck, desabilitado: pode("publicar") });

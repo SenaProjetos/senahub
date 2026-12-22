@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Download, History } from "lucide-react";
 import { carregarHistoricoRevisoes } from "@/modules/uploads/actions";
 import type { HistoricoRevisao } from "@/modules/uploads/queries";
-import { formatarDataHora, rotuloRevisao } from "@/lib/utils";
+import { formatarData, formatarDataHora, rotuloRevisao } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -96,6 +96,17 @@ export function HistoricoRevisoesDialog({ uploadId, nomeDocumento, open, onOpenC
                     <span className="text-xs text-muted-foreground tabular-nums">{formatarDataHora(r.criadoEm)}</span>
                   </div>
                   <p className="mt-0.5 text-xs text-muted-foreground">Enviado por {r.autor ?? "—"}</p>
+                  {r.reemissoes.length > 0 && (
+                    <div className="mt-1.5 flex flex-wrap gap-1">
+                      {r.reemissoes.map((re) => (
+                        <Badge key={re.em} variant="outline" className="text-[10px]" title={re.motivo ?? undefined}>
+                          Reemitida {formatarData(re.em)}
+                          {re.deVersao !== null && re.paraVersao !== null ? ` · v${re.deVersao} → v${re.paraVersao}` : ""}
+                          {re.motivo ? ` · ${re.motivo}` : ""}
+                        </Badge>
+                      ))}
+                    </div>
+                  )}
                   {(r.pendenciasCriadas > 0 || r.pendenciasResolvidas > 0) && (
                     <div className="mt-1.5 flex flex-wrap gap-1">
                       {r.pendenciasCriadas > 0 && (

@@ -721,6 +721,8 @@ export type HistoricoRevisao = {
   pendenciasCriadas: number;
   pendenciasResolvidas: number;
   arquivos: ArquivoHistoricoRevisao[];
+  /** Reemissões desta revisão (errata de formatação, versão nova na publicada), mais antiga primeiro. */
+  reemissoes: { em: string; motivo: string | null; deVersao: number | null; paraVersao: number | null }[];
 };
 
 /**
@@ -754,6 +756,7 @@ export async function historicoRevisoesDocumento(uploadId: string): Promise<Hist
     where: { documentoId },
     orderBy: { numero: "desc" },
     select: {
+      id: true,
       numero: true,
       createdAt: true,
       createdBy: { select: { name: true } },
@@ -761,6 +764,24 @@ export async function historicoRevisoesDocumento(uploadId: string): Promise<Hist
       uploads: { select: { id: true, nomeArquivo: true, excluidoEm: true, versaoNaRevisao: true, substituidoPorId: true } },
     },
   });
+  // Reemissões (spec 2026-12-22): o evento fica na revisão publicada que ganhou a versão nova.
+  const eventosReemissao = await prisma.documentoEvento.findMany({
+    where: { documentoId, tipo: "revisao_reemitida" },
+    orderBy: { createdAt: "asc" },
+    select: { revisaoId: true, createdAt: true, detalhe: true },
+  });
+  const reemissoesDa = (revisaoId: string) =>
+    eventosReemissao
+      .filter((e) => e.revisaoId === revisaoId)
+      .map((e) => {
+        const d = (e.detalhe && typeof e.detalhe === "object" ? e.detalhe : {}) as Record<string, unknown>;
+        return {
+          em: e.createdAt.toISOString(),
+          motivo: typeof d.motivo === "string" ? d.motivo : null,
+          deVersao: typeof d.deVersao === "number" ? d.deVersao : null,
+          paraVersao: typeof d.paraVersao === "number" ? d.paraVersao : null,
+        };
+      });
 
   const comMarca = revisoes.map((r) => ({ numero: r.numero, arquivos: r.uploads.map((u) => ({ excluido: u.excluidoEm != null })) }));
   const numeroAtual = numeroDaRevisaoAtual(comMarca);
@@ -773,6 +794,7 @@ export async function historicoRevisoesDocumento(uploadId: string): Promise<Hist
     naLixeira: revisaoNaLixeira(comMarca[i]),
     pendenciasCriadas: r._count.pendenciasOrigem,
     pendenciasResolvidas: r._count.pendenciasResolucao,
+    reemissoes: reemissoesDa(r.id),
     arquivos: ordenarPorFormato(r.uploads, (u) => u.nomeArquivo).map((u) => ({
       id: u.id,
       nome: u.nomeArquivo,

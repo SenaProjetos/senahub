@@ -38,6 +38,7 @@ import {
   type DescricaoDoCarimbo,
 } from "@/modules/uploads/ciclo/envio-regras";
 import { CONFIRMACOES_DO_CICLO, confirmacaoDaRecusa, type ConfirmacaoDoCiclo } from "@/modules/uploads/ciclo/confirmacoes";
+import { ReemissaoDialog } from "@/components/projetos/arquivos/reemissao-dialog";
 import { AVISO_MOTIVO_EM_REVISAO_PUBLICO, AVISO_PUBLICAR_ENVIA_AO_CLIENTE, AVISO_PUBLICAR_VALIDA } from "@/components/projetos/arquivos/barra-selecao-documentos";
 
 /**
@@ -74,6 +75,13 @@ const ValidaAoPublicar = createContext(false);
 
 /** O que a linha manda abrir: a escolha do menu e o ciclo da revisão. */
 export type PedidoCiclo = { escolha: EscolhaCiclo; ciclo: CicloDaLinha; nome: string };
+/** As escolhas que este diálogo trata; a reemissão tem diálogo próprio (`reemissao-dialog.tsx`). */
+type PedidoPadrao = Omit<PedidoCiclo, "escolha"> & { escolha: Exclude<EscolhaCiclo, { tipo: "reemitir" }> };
+
+export function CicloAcaoDialog({ pedido, onFechar }: { pedido: PedidoCiclo | null; onFechar: () => void }) {
+  if (pedido?.escolha.tipo === "reemitir") return <ReemissaoDialog pedido={pedido} onFechar={onFechar} />;
+  return <CicloAcaoDialogPadrao pedido={pedido as PedidoPadrao | null} onFechar={onFechar} />;
+}
 
 type Config = {
   titulo: string;
@@ -86,7 +94,7 @@ type Config = {
   destrutivo?: boolean;
 };
 
-function configDe(p: PedidoCiclo, envioAutomaticoAoCliente: boolean, validaAoPublicar: boolean): Config {
+function configDe(p: PedidoPadrao, envioAutomaticoAoCliente: boolean, validaAoPublicar: boolean): Config {
   const rev = p.ciclo.numero ? rotuloRevisao(p.ciclo.numero) : "";
   const e = p.escolha;
   if (e.tipo === "transicao") {
@@ -184,7 +192,7 @@ function configDe(p: PedidoCiclo, envioAutomaticoAoCliente: boolean, validaAoPub
  */
 type PreviaEnvio = { revisaoId: string; carimbo: DescricaoDoCarimbo | null; rotulo: string; falhou?: boolean };
 
-function ehEnvioComDescricao(p: PedidoCiclo | null): boolean {
+function ehEnvioComDescricao(p: PedidoPadrao | null): boolean {
   return (
     p !== null &&
     p.escolha.tipo === "transicao" &&
@@ -235,7 +243,7 @@ function ehControleDePasta(tipo: TipoControle | undefined): boolean {
 }
 
 /** Diálogo único das ações do ciclo documental — montado uma vez por tabela. */
-export function CicloAcaoDialog({ pedido, onFechar }: { pedido: PedidoCiclo | null; onFechar: () => void }) {
+function CicloAcaoDialogPadrao({ pedido, onFechar }: { pedido: PedidoPadrao | null; onFechar: () => void }) {
   const router = useRouter();
   const envioAutomaticoAoCliente = useContext(EnvioAoClienteDoProjeto);
   const ehAdmin = useContext(AdminDoCiclo);

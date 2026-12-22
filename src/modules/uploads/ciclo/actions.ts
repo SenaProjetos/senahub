@@ -19,7 +19,9 @@ import { lerCarimboDoArquivo } from "./carimbo-servidor";
 import { descricaoDoCarimbo, PRECISA_DESCRICAO_A_PARTIR_DE, type DescricaoDoCarimbo } from "./envio-regras";
 import { resolverNomenclatura } from "@/modules/projetos/nomenclatura/queries";
 import { rotuloRevisao } from "@/lib/utils";
-import { notificarPublicacao, notificarTransicao, notificarControle } from "./notificacoes";
+import { notificarPublicacao, notificarReemissao, notificarTransicao, notificarControle } from "./notificacoes";
+import { MOTIVO_REEMISSAO_SO_ADMIN } from "./reemissao";
+import { problemasDaReemissao, reemitirNoBanco, situacaoDaReemissao, type ConferenciaReemissao } from "./reemissao-service";
 
 /**
  * Ações do ciclo documental. Cada uma: `defineAction` (sessão, permissão fina, Zod, auditoria) →
@@ -171,6 +173,71 @@ export const publicarRevisao = defineAction(
     });
     await notificarPublicacao(r, user.id);
     return { revisaoId: r.revisaoId, liberacaoObra: r.liberacaoObra, restricaoPendencias: r.restricaoPendencias, envioAoCliente: r.envioAoCliente };
+  },
+);
+
+/**
+ * O que o diálogo da reemissão mostra antes de confirmar: as trocas por formato e tudo o que impede. Só leitura —
+ * `reemitirRevisao` relê e decide de novo dentro da transação.
+ */
+export const previaReemissao = defineAction(
+  {
+    modulo: "uploads",
+    acao: "ciclo-previa-reemissao",
+    recurso: "arquivos",
+    permissao: "publicar",
+    interno: true,
+    audit: false,
+    schema: z.object({ revisaoId: id }),
+  },
+  async (input, { user }): Promise<ConferenciaReemissao & { rotulo: string }> => {
+    if (!ehAdminDoCiclo(user)) throw new ActionError(MOTIVO_REEMISSAO_SO_ADMIN);
+    await exigirEscopoDaRevisao(user, input.revisaoId);
+    const s = await situacaoDaReemissao(prisma, input.revisaoId);
+    const carimbo = await carimboDaRevisao(input.revisaoId);
+    const conf = await problemasDaReemissao(prisma, s, carimbo);
+    return { ...conf, rotulo: rotuloRevisao(s.anterior?.numero ?? s.aberta.numero - 1) };
+  },
+);
+
+export const reemitirRevisao = defineAction(
+  {
+    modulo: "uploads",
+    acao: "ciclo-reemitir",
+    recurso: "arquivos",
+    permissao: "publicar",
+    interno: true,
+    entidade: "DocumentoRevisao",
+    schema: z.object({
+      revisaoId: id,
+      motivo: z.string().trim().min(1, "Informe o motivo.").max(500),
+      /** Carimbo ilegível: o administrador confirmou a reemissão sem a conferência (vai no evento). */
+      confirmarSemCarimbo: z.boolean().optional(),
+    }),
+    entidadeId: (_d, input) => input.revisaoId,
+    capturarAntes: async (input) => {
+      const aberta = await prisma.documentoRevisao.findUnique({ where: { id: input.revisaoId } });
+      const anterior = aberta
+        ? await prisma.documentoRevisao.findFirst({ where: { documentoId: aberta.documentoId, numero: aberta.numero - 1 } })
+        : null;
+      return { aberta, anterior };
+    },
+  },
+  async (input, { user }) => {
+    if (!ehAdminDoCiclo(user)) throw new ActionError(MOTIVO_REEMISSAO_SO_ADMIN);
+    await exigirEscopoDaRevisao(user, input.revisaoId);
+    // Carimbo lido FORA da transação (ler PDF é lento), sempre relido aqui — a prévia não vale como prova.
+    const carimbo = await carimboDaRevisao(input.revisaoId);
+    const r = await reemitirNoBanco({
+      revisaoAbertaId: input.revisaoId,
+      userId: user.id,
+      motivo: input.motivo,
+      carimbo,
+      confirmarSemCarimbo: input.confirmarSemCarimbo === true,
+    });
+    await notificarReemissao(r, user.id, input.motivo);
+    revalidatePath(`/projetos/${r.projetoId}`, "layout");
+    return { revisaoId: r.revisaoId, numero: r.numero, versao: r.versao };
   },
 );
 

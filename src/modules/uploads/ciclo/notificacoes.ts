@@ -6,6 +6,7 @@ import { rotuloRevisao } from "@/lib/utils";
 import type { TipoControle } from "./estados";
 import type { ResultadoPublicacao, ResultadoTransicao } from "./service";
 import type { AcaoCiclo } from "./transicoes";
+import type { ResultadoReemissao } from "./reemissao-service";
 
 /**
  * Notificações do ciclo documental (A6), DEPOIS do commit — nunca derrubam a ação (a transição já
@@ -134,5 +135,21 @@ export async function notificarControle(r: ResultadoTransicao & { tipo: TipoCont
       ? { titulo: "Liberado para obra", corpo: `${rev} foi liberada para obra.` }
       : { titulo: "Liberação para obra revogada", corpo: `${rev} não está mais liberada para obra${motivo ? `: ${motivo}` : "."}` };
     await notificarMuitos(sem(await equipeDeObra(r.projetoId), atorId), { ...n, href: href(r) }, { categoria: CATEGORIA });
+  });
+}
+
+/** Reemissão de revisão publicada → responsáveis da disciplina + autores dos arquivos movidos, sem quem reemitiu. */
+export async function notificarReemissao(r: ResultadoReemissao, atorId: string, motivo: string): Promise<void> {
+  await seguro("reemissao", async () => {
+    const destino = new Set([...(await responsaveisDaDisciplina(r.disciplinaId)), ...r.autores]);
+    await notificarMuitos(
+      sem([...destino], atorId),
+      {
+        titulo: "Revisão reemitida",
+        corpo: `${rotuloRevisao(r.numero)} de ${r.nome} foi reemitida (v${r.versao}): ${motivo}`,
+        href: href(r),
+      },
+      { categoria: CATEGORIA },
+    );
   });
 }

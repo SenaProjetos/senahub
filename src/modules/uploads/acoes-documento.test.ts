@@ -61,6 +61,8 @@ describe("itensDeDocumento — ciclo documental", () => {
     podePublicar: true,
     podeAlterarPasta: true,
     podeBloquear: true,
+    podeReemitir: false,
+    anterior: null,
   };
 
   it("revisão publicada: validação fica desabilitada com a frase do servidor", () => {

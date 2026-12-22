@@ -27,6 +27,7 @@ export type SituacaoReemissao = {
   anterior: { numero: number; estado: EstadoRevisao; bloqueada: boolean; arquivos: ArquivoReemissao[] } | null;
 };
 
+export const MOTIVO_REEMISSAO_SO_ADMIN = "Só um administrador pode reemitir uma revisão publicada.";
 export const MOTIVO_REEMISSAO_SEM_PUBLICADA = "Só dá para reemitir quando a revisão anterior está publicada.";
 export const MOTIVO_REEMISSAO_NAO_ABERTA = "A reemissão parte de uma revisão em andamento.";
 export const MOTIVO_REEMISSAO_NAO_ULTIMA = "A reemissão parte da última revisão do documento.";
