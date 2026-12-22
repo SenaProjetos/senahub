@@ -57,6 +57,9 @@ export function PainelCa({
       ),
     [linhas, turbulencia],
   );
+  // Ponto fora do ábaco: o ábaco abre sozinho para a pessoa ver onde caiu antes de escolher a borda ou o Ca manual.
+  // `open` só é reaplicado quando muda: fechar à mão continua valendo enquanto houver ponto fora.
+  const fora = linhas.filter((l) => l.abaco === null && Number.isFinite(l.hSobreL1) && Number.isFinite(l.l1SobreL2)).length;
   // A justificativa aparece para toda face com Ca manual digitado (ou já justificada).
   const comManual = linhas.filter((l) => {
     const m = manual[l.chave];
@@ -160,9 +163,14 @@ export function PainelCa({
           })}
         </div>
       )}
-      <details className="border-t">
+      <details className="border-t" open={fora > 0}>
         <summary className="cursor-pointer px-4 py-2.5 text-xs font-semibold text-muted-foreground hover:text-foreground">
           Ver os pontos no ábaco
+          {fora > 0 && (
+            <span className="ml-1.5 font-normal text-warning-text">
+              — {fora === 1 ? "1 ponto fora" : `${fora} pontos fora`}: confira onde caiu antes de usar a borda ou o Ca manual
+            </span>
+          )}
         </summary>
         {/* SVG gerado por nós (sem dado de terceiros): o mesmo da memória de cálculo. */}
         <div className="px-4 pb-4 [&>svg]:h-auto [&>svg]:w-full" dangerouslySetInnerHTML={{ __html: svg }} />
