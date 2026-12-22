@@ -35,7 +35,7 @@ sinonimos: [maquete federada, federação de modelos, coordenação bim, juntar 
   quem gerencia a coordenação informa a **latitude**, a **longitude** e o **ângulo do norte** (o "norte verdadeiro" do
   Revit: graus no sentido horário do eixo Y do modelo até o norte; 0 se o modelo já aponta para o norte) — **Usar a do
   IFC** preenche latitude e longitude quando o arquivo traz a localização do terreno (IfcSite), e o **mapa** do mesmo
-  quadro marca o ponto com um clique no lote (arraste para mover, + e − para aproximar). Acima do mapa, **Buscar** acha
+  quadro marca o ponto com um clique no lote (arraste para mover; a roda do mouse ou + e − aproximam). Acima do mapa, **Buscar** acha
   um endereço ou CEP no OpenStreetMap (o campo já vem com o endereço do cadastro do projeto); o ponto encontrado costuma
   cair na rua ou no bairro, então confira e clique no lote. A localização vale para todos, inclusive o portal do cliente.
 - **Solo** (ícone de montanha, ao lado do sol): um terreno no nível escolhido — 0,00 do IFC por padrão — para o modelo

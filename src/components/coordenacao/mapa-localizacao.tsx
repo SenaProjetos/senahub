@@ -29,7 +29,7 @@ export function MapaLocalizacao({
       vistaInicial={temPonto ? { latitude: latitude!, longitude: longitude!, zoom: 16 } : BRASIL}
       onClicar={(lat, lon) => onEscolher(Number(lat.toFixed(6)), Number(lon.toFixed(6)))}
       rotulo="Mapa do local do projeto"
-      dica="Arraste para mover e clique no local do projeto para marcar (no teclado: setas, + e −, Enter marca o centro)."
+      dica="Arraste para mover, use a roda do mouse para aproximar e clique no local do projeto para marcar (no teclado: setas, + e −, Enter marca o centro)."
       camadas={(v) => {
         if (!temPonto) return null;
         const [x, y] = telaDoPonto(latitude!, longitude!, v);

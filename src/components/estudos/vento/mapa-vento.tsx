@@ -217,8 +217,8 @@ export function MapaVento({
         rotulo="Mapa da obra, com as isopletas de V0, o prédio e as direções do vento"
         dica={
           podeEditar
-            ? "Arraste para mover o mapa. Clique para marcar a obra; arraste o prédio para ajustar o ponto e gire pela alça para ajustar o norte. No teclado: setas, + e −, Enter marca o centro; o norte se ajusta no campo."
-            : "Arraste para mover o mapa; + e − aproximam."
+            ? "Arraste para mover o mapa e use a roda do mouse para aproximar. Clique para marcar a obra; arraste o prédio para ajustar o ponto e gire pela alça para ajustar o norte. No teclado: setas, + e −, Enter marca o centro; o norte se ajusta no campo."
+            : "Arraste para mover o mapa; a roda do mouse ou + e − aproximam."
         }
       />
       {obra && contorno.length < 3 && <p className="text-xs text-muted-foreground">Leia os modelos para ver o prédio no mapa.</p>}

@@ -39,7 +39,7 @@ Para uma conta rápida, sem modelo nem projeto, use a calculadora **Ação do Ve
 2. Confira o **Norte verdadeiro**: o ângulo entre o +Y do modelo e o norte, no sentido horário. Ele diz de que lado do terreno
    vem o vento de cada direção.
 3. Confira no **Mapa da obra** (OpenStreetMap, com as isopletas da norma por cima):
-   - De longe aparecem as isopletas com o valor de cada curva. Aproxime com **+** para ver o lote.
+   - De longe aparecem as isopletas com o valor de cada curva. Aproxime com a roda do mouse (no ponto do cursor) ou com **+** para ver o lote.
    - De perto, depois de ler os modelos, o prédio aparece em escala real, com as setas das quatro direções de vento.
    - **Arraste o prédio** para ajustar o ponto da obra e **gire pela alça** (o círculo com ↻) para alinhar o prédio ao lote.
      O norte do estudo acompanha. O ajuste fino continua nos campos.

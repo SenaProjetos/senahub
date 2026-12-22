@@ -32,3 +32,27 @@ export function latLonDaTela(x: number, y: number, v: Vista): { latitude: number
 export function metrosPorPixel(lat: number, zoom: number): number {
   return (156543.03392 * Math.cos(lat * RAD)) / 2 ** zoom;
 }
+
+/**
+ * Centro novo para mudar o zoom sem tirar do lugar o ponto sob o cursor (x, y em px do quadro), como no Google Maps:
+ * o lugar que estava sob o mouse continua sob o mouse.
+ */
+export function centroAoZoomNoPonto(v: Vista, x: number, y: number, zoom: number): { latitude: number; longitude: number } {
+  const sob = latLonDaTela(x, y, v);
+  const p = ladrilhoDe(sob.latitude, sob.longitude, zoom);
+  return latLonDoLadrilho(p.x - (x - v.largura / 2) / LADO_LADRILHO, p.y - (y - v.altura / 2) / LADO_LADRILHO, zoom);
+}
+
+/** Quanto a roda precisa girar (soma de `deltaY` em px) para um nível de zoom: um clique da roda do mouse. */
+const RODA_POR_NIVEL = 100;
+
+/**
+ * Roda do mouse → níveis de zoom. O touchpad manda deltas pequenos: eles se somam (`resto`) até fechar um nível. Um
+ * giro forte dá no máximo um nível por evento (os ladrilhos só existem em zoom inteiro). Rolar para cima aproxima.
+ */
+export function passosDaRoda(acumulado: number, deltaY: number): { passos: number; resto: number } {
+  // Trocar de sentido descarta o que sobrou do outro: senão um clique para afastar seria comido pela sobra de aproximar.
+  const soma = (Math.sign(acumulado) === -Math.sign(deltaY) ? 0 : acumulado) + deltaY;
+  if (Math.abs(soma) < RODA_POR_NIVEL) return { passos: 0, resto: soma };
+  return { passos: soma < 0 ? 1 : -1, resto: 0 };
+}

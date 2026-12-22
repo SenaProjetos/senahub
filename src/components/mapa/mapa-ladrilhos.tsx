@@ -5,7 +5,7 @@ import { Minus, Plus } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { LADO_LADRILHO, ladrilhoDe, latLonDoLadrilho } from "@/modules/coordenacao/viewer/sol";
-import { latLonDaTela, telaDe, type Vista } from "@/lib/mapa";
+import { centroAoZoomNoPonto, latLonDaTela, passosDaRoda, telaDe, type Vista } from "@/lib/mapa";
 
 const ZOOM_MIN = 3;
 const ZOOM_MAX = 18;
@@ -31,7 +31,8 @@ type Props = {
 };
 
 /**
- * Mapa de ladrilhos do OpenStreetMap feito à mão (sem biblioteca): arrastar move, + e − aproximam, clique escolhe um
+ * Mapa de ladrilhos do OpenStreetMap feito à mão (sem biblioteca): arrastar move, + e − (ou a roda do mouse, no ponto do
+ * cursor) aproximam, clique escolhe um
  * ponto; no teclado, setas movem, + e − aproximam e Enter escolhe o centro. Só busca as imagens do mapa: o servidor do
  * OpenStreetMap vê a região pedida, nunca o nome, o endereço ou outro dado do projeto. Uso leve e interativo, com
  * atribuição, como a política de uso dos ladrilhos pede.
@@ -56,6 +57,32 @@ export function MapaLadrilhos({ altura, largura, vistaInicial, onClicar, camadas
 
   const w = largura ?? larguraMedida;
   const vista: Vista = { centro, zoom, largura: w, altura };
+
+  // Roda do mouse aproxima e afasta no ponto do cursor (como no Google Maps). O ouvinte é nativo e não passivo: só
+  // assim a página não rola junto. A vista mais recente vem por ref (o ouvinte é ligado uma vez).
+  const vistaAtual = useRef(vista);
+  vistaAtual.current = vista;
+  const rodaAcumulada = useRef(0);
+  useEffect(() => {
+    const el = quadro.current;
+    if (!el) return;
+    const roda = (e: WheelEvent) => {
+      e.preventDefault();
+      // Firefox manda em linhas (deltaMode 1) ou páginas (2): converte para px.
+      const px = e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1);
+      const r = passosDaRoda(rodaAcumulada.current, px);
+      rodaAcumulada.current = r.resto;
+      if (r.passos === 0) return;
+      const v = vistaAtual.current;
+      const novo = Math.min(Math.max(v.zoom + r.passos, ZOOM_MIN), ZOOM_MAX);
+      if (novo === v.zoom || v.largura <= 0) return;
+      const caixa = el.getBoundingClientRect();
+      setCentro(centroAoZoomNoPonto(v, e.clientX - caixa.left, e.clientY - caixa.top, novo));
+      setZoom(novo);
+    };
+    el.addEventListener("wheel", roda, { passive: false });
+    return () => el.removeEventListener("wheel", roda);
+  }, []);
 
   const alvoLat = manterVisivel?.latitude;
   const alvoLon = manterVisivel?.longitude;
