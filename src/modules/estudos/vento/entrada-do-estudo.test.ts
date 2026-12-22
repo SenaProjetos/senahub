@@ -31,6 +31,10 @@ import {
   entradaDoEstudo,
   geometriaDoDocumento,
   lugarDaLeitura,
+  desvioDaLeitura,
+  fraseDoDesvioDaLeitura,
+  diferencaDeAngulo,
+  distanciaNoChao,
   modeloMudou,
   perfisValidos,
   PENDENCIA_CATEGORIA,
@@ -243,6 +247,59 @@ describe("sugestaoDoS1", () => {
     for (const v of [s.params.dt, s.params.thetaGraus, s.params.distanciaAB, s.params.distanciaDeB]) {
       expect(v).toBe(Math.round(v * 100) / 100);
     }
+  });
+});
+
+describe("tolerância da leitura do terreno", () => {
+  const plano = Array.from({ length: 11 }, (_, i) => ({ distancia: (i - 5) * 30, cota: 10 }));
+  const perfis = { 0: plano, 90: plano, 180: plano, 270: plano };
+  const lidoEm = (local: ConteudoVento["local"]) => {
+    const base = { ...lido(), local };
+    return aplicarTerreno(base, { perfis, avisos: {} }, EM, lugarDaLeitura(base));
+  };
+  const LOCAL = { latitude: -9.65, longitude: -35.73, norteGraus: 0, deOndeVeio: "digitado" as const };
+  /** Longitude deslocada `m` metros para leste na latitude do ponto. */
+  const lonMais = (m: number) => LOCAL.longitude + m / (111_195 * Math.cos((LOCAL.latitude * Math.PI) / 180));
+
+  it("distância no chão e diferença de ângulo", () => {
+    expect(distanciaNoChao({ latitude: -8, longitude: -35 }, { latitude: -8, longitude: -34.999 })).toBeCloseTo(110.1, 0);
+    expect(diferencaDeAngulo(359, 1)).toBe(2);
+    expect(diferencaDeAngulo(-90, 270)).toBe(0);
+  });
+  it("ponto a 99 m: os perfis valem; a 101 m, não", () => {
+    const doc = lidoEm(LOCAL);
+    expect(perfisValidos({ ...doc, local: { ...doc.local, longitude: lonMais(99) } })).toEqual(perfis);
+    expect(perfisValidos({ ...doc, local: { ...doc.local, longitude: lonMais(101) } })).toBeNull();
+  });
+  it("norte a 1,9°: vale; a 2,1°: não; −1 lido como 359: vale", () => {
+    const doc = lidoEm(LOCAL);
+    expect(perfisValidos({ ...doc, local: { ...doc.local, norteGraus: 1.9 } })).toEqual(perfis);
+    expect(perfisValidos({ ...doc, local: { ...doc.local, norteGraus: 2.1 } })).toBeNull();
+    const d359 = lidoEm({ ...LOCAL, norteGraus: 359 });
+    expect(perfisValidos({ ...d359, local: { ...d359.local, norteGraus: -1 } })).toEqual(perfis);
+  });
+  it("eixos U/V seguem exatos; latitude apagada derruba a leitura", () => {
+    const doc = lidoEm(LOCAL);
+    expect(perfisValidos({ ...doc, eixos: { anguloGraus: doc.eixos.anguloGraus + 0.1 } })).toBeNull();
+    expect(perfisValidos({ ...doc, local: { ...doc.local, latitude: null } })).toBeNull();
+  });
+  it("desvio da leitura: metros e graus entre o ponto lido e o atual", () => {
+    const doc = lidoEm(LOCAL);
+    expect(desvioDaLeitura(doc)).toEqual({ metros: 0, graus: 0 });
+    const d = desvioDaLeitura({ ...doc, local: { ...doc.local, longitude: lonMais(50), norteGraus: 1 } });
+    expect(d?.metros).toBeCloseTo(50, 0);
+    expect(d?.graus).toBeCloseTo(1, 9);
+    expect(desvioDaLeitura({ ...doc, local: { ...doc.local, norteGraus: 5 } })).toBeNull();
+  });
+  it("frase do desvio: nula no mesmo ponto; com metros e graus quando a leitura veio de perto", () => {
+    const doc = lidoEm(LOCAL);
+    expect(fraseDoDesvioDaLeitura(doc)).toBeNull();
+    expect(fraseDoDesvioDaLeitura({ ...doc, local: { ...doc.local, longitude: lonMais(50), norteGraus: 1 } })).toBe(
+      "Terreno lido a 50 m do ponto atual e com o norte 1° diferente do atual; a leitura vale até 100 m e 2°.",
+    );
+    expect(fraseDoDesvioDaLeitura({ ...doc, local: { ...doc.local, norteGraus: 1 } })).toBe(
+      "Terreno lido com o norte 1° diferente do atual; a leitura vale até 100 m e 2°.",
+    );
   });
 });
 

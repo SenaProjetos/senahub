@@ -5,6 +5,7 @@
  * confirmação (`calc/vento/confirmacoes.ts`: confirmado com outro valor = pendente de novo).
  */
 
+import { fmtNum } from "@/modules/ferramentas/memoria";
 import {
   assinaturaDoItem,
   ITENS_CONFIRMAVEIS,
@@ -646,15 +647,77 @@ export function lugarDaLeitura(doc: ConteudoVento): LugarDaLeitura {
 }
 
 /**
- * Os perfis lidos, enquanto valem: depois de mudar o local, o norte ou os eixos eles são de outras linhas do terreno
- * e saem da tela, da sugestão e da memória (`null`) até a leitura nova.
+ * Quanto o ponto e o norte podem se afastar dos da leitura sem perder os perfis. Os perfis cobrem quilômetros numa grade
+ * de 30 m: um ajuste fino no mapa (arrastar o prédio, girar alguns décimos de grau) não muda a sugestão do S1.
  */
-export function perfisValidos(doc: ConteudoVento): Record<Direcao, AmostraPerfil[]> | null {
+export const TOLERANCIA_LEITURA_TERRENO = { metros: 100, graus: 2 } as const;
+
+/** Raio médio da Terra (m), IUGG — o mesmo das linhas do terreno. */
+const RAIO_TERRA = 6371008.8;
+
+/** Distância no chão (m) entre dois pontos, pela fórmula de haversine. */
+export function distanciaNoChao(
+  a: { latitude: number; longitude: number },
+  b: { latitude: number; longitude: number },
+): number {
+  const r = (g: number) => (g * Math.PI) / 180;
+  const dLat = r(b.latitude - a.latitude);
+  const dLon = r(b.longitude - a.longitude);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(r(a.latitude)) * Math.cos(r(b.latitude)) * Math.sin(dLon / 2) ** 2;
+  return 2 * RAIO_TERRA * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+
+/** Diferença entre dois ângulos (graus), em [0, 180]: −1 e 359 são o mesmo. */
+export function diferencaDeAngulo(a: number, b: number): number {
+  const d = (((a - b) % 360) + 360) % 360;
+  return d > 180 ? 360 - d : d;
+}
+
+/**
+ * Quanto o ponto (m) e o norte (graus) atuais se afastam dos da leitura do terreno, enquanto ela vale; `null` sem
+ * leitura ou fora da tolerância. Sem coordenadas (em qualquer dos lados) só vale o mesmo ponto: distância 0.
+ */
+export function desvioDaLeitura(doc: ConteudoVento): { metros: number; graus: number } | null {
   const { perfis, lidoPara } = doc.terreno;
   if (!perfis || !lidoPara) return null;
   const agora = lugarDaLeitura(doc);
-  const igual = (Object.keys(agora) as (keyof LugarDaLeitura)[]).every((k) => agora[k] === lidoPara[k]);
-  return igual ? perfis : null;
+  if (agora.anguloEixoUGraus !== lidoPara.anguloEixoUGraus) return null;
+  let metros: number;
+  if (agora.latitude === null || agora.longitude === null || lidoPara.latitude === null || lidoPara.longitude === null) {
+    if (agora.latitude !== lidoPara.latitude || agora.longitude !== lidoPara.longitude) return null;
+    metros = 0;
+  } else {
+    metros = distanciaNoChao(
+      { latitude: lidoPara.latitude, longitude: lidoPara.longitude },
+      { latitude: agora.latitude, longitude: agora.longitude },
+    );
+  }
+  const graus = diferencaDeAngulo(agora.norteGraus, lidoPara.norteGraus);
+  if (metros > TOLERANCIA_LEITURA_TERRENO.metros || graus > TOLERANCIA_LEITURA_TERRENO.graus) return null;
+  return { metros, graus };
+}
+
+/**
+ * Frase de onde o terreno foi lido, quando a leitura mantida veio de outro ponto ou outro norte (dentro da tolerância);
+ * `null` sem leitura válida ou no mesmo lugar. A tela do Terreno e a memória mostram a mesma.
+ */
+export function fraseDoDesvioDaLeitura(doc: ConteudoVento): string | null {
+  const d = desvioDaLeitura(doc);
+  if (!d || (d.metros < 0.5 && d.graus < 0.05)) return null;
+  const partes: string[] = [];
+  if (d.metros >= 0.5) partes.push(`a ${fmtNum(d.metros, 0)} m do ponto atual`);
+  if (d.graus >= 0.05) partes.push(`com o norte ${fmtNum(d.graus, 1)}° diferente do atual`);
+  const { metros, graus } = TOLERANCIA_LEITURA_TERRENO;
+  return `Terreno lido ${partes.join(" e ")}; a leitura vale até ${metros} m e ${graus}°.`;
+}
+
+/**
+ * Os perfis lidos, enquanto valem: os eixos U/V iguais aos da leitura e o ponto e o norte dentro da tolerância
+ * (`TOLERANCIA_LEITURA_TERRENO`). Fora disso são de outras linhas do terreno e saem da tela, da sugestão e da memória
+ * (`null`) até a leitura nova.
+ */
+export function perfisValidos(doc: ConteudoVento): Record<Direcao, AmostraPerfil[]> | null {
+  return desvioDaLeitura(doc) ? doc.terreno.perfis : null;
 }
 
 /** Avisos da leitura do terreno por direção, enquanto os perfis valem. */

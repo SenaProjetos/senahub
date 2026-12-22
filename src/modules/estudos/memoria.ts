@@ -27,6 +27,7 @@ import {
   confirmacoesValidas,
   contornoDosEixos,
   MOTIVO_PENDENCIAS_NA_MEMORIA,
+  fraseDoDesvioDaLeitura,
   perfisValidos,
 } from "./vento/entrada-do-estudo";
 import { lerConteudo as lerConteudoCargasDemanda } from "./cargas-demanda/conteudo";
@@ -61,7 +62,10 @@ function origemDasEntradas(doc: ConteudoVento): Record<string, string> {
     cotaTerreno: "Conferida pelo engenheiro",
   };
   if (doc.v0.sugerido !== null && doc.v0.valor === Math.round(doc.v0.sugerido)) origem.v0 = "Isopletas da Figura 1, conferido";
-  if (perfisValidos(doc)) origem.s1 = "Perfil do terreno (ANADEM), conferido";
+  if (perfisValidos(doc)) {
+    const desvio = fraseDoDesvioDaLeitura(doc);
+    origem.s1 = desvio ? `Perfil do terreno (ANADEM), conferido. ${desvio}` : "Perfil do terreno (ANADEM), conferido";
+  }
   return origem;
 }
 

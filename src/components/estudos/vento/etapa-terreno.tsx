@@ -20,6 +20,7 @@ import {
   aplicarTerreno,
   AVISO_SEM_TERRENO,
   avisosDoTerreno,
+  fraseDoDesvioDaLeitura,
   itemDoS1,
   lugarDaLeitura,
   perfisValidos,
@@ -81,7 +82,7 @@ export function EtapaTerreno(p: Props) {
               {doc.terreno.lidoEm ? "Ler o terreno de novo" : "Ler o terreno"}
             </Button>
             <span className="text-xs text-muted-foreground">
-              {doc.terreno.lidoEm ? `Lido em ${formatarDataHora(doc.terreno.lidoEm)}.` : "Perfis de 3 km a barlavento em cada direção, das folhas do terreno no servidor."}
+              {doc.terreno.lidoEm ? `Lido em ${formatarDataHora(doc.terreno.lidoEm)}.${perfis ? ` ${fraseDoDesvioDaLeitura(doc) ?? ""}`.trimEnd() : ""}` : "Perfis de 3 km a barlavento em cada direção, das folhas do terreno no servidor."}
             </span>
           </div>
           {semLocal && <p className="text-sm text-muted-foreground">Informe a latitude e a longitude na etapa Local para ler o terreno.</p>}
