@@ -6,6 +6,8 @@ import { ActionError } from "@/lib/action-error";
 import { prisma } from "@/lib/prisma";
 import type { SessionUser } from "@/lib/session";
 import { removerArquivo, salvarArquivo } from "@/lib/storage";
+import { empresaParaTimbrado } from "@/modules/configuracoes/empresa/queries";
+import { abrirFaixaDoCabecalho, cabecalhoPdfDoTimbrado } from "@/modules/estudos/cargas-demanda/relatorio/timbrado";
 import { MemoriaBloqueadaError, slugCalculo } from "@/modules/ferramentas/export-util";
 import { renderMemoriaHtml } from "@/modules/ferramentas/memoria/render-html";
 import { htmlParaPdf } from "@/modules/ferramentas/memoria/render-pdf";
@@ -51,7 +53,11 @@ export async function salvarMemoriaVentoNosArquivos(
   }
   if (!memoria) throw new ActionError(MOTIVO_CONTEUDO_ILEGIVEL);
 
-  const pdf = await htmlParaPdf(renderMemoriaHtml(memoria.doc));
+  // Mesmo timbrado da exportação (Configurações → Empresa); sem ele preenchido, sai sem cabeçalho.
+  const empresa = await empresaParaTimbrado();
+  const pdf = await htmlParaPdf(abrirFaixaDoCabecalho(renderMemoriaHtml(memoria.doc), empresa), {
+    headerTemplate: cabecalhoPdfDoTimbrado(empresa) ?? undefined,
+  });
   if (!pdf) throw new ActionError(MOTIVO_PDF_INDISPONIVEL);
 
   const salvo = await salvarArquivo(`documentos/${estudo.projeto.clienteId}/${randomBytes(12).toString("hex")}.pdf`, pdf);

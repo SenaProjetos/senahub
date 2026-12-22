@@ -7,7 +7,7 @@ import { can } from "@/lib/permissions";
 import { requireInterno } from "@/lib/session";
 import { empresaParaTimbrado } from "@/modules/configuracoes/empresa/queries";
 import { nomeDoArquivo, paraMemoriaDoc } from "@/modules/estudos/cargas-demanda/relatorio/formato";
-import { renderRelatorioDocx } from "@/modules/estudos/cargas-demanda/relatorio/render-docx";
+import { cabecalhoDoTimbrado, renderRelatorioDocx } from "@/modules/estudos/cargas-demanda/relatorio/render-docx";
 import { abrirFaixaDoCabecalho, cabecalhoPdfDoTimbrado } from "@/modules/estudos/cargas-demanda/relatorio/timbrado";
 import { preencherWorkbookRelatorio } from "@/modules/estudos/cargas-demanda/relatorio/render-xlsx";
 import { memoriaDoEstudo } from "@/modules/estudos/memoria";
@@ -62,10 +62,13 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
       docx = () => Packer.toBuffer(renderRelatorioDocx(rel, empresa));
       xlsx = (wb) => preencherWorkbookRelatorio(wb, rel, empresa);
     } else if (res.tipo === "vento") {
-      // Estudo de vento: a memória da calculadora com o contexto do estudo; o Excel ganha as abas de forças.
-      html = () => renderMemoriaHtml(res.doc);
+      // Estudo de vento: a memória da calculadora com o contexto do estudo e o timbrado da empresa (PDF e Word); o Excel
+      // ganha as abas de forças.
+      const empresa = await empresaParaTimbrado();
+      html = () => abrirFaixaDoCabecalho(renderMemoriaHtml(res.doc), empresa);
+      cabecalhoPdf = cabecalhoPdfDoTimbrado(empresa) ?? undefined;
       arquivo = slugCalculo(res.nome);
-      docx = () => Packer.toBuffer(renderMemoriaDocx(res.doc));
+      docx = () => Packer.toBuffer(renderMemoriaDocx(res.doc, empresa ? cabecalhoDoTimbrado(empresa) : undefined));
       xlsx = (wb) => {
         preencherWorkbookMemoria(wb, res.doc);
         preencherAbaForcas(wb, res.entrada, res.resultado, res.anguloEixoUGraus);

@@ -90,8 +90,11 @@ function blocoDocx(b: BlocoRel): (Paragraph | Table)[] {
   }
 }
 
-/** Cabeçalho da página com o timbrado da empresa: logo e razão social na primeira linha; CNPJ e endereço na segunda, com filete embaixo. */
-function cabecalhoDoTimbrado(e: EmpresaTimbrado): Header {
+/**
+ * Cabeçalho da página com o timbrado da empresa: logo e razão social na primeira linha; CNPJ e endereço na segunda, com filete
+ * embaixo. Também usado pela memória do estudo de vento (`renderMemoriaDocx` recebe o cabeçalho pronto).
+ */
+export function cabecalhoDoTimbrado(e: EmpresaTimbrado): Header {
   const logo = logoDoTimbrado(e);
   const linha = linhaDoTimbrado(e);
   const primeira: (ImageRun | TextRun)[] = [];

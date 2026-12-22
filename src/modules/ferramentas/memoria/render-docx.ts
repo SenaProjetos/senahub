@@ -5,6 +5,7 @@
 
 import {
   Document,
+  type Header,
   Paragraph,
   TextRun,
   HeadingLevel,
@@ -75,7 +76,8 @@ function secaoChildren(s: MemoriaSecao): (Paragraph | Table)[] {
   return out;
 }
 
-export function renderMemoriaDocx(doc: MemoriaDoc): Document {
+/** `cabecalho`: cabeçalho de página pronto (timbrado da empresa), repetido em toda página; sem ele, a memória sai sem cabeçalho. */
+export function renderMemoriaDocx(doc: MemoriaDoc, cabecalho?: Header): Document {
   const meta = [
     doc.norma ? `Norma: ${doc.norma}` : "",
     doc.autor ? `Autor: ${doc.autor}` : "",
@@ -103,5 +105,5 @@ export function renderMemoriaDocx(doc: MemoriaDoc): Document {
     }),
   );
 
-  return new Document({ sections: [{ children }] });
+  return new Document({ sections: [{ headers: cabecalho ? { default: cabecalho } : undefined, children }] });
 }
