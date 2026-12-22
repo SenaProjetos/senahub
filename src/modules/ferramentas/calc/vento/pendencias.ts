@@ -15,7 +15,9 @@ export type Pendencia = {
     | "cotas_nao_batem"
     | "sem_terreno"
     /** Estudo do projeto: dado que falta ou não fecha (modelos não lidos, categoria, faixas…). */
-    | "entrada_incompleta";
+    | "entrada_incompleta"
+    /** Galpão: h/b, θ ou a/b sem valor na tabela da norma (Tabelas 6 a 9); nunca se extrapola. */
+    | "fora_da_tabela";
   mensagem: string;
   /**
    * Onde corrigir: `faixa:direção` (0 ou 90) nas pendências de Ca e de turbulência; no estudo do projeto, o item
