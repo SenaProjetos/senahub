@@ -191,3 +191,40 @@ describe("memoriaGalpao — avisos e limites", () => {
     expect(JSON.stringify([e, r])).toBe(antes);
   });
 });
+
+describe("memoriaGalpao — altura de referência e atrito", () => {
+  it("calha central: a seção 4 e a nota da seção 7 trazem a MESMA altura (o beiral h, não o topo da platibanda)", () => {
+    const e = galpaoDeReferencia({
+      cobertura: "calha_central",
+      h: 15,
+      platibanda: 1.5,
+      inclinacao: { modo: "graus", valor: 12 },
+    });
+    const r = calcularGalpao(e);
+    expect(r.geometria.H).toBeCloseTo(16.5, 9);
+    const doc = memoriaGalpao(e, r, CTX, BASE);
+    const s7 = texto(secao(doc, "Notas e responsabilidade técnica"));
+    expect(s7).toContain("classe A em z = 15,00 m");
+    expect(s7).not.toContain("classe A em z = 16,50 m");
+    expect(texto(secao(doc, "Vk e q"))).toContain("z = 15,00 m");
+  });
+
+  it("duas águas: a nota da seção 7 traz H", () => {
+    const r = calcularGalpao(GALPAO_DE_TESTE);
+    const t = texto(secao(memoriaGalpao(GALPAO_DE_TESTE, r, CTX, BASE), "Notas e responsabilidade técnica"));
+    expect(t).toContain(`classe A em z = ${r.geometria.H.toFixed(2).replace(".", ",")} m`);
+  });
+
+  it("o atrito mostra ℓ1, ℓ2, h e se entra, sem repetir o critério da norma", () => {
+    const e = GALPAO_DE_TESTE;
+    const doc = memoriaGalpao(e, calcularGalpao(e), CTX, BASE);
+    const s5 = secao(doc, "Coeficientes, pressões e esforços");
+    const tabela = s5.tabelas!.find((t) => t.titulo === "Atrito")!;
+    expect(tabela.colunas).toEqual(["Vento", "ℓ1 (m)", "ℓ2 (m)", "h (m)", "Entra na análise", "Telhado kN (tf)", "Paredes kN (tf)", "Total kN (tf)"]);
+    const a0 = tabela.linhas.find((l) => l[0] === "0°")!;
+    expect(a0.slice(1, 5)).toEqual(["30,00", "40,00", "6,00", "Sim"]);
+    const t = texto(s5);
+    expect(t).not.toContain("ℓ2/h > 4");
+    expect(t).not.toContain("ℓ2/ℓ1 > 4");
+  });
+});

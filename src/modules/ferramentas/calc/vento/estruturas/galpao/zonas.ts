@@ -71,7 +71,7 @@ export const avisoTab9Hb = (g: GeometriaGalpao) => `Tabela 9 (h/b = 0,5) usada c
 // ---------------------------------------------------------------------------------------------------------------
 
 /** Altura do telhado no oitão na posição y (0..b). */
-function alturaDoTelhado(g: GeometriaGalpao, cobertura: Cobertura, y: number): number {
+export function alturaDoTelhado(g: GeometriaGalpao, cobertura: Cobertura, y: number): number {
   const meio = g.b / 2;
   switch (cobertura) {
     case "duas_aguas":

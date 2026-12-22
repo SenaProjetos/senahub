@@ -29,6 +29,7 @@ import type { CondicaoCpi, FaixaQ } from "../tipos";
 import { fmtKnTf, fmtSinal } from "../unidades";
 import type { CasoCarga } from "./casos";
 import type { Cobertura, EntradaGalpao } from "./entrada";
+import { alturaDeReferencia } from "./geometria";
 import { posicoesDosPorticos, type Barra, type CargaBarra } from "./porticos";
 import type { ResultadoGalpao } from "./calcular";
 import type { Ret, Superficie } from "./zonas";
@@ -239,10 +240,8 @@ function secaoVkQ(e: EntradaGalpao, r: ResultadoGalpao): MemoriaSecao {
     };
   }
   const g = r.geometria;
-  // As mesmas alturas de referência de `casos.ts` / `calcular.ts`: cobertura em H (na calha, o beiral h); paredes da uma
-  // água até H.
-  const hq = e.cobertura === "calha_central" ? g.h : g.H;
-  const hParedes = e.cobertura === "uma_agua" ? g.H : g.h;
+  // Alturas de referência do q: a regra única do motor (`alturaDeReferencia`).
+  const { cobertura: hq, paredes: hParedes } = alturaDeReferencia(g, e.cobertura);
   const s3Estrutura = s3(e.grupoS3);
   const s3Vedacao = s3Estrutura * (e.reduzirS3Vedacao ? REDUCAO_S3_VEDACAO : 1);
 
@@ -489,13 +488,18 @@ function secaoEsforcos(e: EntradaGalpao, r: ResultadoGalpao): MemoriaSecao {
   }
 
   if (r.atrito.length > 0) {
+    // A altura h do atrito é a do motor (`atrito.ts`): o topo da platibanda na calha; na uma água as duas, a do beiral
+    // baixo e a do alto; nas duas águas o pé-direito.
+    const hDoAtrito =
+      cobertura === "calha_central" ? fx(g.H, 2) : cobertura === "uma_agua" ? `${fx(g.h, 2)} e ${fx(g.H, 2)}` : fx(g.h, 2);
     tabelas.push({
       titulo: "Atrito",
-      colunas: ["Vento", "ℓ1 (m)", "ℓ2 (m)", "Entra na análise", "Telhado kN (tf)", "Paredes kN (tf)", "Total kN (tf)"],
+      colunas: ["Vento", "ℓ1 (m)", "ℓ2 (m)", "h (m)", "Entra na análise", "Telhado kN (tf)", "Paredes kN (tf)", "Total kN (tf)"],
       linhas: r.atrito.map((a) => [
         `${a.direcao}°`,
         fx(a.l1, 2),
         fx(a.l2, 2),
+        hDoAtrito,
         a.exige ? "Sim" : "Não",
         a.exige ? fmtKnTf(a.telhado, 2, "kN") : "—",
         a.exige ? fmtKnTf(a.paredes, 2, "kN") : "—",
@@ -503,8 +507,8 @@ function secaoEsforcos(e: EntradaGalpao, r: ResultadoGalpao): MemoriaSecao {
       ]),
     });
     paragrafos.push(
-      "Atrito (ℓ2/h > 4 ou ℓ2/ℓ1 > 4): força na direção do vento, com o q da estrutura principal da direção; NÃO está " +
-        "nas cargas dos pórticos nem nas pressões das zonas: aplique-a à parte.",
+      "Atrito: força na direção do vento, com o q da estrutura principal da direção, nas direções em que entra na " +
+        "análise (coluna da tabela); NÃO está nas cargas dos pórticos nem nas pressões das zonas: aplique-a à parte.",
     );
   }
 
@@ -542,14 +546,15 @@ function secaoLimites(r: ResultadoGalpao): MemoriaSecao {
   };
 }
 
-function secaoNotas(): MemoriaSecao {
+function secaoNotas(e: EntradaGalpao, r: ResultadoGalpao): MemoriaSecao {
+  const hq = alturaDeReferencia(r.geometria, e.cobertura).cobertura;
   return {
     titulo: "Notas e responsabilidade técnica",
     notas: [
       "Cada hipótese de cpi é um caso de carga independente: a envoltória é tomada nos esforços do modelo, nunca nos coeficientes.",
       "As pressões das zonas dão as cargas dos pórticos; as ações locais valem para a vedação, a telha, a terça e a " +
         "fixação, e não para o pórtico.",
-      "Terças: q da vedação (classe A em z = H) e o espaçamento inteiro como largura de influência, a favor da segurança. " +
+      `Terças: q da vedação (classe A em z = ${fx(hq, 2)} m) e o espaçamento inteiro como largura de influência, a favor da segurança. ` +
         "Em cada terça entram a zona e a ação local que a tocam, pelo caso mais desfavorável.",
       "Os valores do atrito, quando há, são à parte das cargas dos pórticos.",
       "O responsável técnico deve conferir os dados de entrada, os casos de carga e os resultados antes de usá-los no " +
@@ -572,7 +577,7 @@ export function memoriaGalpao(
     secaoVkQ(e, r),
     secaoEsforcos(e, r),
     secaoLimites(r),
-    secaoNotas(),
+    secaoNotas(e, r),
   ];
   return montarMemoriaBase({
     ...base,

@@ -5,7 +5,7 @@
  * paredes), a cobertura desce até a calha em h − c, e h'p é a platibanda acima do beiral (figura da Tabela 9).
  */
 
-import type { EntradaGalpao, GeometriaGalpao } from "./entrada";
+import type { Cobertura, EntradaGalpao, GeometriaGalpao } from "./entrada";
 
 const RAD = Math.PI / 180;
 
@@ -56,5 +56,17 @@ export function geometriaGalpao(e: EntradaGalpao): GeometriaGalpao {
     faixaCpeParede: Math.min(0.2 * b, h),
     comprimentoAgua: vao / Math.cos(theta * RAD),
     ...(calha ? { hp: e.platibanda } : {}),
+  };
+}
+
+/**
+ * Alturas de referência do q (uma regra só para casos, resultado e memória): a cobertura (e a vedação, a telha, a terça
+ * e a fixação) leva o q em H, o ponto mais alto; na calha central o q é o do beiral h (a calha fica abaixo e a platibanda
+ * é calculada à parte). As paredes vão até o beiral h; na uma água o lado alto vai até H.
+ */
+export function alturaDeReferencia(g: GeometriaGalpao, cobertura: Cobertura): { cobertura: number; paredes: number } {
+  return {
+    cobertura: cobertura === "calha_central" ? g.h : g.H,
+    paredes: cobertura === "uma_agua" ? g.H : g.h,
   };
 }

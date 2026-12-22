@@ -9,6 +9,7 @@
 
 import type { Cobertura, GeometriaGalpao } from "../../calc/vento/estruturas/galpao/entrada";
 import type { Barra, CargaBarra } from "../../calc/vento/estruturas/galpao/porticos";
+import { alturaDoTelhado } from "../../calc/vento/estruturas/galpao/zonas";
 import { fmtSinal } from "../../calc/vento/estruturas/unidades";
 import { abrirSvg, c, escSvg, PALETA_VENTO } from "./vento-comum";
 
@@ -23,19 +24,6 @@ const PASSO_SETA = 30;
 
 type Ponto = [number, number];
 
-/** Altura do perfil da cobertura em y (0..b): a mesma regra do oitão em `zonas.ts`. */
-function alturaDoPerfil(g: GeometriaGalpao, cobertura: Cobertura, y: number): number {
-  const meio = g.b / 2;
-  switch (cobertura) {
-    case "duas_aguas":
-      return g.h + g.c * (1 - Math.abs(y - meio) / meio);
-    case "uma_agua":
-      return g.h + g.c * (1 - y / g.b);
-    case "calha_central":
-      return g.h - g.c * (1 - Math.abs(y - meio) / meio);
-  }
-}
-
 /** Ponto (y, z) de uma barra à distância `t` do seu início (coluna: z; água: projeção em y desde a coluna). */
 function pontoDaBarra(barra: Barra, t: number, g: GeometriaGalpao, cobertura: Cobertura): Ponto {
   switch (barra) {
@@ -44,9 +32,9 @@ function pontoDaBarra(barra: Barra, t: number, g: GeometriaGalpao, cobertura: Co
     case "coluna_yb":
       return [g.b, t];
     case "agua_1":
-      return [t, alturaDoPerfil(g, cobertura, t)];
+      return [t, alturaDoTelhado(g, cobertura, t)];
     case "agua_2":
-      return [g.b - t, alturaDoPerfil(g, cobertura, g.b - t)];
+      return [g.b - t, alturaDoTelhado(g, cobertura, g.b - t)];
   }
 }
 
@@ -54,7 +42,7 @@ export function svgGalpaoCorte(g: GeometriaGalpao, cobertura: Cobertura, cargas:
   const zColunaY0 = cobertura === "uma_agua" ? g.H : g.h;
   const pontosPerfil: Ponto[] = [[0, 0], [0, zColunaY0]];
   const quebras = cobertura === "uma_agua" ? [g.b] : [g.b / 2, g.b];
-  for (const y of quebras) pontosPerfil.push([y, alturaDoPerfil(g, cobertura, y)]);
+  for (const y of quebras) pontosPerfil.push([y, alturaDoTelhado(g, cobertura, y)]);
   pontosPerfil.push([g.b, 0]);
 
   const zMax = Math.max(g.H, g.h, ...pontosPerfil.map((p) => p[1]));

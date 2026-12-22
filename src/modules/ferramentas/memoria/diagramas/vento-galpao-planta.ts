@@ -16,9 +16,14 @@ import { fmtFixo } from "../index";
 import { abrirSvg, c, escSvg, PALETA_VENTO } from "./vento-comum";
 
 const L = 820;
-const H = 560;
-/** Margens da área do desenho: espaço para as setas do vento, os rótulos das paredes e a legenda. */
-const MARGEM = { esq: 70, dir: 70, topo: 62, base: 78 };
+const H = 630;
+/**
+ * Margens da área do desenho: o espaço das setas do vento FORA das cotas (esquerda, embaixo), dos rótulos das paredes e
+ * da legenda. A seta mede `COMPRIMENTO_SETA_VENTO` e fica `FOLGA_SETA_VENTO` além da cota ou do rótulo mais externo.
+ */
+const MARGEM = { esq: 125, dir: 80, topo: 90, base: 160 };
+const COMPRIMENTO_SETA_VENTO = 40;
+const FOLGA_SETA_VENTO = 26;
 const SUCCAO = PALETA_VENTO.destaque;
 const SOBREPRESSAO = PALETA_VENTO.series[1];
 /** Menor retângulo (px) que comporta o nome e a pressão; abaixo disso só o nome, ou nada. */
@@ -127,9 +132,9 @@ export function svgGalpaoPlanta(caso: CasoCarga, g: GeometriaGalpao): string {
   const yCotaA = yBaixo + zy0 * esc + 18;
   const xCotaB = xEsq - zx0 * esc - 16;
   partes.push(
-    `<line x1="${c(xEsq)}" y1="${c(yCotaA)}" x2="${c(xDir)}" y2="${c(yCotaA)}" stroke="${PALETA_VENTO.suave}" stroke-width="1"/>`,
+    `<line data-cota="a" x1="${c(xEsq)}" y1="${c(yCotaA)}" x2="${c(xDir)}" y2="${c(yCotaA)}" stroke="${PALETA_VENTO.suave}" stroke-width="1"/>`,
     `<text x="${c((xEsq + xDir) / 2)}" y="${c(yCotaA + 13)}" text-anchor="middle" font-size="10.5" fill="${PALETA_VENTO.suave}">a = ${fmtFixo(g.a, 2)} m</text>`,
-    `<line x1="${c(xCotaB)}" y1="${c(yCima)}" x2="${c(xCotaB)}" y2="${c(yBaixo)}" stroke="${PALETA_VENTO.suave}" stroke-width="1"/>`,
+    `<line data-cota="b" x1="${c(xCotaB)}" y1="${c(yCima)}" x2="${c(xCotaB)}" y2="${c(yBaixo)}" stroke="${PALETA_VENTO.suave}" stroke-width="1"/>`,
     `<text x="${c(xCotaB - 4)}" y="${c((yCima + yBaixo) / 2)}" text-anchor="middle" font-size="10.5" fill="${PALETA_VENTO.suave}" transform="rotate(-90 ${c(xCotaB - 4)} ${c((yCima + yBaixo) / 2)})">b = ${fmtFixo(g.b, 2)} m</text>`,
   );
 
@@ -141,19 +146,31 @@ export function svgGalpaoPlanta(caso: CasoCarga, g: GeometriaGalpao): string {
   if (zx0 > 0) partes.push(rotuloParede("empena_x0", xEsq - zx0 * esc, yCima - 5, "start"));
   if (zxa > 0) partes.push(rotuloParede("empena_xa", xDir + zxa * esc, yCima - 5, "end"));
 
-  // Seta do vento, fora do conjunto, no lado de onde ele vem.
+  // Seta do vento, no lado de onde ele vem e FORA das cotas e dos rótulos das paredes: a ponta fica
+  // `FOLGA_SETA_VENTO` além da cota de b (0°), da cota de a (90°) ou do rótulo da parede (180° e 270°).
   const [sx, sy] = SENTIDO[caso.direcao] ?? [1, 0];
-  // Fora do meio, para a seta e o "90°" não cobrirem a cota de a (embaixo) nem a de b (à esquerda).
-  const cxm = sy !== 0 ? xEsq + 0.8 * (xDir - xEsq) : (xEsq + xDir) / 2;
-  const cym = sx !== 0 ? yCima + 0.2 * (yBaixo - yCima) : (yCima + yBaixo) / 2;
-  const meioL = (xDir - xEsq) / 2 + (sx > 0 ? zx0 : zxa) * esc;
-  const meioA = (yBaixo - yCima) / 2 + (sy > 0 ? zyb : zy0) * esc;
-  const dist = (sx !== 0 ? meioL : meioA) + 26;
-  const fim: [number, number] = [cxm - sx * (dist - 30), cym - sy * (dist - 30)];
-  const ini: [number, number] = [cxm - sx * (dist + 22), cym - sy * (dist + 22)];
+  const cxm = xEsq + 0.8 * (xDir - xEsq);
+  const cym = yCima + 0.2 * (yBaixo - yCima);
+  let ini: [number, number];
+  let ponta: [number, number];
+  if (sx > 0) {
+    ponta = [xCotaB - FOLGA_SETA_VENTO, cym];
+    ini = [ponta[0] - COMPRIMENTO_SETA_VENTO, cym];
+  } else if (sx < 0) {
+    ponta = [xDir + zxa * esc + FOLGA_SETA_VENTO, cym];
+    ini = [ponta[0] + COMPRIMENTO_SETA_VENTO, cym];
+  } else if (sy < 0) {
+    ponta = [cxm, yCotaA + FOLGA_SETA_VENTO];
+    ini = [cxm, ponta[1] + COMPRIMENTO_SETA_VENTO];
+  } else {
+    ponta = [cxm, yCima - zyb * esc - FOLGA_SETA_VENTO + 10];
+    ini = [cxm, ponta[1] - COMPRIMENTO_SETA_VENTO];
+  }
+  const rotuloX = sx !== 0 ? ini[0] : cxm + 12;
+  const rotuloY = sx !== 0 ? cym - 9 : (ini[1] + ponta[1]) / 2 + 4;
   partes.push(
-    `<g data-direcao="${caso.direcao}">${seta(ini[0], ini[1], fim[0], fim[1], PALETA_VENTO.destaque)}` +
-      `<text x="${c(ini[0] - sx * 6)}" y="${c(ini[1] - sy * 6 + (sy !== 0 ? 4 : -6))}" text-anchor="middle" font-size="12" font-weight="700" fill="${PALETA_VENTO.destaque}">${caso.direcao}°</text></g>`,
+    `<g data-direcao="${caso.direcao}">${seta(ini[0], ini[1], ponta[0], ponta[1], PALETA_VENTO.destaque)}` +
+      `<text data-rotulo-vento x="${c(rotuloX)}" y="${c(rotuloY)}" text-anchor="${sx !== 0 ? "middle" : "start"}" font-size="12" font-weight="700" fill="${PALETA_VENTO.destaque}">${caso.direcao}°</text></g>`,
   );
 
   // Legenda e convenção de sinais.
@@ -162,7 +179,7 @@ export function svgGalpaoPlanta(caso: CasoCarga, g: GeometriaGalpao): string {
     `<text x="34" y="${H - 34}" font-size="10.5" fill="${PALETA_VENTO.texto}">sucção (negativo)</text>`,
     `<rect x="150" y="${H - 44}" width="12" height="12" fill="${SOBREPRESSAO}" fill-opacity="0.32" stroke="${PALETA_VENTO.texto}" stroke-width="0.8"/>`,
     `<text x="168" y="${H - 34}" font-size="10.5" fill="${PALETA_VENTO.texto}">sobrepressão (positivo)</text>`,
-    `<text x="16" y="${H - 14}" font-size="10.5" fill="${PALETA_VENTO.suave}">${escSvg(
+    `<text data-nota x="16" y="${H - 14}" font-size="10.5" fill="${PALETA_VENTO.suave}">${escSvg(
       "Pressão p = (Ce − cpi)·q em kN/m². Paredes rebatidas a partir da base; a altura z cresce para fora da cobertura.",
     )}</text>`,
   );

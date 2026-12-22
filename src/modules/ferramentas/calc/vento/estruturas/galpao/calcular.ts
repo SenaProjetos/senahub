@@ -13,7 +13,7 @@ import type { FaixaQ } from "../tipos";
 import { atrito, type AtritoDaDirecao } from "./atrito";
 import { casosDeCarga, type CasoCarga } from "./casos";
 import type { EntradaGalpao, GeometriaGalpao } from "./entrada";
-import { geometriaGalpao } from "./geometria";
+import { alturaDeReferencia, geometriaGalpao } from "./geometria";
 import {
   envoltoriaDasBarras,
   gruposDePorticos,
@@ -93,8 +93,8 @@ export function calcularGalpao(entrada: EntradaGalpao): ResultadoGalpao {
     })),
   );
 
-  // Altura de referência do q da cobertura: o ponto mais alto (H); na calha, o beiral h (mesma regra dos casos).
-  const hq = e.cobertura === "calha_central" ? g.h : g.H;
+  // Altura de referência do q da cobertura (a mesma regra dos casos: `alturaDeReferencia`).
+  const hq = alturaDeReferencia(g, e.cobertura).cobertura;
   const qDaVedacao = {} as Record<Direcao, FaixaQ>;
   const atritos: AtritoDaDirecao[] = [];
   for (const d of DIRECOES) {

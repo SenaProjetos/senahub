@@ -14,6 +14,7 @@ import { casosDeCpi } from "../casos";
 import { qEstrutura, qVedacao } from "../q";
 import type { FaixaQ } from "../tipos";
 import type { EntradaGalpao, GeometriaGalpao } from "./entrada";
+import { alturaDeReferencia } from "./geometria";
 import { acoesLocais, type AcaoLocal } from "./locais";
 import { zonasDaDirecao, type Zona } from "./zonas";
 
@@ -73,9 +74,8 @@ export function casosDeCarga(
     for (const a of as) if (!avisos.includes(a)) avisos.push(a);
   };
 
-  // Altura de referência do q: o ponto mais alto (H); na calha, o beiral h. Paredes da uma água: até H (o lado alto).
-  const hq = e.cobertura === "calha_central" ? g.h : g.H;
-  const hParedes = e.cobertura === "uma_agua" ? g.H : g.h;
+  // Alturas de referência do q (a regra está em `alturaDeReferencia`).
+  const { cobertura: hq, paredes: hParedes } = alturaDeReferencia(g, e.cobertura);
 
   for (const d of DIRECOES) {
     const z = zonasDaDirecao(g, e.cobertura, d, e.altaTurbulencia);
