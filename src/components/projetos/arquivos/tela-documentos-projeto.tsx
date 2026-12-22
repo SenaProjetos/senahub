@@ -338,6 +338,9 @@ export async function TelaDocumentosProjeto({
   };
   const lp = parseListParams(sp ?? {}, {
     sortFields: CAMPOS_ORDENACAO_DOC,
+    // Padrão da lista é o Nº da prancha (crescente); só muda quando a pessoa clica numa coluna.
+    defaultSort: "numero",
+    defaultDir: "asc",
     defaultPageSize: await porPaginaDaLista("documentos", 24),
   });
   const [pagina, opcoes, opcoesMetadados, documentosPorFase, arvoreNavegacao, porSituacao] = await Promise.all([

@@ -11,14 +11,18 @@ export function SortableHead({
   field,
   children,
   className,
+  padrao = false,
 }: {
   field: string;
   children: React.ReactNode;
   className?: string;
+  /** Coluna da ordenação padrão do servidor (crescente): aparece ativa enquanto a URL não traz `sort`. */
+  padrao?: boolean;
 }) {
   const sp = useSearchParams();
   const setParams = useSetParams();
-  const active = sp.get("sort") === field;
+  const sort = sp.get("sort");
+  const active = sort === field || (padrao && !sort);
   const dir = sp.get("dir") === "desc" ? "desc" : "asc";
 
   function toggle() {
