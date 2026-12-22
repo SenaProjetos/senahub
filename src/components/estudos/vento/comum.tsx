@@ -8,19 +8,24 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn, formatarDataHora } from "@/lib/utils";
 import type { ItemConfirmavel } from "@/modules/ferramentas/calc/vento/confirmacoes";
-import type { ConteudoVento } from "@/modules/estudos/vento/conteudo";
-import { confirmarItem, situacaoDaConfirmacao } from "@/modules/estudos/vento/entrada-do-estudo";
+import type { ConteudoVento, DocLocal } from "@/modules/estudos/vento/conteudo";
+import { situacaoDaConfirmacao } from "@/modules/estudos/vento/entrada-do-estudo";
 
-/** O que toda etapa recebe do editor. */
-export type PropsEtapa = {
-  doc: ConteudoVento;
+/**
+ * O que toda etapa recebe do editor. Genérica sobre o documento: as etapas Local e Terreno servem ao estudo do edifício
+ * (`ConteudoVento`, o padrão) e ao do galpão, porque só leem e escrevem a parte comum (`DocLocal`).
+ */
+export type PropsEtapa<D extends DocLocal = ConteudoVento> = {
+  doc: D;
   /** Toda edição do documento passa por aqui (função pura sobre o documento). */
-  atualizar: (f: (d: ConteudoVento) => ConteudoVento) => void;
+  atualizar: (f: (d: D) => D) => void;
   podeEditar: boolean;
-  /** Valor atual de cada item confirmável (`valoresConfirmaveis`), calculado uma vez no editor. */
+  /** Valor atual de cada item confirmável (`valoresConfirmaveis` do estudo), calculado uma vez no editor. */
   valores: Partial<Record<ItemConfirmavel, unknown>>;
   /** Nome de quem está editando: vai na confirmação. */
   quem: string;
+  /** Confirma o valor atual do item no documento (`confirmarItem` do estudo; o do edifício também marca as faixas). */
+  confirmar: (d: D, item: ItemConfirmavel, por: string, em: string) => D;
 };
 
 /** Id do elemento da tela para o "Ir para" de uma pendência (o mesmo alvo da pendência). */
@@ -31,11 +36,20 @@ export const idDoAlvo = (alvo: string) => `estudo-vento-${alvo.replace(/[^a-z0-9
  * valor ATUAL. Confirmado com outro valor ("mudou") pede a confirmação de novo — a mesma regra das pendências. `comId`
  * quando o próprio botão é o destino do "Ir para"; nos outros itens quem leva o id do alvo é o cartão.
  */
-export function BotaoConfirmar({ doc, atualizar, podeEditar, valores, quem, item, comId }: PropsEtapa & { item: ItemConfirmavel; comId?: boolean }) {
+export function BotaoConfirmar<D extends DocLocal>({
+  doc,
+  atualizar,
+  podeEditar,
+  valores,
+  quem,
+  confirmar: confirmarNoDoc,
+  item,
+  comId,
+}: PropsEtapa<D> & { item: ItemConfirmavel; comId?: boolean }) {
   const situacao = situacaoDaConfirmacao(doc, item, valores);
   const id = comId ? idDoAlvo(item) : undefined;
   const c = doc.confirmacoes[item];
-  const confirmar = () => atualizar((d) => confirmarItem(d, item, quem, new Date().toISOString()));
+  const confirmar = () => atualizar((d) => confirmarNoDoc(d, item, quem, new Date().toISOString()));
   if (situacao === "confirmado" && c) {
     return (
       <p id={id} tabIndex={-1} className="flex items-center gap-1.5 text-xs text-success-text outline-none">

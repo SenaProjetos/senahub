@@ -3,8 +3,9 @@ import { getFerramenta, situacaoValidacao, type SituacaoValidacao } from "@/modu
 import { TIPO_ESTUDO_CARGAS_DEMANDA } from "./cargas-demanda/conteudo";
 import { TIPO_ESTUDO_CARGAS } from "./conteudo";
 import { TIPO_ESTUDO_VENTO } from "./vento/conteudo";
+import { TIPO_ESTUDO_VENTO_GALPAO } from "./vento-galpao/constantes";
 
-export { TIPO_ESTUDO_CARGAS, TIPO_ESTUDO_CARGAS_DEMANDA, TIPO_ESTUDO_VENTO };
+export { TIPO_ESTUDO_CARGAS, TIPO_ESTUDO_CARGAS_DEMANDA, TIPO_ESTUDO_VENTO, TIPO_ESTUDO_VENTO_GALPAO };
 
 /**
  * Regras de acesso PURAS do Estudos (Lote 5d) — sem I/O, testáveis. Leitura, escrita e a trava de
@@ -12,8 +13,16 @@ export { TIPO_ESTUDO_CARGAS, TIPO_ESTUDO_CARGAS_DEMANDA, TIPO_ESTUDO_VENTO };
  */
 
 /** Tipos de estudo (`EstudoProjeto.tipo`). Um estudo sem tipo gravado é o legado, de cargas elétricas por ambiente. */
-export const TIPOS_DE_ESTUDO = [TIPO_ESTUDO_CARGAS, TIPO_ESTUDO_CARGAS_DEMANDA, TIPO_ESTUDO_VENTO] as const;
+export const TIPOS_DE_ESTUDO = [TIPO_ESTUDO_CARGAS, TIPO_ESTUDO_CARGAS_DEMANDA, TIPO_ESTUDO_VENTO, TIPO_ESTUDO_VENTO_GALPAO] as const;
 export type TipoDeEstudo = (typeof TIPOS_DE_ESTUDO)[number];
+
+/** A família vento: os tipos que têm as etapas Local e Terreno (e leem o terreno do projeto). */
+export const TIPOS_VENTO = [TIPO_ESTUDO_VENTO, TIPO_ESTUDO_VENTO_GALPAO] as const;
+export type TipoVento = (typeof TIPOS_VENTO)[number];
+
+export function tipoVento(tipo: unknown): tipo is TipoVento {
+  return typeof tipo === "string" && (TIPOS_VENTO as readonly string[]).includes(tipo);
+}
 
 export function tipoDeEstudoValido(tipo: unknown): tipo is TipoDeEstudo {
   return typeof tipo === "string" && (TIPOS_DE_ESTUDO as readonly string[]).includes(tipo);
@@ -27,6 +36,7 @@ export const FERRAMENTA_POR_TIPO: Record<TipoDeEstudo, string> = {
   [TIPO_ESTUDO_CARGAS]: FERRAMENTA_DO_ESTUDO,
   [TIPO_ESTUDO_CARGAS_DEMANDA]: "cargas-demanda",
   [TIPO_ESTUDO_VENTO]: "vento-nbr6123-2023",
+  [TIPO_ESTUDO_VENTO_GALPAO]: "vento-galpao-nbr6123-2023",
 };
 
 export const MOTIVO_SEM_EDICAO =

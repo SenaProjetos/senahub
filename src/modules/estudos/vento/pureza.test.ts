@@ -17,6 +17,10 @@ const PUROS = [
   "entrada-do-estudo.ts",
   "modelos-ifc.ts",
   "vista-3d.ts",
+  // O estudo do galpão: o editor importa estes no navegador.
+  "../vento-galpao/entrada-do-estudo.ts",
+  "../vento-galpao/constantes.ts",
+  "../vento-galpao/lista.ts",
 ];
 const PROIBIDO =
   /from\s+["'](@\/lib\/prisma|server-only|zod|next\/[^"']*|@\/generated\/prisma[^"']*|@\/lib\/session|@\/lib\/with-action|node:[^"']*)["']|import\s+["']server-only["']/;

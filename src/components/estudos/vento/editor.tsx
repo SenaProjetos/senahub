@@ -20,7 +20,7 @@ import { ACAO_ESTUDO_DUPLICAR, ACAO_ESTUDO_EXCLUIR, hrefDoEstudo, itensDeEstudo 
 import { duplicarEstudoAction, excluirEstudoAction, salvarEstudoAction } from "@/modules/estudos/actions";
 import { validarConteudoDoTipo } from "@/modules/estudos/tipos";
 import { conteudoVazio, type ConteudoVento } from "@/modules/estudos/vento/conteudo";
-import { calculoDoEstudo, etapaDoAlvo, valoresConfirmaveis } from "@/modules/estudos/vento/entrada-do-estudo";
+import { alturaDeReferencia, calculoDoEstudo, confirmarItem, contornoDosEixos, etapaDoAlvo, valoresConfirmaveis } from "@/modules/estudos/vento/entrada-do-estudo";
 import type { ModeloIfcOpcao } from "@/modules/estudos/vento/modelos-ifc";
 import type { Modelos3dDoEstudo } from "@/modules/estudos/vento/vista-3d";
 
@@ -95,6 +95,7 @@ export function EstudoVentoEditor(props: Props) {
   const erro = estado.nome.trim() === "" ? "Dê um nome ao estudo." : validacao.ok ? undefined : validacao.mensagem;
   const calc = useMemo(() => calculoDoEstudo(doc), [doc]);
   const valores = useMemo(() => valoresConfirmaveis(doc, calc.geometria), [doc, calc.geometria]);
+  const contorno = useMemo(() => contornoDosEixos(doc), [doc]);
   const porEtapa = useMemo(() => {
     const n: Record<Etapa, number> = { local: 0, modelos: 0, terreno: 0, escolhas: 0, resultado: 0 };
     for (const p of calc.pendencias) n[etapaDoAlvo(p.alvo)]++;
@@ -208,7 +209,7 @@ export function EstudoVentoEditor(props: Props) {
     });
   }
 
-  const comum = { doc, atualizar, podeEditar, valores, quem };
+  const comum = { doc, atualizar, podeEditar, valores, quem, confirmar: confirmarItem };
   const atualEtapa = ETAPAS.find((e) => e.id === etapa)!;
   const indice = ETAPAS.indexOf(atualEtapa) + 1;
 
@@ -297,9 +298,9 @@ export function EstudoVentoEditor(props: Props) {
         {atualEtapa.guia}
       </p>
 
-      {etapa === "local" && <EtapaLocal {...comum} localizacaoProjeto={props.localizacaoProjeto} enderecoProjeto={props.enderecoProjeto} />}
+      {etapa === "local" && <EtapaLocal {...comum} contorno={contorno} localizacaoProjeto={props.localizacaoProjeto} enderecoProjeto={props.enderecoProjeto} />}
       {etapa === "modelos" && <EtapaModelos {...comum} estudoId={estudo.id} opcoes={props.modelos} vigentes={props.vigentes} geo={calc.geometria} />}
-      {etapa === "terreno" && <EtapaTerreno {...comum} estudoId={estudo.id} />}
+      {etapa === "terreno" && <EtapaTerreno {...comum} estudoId={estudo.id} altura={alturaDeReferencia(doc)} />}
       {etapa === "escolhas" && <EtapaEscolhas {...comum} />}
       {etapa === "resultado" && (
         <EtapaResultado {...comum} estudoId={estudo.id} calc={calc} alterado={alterado} onIrPara={irPara} modelos3d={props.modelos3d} />

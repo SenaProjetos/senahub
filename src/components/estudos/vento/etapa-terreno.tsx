@@ -16,7 +16,6 @@ import { RECORTE_PREDIO, svgPerfil } from "@/modules/ferramentas/memoria/diagram
 import { s1DaEntrada, s1ParaEntrada } from "@/modules/ferramentas/vento-tela";
 import { lerTerrenoVentoAction } from "@/modules/estudos/vento/acoes-vento";
 import {
-  alturaDeReferencia,
   aplicarTerreno,
   AVISO_SEM_TERRENO,
   avisosDoTerreno,
@@ -26,11 +25,16 @@ import {
   perfisValidos,
   sugestaoDoS1,
 } from "@/modules/estudos/vento/entrada-do-estudo";
+import type { DocLocal } from "@/modules/estudos/vento/conteudo";
 
 import { chamarAcao } from "./chamar-acao";
 import { Aviso, BotaoConfirmar, idDoAlvo, type PropsEtapa } from "./comum";
 
-type Props = PropsEtapa & { estudoId: string };
+/**
+ * `altura`: a altura do perfil para a sugestão do S1 e o desenho (no edifício, a altura de referência dos eixos; no galpão,
+ * a altura total H). Indefinida enquanto a geometria não a dá: a sugestão usa a altura padrão do perfil.
+ */
+type Props<D extends DocLocal> = PropsEtapa<D> & { estudoId: string; altura: number | undefined };
 
 const FALHA_LEITURA =
   "A leitura do terreno não terminou: o servidor não respondeu. O que está na tela continua aqui; confira a conexão e leia de novo.";
@@ -42,8 +46,8 @@ type Falha = { mensagem: string; faltam: string[]; semDado: Direcao[] };
  * Etapa 3 — Terreno: lê no servidor o perfil do terreno nas quatro direções (folhas do ANADEM em disco; as coordenadas
  * nunca saem do servidor), desenha cada perfil e sugere o S1, que o engenheiro edita e confirma por direção.
  */
-export function EtapaTerreno(p: Props) {
-  const { doc, atualizar, podeEditar, estudoId } = p;
+export function EtapaTerreno<D extends DocLocal>(p: Props<D>) {
+  const { doc, atualizar, podeEditar, estudoId, altura } = p;
   const [lendo, startLeitura] = useTransition();
   const [falha, setFalha] = useState<Falha | null>(null);
   const avisos = avisosDoTerreno(doc);
@@ -66,7 +70,7 @@ export function EtapaTerreno(p: Props) {
       }
       const { perfis: lidos, avisos: daLeitura } = r.data;
       setFalha(null);
-      atualizar((d) => aplicarTerreno(d, { perfis: lidos, avisos: daLeitura }, new Date().toISOString(), lugar));
+      atualizar((d) => aplicarTerreno(d, { perfis: lidos, avisos: daLeitura }, new Date().toISOString(), lugar, altura));
       toast.success("Terreno lido. Confira o S1 de cada direção e salve o estudo.");
     });
   }
@@ -110,10 +114,10 @@ export function EtapaTerreno(p: Props) {
   );
 }
 
-function CartaoDirecao(p: Props & { direcao: Direcao; aviso?: string }) {
-  const { doc, atualizar, podeEditar, direcao: d, aviso } = p;
+function CartaoDirecao<D extends DocLocal>(p: Props<D> & { direcao: Direcao; aviso?: string }) {
+  const { doc, atualizar, podeEditar, direcao: d, aviso, altura } = p;
   const perfil = perfisValidos(doc)?.[d] ?? null;
-  const sugestao = useMemo(() => sugestaoDoS1(doc, d), [doc, d]);
+  const sugestao = useMemo(() => sugestaoDoS1(doc, d, altura), [doc, d, altura]);
   const az = azimuteDaDirecao(d, doc.eixos.anguloGraus, doc.local.norteGraus);
   const titulo = `Vento a ${d}° — vem de ${Math.round(az)}° (azimute)`;
   const [aproximado, setAproximado] = useState(false);
@@ -122,11 +126,11 @@ function CartaoDirecao(p: Props & { direcao: Direcao; aviso?: string }) {
       perfil
         ? svgPerfil(perfil, doc.s1[d], {
             titulo,
-            alturaPredio: alturaDeReferencia(doc),
+            alturaPredio: altura,
             recorte: aproximado ? RECORTE_PREDIO : undefined,
           })
         : null,
-    [perfil, doc, d, titulo, aproximado],
+    [perfil, doc, d, titulo, aproximado, altura],
   );
   const setS1 = (s: ParametrosS1) => atualizar((x) => ({ ...x, s1: { ...x.s1, [d]: s } }));
   const igualSugestao = sugestao !== null && JSON.stringify(sugestao.params) === JSON.stringify(doc.s1[d]);

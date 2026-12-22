@@ -1,13 +1,13 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type PointerEvent as PE } from "react";
+import { useEffect, useRef, useState, type PointerEvent as PE } from "react";
 
 import { azimuteDaDirecao } from "@/modules/ferramentas/calc/vento/direcoes";
 import { DIRECOES } from "@/modules/ferramentas/calc/vento/tipos";
 import { PALETA_VENTO } from "@/modules/ferramentas/memoria/diagramas/vento-comum";
 import { MapaLadrilhos } from "@/components/mapa/mapa-ladrilhos";
-import type { ConteudoVento } from "@/modules/estudos/vento/conteudo";
-import { contornoDosEixos } from "@/modules/estudos/vento/entrada-do-estudo";
+import type { DocLocal } from "@/modules/estudos/vento/conteudo";
+import type { Ponto2 } from "@/modules/ferramentas/calc/vento/geometria";
 import {
   azimuteDoVetor,
   contornoNaTela,
@@ -21,7 +21,7 @@ import {
   type Vista,
 } from "@/modules/estudos/vento/mapa/geometria";
 
-type Local = ConteudoVento["local"];
+type Local = DocLocal["local"];
 
 /** Sem ponto marcado, o mapa abre no Brasil inteiro. */
 const BRASIL = { latitude: -14.5, longitude: -51.9, zoom: 4 };
@@ -45,17 +45,23 @@ function useAltura(): number {
 }
 
 /**
- * Mapa da obra na etapa Local: ladrilhos do OpenStreetMap, as isopletas da Figura 1 por cima, o prédio (contorno do
- * pavimento dos eixos, lido do IFC) em escala real sobre o ponto da obra e girado pelo norte do estudo, a alça de giro
- * e as quatro direções de vento. Quem edita: clique marca a obra, arrastar o prédio move a obra e a alça gira o norte —
- * tudo grava o mesmo `doc.local` que os campos. Quem só lê navega.
+ * Mapa da obra na etapa Local: ladrilhos do OpenStreetMap, as isopletas da Figura 1 por cima, a edificação (`contorno`:
+ * o pavimento dos eixos lido do IFC, ou a planta do galpão) em escala real sobre o ponto da obra e girada pelo norte do
+ * estudo, a alça de giro e as quatro direções de vento. Quem edita: clique marca a obra, arrastar o prédio move a obra
+ * e a alça gira o norte — tudo grava o mesmo `doc.local` que os campos. Quem só lê navega.
  */
 export function MapaVento({
   doc,
+  contorno,
+  avisoSemContorno = "Leia os modelos para ver o prédio no mapa.",
   podeEditar,
   onMudarLocal,
 }: {
-  doc: ConteudoVento;
+  doc: Pick<DocLocal, "local" | "eixos">;
+  /** Planta da edificação no X/Y do estudo (vazia: só o ponto da obra). */
+  contorno: Ponto2[];
+  /** Frase quando ainda não há planta para desenhar. */
+  avisoSemContorno?: string;
   podeEditar: boolean;
   onMudarLocal: (mudar: (l: Local) => Local) => void;
 }) {
@@ -69,7 +75,6 @@ export function MapaVento({
   const obraGravada =
     doc.local.latitude !== null && doc.local.longitude !== null ? { latitude: doc.local.latitude, longitude: doc.local.longitude } : null;
   const obra = latitude !== null && longitude !== null ? { latitude, longitude } : null;
-  const contorno = useMemo(() => contornoDosEixos(doc), [doc]);
   // A vista inicial é lida uma vez (o mapa guarda a dele depois).
   const [vistaInicial] = useState(() =>
     obra ? { ...obra, zoom: zoomDeAbertura(contorno, obra.latitude, 390, altura) } : BRASIL,
@@ -221,7 +226,7 @@ export function MapaVento({
             : "Arraste para mover o mapa; a roda do mouse ou + e − aproximam."
         }
       />
-      {obra && contorno.length < 3 && <p className="text-xs text-muted-foreground">Leia os modelos para ver o prédio no mapa.</p>}
+      {obra && contorno.length < 3 && <p className="text-xs text-muted-foreground">{avisoSemContorno}</p>}
     </div>
   );
 }

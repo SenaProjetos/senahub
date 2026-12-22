@@ -23,8 +23,10 @@ import {
   reproporFaixas,
   reusarCaManual,
   aplicarLeituraDosModelos,
+  alturaDeReferencia,
   aplicarTerreno,
   calculoDoEstudo,
+  confirmacoesValidas,
   confirmarItem,
   encadearFaixas,
   etapaDoAlvo,
@@ -155,16 +157,16 @@ describe("entradaDoEstudo", () => {
   it("a confirmação do S1 caduca quando o terreno lido muda", () => {
     const doc = tudoConfirmado(lido());
     const plano = Array.from({ length: 11 }, (_, i) => ({ distancia: (i - 5) * 30, cota: 10 }));
-    const comTerreno = aplicarTerreno(doc, { perfis: { 0: plano, 90: plano, 180: plano, 270: plano }, avisos: {} }, EM, lugarDaLeitura(doc));
+    const comTerreno = aplicarTerreno(doc, { perfis: { 0: plano, 90: plano, 180: plano, 270: plano }, avisos: {} }, EM, lugarDaLeitura(doc), alturaDeReferencia(doc));
     const itens = entradaDoEstudo(comTerreno).pendencias.map((p) => p.alvo);
     expect(itens).toEqual(["s1_0", "s1_90", "s1_180", "s1_270"]);
-    expect(sugestaoDoS1(comTerreno, 0)?.params).toEqual({ tipo: "plano" });
+    expect(sugestaoDoS1(comTerreno, 0, alturaDeReferencia(comTerreno))?.params).toEqual({ tipo: "plano" });
   });
 
   it("toda sugestão do terreno, também a de plano, leva a nota da grade de 30 m", () => {
     const plano = Array.from({ length: 11 }, (_, i) => ({ distancia: (i - 5) * 30, cota: 10 }));
-    const comTerreno = aplicarTerreno(lido(), { perfis: { 0: plano, 90: plano, 180: plano, 270: plano }, avisos: {} }, EM, lugarDaLeitura(lido()));
-    expect(sugestaoDoS1(comTerreno, 0)?.nota).toBe(NOTA_TERRENO_GRADE);
+    const comTerreno = aplicarTerreno(lido(), { perfis: { 0: plano, 90: plano, 180: plano, 270: plano }, avisos: {} }, EM, lugarDaLeitura(lido()), alturaDeReferencia(lido()));
+    expect(sugestaoDoS1(comTerreno, 0, alturaDeReferencia(comTerreno))?.nota).toBe(NOTA_TERRENO_GRADE);
   });
 
   it("a geometria do documento pareia os pavimentos e avisa o que precisa", () => {
@@ -241,7 +243,7 @@ describe("sugestaoDoS1", () => {
     perfil.sort((a, b) => a.distancia - b.distancia);
     const base = lido();
     const doc: ConteudoVento = { ...base, terreno: { perfis: { 0: perfil, 90: perfil, 180: perfil, 270: perfil }, lidoEm: EM, lidoPara: lugarDaLeitura(base), avisos: {} } };
-    const s = sugestaoDoS1(doc, 0);
+    const s = sugestaoDoS1(doc, 0, alturaDeReferencia(doc));
     expect(s?.params.tipo).toBe("talude");
     if (s?.params.tipo !== "talude") return;
     for (const v of [s.params.dt, s.params.thetaGraus, s.params.distanciaAB, s.params.distanciaDeB]) {
@@ -255,7 +257,7 @@ describe("tolerância da leitura do terreno", () => {
   const perfis = { 0: plano, 90: plano, 180: plano, 270: plano };
   const lidoEm = (local: ConteudoVento["local"]) => {
     const base = { ...lido(), local };
-    return aplicarTerreno(base, { perfis, avisos: {} }, EM, lugarDaLeitura(base));
+    return aplicarTerreno(base, { perfis, avisos: {} }, EM, lugarDaLeitura(base), alturaDeReferencia(base));
   };
   const LOCAL = { latitude: -9.65, longitude: -35.73, norteGraus: 0, deOndeVeio: "digitado" as const };
   /** Longitude deslocada `m` metros para leste na latitude do ponto. */
@@ -317,7 +319,7 @@ describe("terreno lido para outro lugar ou outro giro", () => {
   const S1 = ["s1_0", "s1_90", "s1_180", "s1_270"];
   const pronto = () => {
     const base = lido();
-    return tudoConfirmado(aplicarTerreno(base, { perfis, avisos: {} }, EM, lugarDaLeitura(base)));
+    return tudoConfirmado(aplicarTerreno(base, { perfis, avisos: {} }, EM, lugarDaLeitura(base), alturaDeReferencia(base)));
   };
 
   it("enquanto o local, o norte e os eixos são os da leitura, os perfis valem", () => {
@@ -332,7 +334,7 @@ describe("terreno lido para outro lugar ou outro giro", () => {
   ])("mudou %s: o perfil deixa de valer e o S1 das quatro direções pede nova confirmação", (_, mudar) => {
     const doc = mudar(pronto());
     expect(perfisValidos(doc)).toBeNull();
-    expect(sugestaoDoS1(doc, 0)).toBeNull();
+    expect(sugestaoDoS1(doc, 0, alturaDeReferencia(doc))).toBeNull();
     expect(entradaDoEstudo(doc).pendencias.map((p) => p.alvo)).toEqual(expect.arrayContaining(S1));
   });
 
@@ -600,7 +602,7 @@ describe("I5 — o aviso do terreno fica no documento", () => {
 
   it("sobrevive a salvar e reabrir e aparece nos avisos do estudo, enquanto os perfis valem", () => {
     const base = lido();
-    const doc = aplicarTerreno(base, { perfis: { 0: plano, 90: plano, 180: plano, 270: plano }, avisos: { 90: MAR } }, EM, lugarDaLeitura(base));
+    const doc = aplicarTerreno(base, { perfis: { 0: plano, 90: plano, 180: plano, 270: plano }, avisos: { 90: MAR } }, EM, lugarDaLeitura(base), alturaDeReferencia(base));
     const reaberto = conteudoSchema.parse(JSON.parse(JSON.stringify(doc)));
     expect(reaberto.terreno.avisos).toEqual({ 90: MAR });
     expect(calculoDoEstudo(reaberto).avisos).toContain(`Terreno, vento a 90°: ${MAR}.`);
@@ -897,5 +899,18 @@ describe("m2 — frase do cartão de Ca fora da conta", () => {
       "Parte destes valores foi digitada antes desta versão do estudo e precisa de conferência; nos outros, a faixa, os " +
         "eixos, a cota do terreno ou a turbulência mudaram depois que foram justificados.",
     );
+  });
+});
+
+describe("o estudo do edifício não tem cpi", () => {
+  it("o cpi não é item confirmável nem pendência do edifício, nem com uma confirmação de cpi esquecida no documento", () => {
+    const doc = tudoConfirmado(lido());
+    expect(valoresConfirmaveis(doc)).not.toHaveProperty("cpi");
+    expect(confirmacoesValidas(doc).map((c) => c.item)).not.toContain("cpi");
+    expect(entradaDoEstudo(doc).pendencias).toEqual([]);
+    const comCpi: ConteudoVento = { ...doc, confirmacoes: { ...doc.confirmacoes, cpi: { assinatura: "cpi:{}", por: "X", em: EM } } };
+    expect(entradaDoEstudo(comCpi).pendencias).toEqual([]);
+    expect(confirmacoesValidas(comCpi).map((c) => c.item)).not.toContain("cpi");
+    expect(confirmarItem(doc, "cpi", "Engenheira", EM)).toBe(doc);
   });
 });

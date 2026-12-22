@@ -12,6 +12,8 @@ import { BuscaEndereco } from "@/components/mapa/busca-endereco";
 import { v0NoPonto } from "@/modules/ferramentas/calc/vento/isopletas";
 import { comLocal, diferencaDoProjeto, type LocalizacaoDoProjeto } from "@/modules/estudos/vento/local";
 import { diferencaDeAngulo, distanciaNoChao } from "@/modules/estudos/vento/entrada-do-estudo";
+import type { DocLocal } from "@/modules/estudos/vento/conteudo";
+import type { Ponto2 } from "@/modules/ferramentas/calc/vento/geometria";
 
 import { MapaVento } from "./mapa-vento";
 import { Aviso, BotaoConfirmar, idDoAlvo, RotuloCampo, type PropsEtapa } from "./comum";
@@ -22,8 +24,17 @@ import { Aviso, BotaoConfirmar, idDoAlvo, RotuloCampo, type PropsEtapa } from ".
  * da obra (OpenStreetMap com as isopletas, o prédio e as direções) e o V0 sugerido no ponto, para confirmar. O mapa só
  * pede ladrilhos ao OpenStreetMap: a região aparece, nunca o nome ou outro dado do projeto.
  */
-export function EtapaLocal(p: PropsEtapa & { localizacaoProjeto: LocalizacaoDoProjeto; enderecoProjeto: string | null }) {
-  const { doc, atualizar, podeEditar, localizacaoProjeto, enderecoProjeto } = p;
+export function EtapaLocal<D extends DocLocal>(
+  p: PropsEtapa<D> & {
+    localizacaoProjeto: LocalizacaoDoProjeto;
+    enderecoProjeto: string | null;
+    /** Planta da edificação no X/Y do estudo (o prédio do IFC ou o retângulo do galpão), desenhada no mapa. */
+    contorno: Ponto2[];
+    /** Frase do mapa enquanto não há planta (padrão: a do edifício, que lê os modelos). */
+    avisoSemContorno?: string;
+  },
+) {
+  const { doc, atualizar, podeEditar, localizacaoProjeto, enderecoProjeto, contorno } = p;
   // Muda quando o ponto vem da busca por endereço: o mapa volta a abrir centrado nele.
   const [versaoMapa, setVersaoMapa] = useState(0);
   const { latitude, longitude, norteGraus } = doc.local;
@@ -144,7 +155,7 @@ export function EtapaLocal(p: PropsEtapa & { localizacaoProjeto: LocalizacaoDoPr
       <Card className="min-w-0 gap-0 py-0">
         <CabecalhoCartao titulo="Mapa da obra" />
         <div className="space-y-2 p-4">
-          <MapaVento key={versaoMapa} doc={doc} podeEditar={podeEditar} onMudarLocal={(mudar) => atualizar((d) => comLocal(d, mudar(d.local)))} />
+          <MapaVento key={versaoMapa} doc={doc} contorno={contorno} avisoSemContorno={p.avisoSemContorno} podeEditar={podeEditar} onMudarLocal={(mudar) => atualizar((d) => comLocal(d, mudar(d.local)))} />
         </div>
       </Card>
     </div>

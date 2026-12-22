@@ -12,8 +12,10 @@ import {
 import { EstudoEditor } from "@/components/estudos/estudo-editor";
 import { EstudoCargasDemandaEditor } from "@/components/estudos/cargas-demanda/editor";
 import { EstudoVentoEditor } from "@/components/estudos/vento/editor";
+import { EstudoVentoGalpaoEditor } from "@/components/estudos/vento-galpao/editor";
 import { enderecoDoProjeto, localizacaoDoProjeto } from "@/modules/coordenacao/queries";
 import { conteudoVazio as conteudoVazioVento } from "@/modules/estudos/vento/conteudo";
+import { conteudoVazio as conteudoVazioGalpao } from "@/modules/estudos/vento-galpao/conteudo";
 import { modelos3dDoEstudo, modelosParaVento, vigentesDosModelos } from "@/modules/estudos/vento/leitura";
 
 export const metadata: Metadata = { title: "Estudo — projeto" };
@@ -59,6 +61,26 @@ export default async function EstudoPage({ params }: { params: Promise<{ id: str
         modelos={modelos}
         vigentes={vigentes}
         modelos3d={modelos3d}
+      />
+    );
+  }
+
+  if (estudo.tipo === "vento_galpao") {
+    // Mesmas etapas Local e Terreno do edifício; sem modelos IFC (a geometria do galpão é digitada).
+    const [localizacao, enderecoProjeto] = await Promise.all([localizacaoDoProjeto(id), enderecoDoProjeto(id)]);
+    return (
+      <EstudoVentoGalpaoEditor
+        projetoId={id}
+        estudo={resumo}
+        conteudoInicial={estudo.conteudo}
+        vazio={conteudoVazioGalpao()}
+        podeEditar={podeEditar}
+        emValidacao={liberacao.emValidacao}
+        totalEstudos={totalEstudos}
+        alteracoes={alteracoes}
+        quem={user.name}
+        localizacaoProjeto={localizacao}
+        enderecoProjeto={enderecoProjeto}
       />
     );
   }

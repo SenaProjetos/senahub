@@ -10,6 +10,8 @@ import type { ContextoMemoriaVento } from "@/modules/ferramentas/calc/vento/memo
 import { memoriaEdificio } from "@/modules/ferramentas/calc/vento/memoria";
 import type { EntradaEdificio, ResultadoEdificio } from "@/modules/ferramentas/calc/vento/edificio";
 import { MemoriaBloqueadaError } from "@/modules/ferramentas/export-util";
+import { entradaGalpaoSchema } from "@/modules/ferramentas/calc/vento/estruturas/galpao/entrada-schema";
+import { memoriaGalpao } from "@/modules/ferramentas/calc/vento/estruturas/galpao/memoria";
 
 import { entradaDoMotor } from "./calculo";
 import {
@@ -19,8 +21,9 @@ import {
   TIPO_ESTUDO_CARGAS,
   TIPO_ESTUDO_CARGAS_DEMANDA,
   TIPO_ESTUDO_VENTO,
+  TIPO_ESTUDO_VENTO_GALPAO,
 } from "./acesso";
-import { lerConteudo as lerConteudoVento, type ConteudoVento } from "./vento/conteudo";
+import { lerConteudo as lerConteudoVento, type ConteudoVento, type DocLocal } from "./vento/conteudo";
 import {
   avisosDoTerreno,
   calculoDoEstudo,
@@ -30,6 +33,12 @@ import {
   fraseDoDesvioDaLeitura,
   perfisValidos,
 } from "./vento/entrada-do-estudo";
+import { lerConteudo as lerConteudoGalpao, type ConteudoGalpao } from "./vento-galpao/conteudo";
+import {
+  calculoDoEstudo as calculoDoEstudoGalpao,
+  confirmacoesValidas as confirmacoesValidasGalpao,
+  MOTIVO_PENDENCIAS_NA_MEMORIA as MOTIVO_PENDENCIAS_GALPAO,
+} from "./vento-galpao/entrada-do-estudo";
 import { lerConteudo as lerConteudoCargasDemanda } from "./cargas-demanda/conteudo";
 import { montarRelatorio } from "./cargas-demanda/relatorio/montar";
 import type { RelatorioCargas } from "./cargas-demanda/relatorio/tipos";
@@ -41,7 +50,8 @@ import { tipoDaLinha } from "./tipos";
 export type ExportacaoDoEstudo =
   | { tipo: typeof TIPO_ESTUDO_CARGAS; doc: MemoriaDoc; nome: string }
   | { tipo: typeof TIPO_ESTUDO_CARGAS_DEMANDA; relatorio: RelatorioCargas; nome: string }
-  | MemoriaDoEstudoVento;
+  | MemoriaDoEstudoVento
+  | MemoriaDoEstudoVentoGalpao;
 
 /** Memória do estudo de vento e o que o Excel precisa para as abas de forças. */
 export type MemoriaDoEstudoVento = {
@@ -55,12 +65,18 @@ export type MemoriaDoEstudoVento = {
 
 /** De onde veio cada entrada, para a tabela da memória (o que não está aqui sai "Digitado"). */
 function origemDasEntradas(doc: ConteudoVento): Record<string, string> {
-  const origem: Record<string, string> = {
+  return {
     pavimentos: "Modelos IFC do projeto",
     topo: "Modelos IFC do projeto",
     faixas: "Propostas pelo IFC, conferidas pelo engenheiro",
     cotaTerreno: "Conferida pelo engenheiro",
+    ...origemDoLocal(doc),
   };
+}
+
+/** Origem do V0 (isopletas) e do S1 (perfil do terreno), comum aos estudos da família vento. */
+function origemDoLocal(doc: DocLocal): Record<string, string> {
+  const origem: Record<string, string> = {};
   if (doc.v0.sugerido !== null && doc.v0.valor === Math.round(doc.v0.sugerido)) origem.v0 = "Isopletas da Figura 1, conferido";
   if (perfisValidos(doc)) {
     const desvio = fraseDoDesvioDaLeitura(doc);
@@ -158,6 +174,66 @@ export async function memoriaDoEstudoVento(user: SessionUser, estudoId: string):
   };
 }
 
+/** Memória do estudo de vento em galpão. */
+export type MemoriaDoEstudoVentoGalpao = { tipo: typeof TIPO_ESTUDO_VENTO_GALPAO; doc: MemoriaDoc; nome: string };
+
+/**
+ * Memória do estudo de vento em galpão: o mesmo `memoriaGalpao` da calculadora, com o contexto do estudo (origem do V0 e
+ * do S1, itens confirmados) e as observações. Com pendência (do estudo, do motor ou da validação do motor, conferida aqui
+ * de novo com o Zod do motor) lança `MemoriaBloqueadaError`, como o estudo do edifício. `null` = estudo inexistente,
+ * de outro tipo ou documento ilegível.
+ */
+export async function memoriaDoEstudoVentoGalpao(user: SessionUser, estudoId: string): Promise<MemoriaDoEstudoVentoGalpao | null> {
+  const estudo = await prisma.estudoProjeto.findUnique({
+    where: { id: estudoId },
+    select: {
+      tipo: true,
+      nome: true,
+      projetoId: true,
+      conteudo: true,
+      updatedAt: true,
+      atualizadoPor: { select: { name: true } },
+      projeto: { select: { codigo: true, nome: true, endereco: true, cliente: { select: { nome: true } } } },
+    },
+  });
+  if (!estudo || tipoDaLinha(estudo.tipo) !== TIPO_ESTUDO_VENTO_GALPAO) return null;
+  await exigirAcesso(user, estudo.projetoId, false, TIPO_ESTUDO_VENTO_GALPAO);
+  const doc: ConteudoGalpao | null = lerConteudoGalpao(estudo.conteudo);
+  if (!doc) return null;
+
+  const calc = calculoDoEstudoGalpao(doc);
+  const mensagens = calc.pendencias.map((p) => p.mensagem);
+  if (calc.entrada) {
+    // Rede de segurança: a entrada montada no estudo passa também pelo esquema do motor (as mesmas regras, com Zod).
+    const v = entradaGalpaoSchema.safeParse(calc.entrada);
+    if (!v.success) mensagens.push(v.error.issues[0]?.message ?? "A entrada do cálculo é inválida.");
+  }
+  if (mensagens.length > 0 || !calc.entrada || !calc.resultado) {
+    throw new MemoriaBloqueadaError(`${MOTIVO_PENDENCIAS_GALPAO} ${mensagens.join(" ")}`.trim());
+  }
+
+  const obra = `${estudo.projeto.codigo} — ${estudo.projeto.nome}`;
+  const memoria = memoriaGalpao(
+    calc.entrada,
+    calc.resultado,
+    { origem: origemDoLocal(doc), confirmacoes: confirmacoesValidasGalpao(doc) },
+    {
+      ferramenta: FERRAMENTA_POR_TIPO[TIPO_ESTUDO_VENTO_GALPAO],
+      titulo: estudo.nome,
+      geradoEm: estudo.updatedAt.toISOString(),
+      autor: estudo.atualizadoPor.name,
+      projeto: obra,
+      identificacao: { obra, cliente: estudo.projeto.cliente.nome, local: estudo.projeto.endereco ?? undefined },
+    },
+  );
+  // As seções da memória são numeradas: a das observações segue a numeração.
+  if (doc.observacoes) memoria.secoes.push({ titulo: `${memoria.secoes.length + 1}. Observações do estudo`, paragrafos: [doc.observacoes] });
+  // Motor em validação: a marca vai no subtítulo, como na calculadora.
+  const emValidacao = situacaoDoMotor(TIPO_ESTUDO_VENTO_GALPAO) === "em_validacao";
+  const docFinal = emValidacao ? { ...memoria, subtitulo: `${memoria.subtitulo ?? ""} — EM VALIDAÇÃO, não usar em projeto` } : memoria;
+  return { tipo: TIPO_ESTUDO_VENTO_GALPAO, doc: docFinal, nome: estudo.nome };
+}
+
 /**
  * Memória do estudo para os renderizadores PDF/Word/Excel da calculadora: o MESMO documento da
  * "Corrente e demanda" rodando sobre a lista achatada ("Ambiente — carga"), mais uma seção com a fonte
@@ -180,6 +256,7 @@ export async function memoriaDoEstudo(user: SessionUser, estudoId: string): Prom
   if (!estudo) return null;
   const tipo = tipoDaLinha(estudo.tipo);
   if (tipo === TIPO_ESTUDO_VENTO) return memoriaDoEstudoVento(user, estudoId);
+  if (tipo === TIPO_ESTUDO_VENTO_GALPAO) return memoriaDoEstudoVentoGalpao(user, estudoId);
   if (tipo === TIPO_ESTUDO_CARGAS_DEMANDA) {
     await exigirAcesso(user, estudo.projetoId, false, TIPO_ESTUDO_CARGAS_DEMANDA);
     const doc = lerConteudoCargasDemanda(estudo.conteudo);

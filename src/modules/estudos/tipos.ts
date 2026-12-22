@@ -1,7 +1,15 @@
 import { conteudoSchema as conteudoCargasDemandaSchema, conteudoVazio as conteudoVazioCargasDemanda } from "./cargas-demanda/conteudo";
 import { conteudoSchema as conteudoCargasSchema, conteudoVazio as conteudoVazioCargas } from "./conteudo";
 import { conteudoSchema as conteudoVentoSchema, conteudoVazio as conteudoVazioVento } from "./vento/conteudo";
-import { TIPO_ESTUDO_CARGAS, TIPO_ESTUDO_CARGAS_DEMANDA, TIPO_ESTUDO_VENTO, tipoDeEstudoValido, type TipoDeEstudo } from "./acesso";
+import { conteudoSchema as conteudoVentoGalpaoSchema, conteudoVazio as conteudoVazioVentoGalpao } from "./vento-galpao/conteudo";
+import {
+  TIPO_ESTUDO_CARGAS,
+  TIPO_ESTUDO_CARGAS_DEMANDA,
+  TIPO_ESTUDO_VENTO,
+  TIPO_ESTUDO_VENTO_GALPAO,
+  tipoDeEstudoValido,
+  type TipoDeEstudo,
+} from "./acesso";
 
 /**
  * Despacho do Estudos por `EstudoProjeto.tipo` — PURO. Cada tipo tem o seu documento (esquema Zod) e o seu estado
@@ -12,6 +20,7 @@ export const TIPO_ESTUDO_ROTULO: Record<TipoDeEstudo, string> = {
   [TIPO_ESTUDO_CARGAS]: "Cargas por ambiente",
   [TIPO_ESTUDO_CARGAS_DEMANDA]: "Cargas e demanda por concessionária",
   [TIPO_ESTUDO_VENTO]: "Vento (NBR 6123:2023)",
+  [TIPO_ESTUDO_VENTO_GALPAO]: "Vento — galpão",
 };
 
 export const TIPO_ESTUDO_DESCRICAO: Record<TipoDeEstudo, string> = {
@@ -19,6 +28,8 @@ export const TIPO_ESTUDO_DESCRICAO: Record<TipoDeEstudo, string> = {
   [TIPO_ESTUDO_CARGAS_DEMANDA]:
     "Levantamento, demanda pelo método da concessionária e entrada por CMD e CPG, para edificações de múltiplas unidades.",
   [TIPO_ESTUDO_VENTO]: "Forças de vento por pavimento de torres, a partir dos IFCs, da localização e do terreno do projeto.",
+  [TIPO_ESTUDO_VENTO_GALPAO]:
+    "Pressões por zona, cargas nos pórticos, terças e atrito de um galpão (duas águas, uma água ou calha central), com a localização e o terreno do projeto.",
 };
 
 /** Tipo gravado → tipo conhecido. Qualquer outra coisa (linha antiga, nula) cai no legado. */
@@ -30,12 +41,14 @@ const ESQUEMA = {
   [TIPO_ESTUDO_CARGAS]: conteudoCargasSchema,
   [TIPO_ESTUDO_CARGAS_DEMANDA]: conteudoCargasDemandaSchema,
   [TIPO_ESTUDO_VENTO]: conteudoVentoSchema,
+  [TIPO_ESTUDO_VENTO_GALPAO]: conteudoVentoGalpaoSchema,
 } as const;
 
 const VAZIO: Record<TipoDeEstudo, () => unknown> = {
   [TIPO_ESTUDO_CARGAS]: conteudoVazioCargas,
   [TIPO_ESTUDO_CARGAS_DEMANDA]: conteudoVazioCargasDemanda,
   [TIPO_ESTUDO_VENTO]: conteudoVazioVento,
+  [TIPO_ESTUDO_VENTO_GALPAO]: conteudoVazioVentoGalpao,
 };
 
 /** Documento de um estudo recém-criado do tipo. */

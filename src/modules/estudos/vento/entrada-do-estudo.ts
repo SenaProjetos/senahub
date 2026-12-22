@@ -29,7 +29,7 @@ import { problemasDaEntrada, problemasDosFatores, type ProblemaDaEntrada } from 
 import { NOTA_TERRENO_GRADE, type ParametrosS1, type ParametrosS1Feicao } from "@/modules/ferramentas/calc/vento/s1";
 import { DIRECOES, type Direcao } from "@/modules/ferramentas/calc/vento/tipos";
 
-import type { ConteudoVento } from "./conteudo";
+import type { ConteudoVento, DocLocal } from "./conteudo";
 import {
   geometriaDoEstudo,
   MAX_FAIXAS,
@@ -642,7 +642,7 @@ function aoCentesimo(p: ParametrosS1): ParametrosS1 {
 export type LugarDaLeitura = NonNullable<ConteudoVento["terreno"]["lidoPara"]>;
 
 /** O que define as quatro linhas do terreno: o ponto da obra, o norte e o giro dos eixos U/V. */
-export function lugarDaLeitura(doc: ConteudoVento): LugarDaLeitura {
+export function lugarDaLeitura(doc: DocLocal): LugarDaLeitura {
   const { latitude, longitude, norteGraus } = doc.local;
   return { latitude, longitude, norteGraus, anguloEixoUGraus: doc.eixos.anguloGraus };
 }
@@ -678,7 +678,7 @@ export function diferencaDeAngulo(a: number, b: number): number {
  * Quanto o ponto (m) e o norte (graus) atuais se afastam dos da leitura do terreno, enquanto ela vale; `null` sem
  * leitura ou fora da tolerância. Sem coordenadas (em qualquer dos lados) só vale o mesmo ponto: distância 0.
  */
-export function desvioDaLeitura(doc: ConteudoVento): { metros: number; graus: number } | null {
+export function desvioDaLeitura(doc: DocLocal): { metros: number; graus: number } | null {
   const { perfis, lidoPara } = doc.terreno;
   if (!perfis || !lidoPara) return null;
   const agora = lugarDaLeitura(doc);
@@ -702,7 +702,7 @@ export function desvioDaLeitura(doc: ConteudoVento): { metros: number; graus: nu
  * Frase de onde o terreno foi lido, quando a leitura mantida veio de outro ponto ou outro norte (dentro da tolerância);
  * `null` sem leitura válida ou no mesmo lugar. A tela do Terreno e a memória mostram a mesma.
  */
-export function fraseDoDesvioDaLeitura(doc: ConteudoVento): string | null {
+export function fraseDoDesvioDaLeitura(doc: DocLocal): string | null {
   const d = desvioDaLeitura(doc);
   if (!d || (d.metros < 0.5 && d.graus < 0.05)) return null;
   const partes: string[] = [];
@@ -717,21 +717,32 @@ export function fraseDoDesvioDaLeitura(doc: ConteudoVento): string | null {
  * (`TOLERANCIA_LEITURA_TERRENO`). Fora disso são de outras linhas do terreno e saem da tela, da sugestão e da memória
  * (`null`) até a leitura nova.
  */
-export function perfisValidos(doc: ConteudoVento): Record<Direcao, AmostraPerfil[]> | null {
+export function perfisValidos(doc: DocLocal): Record<Direcao, AmostraPerfil[]> | null {
   return desvioDaLeitura(doc) ? doc.terreno.perfis : null;
 }
 
 /** Avisos da leitura do terreno por direção, enquanto os perfis valem. */
-export const avisosDoTerreno = (doc: ConteudoVento): ConteudoVento["terreno"]["avisos"] => (perfisValidos(doc) ? doc.terreno.avisos : {});
+export const avisosDoTerreno = (doc: DocLocal): DocLocal["terreno"]["avisos"] => (perfisValidos(doc) ? doc.terreno.avisos : {});
+
+/** Avisos do terreno para a lista do Resultado: sem perfil válido, o S1 é o digitado; e os da leitura por direção. */
+export function avisosDoLocal(doc: DocLocal): string[] {
+  const porDirecao = avisosDoTerreno(doc);
+  return [
+    ...(perfisValidos(doc) ? [] : [AVISO_SEM_TERRENO]),
+    ...DIRECOES.flatMap((d) => (porDirecao[d] ? [`Terreno, vento a ${d}°: ${porDirecao[d]}.`] : [])),
+  ];
+}
 
 /**
  * Sugestão do S1 pelo perfil lido da direção (com a descrição, que pode trazer avisos, e a nota fixa da grade de 30 m,
- * que a tela mostra ao lado de toda sugestão, também a de plano); `null` sem perfil.
+ * que a tela mostra ao lado de toda sugestão, também a de plano); `null` sem perfil. `altura` = altura da edificação
+ * acima do terreno, a de cada estudo (`alturaDeReferencia` no edifício, `alturaParaOTerreno` no galpão); `undefined`
+ * usa o padrão do perfil.
  */
 export function sugestaoDoS1(
-  doc: ConteudoVento,
+  doc: DocLocal,
   d: Direcao,
-  altura: number | undefined = alturaDeReferencia(doc),
+  altura: number | undefined,
 ): { params: ParametrosS1; descricao: string; nota: string } | null {
   const perfil = perfisValidos(doc)?.[d];
   if (!perfil || perfil.length === 0) return null;
@@ -743,17 +754,21 @@ export function sugestaoDoS1(
   }
 }
 
-/** Grava os perfis e os avisos da leitura (para o lugar pedido) e põe no S1 de cada direção a sugestão do terreno. */
-export function aplicarTerreno(
-  doc: ConteudoVento,
+/**
+ * Grava os perfis e os avisos da leitura (para o lugar pedido) e põe no S1 de cada direção a sugestão do terreno para a
+ * `altura` da edificação. Vale para qualquer documento da família vento: o resto dele não muda.
+ */
+export function aplicarTerreno<D extends DocLocal>(
+  doc: D,
   leitura: { perfis: Record<Direcao, AmostraPerfil[]>; avisos: Partial<Record<Direcao, string>> },
   lidoEm: string,
   lidoPara: LugarDaLeitura,
-): ConteudoVento {
-  const novo: ConteudoVento = { ...doc, terreno: { perfis: leitura.perfis, avisos: leitura.avisos, lidoEm, lidoPara } };
+  altura: number | undefined,
+): D {
+  const novo: D = { ...doc, terreno: { perfis: leitura.perfis, avisos: leitura.avisos, lidoEm, lidoPara } };
   const s1 = { ...doc.s1 };
   for (const d of DIRECOES) {
-    const s = sugestaoDoS1(novo, d);
+    const s = sugestaoDoS1(novo, d, altura);
     if (s) s1[d] = s.params;
   }
   return { ...novo, s1 };
@@ -762,11 +777,31 @@ export function aplicarTerreno(
 // ─── Confirmações ────────────────────────────────────────────────────────────────────────────────────────────────
 
 /**
+ * Valores confirmáveis das etapas Local e Terreno, comuns ao edifício e ao galpão. `altura` = altura da edificação acima
+ * do terreno (nula sem geometria):
+ * - V0: o número e o ponto da obra (as isopletas são do lugar).
+ * - S1: o valor, o perfil lido, o lugar (ponto, norte, eixos) e a sugestão do terreno, que usa a altura. O S1 digitado
+ *   como número leva a própria altura: ele foi julgado para ela.
+ */
+export function valoresDoLocal(doc: DocLocal, altura: number | null): Partial<Record<ItemConfirmavel, unknown>> {
+  const v: Partial<Record<ItemConfirmavel, unknown>> = {};
+  const { latitude, longitude } = doc.local;
+  if (positivo(doc.v0.valor)) v.v0 = { valor: doc.v0.valor, latitude, longitude };
+  const perfis = perfisValidos(doc);
+  // Com os perfis valendo, o S1 é do lugar da LEITURA: um ajuste fino dentro da tolerância (arrastar o prédio, girar a
+  // alça) não derruba a confirmação. No lugar exato da leitura é o mesmo valor de antes (as assinaturas gravadas valem).
+  const lugar = perfis && doc.terreno.lidoPara ? doc.terreno.lidoPara : lugarDaLeitura(doc);
+  for (const d of DIRECOES) {
+    const sugestao = perfis ? (sugestaoDoS1(doc, d, altura !== null && altura > 0 ? altura : undefined)?.params ?? null) : null;
+    v[itemDoS1(d)] = { s1: doc.s1[d], perfil: perfis?.[d] ?? null, lugar, sugestao, altura: doc.s1[d].tipo === "direto" ? altura : undefined };
+  }
+  return v;
+}
+
+/**
  * Valor atual de cada item confirmável (o que a assinatura cobre): o próprio valor e TUDO de que ele depende, para a
  * confirmação cair quando qualquer parte muda. É a mesma função na tela e no servidor.
- * - V0: o número e o ponto da obra (as isopletas são do lugar).
- * - S1: o valor, o perfil lido, o lugar (ponto, norte, eixos) e a sugestão do terreno, que usa a altura do prédio. O S1
- *   digitado como número leva a própria altura: ele foi julgado para ela.
+ * - V0 e S1: `valoresDoLocal`, com a altura do prédio acima do terreno.
  * - Pareamento, faixas e cota do terreno: a geometria inteira do estudo — prédio escolhido, nome e cota de cada
  *   pavimento e o topo, com ou sem arquitetura.
  * - Faixas, além disso, tudo de que a proposta sai: o giro dos eixos, a cota do terreno (a laje no chão não dá largura)
@@ -775,20 +810,12 @@ export function aplicarTerreno(
  * - Escolhas: categoria, S3, turbulência, vizinhança, fv, Ct e sistema, com o ponto da obra (a rugosidade e os vizinhos
  *   são do lugar); com alta turbulência, vizinhança ou fv ≠ 1, também a altura, porque essas três comparam o prédio com
  *   os vizinhos.
+ * - O edifício não tem cpi: o item "cpi" é só do galpão e nunca aparece aqui.
  */
 export function valoresConfirmaveis(doc: ConteudoVento, geo: GeometriaDoDocumento = geometriaDoDocumento(doc)): Partial<Record<ItemConfirmavel, unknown>> {
-  const v: Partial<Record<ItemConfirmavel, unknown>> = {};
   const { latitude, longitude } = doc.local;
-  if (positivo(doc.v0.valor)) v.v0 = { valor: doc.v0.valor, latitude, longitude };
-  const perfis = perfisValidos(doc);
-  // Com os perfis valendo, o S1 é do lugar da LEITURA: um ajuste fino dentro da tolerância (arrastar o prédio, girar a
-  // alça) não derruba a confirmação. No lugar exato da leitura é o mesmo valor de antes (as assinaturas gravadas valem).
-  const lugar = perfis && doc.terreno.lidoPara ? doc.terreno.lidoPara : lugarDaLeitura(doc);
   const altura = geo.ok ? geo.topo - doc.cotaTerreno : null;
-  for (const d of DIRECOES) {
-    const sugestao = perfis ? (sugestaoDoS1(doc, d, altura !== null && altura > 0 ? altura : undefined)?.params ?? null) : null;
-    v[itemDoS1(d)] = { s1: doc.s1[d], perfil: perfis?.[d] ?? null, lugar, sugestao, altura: doc.s1[d].tipo === "direto" ? altura : undefined };
-  }
+  const v = valoresDoLocal(doc, altura);
   if (doc.categoria && positivo(doc.fv)) {
     const { categoria, grupoS3, turbulencia, vizinhanca, fv, ct, sistema } = doc;
     const comparaComVizinhos = turbulencia === "alta" || vizinhanca || fv !== 1;
@@ -821,21 +848,30 @@ export function valoresConfirmaveis(doc: ConteudoVento, geo: GeometriaDoDocument
 }
 
 /**
+ * Grava a confirmação de `item` com o valor dado (de `valoresConfirmaveis` do estudo). Valor ausente: nada muda. Comum
+ * aos estudos da família vento.
+ */
+export function confirmarComValor<D extends DocLocal>(doc: D, item: ItemConfirmavel, valor: unknown, por: string, em: string): D {
+  if (valor === undefined) return doc;
+  return { ...doc, confirmacoes: { ...doc.confirmacoes, [item]: { assinatura: assinaturaDoItem(item, valor), por, em } } };
+}
+
+/**
  * Confirma o valor ATUAL do item (`por` = nome de quem confirmou, `em` = ISO). Item sem valor: nada muda. Confirmar as
  * faixas diz que elas valem no giro e na cota do terreno atuais (propostas pelo sistema ou digitadas).
  */
 export function confirmarItem(doc: ConteudoVento, item: ItemConfirmavel, por: string, em: string): ConteudoVento {
   const valor = valoresConfirmaveis(doc)[item];
   if (valor === undefined) return doc;
-  const confirmacoes = { ...doc.confirmacoes, [item]: { assinatura: assinaturaDoItem(item, valor), por, em } };
-  return { ...doc, confirmacoes, ...(item === "faixas" ? { largurasMedidasEm: doc.eixos.anguloGraus, faixasParaCota: doc.cotaTerreno } : {}) };
+  const confirmado = confirmarComValor(doc, item, valor, por, em);
+  return item === "faixas" ? { ...confirmado, largurasMedidasEm: doc.eixos.anguloGraus, faixasParaCota: doc.cotaTerreno } : confirmado;
 }
 
 export type SituacaoConfirmacao = "confirmado" | "pendente" | "mudou" | "sem_valor";
 
 /** Para o botão de confirmar: confirmado, nunca confirmado, confirmado com outro valor (mudou) ou sem valor ainda. */
 export function situacaoDaConfirmacao(
-  doc: ConteudoVento,
+  doc: Pick<DocLocal, "confirmacoes">,
   item: ItemConfirmavel,
   valores: Partial<Record<ItemConfirmavel, unknown>>,
 ): SituacaoConfirmacao {
@@ -997,8 +1033,7 @@ export function calculoDoEstudo(doc: ConteudoVento): CalculoDoEstudo {
   const geometria = geometriaDoDocumento(doc);
   const avisos = [
     ...(geometria.ok ? geometria.avisos : []),
-    ...(perfisValidos(doc) ? [] : [AVISO_SEM_TERRENO]),
-    ...DIRECOES.flatMap((d) => (avisosDoTerreno(doc)[d] ? [`Terreno, vento a ${d}°: ${avisosDoTerreno(doc)[d]}.`] : [])),
+    ...avisosDoLocal(doc),
     ...(resultado?.avisos ?? []),
   ];
   return { entrada, resultado, pendencias: [...pendencias, ...(resultado?.pendencias ?? [])], avisos, geometria };

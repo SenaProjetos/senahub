@@ -11,6 +11,7 @@ import { abrirFaixaDoCabecalho, cabecalhoPdfDoTimbrado } from "@/modules/estudos
 import { MemoriaBloqueadaError, slugCalculo } from "@/modules/ferramentas/export-util";
 import { renderMemoriaHtml } from "@/modules/ferramentas/memoria/render-html";
 import { htmlParaPdf } from "@/modules/ferramentas/memoria/render-pdf";
+import type { MemoriaDoc } from "@/modules/ferramentas/memoria/types";
 
 import { TIPO_ESTUDO_VENTO } from "../acesso";
 import { memoriaDoEstudoVento } from "../memoria";
@@ -53,24 +54,43 @@ export async function salvarMemoriaVentoNosArquivos(
   }
   if (!memoria) throw new ActionError(MOTIVO_CONTEUDO_ILEGIVEL);
 
+  return gravarMemoriaNosArquivos(
+    user,
+    { projetoId: estudo.projetoId, nome: estudo.nome, clienteId: estudo.projeto.clienteId },
+    memoria.doc,
+    "Gerada pelo estudo de vento (NBR 6123:2023) do projeto.",
+  );
+}
+
+/**
+ * Gera o PDF da memória (com o timbrado da exportação) e grava o `Documento` "Memória de vento — <estudo>" no Geral do
+ * projeto. Comum aos estudos da família vento: quem chama já conferiu o acesso de escrita e as pendências. O PDF que não
+ * chegou ao banco é apagado do disco.
+ */
+export async function gravarMemoriaNosArquivos(
+  user: SessionUser,
+  estudo: { projetoId: string; nome: string; clienteId: string },
+  memoria: MemoriaDoc,
+  descricao: string,
+): Promise<{ documentoId: string; projetoId: string }> {
   // Mesmo timbrado da exportação (Configurações → Empresa); sem ele preenchido, sai sem cabeçalho.
   const empresa = await empresaParaTimbrado();
-  const pdf = await htmlParaPdf(abrirFaixaDoCabecalho(renderMemoriaHtml(memoria.doc), empresa), {
+  const pdf = await htmlParaPdf(abrirFaixaDoCabecalho(renderMemoriaHtml(memoria), empresa), {
     headerTemplate: cabecalhoPdfDoTimbrado(empresa) ?? undefined,
   });
   if (!pdf) throw new ActionError(MOTIVO_PDF_INDISPONIVEL);
 
-  const salvo = await salvarArquivo(`documentos/${estudo.projeto.clienteId}/${randomBytes(12).toString("hex")}.pdf`, pdf);
+  const salvo = await salvarArquivo(`documentos/${estudo.clienteId}/${randomBytes(12).toString("hex")}.pdf`, pdf);
   try {
     const doc = await prisma.documento.create({
       data: {
-        clienteId: estudo.projeto.clienteId,
+        clienteId: estudo.clienteId,
         projetoId: estudo.projetoId,
         origem: "interno",
         canal: "interno",
         nome: nomeDoDocumentoDaMemoria(estudo.nome),
         categoria: CATEGORIA_MEMORIA,
-        descricao: "Gerada pelo estudo de vento (NBR 6123:2023) do projeto.",
+        descricao,
         autorId: user.id,
         versoes: {
           create: {

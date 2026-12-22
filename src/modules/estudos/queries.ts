@@ -7,6 +7,7 @@ import type { SessionUser } from "@/lib/session";
 import {
   TIPO_ESTUDO_CARGAS_DEMANDA,
   TIPO_ESTUDO_VENTO,
+  TIPO_ESTUDO_VENTO_GALPAO,
   TIPOS_DE_ESTUDO,
   estudosLiberados,
   liberacaoDaAba,
@@ -24,6 +25,9 @@ import { lerConteudo, totalDeCargas, type ConteudoEstudo } from "./conteudo";
 import { tipoDaLinha } from "./tipos";
 import { lerConteudo as lerConteudoVento, type ConteudoVento } from "./vento/conteudo";
 import { geometriaDoDocumento } from "./vento/entrada-do-estudo";
+import { lerConteudo as lerConteudoGalpao, type ConteudoGalpao } from "./vento-galpao/conteudo";
+import { fmtNum } from "@/modules/ferramentas/memoria";
+import { ROTULO_COBERTURA } from "@/modules/ferramentas/vento-galpao-tela";
 
 /**
  * Leituras do Estudos. O acesso ao PROJETO é conferido por quem chama (`projetoVisivel` na página ou
@@ -71,6 +75,8 @@ export type EstudoResumo = {
   calculos?: number | null;
   /** Só no estudo de vento: `legivel` = o documento abre; `pavimentos` = lidos do IFC (`null` = modelos não lidos). */
   vento?: { legivel: boolean; pavimentos: number | null };
+  /** Só no estudo de vento em galpão: `legivel` = o documento abre; `resumo` = cobertura e medidas (`null` = sem a × b). */
+  galpao?: { legivel: boolean; resumo: string | null };
 };
 
 /** Quantos estudos o projeto tem (o editor só precisa do número, sem calcular cada um). */
@@ -96,6 +102,19 @@ export async function estudosDoProjeto(projetoId: string, tipos: readonly TipoDe
         ambientes: null,
         demandaKw: null,
         vento: { legivel: c !== null, pavimentos: geo?.ok ? geo.pavimentos.length : null },
+      } satisfies EstudoResumo;
+    }
+    if (tipoDaLinha(l.tipo) === TIPO_ESTUDO_VENTO_GALPAO) {
+      const c = lerConteudoGalpao(l.conteudo);
+      const g = c?.geometria;
+      const resumo = g && g.a !== null && g.b !== null ? `${ROTULO_COBERTURA[g.cobertura]}, ${fmtNum(g.a)} × ${fmtNum(g.b)} m` : null;
+      return {
+        ...base,
+        tipo: TIPO_ESTUDO_VENTO_GALPAO,
+        cargas: null,
+        ambientes: null,
+        demandaKw: null,
+        galpao: { legivel: c !== null, resumo },
       } satisfies EstudoResumo;
     }
     if (tipoDaLinha(l.tipo) === TIPO_ESTUDO_CARGAS_DEMANDA) {
@@ -143,7 +162,8 @@ type EstudoBase = {
 export type EstudoCompleto =
   | (EstudoBase & { tipo: "cargas_eletricas"; conteudo: ConteudoEstudo | null })
   | (EstudoBase & { tipo: "cargas_demanda"; conteudo: ConteudoCargasDemanda | null })
-  | (EstudoBase & { tipo: "vento"; conteudo: ConteudoVento | null });
+  | (EstudoBase & { tipo: "vento"; conteudo: ConteudoVento | null })
+  | (EstudoBase & { tipo: "vento_galpao"; conteudo: ConteudoGalpao | null });
 
 export async function estudoDoProjeto(projetoId: string, estudoId: string): Promise<EstudoCompleto | null> {
   const l = await prisma.estudoProjeto.findFirst({
@@ -178,6 +198,9 @@ export async function estudoDoProjeto(projetoId: string, estudoId: string): Prom
   if (tipoDaLinha(l.tipo) === TIPO_ESTUDO_VENTO) {
     return { ...base, tipo: TIPO_ESTUDO_VENTO, conteudo: lerConteudoVento(l.conteudo) };
   }
+  if (tipoDaLinha(l.tipo) === TIPO_ESTUDO_VENTO_GALPAO) {
+    return { ...base, tipo: TIPO_ESTUDO_VENTO_GALPAO, conteudo: lerConteudoGalpao(l.conteudo) };
+  }
   return { ...base, tipo: "cargas_eletricas", conteudo: lerConteudo(l.conteudo) };
 }
 
@@ -188,6 +211,7 @@ export const ROTULO_ACAO_ESTUDO: Record<string, string> = {
   "ler-modelos-vento": "Leu os modelos IFC",
   "ler-terreno-vento": "Leu o terreno",
   "salvar-memoria-vento": "Salvou a memória nos arquivos do projeto",
+  "salvar-memoria-vento-galpao": "Salvou a memória nos arquivos do projeto",
 };
 
 export type AlteracaoEstudo = { id: string; quando: Date; quem: string; oQue: string };

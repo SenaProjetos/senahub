@@ -8,7 +8,7 @@ import { veModelosDoProjeto } from "@/modules/coordenacao/acesso";
 import { modelosCoordenacao } from "@/modules/coordenacao/queries";
 import type { Direcao } from "@/modules/ferramentas/calc/vento/tipos";
 
-import { TIPO_ESTUDO_VENTO } from "../acesso";
+import { TIPO_ESTUDO_VENTO, tipoVento, type TipoVento } from "../acesso";
 import { exigirAcesso, MOTIVO_ESTUDO_INEXISTENTE } from "../service";
 import { tipoDaLinha } from "../tipos";
 import type { ConteudoVento } from "./conteudo";
@@ -39,6 +39,15 @@ async function estudoDeVento(estudoId: string): Promise<{ projetoId: string }> {
   if (!e) throw new ActionError(MOTIVO_ESTUDO_INEXISTENTE);
   if (tipoDaLinha(e.tipo) !== TIPO_ESTUDO_VENTO) throw new ActionError(MOTIVO_NAO_E_VENTO);
   return { projetoId: e.projetoId };
+}
+
+/** Estudo de qualquer tipo da família vento (`TIPOS_VENTO`): o terreno serve ao edifício e ao galpão. */
+async function estudoDaFamiliaVento(estudoId: string): Promise<{ projetoId: string; tipo: TipoVento }> {
+  const e = await prisma.estudoProjeto.findUnique({ where: { id: estudoId }, select: { projetoId: true, tipo: true } });
+  if (!e) throw new ActionError(MOTIVO_ESTUDO_INEXISTENTE);
+  const tipo = tipoDaLinha(e.tipo);
+  if (!tipoVento(tipo)) throw new ActionError(MOTIVO_NAO_E_VENTO);
+  return { projetoId: e.projetoId, tipo };
 }
 
 /** IFCs de disciplina do projeto que o estudo pode ler (versão vigente, fora da lixeira). */
@@ -120,8 +129,8 @@ export async function lerTerrenoDoEstudo(
   user: SessionUser,
   i: { estudoId: string; latitude: number; longitude: number; anguloEixoUGraus: number; norteGraus: number },
 ): Promise<LeituraDoTerreno> {
-  const { projetoId } = await estudoDeVento(i.estudoId);
-  await exigirAcesso(user, projetoId, true, TIPO_ESTUDO_VENTO);
+  const { projetoId, tipo } = await estudoDaFamiliaVento(i.estudoId);
+  await exigirAcesso(user, projetoId, true, tipo);
   const r = await perfisDoTerreno(i.latitude, i.longitude, i.anguloEixoUGraus, i.norteGraus);
   if (r.ok) return { ok: true, perfis: r.perfis, avisos: r.avisos };
   if (r.faltam.length > 0) {

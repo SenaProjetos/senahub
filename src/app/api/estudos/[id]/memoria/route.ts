@@ -73,6 +73,14 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
         preencherWorkbookMemoria(wb, res.doc);
         preencherAbaForcas(wb, res.entrada, res.resultado, res.anguloEixoUGraus);
       };
+    } else if (res.tipo === "vento_galpao") {
+      // Estudo de vento em galpão: a memória da calculadora com o timbrado da empresa (PDF e Word), como o do edifício.
+      const empresa = await empresaParaTimbrado();
+      html = () => abrirFaixaDoCabecalho(renderMemoriaHtml(res.doc), empresa);
+      cabecalhoPdf = cabecalhoPdfDoTimbrado(empresa) ?? undefined;
+      arquivo = slugCalculo(res.nome);
+      docx = () => Packer.toBuffer(renderMemoriaDocx(res.doc, empresa ? cabecalhoDoTimbrado(empresa) : undefined));
+      xlsx = (wb) => preencherWorkbookMemoria(wb, res.doc);
     } else {
       html = () => renderMemoriaHtml(res.doc);
       arquivo = slugCalculo(res.nome);

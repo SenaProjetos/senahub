@@ -5,7 +5,7 @@
 
 import { v0NoPonto } from "@/modules/ferramentas/calc/vento/isopletas";
 
-import type { ConteudoVento } from "./conteudo";
+import type { DocLocal } from "./conteudo";
 import { diferencaDeAngulo, distanciaNoChao } from "./entrada-do-estudo";
 
 export type LocalizacaoDoProjeto = { latitude: number; longitude: number; norteGraus: number } | null;
@@ -21,7 +21,7 @@ export function v0Sugerido(lat: number | null, lon: number | null): number | nul
 }
 
 /** Troca o local e recalcula o V0 sugerido: o valor digitado fica, mas a confirmação dele cai (vale para o ponto). */
-export function comLocal(d: ConteudoVento, local: ConteudoVento["local"]): ConteudoVento {
+export function comLocal<D extends DocLocal>(d: D, local: DocLocal["local"]): D {
   return { ...d, local, v0: { ...d.v0, sugerido: v0Sugerido(local.latitude, local.longitude) } };
 }
 
@@ -29,7 +29,7 @@ export function comLocal(d: ConteudoVento, local: ConteudoVento["local"]): Conte
  * Estudo sem coordenadas (latitude e longitude nulas) num projeto com localização: o ponto da Coordenação, com origem
  * "projeto". O norte só vem junto se o do estudo ainda é 0 (o padrão): um norte já digitado fica. `null` = não importa.
  */
-export function importarDoProjeto(d: ConteudoVento, proj: LocalizacaoDoProjeto): ConteudoVento | null {
+export function importarDoProjeto<D extends DocLocal>(d: D, proj: LocalizacaoDoProjeto): D | null {
   if (!proj || d.local.latitude !== null || d.local.longitude !== null) return null;
   return comLocal(d, {
     latitude: proj.latitude,
@@ -44,7 +44,7 @@ export function importarDoProjeto(d: ConteudoVento, proj: LocalizacaoDoProjeto):
  * coordenadas no estudo ou dentro das duas tolerâncias.
  */
 export function diferencaDoProjeto(
-  local: ConteudoVento["local"],
+  local: DocLocal["local"],
   proj: LocalizacaoDoProjeto,
 ): { ponto: boolean; norte: boolean } | null {
   if (!proj || local.latitude === null || local.longitude === null) return null;

@@ -77,7 +77,7 @@ export function EstudosView({ projetoId, estudos, podeEditar, emValidacao, tipos
         <div className="min-w-0">
           <h2 className="text-xl font-bold tracking-tight">Estudos</h2>
           <p className="text-sm text-muted-foreground">
-            Estudos de engenharia do projeto: cargas elétricas (por ambiente ou demanda pelo método da concessionária) e forças de vento nas torres.
+            Estudos de engenharia do projeto: cargas elétricas (por ambiente ou demanda pelo método da concessionária), forças de vento nas torres e vento em galpão.
           </p>
         </div>
         {podeEditar && (
@@ -102,7 +102,7 @@ export function EstudosView({ projetoId, estudos, podeEditar, emValidacao, tipos
         <EmptyState
           icon={Ruler}
           title="Nenhum estudo neste projeto"
-          description={podeEditar ? "Crie o primeiro: cargas elétricas ou vento nas torres." : MOTIVO_SEM_EDICAO}
+          description={podeEditar ? "Crie o primeiro: cargas elétricas, vento nas torres ou vento em galpão." : MOTIVO_SEM_EDICAO}
           action={
             podeEditar ? (
               <Button type="button" size="sm" onClick={() => setNovoAberto(true)}>
@@ -125,6 +125,10 @@ export function EstudosView({ projetoId, estudos, podeEditar, emValidacao, tipos
 }
 
 function resumoDoEstudo(e: EstudoResumo): string {
+  if (e.galpao) {
+    if (!e.galpao.legivel) return "Conteúdo ilegível — abra para ver";
+    return e.galpao.resumo ?? "Geometria ainda não informada";
+  }
   if (e.vento) {
     if (!e.vento.legivel) return "Conteúdo ilegível — abra para ver";
     if (e.vento.pavimentos == null) return "Modelos IFC ainda não lidos";
