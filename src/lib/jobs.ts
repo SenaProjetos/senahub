@@ -1,4 +1,5 @@
 import { PgBoss } from "pg-boss";
+import { tentarDeNovo } from "@/lib/tentar-de-novo";
 import { executarBackup } from "@/lib/backup";
 import { executarBackupStorage } from "@/lib/backup-storage";
 import { notificarAdmins } from "@/lib/notifications";
@@ -90,15 +91,38 @@ const FILA_BACKUP_STORAGE = "backup-storage-diario";
 export async function startJobs(): Promise<PgBoss> {
   if (estadoGlobal.__senahubBoss) return estadoGlobal.__senahubBoss;
 
-  const boss = new PgBoss({
-    connectionString: process.env.DATABASE_URL,
-    schema: "pgboss",
-    connectionTimeoutMillis: 30000,
-  });
+  // Logo depois do boot do Windows ou de um deploy o PostgreSQL às vezes demora para aceitar
+  // conexões (em 22/12/2026 duas partidas caíram por "Connection terminated due to connection
+  // timeout" e a porta 3000 ficou fora até o NSSM reiniciar o processo inteiro). Tenta de novo
+  // aqui dentro, com uma instância nova a cada vez, antes de desistir.
+  const boss = await tentarDeNovo(
+    async () => {
+      const b = new PgBoss({
+        connectionString: process.env.DATABASE_URL,
+        schema: "pgboss",
+        connectionTimeoutMillis: 30000,
+      });
+      b.on("error", (err) => console.error("[pg-boss]", err));
+      try {
+        await b.start();
+        return b;
+      } catch (err) {
+        // Fecha o pool da tentativa que falhou, senão as conexões dela ficam abertas no banco.
+        await b.stop({ graceful: false, close: true }).catch(() => {});
+        throw err;
+      }
+    },
+    {
+      tentativas: 5,
+      esperaMs: 10_000,
+      aoFalhar: (err, tentativa) =>
+        console.error(
+          `[pg-boss] partida falhou (tentativa ${tentativa} de 5), tentando de novo em 10 s:`,
+          err instanceof Error ? err.message : err,
+        ),
+    },
+  );
   estadoGlobal.__senahubBoss = boss;
-
-  boss.on("error", (err) => console.error("[pg-boss]", err));
-  await boss.start();
 
   // Backup diário às 03:00 (horário do servidor). Habilite com ENABLE_BACKUP=1.
   await boss.createQueue(FILA_BACKUP);
