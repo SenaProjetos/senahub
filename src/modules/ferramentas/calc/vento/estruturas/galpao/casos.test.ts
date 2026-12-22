@@ -13,8 +13,8 @@ const caso = (casos: CasoCarga[], id: string) => {
   return c!;
 };
 
-describe("casosDeCarga — memorial (duas águas, 40 × 30, h 6, θ 8°, grupo S3 3), modo topo, quatro faces", () => {
-  const e = galpaoDeReferencia({ grupoS3: "3" });
+describe("casosDeCarga — memorial (duas águas, 40 × 30, h 6, θ 8°, S3 = 1,00, grupo S3 3), modo topo, quatro faces", () => {
+  const e = galpaoDeReferencia();
   const g = geometriaGalpao(e);
   const r = casosDeCarga(e, g);
 
@@ -71,7 +71,7 @@ describe("casosDeCarga — memorial (duas águas, 40 × 30, h 6, θ 8°, grupo S
 
 describe("casosDeCarga — modo faixas", () => {
   it("corte em 5 m: a zona A1 vira duas, com q diferentes, e a área se conserva", () => {
-    const e = galpaoDeReferencia({ grupoS3: "3", modoQ: "faixas", cortes: [5] });
+    const e = galpaoDeReferencia({ modoQ: "faixas", cortes: [5] });
     const g = geometriaGalpao(e);
     const r = casosDeCarga(e, g);
     const c = caso(r.casos, "0|-0.3");
@@ -88,7 +88,7 @@ describe("casosDeCarga — modo faixas", () => {
   });
 
   it("empena cortada mantém o recorte pelo telhado e a área total", () => {
-    const e = galpaoDeReferencia({ grupoS3: "3", modoQ: "faixas", cortes: [5] });
+    const e = galpaoDeReferencia({ modoQ: "faixas", cortes: [5] });
     const g = geometriaGalpao(e);
     const c = caso(casosDeCarga(e, g).casos, "0|-0.3");
     const cs = c.zonas.filter((z) => z.nome === "C" && z.superficie === "empena_x0");
@@ -100,7 +100,7 @@ describe("casosDeCarga — modo faixas", () => {
   });
 
   it("a empena acima do beiral tem o q do topo (H), igual ao da cobertura e ao do modo topo", () => {
-    const e = galpaoDeReferencia({ grupoS3: "3", modoQ: "faixas", cortes: [5] });
+    const e = galpaoDeReferencia({ modoQ: "faixas", cortes: [5] });
     const g = geometriaGalpao(e);
     const c = caso(casosDeCarga(e, g).casos, "0|-0.3");
     const cs = c.zonas.filter((z) => z.nome === "C" && z.superficie === "empena_x0").sort((m, n) => m.ret.v0 - n.ret.v0);
@@ -109,12 +109,12 @@ describe("casosDeCarga — modo faixas", () => {
     expect(topo.recorteTelhado).toBe(true);
     expect(topo.q).toBeCloseTo(c.zonas.find((z) => z.nome === "E")!.q, 9);
     expect(topo.q).toBeGreaterThan(cs[1]!.q);
-    const modoTopo = caso(casosDeCarga(galpaoDeReferencia({ grupoS3: "3" }), g).casos, "0|-0.3");
+    const modoTopo = caso(casosDeCarga(galpaoDeReferencia(), g).casos, "0|-0.3");
     expect(topo.q).toBeCloseTo(modoTopo.zonas.find((z) => z.nome === "C")!.q, 9);
   });
 
   it("modo topo: a empena é um pedaço só, com o q de H", () => {
-    const e = galpaoDeReferencia({ grupoS3: "3" });
+    const e = galpaoDeReferencia();
     const g = geometriaGalpao(e);
     const cs = caso(casosDeCarga(e, g).casos, "0|-0.3").zonas.filter((z) => z.nome === "C");
     expect(cs).toHaveLength(1);
@@ -122,7 +122,7 @@ describe("casosDeCarga — modo faixas", () => {
   });
 
   it("a cobertura fica numa zona só, com o q em H", () => {
-    const e = galpaoDeReferencia({ grupoS3: "3", modoQ: "faixas", cortes: [5] });
+    const e = galpaoDeReferencia({ modoQ: "faixas", cortes: [5] });
     const g = geometriaGalpao(e);
     const c = caso(casosDeCarga(e, g).casos, "0|-0.3");
     expect(c.zonas.filter((z) => z.nome === "E")).toHaveLength(1);

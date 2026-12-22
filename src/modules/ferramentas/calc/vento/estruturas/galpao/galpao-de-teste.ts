@@ -1,6 +1,6 @@
 /**
  * Entrada de teste do galpão (só os testes importam): o galpão do memorial de referência — duas águas, 40 × 30 m,
- * pé-direito 6 m, θ = 8°. Puro: só dados.
+ * pé-direito 6 m, θ = 8°, grupo S3 "3" (S3 = 1,00, o do memorial: q = 510,3 N/m²). Puro: só dados.
  */
 
 import type { EntradaGalpao } from "./entrada";
@@ -13,7 +13,7 @@ export function galpaoDeReferencia(sobre: Partial<EntradaGalpao> = {}): EntradaG
     s1: { 0: PLANO, 90: PLANO, 180: PLANO, 270: PLANO },
     categoria: "II",
     classe: "B",
-    grupoS3: "2",
+    grupoS3: "3",
     reduzirS3Vedacao: false,
     cobertura: "duas_aguas",
     a: 40,
