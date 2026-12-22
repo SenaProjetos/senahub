@@ -116,7 +116,9 @@ function areasDasSuperficies(g: GeometriaGalpao, cobertura: Cobertura): Partial<
   if (cobertura === "uma_agua") {
     return { parede_y0: g.a * g.H, parede_yb: g.a * g.h, empena_x0: empena, empena_xa: empena, agua_1: g.a * g.b };
   }
-  return { parede_y0: g.a * g.H, parede_yb: g.a * g.H, empena_x0: empena, empena_xa: empena, agua_1: (g.a * g.b) / 2, agua_2: (g.a * g.b) / 2 };
+  // Calha: paredes até o beiral h (a platibanda fica fora); o oitão desce em V até h − c no meio.
+  const oitaoCalha = g.b * g.h - (g.b * g.c) / 2;
+  return { parede_y0: g.a * g.h, parede_yb: g.a * g.h, empena_x0: oitaoCalha, empena_xa: oitaoCalha, agua_1: (g.a * g.b) / 2, agua_2: (g.a * g.b) / 2 };
 }
 
 describe("soma das áreas das zonas = área da superfície", () => {
@@ -124,7 +126,7 @@ describe("soma das áreas das zonas = área da superfície", () => {
     ["duas águas", "duas_aguas", memorial()],
     ["uma água 15°", "uma_agua", geometriaGalpao(galpaoDeReferencia({ cobertura: "uma_agua", inclinacao: { modo: "graus", valor: 15 } }))],
     ["uma água 3° (Tab. 7)", "uma_agua", geometriaGalpao(galpaoDeReferencia({ cobertura: "uma_agua", inclinacao: { modo: "graus", valor: 3 } }))],
-    ["calha", "calha_central", { ...geometriaGalpao(galpaoDeReferencia({ cobertura: "calha_central", a: 45, h: 15, inclinacao: { modo: "graus", valor: 10 } })), hp: 0.75 }],
+    ["calha", "calha_central", geometriaGalpao(galpaoDeReferencia({ cobertura: "calha_central", a: 45, h: 15, platibanda: 0.75, inclinacao: { modo: "graus", valor: 10 } }))],
   ];
   for (const [rotulo, cobertura, g] of casos) {
     for (const d of DIRECOES) {
@@ -225,45 +227,49 @@ describe("zonasDaDirecao — uma água", () => {
 });
 
 describe("zonasDaDirecao — calha central", () => {
-  const calha = (sobre: Parameters<typeof galpaoDeReferencia>[0] = {}, hp?: number) => {
-    const g = geometriaGalpao(galpaoDeReferencia({ cobertura: "calha_central", a: 45, h: 15, inclinacao: { modo: "graus", valor: 10 }, ...sobre }));
-    return hp === undefined ? g : { ...g, hp };
-  };
+  const calha = (sobre: Parameters<typeof galpaoDeReferencia>[0] = {}, platibanda = 0.75) =>
+    geometriaGalpao(
+      galpaoDeReferencia({ cobertura: "calha_central", a: 45, h: 15, platibanda, inclinacao: { modo: "graus", valor: 10 }, ...sobre }),
+    );
+  const AVISO_PLATIBANDA = "Platibanda (h'p) fora desta análise: calcule-a como platibanda (7.1).";
 
   it("a/b 1,5, h/b 0,5, h'p/h 0,05: EF −0,7 (média de −0,6 e −0,8) a 90°", () => {
-    const { zonas, pendencias, avisos } = zonasDaDirecao(calha({}, 0.75), "calha_central", 90, false);
+    const { zonas, pendencias, avisos } = zonasDaDirecao(calha(), "calha_central", 90, false);
     expect(pendencias).toEqual([]);
-    expect(avisos).toEqual([]);
+    expect(avisos).toEqual([AVISO_PLATIBANDA]);
     const ef = zona(zonas, "agua_1", "EF");
     expect(ef.ce).toBeCloseTo(-0.7, 6);
     expect(ef.ret).toEqual({ u0: 0, u1: 45, v0: 0, v1: 15 });
     expect(ef.origem).toBe("Tab. 9 — a/b = 1,50, h'p/h = 0,05");
     expect(zona(zonas, "agua_2", "GH").ce).toBeCloseTo(-0.25, 6);
-    const a270 = zonasDaDirecao(calha({}, 0.75), "calha_central", 270, false).zonas;
+    const a270 = zonasDaDirecao(calha(), "calha_central", 270, false).zonas;
     expect(zona(a270, "agua_2", "EF").ce).toBeCloseTo(-0.7, 6);
   });
 
   it("a 0°: E/G até a/2, F/H o resto; 180° espelha", () => {
-    const { zonas } = zonasDaDirecao(calha({}, 0.75), "calha_central", 0, false);
+    const { zonas } = zonasDaDirecao(calha(), "calha_central", 0, false);
     expect(zona(zonas, "agua_1", "E").ret).toEqual({ u0: 0, u1: 22.5, v0: 0, v1: 15 });
     expect(zona(zonas, "agua_2", "G").ce).toBeCloseTo(-0.55, 6);
     expect(zona(zonas, "agua_1", "F").ce).toBeCloseTo(0.05, 6);
-    const a180 = zonasDaDirecao(calha({}, 0.75), "calha_central", 180, false).zonas;
+    const a180 = zonasDaDirecao(calha(), "calha_central", 180, false).zonas;
     expect(zona(a180, "agua_2", "G").ret).toMatchObject({ u0: 22.5, u1: 45 });
   });
 
-  it("paredes longas até H (beiral), Tab. 6 com o h da calha", () => {
-    const g = calha({}, 0.75);
+  it("paredes longas até o beiral h (platibanda fora), Tab. 6 com o h do beiral; oitão em V", () => {
+    const g = calha();
     const { zonas } = zonasDaDirecao(g, "calha_central", 0, false);
-    expect(zona(zonas, "parede_y0", "A1").ret.v1).toBeCloseTo(g.H, 10);
+    expect(zona(zonas, "parede_y0", "A1").ret.v1).toBe(15);
+    expect(zona(zonas, "parede_yb", "B1").ret.v1).toBe(15);
+    const c = zona(zonas, "empena_x0", "C");
+    expect(c.ret.v1).toBe(15);
+    expect(areaDaZona(c, g, "calha_central")).toBeCloseTo(30 * 15 - (30 * g.c) / 2, 6);
     expect(zona(zonas, "parede_y0", "A1").origem).toBe("Tab. 6 — h/b = 0,50, a/b = 1,50");
   });
 
   it("h/b perto de 0,5 vale como 0,5 com aviso; longe é pendência", () => {
     const perto = zonasDaDirecao(calha({ h: 16 }, 0.8), "calha_central", 90, false);
     expect(perto.pendencias).toEqual([]);
-    expect(perto.avisos).toHaveLength(1);
-    expect(perto.avisos[0]).toContain("Tabela 9");
+    expect(perto.avisos).toEqual(["Tabela 9 (h/b = 0,5) usada com h/b = 0,53", AVISO_PLATIBANDA]);
     const longe = zonasDaDirecao(calha({ h: 18 }, 0.9), "calha_central", 90, false);
     expect(longe.pendencias.map((p) => p.codigo)).toEqual(["fora_da_tabela"]);
     expect(longe.zonas.some((z) => z.superficie === "agua_1")).toBe(false);
@@ -272,6 +278,18 @@ describe("zonasDaDirecao — calha central", () => {
   it("a/b fora de 1–2 e h'p/h > 0,2 são pendência", () => {
     expect(zonasDaDirecao(calha({ a: 70 }, 0.75), "calha_central", 0, false).pendencias).toHaveLength(1);
     expect(zonasDaDirecao(calha({}, 4), "calha_central", 0, false).pendencias).toHaveLength(1);
+  });
+
+  it("sem platibanda: h'p/h = 0 (linha até 0,05) e sem aviso", () => {
+    const { zonas, avisos } = zonasDaDirecao(calha({}, 0), "calha_central", 90, false);
+    expect(avisos).toEqual([]);
+    expect(zona(zonas, "agua_1", "EF").origem).toBe("Tab. 9 — a/b = 1,50, h'p/h = 0,00");
+    expect(zona(zonas, "agua_1", "EF").ce).toBeCloseTo(-0.7, 6);
+  });
+
+  it("h'p/h entre 0,05 e 0,2 usa a linha 0,1 a 0,2", () => {
+    const { zonas } = zonasDaDirecao(calha({}, 1.5), "calha_central", 90, false);
+    expect(zona(zonas, "agua_1", "EF").ce).toBeCloseTo(-0.75, 6);
   });
 });
 

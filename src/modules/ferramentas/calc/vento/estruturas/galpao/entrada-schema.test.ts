@@ -9,6 +9,14 @@ describe("entradaGalpaoSchema", () => {
     if (r.success) expect(r.data).toEqual(galpaoDeReferencia());
   });
 
+  it("platibanda ausente (documento antigo) entra como 0", () => {
+    const antigo: Partial<ReturnType<typeof galpaoDeReferencia>> = galpaoDeReferencia();
+    delete antigo.platibanda;
+    const r = entradaGalpaoSchema.safeParse(antigo);
+    expect(r.success).toBe(true);
+    if (r.success) expect(r.data.platibanda).toBe(0);
+  });
+
   it("recusa com a mesma frase das regras puras, no campo certo", () => {
     const r = entradaGalpaoSchema.safeParse(galpaoDeReferencia({ a: 20, b: 30 }));
     expect(r.success).toBe(false);

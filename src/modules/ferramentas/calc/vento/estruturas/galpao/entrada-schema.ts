@@ -40,6 +40,7 @@ const forma = z.object({
   a: numero("O comprimento a"),
   b: numero("A largura b"),
   h: numero("O pé-direito h"),
+  platibanda: numero("A altura da platibanda").default(0),
   inclinacao: z.object({
     modo: z.enum(["graus", "porcento", "altura"], { error: "Escolha como informar a inclinação." }),
     valor: numero("A inclinação"),

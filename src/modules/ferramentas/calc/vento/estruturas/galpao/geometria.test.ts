@@ -38,15 +38,17 @@ describe("geometriaGalpao", () => {
     expect(g.comprimentoAgua).toBeCloseTo(30 / Math.cos((10 * Math.PI) / 180), 10);
   });
 
-  it("calha central: θ e i negativos, hp = c e H = h + hp, qualquer que seja o sinal digitado", () => {
+  it("calha central: θ e i negativos, c = profundidade do V, hp = platibanda e H = h + hp, qualquer que seja o sinal", () => {
     for (const valor of [12, -12]) {
-      const g = geometriaGalpao(galpaoDeReferencia({ cobertura: "calha_central", inclinacao: { modo: "graus", valor } }));
+      const g = geometriaGalpao(
+        galpaoDeReferencia({ cobertura: "calha_central", platibanda: 0.8, inclinacao: { modo: "graus", valor } }),
+      );
       const tg = Math.tan((12 * Math.PI) / 180);
       expect(g.theta).toBeCloseTo(-12, 10);
       expect(g.i).toBeCloseTo(-100 * tg, 8);
       expect(g.c).toBeCloseTo(15 * tg, 10);
-      expect(g.hp).toBeCloseTo(15 * tg, 10);
-      expect(g.H).toBeCloseTo(6 + 15 * tg, 10);
+      expect(g.hp).toBe(0.8);
+      expect(g.H).toBeCloseTo(6.8, 10);
       expect(g.comprimentoAgua).toBeCloseTo(15 / Math.cos((12 * Math.PI) / 180), 10);
     }
   });
@@ -71,15 +73,15 @@ describe("geometriaGalpao", () => {
     for (const sinal of [1, -1]) {
       const ca = calha("altura", sinal * 3.2);
       expect(ca.c).toBe(3.2);
-      expect(ca.hp).toBe(3.2);
-      expect(ca.H).toBeCloseTo(9.2, 10);
+      expect(ca.hp).toBe(0);
+      expect(ca.H).toBe(6);
       expect(ca.i).toBeCloseTo(-100 * (3.2 / 15), 8);
       expect(ca.theta).toBeCloseTo(-(Math.atan(3.2 / 15) * 180) / Math.PI, 8);
 
       const cp = calha("porcento", sinal * 21.25);
       expect(cp.i).toBe(-21.25);
       expect(cp.c).toBeCloseTo(15 * 0.2125, 10);
-      expect(cp.H).toBeCloseTo(6 + 15 * 0.2125, 10);
+      expect(cp.H).toBe(6);
       expect(cp.theta).toBeLessThan(0);
     }
   });

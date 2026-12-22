@@ -35,6 +35,9 @@ export function problemasDoGalpao(e: EntradaGalpao): ProblemaDaEntrada[] {
   if (!positivo(e.a)) erro("O comprimento a deve ser maior que zero.", ["a"]);
   if (!positivo(e.b)) erro("A largura b deve ser maior que zero.", ["b"]);
   if (!positivo(e.h)) erro("O pé-direito h deve ser maior que zero.", ["h"]);
+  if (!(Number.isFinite(e.platibanda) && e.platibanda >= 0)) {
+    erro("A altura da platibanda deve ser zero ou maior.", ["platibanda"]);
+  }
   if (positivo(e.a) && positivo(e.b) && e.a < e.b) erro("a é o comprimento (a ≥ b): troque os valores.", ["a"]);
 
   if (!positivo(e.espacamentoPorticos)) {

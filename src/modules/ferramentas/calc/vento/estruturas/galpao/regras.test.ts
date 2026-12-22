@@ -23,6 +23,12 @@ describe("problemasDoGalpao", () => {
     }
   });
 
+  it("platibanda: número ≥ 0", () => {
+    expect(caminhos(galpaoDeReferencia({ cobertura: "calha_central", inclinacao: { modo: "graus", valor: 12 }, platibanda: 0.5 }))).toEqual([]);
+    expect(caminhos(galpaoDeReferencia({ platibanda: -0.1 }))).toEqual(["platibanda"]);
+    expect(caminhos(galpaoDeReferencia({ platibanda: Number.NaN }))).toEqual(["platibanda"]);
+  });
+
   it("espaçamento dos pórticos maior que a", () => {
     expect(caminhos(galpaoDeReferencia({ espacamentoPorticos: 41 }))).toEqual(["espacamentoPorticos"]);
   });

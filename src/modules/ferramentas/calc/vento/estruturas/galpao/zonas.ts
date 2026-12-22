@@ -9,8 +9,9 @@
  * As zonas de empena são retângulos envolventes (v de 0 ao ponto mais alto do telhado no trecho) marcados com
  * `recorteTelhado`; `areaDaZona` recorta pelo perfil do oitão.
  *
- * Calha central: a Tabela 6 das paredes usa h/b com o h da calha (o da geometria), e as paredes longas vão até H, a
- * altura do beiral externo.
+ * Calha central: h é o beiral (topo das paredes) e a cobertura desce em V até a calha, c abaixo do beiral. As paredes
+ * longas vão de 0 a h e a Tabela 6 usa h/b com esse h; a platibanda h'p acima do beiral não é zona de parede (aviso:
+ * calcular como platibanda, 7.1). A Tabela 9 usa h'p/h = platibanda / h.
  */
 
 import { fmtFixo } from "../../../../memoria";
@@ -54,11 +55,11 @@ function alturaDoTelhado(g: GeometriaGalpao, cobertura: Cobertura, y: number): n
   const meio = g.b / 2;
   switch (cobertura) {
     case "duas_aguas":
-      return g.h + (g.H - g.h) * (1 - Math.abs(y - meio) / meio);
+      return g.h + g.c * (1 - Math.abs(y - meio) / meio);
     case "uma_agua":
-      return g.H - ((g.H - g.h) * y) / g.b;
+      return g.h + g.c * (1 - y / g.b);
     case "calha_central":
-      return g.h + ((g.H - g.h) * Math.abs(y - meio)) / meio;
+      return g.h - g.c * (1 - Math.abs(y - meio) / meio);
   }
 }
 
@@ -139,15 +140,14 @@ type Coletor = ReturnType<typeof coletor>;
 const aPartirDe = (barlaventoNoZero: boolean, L: number) => (u0: number, u1: number) =>
   barlaventoNoZero ? { u0, u1 } : { u0: L - u1, u1: L - u0 };
 
-/** Altura das paredes longas: uma água tem o beiral alto em y = 0; a calha tem o beiral (H) nas duas. */
+/** Altura das paredes longas: uma água tem o beiral alto (H) em y = 0; nas outras, o beiral h nas duas. */
 function alturasDasParedes(g: GeometriaGalpao, cobertura: Cobertura): { y0: number; yb: number } {
   switch (cobertura) {
     case "duas_aguas":
+    case "calha_central":
       return { y0: g.h, yb: g.h };
     case "uma_agua":
       return { y0: g.H, yb: g.h };
-    case "calha_central":
-      return { y0: g.H, yb: g.H };
   }
 }
 
@@ -294,12 +294,14 @@ function zonasCalha(c: Coletor, g: GeometriaGalpao, d: Direcao) {
     return;
   }
   if (Math.abs(g.hb - 0.5) > EPS) c.aviso(`Tabela 9 (h/b = 0,5) usada com h/b = ${f2(g.hb)}`);
-  const hpSobreH = (g.hp ?? 0) / g.h;
+  const hp = g.hp ?? 0;
+  if (hp > 0) c.aviso("Platibanda (h'p) fora desta análise: calcule-a como platibanda (7.1).");
+  const hpSobreH = hp / g.h;
   const ce = ceCalhaCentral(g.ab, hpSobreH);
   if (!ce) {
     c.pendencia(
       `Tabela 9: a/b = ${f2(g.ab)} com h'p/h = ${f2(hpSobreH)} fica fora da tabela (a/b de 1 a 2, h'p/h até 0,2). ` +
-        "Confira o comprimento, a largura e a inclinação.",
+        "Confira o comprimento, a largura e a altura da platibanda.",
     );
     return;
   }

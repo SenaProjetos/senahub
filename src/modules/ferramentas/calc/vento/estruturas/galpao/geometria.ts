@@ -1,7 +1,8 @@
 /**
  * Geometria do galpão (NBR 6123:2023). Puro. θ, i e c são a mesma inclinação em três unidades: `inclinacao` guarda o que
  * a pessoa digitou e o resto é derivado. Na calha central θ e i saem NEGATIVOS (a Tabela 9 é para θ de −10° a −15°) e o
- * sinal digitado não importa: a calha sempre usa o módulo digitado, com sinal negativo.
+ * sinal digitado não importa: a calha sempre usa o módulo digitado, com sinal negativo. Na calha h é o beiral (topo das
+ * paredes), a cobertura desce até a calha em h − c, e h'p é a platibanda acima do beiral (figura da Tabela 9).
  */
 
 import type { EntradaGalpao, GeometriaGalpao } from "./entrada";
@@ -47,13 +48,13 @@ export function geometriaGalpao(e: EntradaGalpao): GeometriaGalpao {
     theta,
     i,
     c,
-    H: h + c,
+    H: calha ? h + e.platibanda : h + c,
     hb: h / b,
     ab: a / b,
     x1: Math.min(Math.max(b / 3, a / 4), 2 * h),
     y: Math.min(h, 0.15 * b),
     faixaCpeParede: Math.min(0.2 * b, h),
     comprimentoAgua: vao / Math.cos(theta * RAD),
-    ...(calha ? { hp: c } : {}),
+    ...(calha ? { hp: e.platibanda } : {}),
   };
 }

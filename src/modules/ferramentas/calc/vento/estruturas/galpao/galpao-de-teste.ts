@@ -19,6 +19,7 @@ export function galpaoDeReferencia(sobre: Partial<EntradaGalpao> = {}): EntradaG
     a: 40,
     b: 30,
     h: 6,
+    platibanda: 0,
     inclinacao: { modo: "graus", valor: 8 },
     espacamentoPorticos: 6,
     tercasCobertura: 1.5,

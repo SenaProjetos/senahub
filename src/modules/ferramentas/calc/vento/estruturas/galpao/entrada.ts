@@ -15,6 +15,11 @@ export type EntradaGalpao = EscolhasVento & {
   b: number;
   /** Pé-direito (m): no beiral baixo (uma água), na calha (calha central) ou no beiral (duas águas). */
   h: number;
+  /**
+   * Altura h'p da platibanda acima do beiral (m, ≥ 0), só na calha central (Tabela 9); nas outras coberturas não é
+   * lida.
+   */
+  platibanda: number;
   /** O que a pessoa digitou. Na calha o sinal digitado não importa: a conta usa sempre θ negativo. */
   inclinacao: { modo: ModoInclinacao; valor: number };
   /** Distância entre pórticos (m). */
@@ -42,9 +47,12 @@ export type GeometriaGalpao = {
   theta: number;
   /** Inclinação em porcento, 100·tgθ (negativa na calha). */
   i: number;
-  /** Subida da cobertura (m): duas águas e calha (b/2)·tg|θ|, uma água b·tgθ. */
+  /**
+   * Desnível da cobertura (m): subida (b/2)·tgθ nas duas águas e b·tgθ na uma água; na calha, a profundidade do V,
+   * (b/2)·tg|θ| ABAIXO do beiral (a calha fica em h − c).
+   */
   c: number;
-  /** Altura total: h + c. */
+  /** Ponto mais alto: h + c (duas águas, uma água); na calha, o topo da platibanda, h + h'p. */
   H: number;
   hb: number;
   ab: number;
@@ -56,6 +64,6 @@ export type GeometriaGalpao = {
   faixaCpeParede: number;
   /** Comprimento inclinado de uma água: (b/2)/cosθ (duas águas e calha) ou b/cosθ (uma água). */
   comprimentoAgua: number;
-  /** Altura da platibanda formada pela calha h'p (só na calha) = c. */
+  /** Altura h'p da platibanda acima do beiral (só na calha) = a platibanda digitada. */
   hp?: number;
 };
