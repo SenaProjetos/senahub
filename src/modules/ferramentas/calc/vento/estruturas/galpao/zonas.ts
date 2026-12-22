@@ -41,10 +41,30 @@ export type ZonasDaDirecao = { zonas: Zona[]; pendencias: Pendencia[]; avisos: s
 /** Fator da parede de sotavento com alta turbulência (6.1.3.2). */
 const FATOR_ALTA_TURBULENCIA = 2 / 3;
 /** Folga em h/b da Tabela 9 (vale para h/b = 0,5): até ±0,05 é aceito como 0,5, com aviso. */
-const FOLGA_HB_CALHA = 0.05;
+export const FOLGA_HB_CALHA = 0.05;
 const EPS = 1e-9;
 
 const f2 = (n: number) => fmtFixo(n, 2);
+
+// Frases de pendência e aviso, exportadas para as ações locais (`locais.ts`) dizerem exatamente o mesmo: quem junta
+// as duas listas tira a repetição pela frase.
+export const textoForaTab6 = (g: GeometriaGalpao) =>
+  `Tabela 6: h/b = ${f2(g.hb)} passa de 6 e a norma não tem coeficiente para as paredes. ` +
+  "Confira o pé-direito e a largura.";
+export const AVISO_TAB6_AB_ACIMA_DE_4 = "Tabela 6 com a/b > 4: usada a linha 2 ≤ a/b ≤ 4";
+export const textoForaTab7 = (g: GeometriaGalpao) =>
+  `Tabela 7: θ = ${fmtFixo(g.theta, 1)}° com h/b = ${f2(g.hb)} fica fora da tabela (θ de 0° a 60°, h/b até 6). ` +
+  "Confira a inclinação, o pé-direito e a largura.";
+export const AVISO_TAB8_ABAIXO_DE_5 = "Nota 2 da Tabela 8: telhado de uma água com θ < 5° calculado pela Tabela 7";
+export const textoForaTab8 = (g: GeometriaGalpao) =>
+  `Tabela 8: θ = ${fmtFixo(g.theta, 1)}° com h/b = ${f2(g.hb)} fica fora da tabela (θ de 5° a 30°, h/b < 2). ` +
+  "Confira a inclinação, o pé-direito e a largura.";
+export const textoForaTab9Hb = (g: GeometriaGalpao) =>
+  `Tabela 9: vale para h/b = 0,5, e este galpão tem h/b = ${f2(g.hb)}. Confira o pé-direito (beiral) e a largura.`;
+export const textoForaTab9 = (g: GeometriaGalpao, hpSobreH: number) =>
+  `Tabela 9: a/b = ${f2(g.ab)} com h'p/h = ${f2(hpSobreH)} fica fora da tabela (a/b de 1 a 2, h'p/h até 0,2). ` +
+  "Confira o comprimento, a largura e a altura da platibanda.";
+export const avisoTab9Hb = (g: GeometriaGalpao) => `Tabela 9 (h/b = 0,5) usada com h/b = ${f2(g.hb)}`;
 
 // ---------------------------------------------------------------------------------------------------------------
 // Perfil do telhado no oitão e área das zonas
@@ -70,7 +90,7 @@ function quebrasDoPerfil(g: GeometriaGalpao, u0: number, u1: number): number[] {
 }
 
 /** Ponto mais alto do telhado entre u0 e u1 (o perfil é linear por trechos). */
-function topoDoTrecho(g: GeometriaGalpao, cobertura: Cobertura, u0: number, u1: number): number {
+export function topoDoTrecho(g: GeometriaGalpao, cobertura: Cobertura, u0: number, u1: number): number {
   return Math.max(...quebrasDoPerfil(g, u0, u1).map((y) => alturaDoTelhado(g, cobertura, y)));
 }
 
@@ -137,11 +157,11 @@ function coletor(g: GeometriaGalpao, cobertura: Cobertura) {
 type Coletor = ReturnType<typeof coletor>;
 
 /** Trecho [u0, u1] medido a partir da ponta de barlavento de um lado de comprimento L. */
-const aPartirDe = (barlaventoNoZero: boolean, L: number) => (u0: number, u1: number) =>
+export const aPartirDe = (barlaventoNoZero: boolean, L: number) => (u0: number, u1: number) =>
   barlaventoNoZero ? { u0, u1 } : { u0: L - u1, u1: L - u0 };
 
 /** Altura das paredes longas: uma água tem o beiral alto (H) em y = 0; nas outras, o beiral h nas duas. */
-function alturasDasParedes(g: GeometriaGalpao, cobertura: Cobertura): { y0: number; yb: number } {
+export function alturasDasParedes(g: GeometriaGalpao, cobertura: Cobertura): { y0: number; yb: number } {
   switch (cobertura) {
     case "duas_aguas":
     case "calha_central":
@@ -154,13 +174,10 @@ function alturasDasParedes(g: GeometriaGalpao, cobertura: Cobertura): { y0: numb
 function zonasDasParedes(c: Coletor, g: GeometriaGalpao, cobertura: Cobertura, d: Direcao, altaTurbulencia: boolean) {
   const ce = ceParedes(g.hb, g.ab);
   if (!ce) {
-    c.pendencia(
-      `Tabela 6: h/b = ${f2(g.hb)} passa de 6 e a norma não tem coeficiente para as paredes. ` +
-        "Confira o pé-direito e a largura.",
-    );
+    c.pendencia(textoForaTab6(g));
     return;
   }
-  if (g.ab > 4) c.aviso("Tabela 6 com a/b > 4: usada a linha 2 ≤ a/b ≤ 4");
+  if (g.ab > 4) c.aviso(AVISO_TAB6_AB_ACIMA_DE_4);
   const origem = `Tab. 6 — h/b = ${f2(g.hb)}, a/b = ${f2(g.ab)}`;
   const sotavento = (v: number) => (altaTurbulencia ? v * FATOR_ALTA_TURBULENCIA : v);
   const origemSotavento = altaTurbulencia ? `${origem}; × 2/3, alta turbulência (6.1.3.2)` : origem;
@@ -236,10 +253,7 @@ function zoneamentoTab7(
 const origemTab7 = (g: GeometriaGalpao) => `Tab. 7 — θ = ${fmtFixo(g.theta, 1)}°, h/b = ${f2(g.hb)}`;
 
 function pendenciaTab7(c: Coletor, g: GeometriaGalpao) {
-  c.pendencia(
-    `Tabela 7: θ = ${fmtFixo(g.theta, 1)}° com h/b = ${f2(g.hb)} fica fora da tabela (θ de 0° a 60°, h/b até 6). ` +
-      "Confira a inclinação, o pé-direito e a largura.",
-  );
+  c.pendencia(textoForaTab7(g));
 }
 
 function zonasDuasAguas(c: Coletor, g: GeometriaGalpao, d: Direcao) {
@@ -250,17 +264,14 @@ function zonasDuasAguas(c: Coletor, g: GeometriaGalpao, d: Direcao) {
 
 function zonasUmaAgua(c: Coletor, g: GeometriaGalpao, d: Direcao) {
   if (g.theta < 5) {
-    c.aviso("Nota 2 da Tabela 8: telhado de uma água com θ < 5° calculado pela Tabela 7");
+    c.aviso(AVISO_TAB8_ABAIXO_DE_5);
     const ce = ceDuasAguas(g.hb, g.theta, g.ab);
     if (!ce) return pendenciaTab7(c, g);
     return zoneamentoTab7(c, g, d, ce, origemTab7(g), "agua_1", "agua_1");
   }
   const ce = g.hb < 2 ? ceUmaAgua(g.theta, g.ab) : null;
   if (!ce) {
-    c.pendencia(
-      `Tabela 8: θ = ${fmtFixo(g.theta, 1)}° com h/b = ${f2(g.hb)} fica fora da tabela (θ de 5° a 30°, h/b < 2). ` +
-        "Confira a inclinação, o pé-direito e a largura.",
-    );
+    c.pendencia(textoForaTab8(g));
     return;
   }
   const origem = `Tab. 8 — θ = ${fmtFixo(g.theta, 1)}°, a/b = ${f2(g.ab)}`;
@@ -288,21 +299,16 @@ function zonasUmaAgua(c: Coletor, g: GeometriaGalpao, d: Direcao) {
 
 function zonasCalha(c: Coletor, g: GeometriaGalpao, d: Direcao) {
   if (Math.abs(g.hb - 0.5) > FOLGA_HB_CALHA + EPS) {
-    c.pendencia(
-      `Tabela 9: vale para h/b = 0,5, e este galpão tem h/b = ${f2(g.hb)}. Confira a altura da calha e a largura.`,
-    );
+    c.pendencia(textoForaTab9Hb(g));
     return;
   }
-  if (Math.abs(g.hb - 0.5) > EPS) c.aviso(`Tabela 9 (h/b = 0,5) usada com h/b = ${f2(g.hb)}`);
+  if (Math.abs(g.hb - 0.5) > EPS) c.aviso(avisoTab9Hb(g));
   const hp = g.hp ?? 0;
   if (hp > 0) c.aviso("Platibanda (h'p) fora desta análise: calcule-a como platibanda (7.1).");
   const hpSobreH = hp / g.h;
   const ce = ceCalhaCentral(g.ab, hpSobreH);
   if (!ce) {
-    c.pendencia(
-      `Tabela 9: a/b = ${f2(g.ab)} com h'p/h = ${f2(hpSobreH)} fica fora da tabela (a/b de 1 a 2, h'p/h até 0,2). ` +
-        "Confira o comprimento, a largura e a altura da platibanda.",
-    );
+    c.pendencia(textoForaTab9(g, hpSobreH));
     return;
   }
   const origem = `Tab. 9 — a/b = ${f2(g.ab)}, h'p/h = ${f2(hpSobreH)}`;
