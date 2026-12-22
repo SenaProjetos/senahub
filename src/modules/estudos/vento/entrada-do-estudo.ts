@@ -780,7 +780,9 @@ export function valoresConfirmaveis(doc: ConteudoVento, geo: GeometriaDoDocument
   const { latitude, longitude } = doc.local;
   if (positivo(doc.v0.valor)) v.v0 = { valor: doc.v0.valor, latitude, longitude };
   const perfis = perfisValidos(doc);
-  const lugar = lugarDaLeitura(doc);
+  // Com os perfis valendo, o S1 é do lugar da LEITURA: um ajuste fino dentro da tolerância (arrastar o prédio, girar a
+  // alça) não derruba a confirmação. No lugar exato da leitura é o mesmo valor de antes (as assinaturas gravadas valem).
+  const lugar = perfis && doc.terreno.lidoPara ? doc.terreno.lidoPara : lugarDaLeitura(doc);
   const altura = geo.ok ? geo.topo - doc.cotaTerreno : null;
   for (const d of DIRECOES) {
     const sugestao = perfis ? (sugestaoDoS1(doc, d, altura !== null && altura > 0 ? altura : undefined)?.params ?? null) : null;

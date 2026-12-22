@@ -139,7 +139,7 @@ function CartaoDirecao(p: Props & { direcao: Direcao; aviso?: string }) {
           <div className="space-y-1">
             <div className="[&>svg]:h-auto [&>svg]:w-full" dangerouslySetInnerHTML={{ __html: svg }} />
             <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-              <Button type="button" size="xs" variant="outline" aria-pressed={aproximado} onClick={() => setAproximado((a) => !a)}>
+              <Button type="button" size="xs" variant="outline" onClick={() => setAproximado((a) => !a)}>
                 {aproximado ? "Ver o perfil inteiro" : "Aproximar no prédio"}
               </Button>
               <span>

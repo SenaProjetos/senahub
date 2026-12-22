@@ -102,7 +102,7 @@ export function PainelCa({
                             size="xs"
                             variant="outline"
                             title={borda.justificativa}
-                            aria-label={`Usar o Ca da borda do ábaco, ${fmtTela(borda.ca, 2)}, em ${l.faixa}, vento ${l.vento}`}
+                            aria-label={`Usar borda ${fmtTela(borda.ca, 2)}: Ca da borda do ábaco, ${l.faixa}, vento ${l.vento}`}
                             onClick={() => onChange(l.chave, { valor: fmtTela(borda.ca, 2), justificativa: borda.justificativa })}
                           >
                             Usar borda {fmtTela(borda.ca, 2)}

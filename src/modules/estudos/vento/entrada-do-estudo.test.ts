@@ -291,6 +291,14 @@ describe("tolerância da leitura do terreno", () => {
     expect(d?.graus).toBeCloseTo(1, 9);
     expect(desvioDaLeitura({ ...doc, local: { ...doc.local, norteGraus: 5 } })).toBeNull();
   });
+  it("ajuste fino depois de confirmar: os S1 continuam confirmados; mais que a tolerância, voltam a pedir", () => {
+    const doc = tudoConfirmado(lidoEm(LOCAL));
+    const s1 = ["s1_0", "s1_90", "s1_180", "s1_270"];
+    const perto = alvos({ ...doc, local: { ...doc.local, longitude: lonMais(30), norteGraus: 1 } });
+    for (const item of s1) expect(perto).not.toContain(item);
+    const longe = alvos({ ...doc, local: { ...doc.local, longitude: lonMais(150) } });
+    for (const item of s1) expect(longe).toContain(item);
+  });
   it("frase do desvio: nula no mesmo ponto; com metros e graus quando a leitura veio de perto", () => {
     const doc = lidoEm(LOCAL);
     expect(fraseDoDesvioDaLeitura(doc)).toBeNull();

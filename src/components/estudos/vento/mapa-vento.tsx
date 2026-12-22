@@ -60,12 +60,19 @@ export function MapaVento({
   onMudarLocal: (mudar: (l: Local) => Local) => void;
 }) {
   const altura = useAltura();
-  const { latitude, longitude, norteGraus } = doc.local;
+  // Durante o arraste o mapa desenha uma prévia local e grava só ao soltar: o documento inteiro (cálculo, pendências)
+  // não refaz a cada movimento do ponteiro, e a obra não sai do lugar no meio do gesto.
+  const [previa, setPrevia] = useState<Partial<Pick<Local, "latitude" | "longitude" | "norteGraus">> | null>(null);
+  const latitude = previa?.latitude ?? doc.local.latitude;
+  const longitude = previa?.longitude ?? doc.local.longitude;
+  const norteGraus = previa?.norteGraus ?? doc.local.norteGraus;
+  const obraGravada =
+    doc.local.latitude !== null && doc.local.longitude !== null ? { latitude: doc.local.latitude, longitude: doc.local.longitude } : null;
   const obra = latitude !== null && longitude !== null ? { latitude, longitude } : null;
   const contorno = useMemo(() => contornoDosEixos(doc), [doc]);
   // A vista inicial é lida uma vez (o mapa guarda a dele depois).
   const [vistaInicial] = useState(() =>
-    obra ? { ...obra, zoom: zoomDeAbertura(contorno, obra.latitude, 600, altura) } : BRASIL,
+    obra ? { ...obra, zoom: zoomDeAbertura(contorno, obra.latitude, 390, altura) } : BRASIL,
   );
   const arraste = useRef<{ tipo: "predio" | "alca"; x: number; y: number; obraTela: [number, number]; v: Vista } | null>(null);
 
@@ -80,16 +87,22 @@ export function MapaVento({
     if (!a) return;
     if (a.tipo === "predio") {
       const p = latLonDaTela(a.obraTela[0] + e.clientX - a.x, a.obraTela[1] + e.clientY - a.y, a.v);
-      onMudarLocal((l) => ({ ...l, latitude: seis(p.latitude), longitude: seis(p.longitude), deOndeVeio: "digitado" }));
+      setPrevia({ latitude: seis(p.latitude), longitude: seis(p.longitude) });
     } else {
       const svg = e.currentTarget.ownerSVGElement ?? (e.currentTarget as unknown as SVGSVGElement);
       const caixa = svg.getBoundingClientRect();
       const norte = norteDaAlca(a.obraTela, [e.clientX - caixa.left, e.clientY - caixa.top]);
-      onMudarLocal((l) => ({ ...l, norteGraus: norte, deOndeVeio: "digitado" }));
+      setPrevia({ norteGraus: norte });
     }
   };
   const soltar = () => {
     arraste.current = null;
+    if (previa) onMudarLocal((l) => ({ ...l, ...previa, deOndeVeio: "digitado" }));
+    setPrevia(null);
+  };
+  const cancelar = () => {
+    arraste.current = null;
+    setPrevia(null);
   };
 
   const camadas = (v: Vista) => {
@@ -147,7 +160,7 @@ export function MapaVento({
               onPointerDown={podeEditar ? comecar("predio", obraTela, v) : undefined}
               onPointerMove={podeEditar ? mover : undefined}
               onPointerUp={soltar}
-              onPointerCancel={soltar}
+              onPointerCancel={cancelar}
             >
               <title>{podeEditar ? "Arraste o prédio para ajustar o ponto da obra" : "Prédio"}</title>
             </polygon>
@@ -165,7 +178,7 @@ export function MapaVento({
                   onPointerDown={comecar("alca", obraTela, v)}
                   onPointerMove={mover}
                   onPointerUp={soltar}
-                  onPointerCancel={soltar}
+                  onPointerCancel={cancelar}
                 >
                   <title>Gire para ajustar o norte do estudo</title>
                 </circle>
@@ -180,7 +193,9 @@ export function MapaVento({
           <SetaMaisY obraTela={obraTela} norteGraus={norteGraus} />
         )}
         {obraTela && (pts.length === 0 || !perto) && (
-          <circle cx={obraTela[0]} cy={obraTela[1]} r={6} fill="#dc2626" stroke="#ffffff" strokeWidth={2} />
+          <circle cx={obraTela[0]} cy={obraTela[1]} r={6} fill="#dc2626" stroke="#ffffff" strokeWidth={2}>
+            <title>Ponto da obra</title>
+          </circle>
         )}
       </svg>
     );
@@ -191,7 +206,8 @@ export function MapaVento({
       <MapaLadrilhos
         altura={altura}
         vistaInicial={vistaInicial}
-        manterVisivel={obra}
+        manterVisivel={obraGravada}
+        zoomAoMarcar={zoomDeAbertura(contorno, obraGravada?.latitude ?? 0, 390, altura)}
         onClicar={
           podeEditar
             ? (lat, lon) => onMudarLocal((l) => ({ ...l, latitude: seis(lat), longitude: seis(lon), deOndeVeio: "digitado" }))

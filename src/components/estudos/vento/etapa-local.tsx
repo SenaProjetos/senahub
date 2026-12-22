@@ -67,7 +67,7 @@ export function EtapaLocal(p: PropsEtapa & { localizacaoProjeto: LocalizacaoDoPr
                   `O ponto da obra está a ${fmtTela(distanciaNoChao({ latitude, longitude }, proj), 0)} m da localização do projeto (Coordenação). `}
                 {diferenca.norte &&
                   `O norte do estudo difere ${fmtTela(diferencaDeAngulo(norteGraus, proj.norteGraus), 1)}° do norte do projeto (Coordenação). `}
-                O estudo não altera a Coordenação. Use a do projeto ou mantenha o ajuste.
+                {podeEditar ? "O estudo não altera a Coordenação. Use a do projeto ou mantenha o ajuste." : "O estudo não altera a Coordenação."}
               </Aviso>
             )}
             <div className="grid grid-cols-2 gap-3">

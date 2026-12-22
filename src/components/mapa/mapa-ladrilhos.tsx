@@ -24,6 +24,8 @@ type Props = {
   camadas?: (v: Vista) => ReactNode;
   /** Ponto que precisa ficar no quadro: quando ele muda e cai fora, o mapa vai até ele (o zoom fica). */
   manterVisivel?: { latitude: number; longitude: number } | null;
+  /** Quando `manterVisivel` passa de nenhum ponto a um ponto (marcado agora), o mapa aproxima até este zoom. */
+  zoomAoMarcar?: number;
   rotulo: string;
   dica: string;
 };
@@ -34,7 +36,7 @@ type Props = {
  * OpenStreetMap vê a região pedida, nunca o nome, o endereço ou outro dado do projeto. Uso leve e interativo, com
  * atribuição, como a política de uso dos ladrilhos pede.
  */
-export function MapaLadrilhos({ altura, largura, vistaInicial, onClicar, camadas, manterVisivel, rotulo, dica }: Props) {
+export function MapaLadrilhos({ altura, largura, vistaInicial, onClicar, camadas, manterVisivel, zoomAoMarcar, rotulo, dica }: Props) {
   const [zoom, setZoom] = useState(vistaInicial.zoom);
   const [centro, setCentro] = useState({ latitude: vistaInicial.latitude, longitude: vistaInicial.longitude });
   const [larguraMedida, setLarguraMedida] = useState(largura ?? 0);
@@ -57,8 +59,17 @@ export function MapaLadrilhos({ altura, largura, vistaInicial, onClicar, camadas
 
   const alvoLat = manterVisivel?.latitude;
   const alvoLon = manterVisivel?.longitude;
+  const tinhaPonto = useRef(manterVisivel != null);
   useEffect(() => {
-    if (alvoLat === undefined || alvoLon === undefined || w <= 0) return;
+    const temPonto = alvoLat !== undefined && alvoLon !== undefined;
+    const acabouDeMarcar = temPonto && !tinhaPonto.current;
+    tinhaPonto.current = temPonto;
+    if (!temPonto || w <= 0) return;
+    if (acabouDeMarcar && zoomAoMarcar !== undefined && zoom < zoomAoMarcar) {
+      setZoom(zoomAoMarcar);
+      setCentro({ latitude: alvoLat, longitude: alvoLon });
+      return;
+    }
     const [x, y] = telaDe(alvoLat, alvoLon, { centro, zoom, largura: w, altura });
     if (x < 0 || x > w || y < 0 || y > altura) setCentro({ latitude: alvoLat, longitude: alvoLon });
     // Só quando o ponto muda (ou o quadro mede): arrastar o mapa para longe da obra continua permitido.
