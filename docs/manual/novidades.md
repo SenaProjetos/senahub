@@ -20,6 +20,18 @@ funcionalidade, veja a seção correspondente no [manual](README.md).
 > automaticamente a partir dos commits a cada publicação e lista *todas* as mudanças —
 > inclusive as internas. Esta aqui é a leitura em linguagem do dia a dia.
 
+## Estudo de vento: mapa da obra (dezembro/2026)
+
+- **Mapa da obra no passo Local:** o OpenStreetMap com as isopletas de V0 por cima e o prédio, lido do IFC, em escala real
+  sobre o lote. Arraste o prédio para acertar o ponto e gire pela alça para alinhar o norte com o lote, sem depender da seta
+  de norte do projeto de arquitetura.
+- **Localização da Coordenação já vem no estudo novo.** O estudo nunca altera a Coordenação; se você ajustar o ponto ou o
+  norte, um aviso mostra a diferença.
+- **Perfil do terreno mais fiel:** a escala vertical exagerada vem escrita no desenho e fica limitada a 10 vezes, para um
+  terreno quase plano não parecer morro. O botão **Aproximar no prédio** mostra os 300 m em volta da obra.
+- **Ajuste fino não apaga a leitura do terreno:** mover o ponto até 100 m ou o norte até 2° mantém os perfis lidos.
+- **Memória de cálculo com o timbrado da empresa**, e o **Ca da borda do ábaco** a um clique quando o prédio cai fora das curvas.
+
 ## Chat: áudio e vídeo tocam na conversa (dezembro/2026)
 
 - **Áudio gravado volta a tocar no próprio chat**, no player com a onda, em vez de aparecer como arquivo para baixar.

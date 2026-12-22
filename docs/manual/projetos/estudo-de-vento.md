@@ -31,10 +31,20 @@ Para uma conta rápida, sem modelo nem projeto, use a calculadora **Ação do Ve
 
 ### 1. Local
 
-1. Use **Usar a do projeto** ou digite a **latitude** e a **longitude** da obra.
-2. Informe o **Norte verdadeiro**: o ângulo entre o +Y do modelo e o norte, no sentido horário. Ele diz de que lado do terreno
+1. Marque a obra. Um estudo sem coordenadas já abre com a localização do projeto (Coordenação → Localização), se houver.
+   Também dá para digitar a **latitude** e a **longitude** ou clicar no **Mapa da obra**.
+2. Confira o **Norte verdadeiro**: o ângulo entre o +Y do modelo e o norte, no sentido horário. Ele diz de que lado do terreno
    vem o vento de cada direção.
-3. O mapa mostra o ponto e a velocidade básica **V0** sugerida. Confira, ajuste se precisar e clique em **Confirmar**.
+3. Confira no **Mapa da obra** (OpenStreetMap, com as isopletas da norma por cima):
+   - De longe aparecem as isopletas com o valor de cada curva. Aproxime com **+** para ver o lote.
+   - De perto, depois de ler os modelos, o prédio aparece em escala real, com as setas das quatro direções de vento.
+   - **Arraste o prédio** para ajustar o ponto da obra e **gire pela alça** (o círculo com ↻) para alinhar o prédio ao lote.
+     O norte do estudo acompanha. O ajuste fino continua nos campos.
+4. Confira a velocidade básica **V0** sugerida no ponto, ajuste se precisar e clique em **Confirmar**.
+
+O estudo nunca altera a localização da Coordenação. Quando o ponto fica a mais de 50 m dela ou o norte difere mais de 1°, um
+aviso mostra a diferença, com **Usar a do projeto** para voltar. O mapa só pede as imagens ao OpenStreetMap: a região
+aparece, nunca o nome ou outro dado do projeto.
 
 ### 2. Modelos
 
@@ -56,9 +66,15 @@ Se o arquivo ganhar uma revisão, o estudo avisa que o modelo mudou. Use **Ler d
 
 1. **Ler o terreno** traça o perfil de 3 km do lado de onde vem o vento, nas quatro direções.
 2. Cada direção traz um fator de relevo **S1** sugerido (plano, talude, morro ou vários degraus). Use a sugestão ou digite o seu.
-3. **Confirme cada direção.** Olhe o desenho do perfil antes: é o item que mais depende de julgamento. Ao lado de toda sugestão,
+3. No desenho do perfil, a escala vertical é exagerada para mostrar o relevo, no máximo 10 vezes, e o quanto vem escrito no
+   canto. Confira o desnível pelos números do eixo. **Aproximar no prédio** mostra só os 300 m em volta da obra; a sugestão
+   continua usando o perfil inteiro.
+4. **Confirme cada direção.** Olhe o desenho do perfil antes: é o item que mais depende de julgamento. Ao lado de toda sugestão,
    também da de terreno plano, o estudo lembra que o terreno é lido numa grade de 30 m: talude, corte ou degrau pequeno junto ao
    prédio pode não aparecer. Confira com o levantamento topográfico da obra.
+
+A leitura continua valendo se depois o ponto mudar até 100 m ou o norte até 2° (um ajuste fino no mapa); a tela diz a que
+distância ela foi feita. Mais que isso, ou um novo giro dos eixos, pede **Ler o terreno** de novo.
 
 Se a folha do terreno da região não está no servidor, a leitura feita por quem gere as ferramentas já pede a baixa sozinha (com o
 servidor completo no ar); os demais veem a frase de que um gestor precisa baixar a folha. Não há botão de pedir. Enquanto isso,
