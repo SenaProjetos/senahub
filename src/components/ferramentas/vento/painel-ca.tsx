@@ -6,7 +6,8 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
-import type { Turbulencia } from "@/modules/ferramentas/calc/vento/abaco-ca";
+import { Button } from "@/components/ui/button";
+import { caNaBorda, type Turbulencia } from "@/modules/ferramentas/calc/vento/abaco-ca";
 import { svgAbaco } from "@/modules/ferramentas/memoria/diagramas/vento-abaco";
 import { idCampo, type CaManualTela } from "@/modules/ferramentas/vento-tela";
 import { CabecalhoCartao } from "../cartoes-condicoes";
@@ -84,6 +85,7 @@ export function PainelCa({
               const m = manual[l.chave] ?? VAZIO;
               const id = idCampo.caManual(l.chave, "valor");
               const falta = l.abaco === null && m.valor.trim() === "";
+              const borda = l.abaco === null ? caNaBorda(turbulencia, l.hSobreL1, l.l1SobreL2) : null;
               return (
                 <tr key={l.chave} className="border-t">
                   <td className="px-3 py-1.5">{l.faixa}</td>
@@ -91,7 +93,25 @@ export function PainelCa({
                   <td className="px-3 py-1.5 text-right font-mono tabular-nums">{fmtTela(l.hSobreL1, 2)}</td>
                   <td className="px-3 py-1.5 text-right font-mono tabular-nums">{fmtTela(l.l1SobreL2, 2)}</td>
                   <td className="px-3 py-1.5 text-right font-mono tabular-nums whitespace-nowrap">
-                    {l.abaco === null ? <span className="text-warning-text">fora do ábaco</span> : fmtTela(l.abaco, 2)}
+                    {l.abaco === null ? (
+                      <span className="inline-flex flex-wrap items-center justify-end gap-x-2 gap-y-1">
+                        <span className="text-warning-text">fora do ábaco</span>
+                        {borda && m.valor.trim() === "" && (
+                          <Button
+                            type="button"
+                            size="xs"
+                            variant="outline"
+                            title={borda.justificativa}
+                            aria-label={`Usar o Ca da borda do ábaco, ${fmtTela(borda.ca, 2)}, em ${l.faixa}, vento ${l.vento}`}
+                            onClick={() => onChange(l.chave, { valor: fmtTela(borda.ca, 2), justificativa: borda.justificativa })}
+                          >
+                            Usar borda {fmtTela(borda.ca, 2)}
+                          </Button>
+                        )}
+                      </span>
+                    ) : (
+                      fmtTela(l.abaco, 2)
+                    )}
                   </td>
                   <td className="px-3 py-1.5 text-right">
                     <Input

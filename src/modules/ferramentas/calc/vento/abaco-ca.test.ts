@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CURVAS_CA, MOTIVO_CA_FORA_DO_ABACO, caDoAbaco, type Turbulencia } from "./abaco-ca";
+import { CURVAS_CA, MOTIVO_CA_FORA_DO_ABACO, caDoAbaco, caNaBorda, type Turbulencia } from "./abaco-ca";
 import { valorEntreCurvas } from "./curvas";
 
 const TURBULENCIAS: Turbulencia[] = ["baixa", "alta"];
@@ -98,5 +98,45 @@ describe("caDoAbaco", () => {
       [5, 0.3],
     ];
     for (const [h, l] of pontos) expect(ca("alta", h, l)).toBeLessThanOrEqual(ca("baixa", h, l));
+  });
+});
+
+describe("caNaBorda", () => {
+  it("a premissa vale nas duas figuras: na borda o Ca não cai quando h/ℓ1 ou ℓ1/ℓ2 sobem", () => {
+    for (const t of TURBULENCIAS) {
+      const hs = t === "baixa" ? [0.5, 1, 2, 5, 10, 20, 40] : [0.5, 1, 2, 4, 6];
+      const ls = [0.25, 0.3, 0.5, 1, 2, 3, 4];
+      for (const l of [0.25, 1, 3]) {
+        const serie = hs.map((h) => caDoAbaco(t, h, l)).flatMap((r) => (r.ok ? [r.ca] : []));
+        for (let i = 1; i < serie.length; i++) expect(serie[i]).toBeGreaterThanOrEqual(serie[i - 1] - 0.02);
+      }
+      const borda = ls.map((l) => caDoAbaco(t, 0.5, l)).flatMap((r) => (r.ok ? [r.ca] : []));
+      expect(borda.length).toBeGreaterThan(3);
+      for (let i = 1; i < borda.length; i++) expect(borda[i]).toBeGreaterThanOrEqual(borda[i - 1] - 0.02);
+    }
+  });
+
+  it("h/ℓ1 abaixo de 0,5: lê em 0,5 com o mesmo ℓ1/ℓ2", () => {
+    const r = caNaBorda("baixa", 0.08, 3.17);
+    expect(r).not.toBeNull();
+    expect(r?.hSobreL1).toBe(0.5);
+    expect(r?.l1SobreL2).toBe(3.17);
+    expect(r?.ca).toBe(ca("baixa", 0.5, 3.17));
+    expect(r?.justificativa).toContain("h/ℓ1 = 0,08 abaixo de 0,5");
+    expect(r?.justificativa).toContain("a favor da segurança");
+  });
+
+  it("h/ℓ1 e ℓ1/ℓ2 abaixo: lê no canto", () => {
+    const r = caNaBorda("baixa", 0.25, 0.2);
+    expect(r?.ca).toBe(ca("baixa", 0.5, 0.25));
+    expect(r?.justificativa).toContain("ℓ1/ℓ2 = 0,20 abaixo de 0,25");
+  });
+
+  it("acima do limite ou dentro do ábaco: nulo (a borda não fica a favor da segurança ou não é preciso)", () => {
+    expect(caNaBorda("baixa", 50, 1)).toBeNull();
+    expect(caNaBorda("baixa", 0.3, 5)).toBeNull();
+    expect(caNaBorda("alta", 8, 1)).toBeNull();
+    expect(caNaBorda("baixa", 1, 1)).toBeNull();
+    expect(caNaBorda("baixa", 0, 1)).toBeNull();
   });
 });

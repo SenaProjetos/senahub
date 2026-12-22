@@ -64,3 +64,35 @@ export function caDoAbaco(
   if (!lido) return { ok: false, motivo: MOTIVO_CA_FORA_DO_ABACO(hSobreL1, l1SobreL2, turbulencia) };
   return { ok: true, ca: Math.round(lido.valor * 100) / 100 };
 }
+
+/**
+ * Ca lido na BORDA do ábaco para um ponto fora dele, só quando ficar a favor da segurança: o Ca cresce com h/ℓ1 e com
+ * ℓ1/ℓ2, então trazer para a borda um h/ℓ1 ou um ℓ1/ℓ2 ABAIXO do limite dá um Ca igual ou maior que o real. Acima do
+ * limite (h/ℓ1 > máximo ou ℓ1/ℓ2 > 4) a borda daria um Ca menor: nulo, a pessoa decide à mão. Nulo também dentro do
+ * ábaco e quando a borda não tem leitura. A justificativa é a frase que sai na memória ao lado do valor.
+ */
+export function caNaBorda(
+  turbulencia: Turbulencia,
+  hSobreL1: number,
+  l1SobreL2: number,
+): { ca: number; hSobreL1: number; l1SobreL2: number; justificativa: string } | null {
+  const { figura, hMin, hMax, lMin, lMax } = DOMINIO[turbulencia];
+  if (!(hSobreL1 > 0) || !(l1SobreL2 > 0)) return null;
+  if (hSobreL1 > hMax || l1SobreL2 > lMax) return null;
+  const hBaixo = hSobreL1 < hMin;
+  const lBaixo = l1SobreL2 < lMin;
+  if (!hBaixo && !lBaixo) return null;
+  const h = hBaixo ? hMin : hSobreL1;
+  const l = lBaixo ? lMin : l1SobreL2;
+  const lido = caDoAbaco(turbulencia, h, l);
+  if (!lido.ok) return null;
+  const fora = [
+    hBaixo ? `h/ℓ1 = ${casasAteOLimite(hSobreL1, hMin, hMax)} abaixo de ${comVirgula(hMin)}` : null,
+    lBaixo ? `ℓ1/ℓ2 = ${casasAteOLimite(l1SobreL2, lMin, lMax)} abaixo de ${comVirgula(lMin)}` : null,
+  ].filter(Boolean);
+  const justificativa =
+    `${fora.join(" e ")}: fora do ábaco da Figura ${figura}. Ca lido na borda do ábaco, em h/ℓ1 = ${comVirgula(Number(h.toFixed(2)))} ` +
+    `e ℓ1/ℓ2 = ${comVirgula(Number(l.toFixed(2)))}, sem extrapolar as curvas. Como o Ca cresce com h/ℓ1 e com ℓ1/ℓ2, ` +
+    "o valor da borda fica a favor da segurança.";
+  return { ca: lido.ca, hSobreL1: h, l1SobreL2: l, justificativa };
+}
