@@ -10,7 +10,7 @@
 
 import type { CasoCarga } from "../../calc/vento/estruturas/galpao/casos";
 import type { GeometriaGalpao } from "../../calc/vento/estruturas/galpao/entrada";
-import type { Superficie } from "../../calc/vento/estruturas/galpao/zonas";
+import type { Ret, Superficie } from "../../calc/vento/estruturas/galpao/zonas";
 import { fmtSinal } from "../../calc/vento/estruturas/unidades";
 import { fmtFixo } from "../index";
 import { abrirSvg, c, escSvg, PALETA_VENTO } from "./vento-comum";
@@ -59,6 +59,30 @@ function alturaRebatida(caso: CasoCarga, superficie: Superficie): number {
   return Math.max(0, ...caso.zonas.filter((z) => z.superficie === superficie).map((z) => z.ret.v1));
 }
 
+/** Retângulo no plano do desenho, em metros: X ao longo de a e Y ao longo de b (para cima), origem no canto da cobertura. */
+export type RetanguloDobrado = { x0: number; y0: number; x1: number; y1: number };
+
+/**
+ * Onde cada zona cai no desenho: a cobertura em planta e as paredes rebatidas em volta, cada uma a partir da sua aresta de
+ * base (a altura z cresce para fora da cobertura). Pura e sem escala: o SVG da memória e o DXF usam a mesma dobra.
+ */
+export function retanguloDobrado(superficie: Superficie, ret: Ret, a: number, b: number): RetanguloDobrado {
+  const { u0, u1, v0, v1 } = ret;
+  switch (superficie) {
+    case "parede_y0":
+      return { x0: u0, y0: -v1, x1: u1, y1: -v0 };
+    case "parede_yb":
+      return { x0: u0, y0: b + v0, x1: u1, y1: b + v1 };
+    case "empena_x0":
+      return { x0: -v1, y0: u0, x1: -v0, y1: u1 };
+    case "empena_xa":
+      return { x0: a + v0, y0: u0, x1: a + v1, y1: u1 };
+    case "agua_1":
+    case "agua_2":
+      return { x0: u0, y0: v0, x1: u1, y1: v1 };
+  }
+}
+
 export function svgGalpaoPlanta(caso: CasoCarga, g: GeometriaGalpao): string {
   const titulo = `Planta das zonas — vento a ${caso.direcao}°, ${caso.rotuloCpi}`;
   const zy0 = alturaRebatida(caso, "parede_y0");
@@ -80,19 +104,8 @@ export function svgGalpaoPlanta(caso: CasoCarga, g: GeometriaGalpao): string {
 
   /** Retângulo da zona na tela: [x, y, largura, altura]. */
   const retTela = (superficie: Superficie, u0: number, u1: number, v0: number, v1: number): [number, number, number, number] => {
-    switch (superficie) {
-      case "parede_y0":
-        return [xEsq + u0 * esc, yBaixo + v0 * esc, (u1 - u0) * esc, (v1 - v0) * esc];
-      case "parede_yb":
-        return [xEsq + u0 * esc, yCima - v1 * esc, (u1 - u0) * esc, (v1 - v0) * esc];
-      case "empena_x0":
-        return [xEsq - v1 * esc, yBaixo - u1 * esc, (v1 - v0) * esc, (u1 - u0) * esc];
-      case "empena_xa":
-        return [xDir + v0 * esc, yBaixo - u1 * esc, (v1 - v0) * esc, (u1 - u0) * esc];
-      case "agua_1":
-      case "agua_2":
-        return [xEsq + u0 * esc, yBaixo - v1 * esc, (u1 - u0) * esc, (v1 - v0) * esc];
-    }
+    const r = retanguloDobrado(superficie, { u0, u1, v0, v1 }, g.a, g.b);
+    return [xEsq + r.x0 * esc, yBaixo - r.y1 * esc, (r.x1 - r.x0) * esc, (r.y1 - r.y0) * esc];
   };
 
   const maxAbs = Math.max(1e-9, ...caso.zonas.map((z) => Math.abs(z.pressao)));

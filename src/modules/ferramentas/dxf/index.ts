@@ -19,6 +19,11 @@ import { desenharLajePainel } from "./slab-panel";
 import { desenharEscadaPerfil } from "./stair-section";
 import { desenharSapata } from "./footing";
 import { desenharSapataExc } from "./eccentric-footing";
+import { calcularGalpao } from "../calc/vento/estruturas/galpao/calcular";
+import { entradaGalpaoSchema } from "../calc/vento/estruturas/galpao/entrada-schema";
+import { MOTIVO_EXPORTAR_COM_PENDENCIAS } from "../calc/vento/pendencias";
+import { MemoriaBloqueadaError } from "../export-util";
+import { desenharGalpaoVento } from "./vento-galpao";
 
 /** Monta o documento DXF (geometria) da ferramenta, ou null. Lança se as entradas forem inválidas. */
 export function documentoDxf(ferramenta: string, entradas: unknown): DxfDocumento | null {
@@ -37,6 +42,15 @@ export function documentoDxf(ferramenta: string, entradas: unknown): DxfDocument
       return desenharSapata(sapataSchema.parse(entradas));
     case "sapata-excentrica":
       return desenharSapataExc(sapataExcSchema.parse(entradas));
+    case "vento-galpao-nbr6123-2023": {
+      const e = entradaGalpaoSchema.parse(entradas);
+      const r = calcularGalpao(e);
+      // Mesma regra e mesma frase da memória: com pendência não sai desenho.
+      if (r.pendencias.length > 0) {
+        throw new MemoriaBloqueadaError(`${MOTIVO_EXPORTAR_COM_PENDENCIAS} ${r.pendencias.map((p) => p.mensagem).join(" ")}`);
+      }
+      return desenharGalpaoVento(e, r);
+    }
     default:
       return null;
   }
