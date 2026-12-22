@@ -169,6 +169,8 @@ async function main() {
     const controles = await prisma.controleRevisao.findMany({ where: { revisaoId: a.r.id, removidoEm: null }, select: { tipo: true } });
     check("'Enviado ao cliente' continua na R00", controles.some((c) => c.tipo === "enviado_cliente"));
     const linkDepois = await idsNoLink();
+    const noLink = (await conteudoPublicoPorToken(tokenLink))?.situacoes.flatMap((x) => x.disciplinas.flatMap((d) => d.pastas.flatMap((f) => f.extensoes.flatMap((e) => e.arquivos)))) ?? [];
+    check("o link mostra a revisão da R00 (não o contador de envios do arquivo)", noLink.filter((x) => x.id === novoPdf.id || x.id === novoDwg.id).every((x) => x.versao === 1) && noLink.some((x) => x.id === novoPdf.id));
     check("o link público serve os arquivos v2 e não mais os v1", linkDepois.has(novoPdf.id) && linkDepois.has(novoDwg.id) && !a.ups.some((u) => linkDepois.has(u.id)));
 
     // ── R01 com versões internas: todas vão; só a vigente substitui (Review Focus 1) ──

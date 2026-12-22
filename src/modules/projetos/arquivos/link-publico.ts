@@ -66,7 +66,7 @@ export type ArquivoPublico = {
   nome: string;
   tamanho: number;
   ehPdf: boolean;
-  /** Revisão do upload (1, 2, 3...) — a página mostra como R01, R02. */
+  /** Número da revisão (1 = R00, 2 = R01…), o mesmo da tela interna; a página mostra como R00, R01. */
   versao: number;
   /** Fase do documento — define em que pasta o arquivo aparece (null = "Sem fase"). */
   faseId: string | null;
@@ -355,7 +355,7 @@ function paraArquivoPublico(u: {
   nomeArquivo: string;
   tamanho: number;
   versao: number;
-  revisao?: { descricao: string | null; controles: { motivo: string }[] } | null;
+  revisao?: { numero: number; descricao: string | null; controles: { motivo: string }[] } | null;
   documento: { fase: { id: string; sigla: string; nome: string } | null } | null;
 }): ArquivoPublico {
   return {
@@ -363,7 +363,9 @@ function paraArquivoPublico(u: {
     nome: u.nomeArquivo,
     tamanho: u.tamanho,
     ehPdf: ehPdf(u.nomeArquivo),
-    versao: u.versao,
+    // A revisão do documento, como na tela interna. `Upload.versao` conta quantas vezes o arquivo subiu (versão
+    // interna e reemissão somam sem mudar a revisão): só vale para arquivo antigo sem revisão.
+    versao: u.revisao?.numero ?? u.versao,
     emRevisao: u.revisao?.controles[0]?.motivo ?? null,
     descricaoRevisao: u.revisao?.descricao ?? null,
     // Preenchidos depois, para o conteúdo inteiro de uma vez (`marcarBloqueados` e `marcarAusentesNoDisco`).
