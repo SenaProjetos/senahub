@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, type MouseEvent } from "react";
+import { useMemo } from "react";
 import { MapPin } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -8,21 +8,18 @@ import { Card } from "@/components/ui/card";
 import { CampoNumero } from "@/components/estudos/cargas-demanda/campos";
 import { CabecalhoCartao } from "@/components/ferramentas/cartoes-condicoes";
 import { fmtTela } from "@/components/ferramentas/tabela-cargas";
-import { azimuteDaDirecao } from "@/modules/ferramentas/calc/vento/direcoes";
 import { v0NoPonto } from "@/modules/ferramentas/calc/vento/isopletas";
 import { comLocal, diferencaDoProjeto, type LocalizacaoDoProjeto } from "@/modules/estudos/vento/local";
-import { DIRECOES, type Direcao } from "@/modules/ferramentas/calc/vento/tipos";
-import { pontoDoMapa, svgMapa } from "@/modules/ferramentas/memoria/diagramas/vento-mapa";
-import { cn } from "@/lib/utils";
 import { diferencaDeAngulo, distanciaNoChao } from "@/modules/estudos/vento/entrada-do-estudo";
 
+import { MapaVento } from "./mapa-vento";
 import { Aviso, BotaoConfirmar, idDoAlvo, RotuloCampo, type PropsEtapa } from "./comum";
 
 
 /**
- * Etapa 1 — Local: as coordenadas do projeto (Coordenação → Localização) ou digitadas, o norte, o mapa das isopletas
- * com as quatro direções do perfil e o V0 sugerido no ponto, para confirmar. As coordenadas ficam no servidor e no
- * navegador: nada aqui chama serviço de fora.
+ * Etapa 1 — Local: as coordenadas (importadas da Coordenação quando o estudo não tem, ou digitadas), o norte, o mapa
+ * da obra (OpenStreetMap com as isopletas, o prédio e as direções) e o V0 sugerido no ponto, para confirmar. O mapa só
+ * pede ladrilhos ao OpenStreetMap: a região aparece, nunca o nome ou outro dado do projeto.
  */
 export function EtapaLocal(p: PropsEtapa & { localizacaoProjeto: LocalizacaoDoProjeto }) {
   const { doc, atualizar, podeEditar, localizacaoProjeto } = p;
@@ -32,25 +29,6 @@ export function EtapaLocal(p: PropsEtapa & { localizacaoProjeto: LocalizacaoDoPr
   const diferenteDoProjeto = diferenca !== null;
 
   const ponto = useMemo(() => (latitude !== null && longitude !== null ? v0NoPonto(latitude, longitude) : null), [latitude, longitude]);
-  const mapa = useMemo(() => {
-    const azimutes = Object.fromEntries(DIRECOES.map((d) => [d, azimuteDaDirecao(d, doc.eixos.anguloGraus, norteGraus)])) as Record<Direcao, number>;
-    return svgMapa(latitude !== null && longitude !== null ? { lat: latitude, lon: longitude } : null, azimutes);
-  }, [latitude, longitude, norteGraus, doc.eixos.anguloGraus]);
-
-  // Clique no mapa marca a obra: a posição na tela volta ao viewBox do SVG e daí a latitude/longitude (2 casas,
-  // ~1 km — mais que isso o clique não distingue). Fora do quadro do mapa não faz nada.
-  const marcarNoMapa = (e: MouseEvent<HTMLDivElement>) => {
-    if (!podeEditar) return;
-    const svg = e.currentTarget.querySelector("svg");
-    const matriz = svg?.getScreenCTM();
-    if (!svg || !matriz) return;
-    const pt = new DOMPoint(e.clientX, e.clientY).matrixTransform(matriz.inverse());
-    const lugar = pontoDoMapa(pt.x, pt.y);
-    if (!lugar) return;
-    const arred = (v: number) => Math.round(v * 100) / 100;
-    atualizar((d) => comLocal(d, { ...d.local, latitude: arred(lugar.lat), longitude: arred(lugar.lon), deOndeVeio: "digitado" }));
-  };
-
   // Apagar a coordenada é uma resposta (sem local); apagar o norte não é norte 0: o campo volta ao valor de antes.
   const digitar = (campo: "latitude" | "longitude" | "norteGraus", v: number | null) => {
     if (campo === "norteGraus" && v === null) return;
@@ -60,7 +38,7 @@ export function EtapaLocal(p: PropsEtapa & { localizacaoProjeto: LocalizacaoDoPr
     proj && atualizar((d) => comLocal(d, { latitude: proj.latitude, longitude: proj.longitude, norteGraus: proj.norteGraus, deOndeVeio: "projeto" }));
 
   return (
-    <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,26rem)_minmax(0,38rem)]">
+    <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]">
       <div className="min-w-0 space-y-4">
         <Card id={idDoAlvo("local")} tabIndex={-1} className="gap-0 py-0 outline-none">
           <CabecalhoCartao n={1} titulo="Localização da obra" />
@@ -151,20 +129,9 @@ export function EtapaLocal(p: PropsEtapa & { localizacaoProjeto: LocalizacaoDoPr
       </div>
 
       <Card className="min-w-0 gap-0 py-0">
-        <CabecalhoCartao titulo="Mapa das isopletas (Figura 1)" />
+        <CabecalhoCartao titulo="Mapa da obra" />
         <div className="space-y-2 p-4">
-          <p className="text-xs text-muted-foreground">
-            {podeEditar
-              ? "Clique no mapa para marcar a obra (preenche a latitude e a longitude; ajuste fino nos campos)."
-              : "Localização da obra nas isopletas."}
-          </p>
-          <div
-            className={cn("mx-auto max-w-[34rem] [&>svg]:h-auto [&>svg]:w-full", podeEditar && "cursor-crosshair")}
-            role="img"
-            aria-label="Localização da obra nas isopletas de V0, com as quatro direções do perfil do terreno"
-            onClick={marcarNoMapa}
-            dangerouslySetInnerHTML={{ __html: mapa }}
-          />
+          <MapaVento doc={doc} podeEditar={podeEditar} onMudarLocal={(mudar) => atualizar((d) => comLocal(d, mudar(d.local)))} />
         </div>
       </Card>
     </div>

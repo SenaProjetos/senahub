@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { dentroDoPoligono, ISOPLETAS } from "../../calc/vento/isopletas";
 import { CONTORNO_BRASIL } from "./brasil-contorno";
 import { coresForaDaPaleta } from "./vento-comum";
-import { pontoDoMapa, projetarMapa, svgMapa } from "./vento-mapa";
+import { projetarMapa, svgMapa } from "./vento-mapa";
 
 const RECIFE = { lat: -8.05, lon: -34.9 };
 const PORTO_ALEGRE = { lat: -30.03, lon: -51.23 };
@@ -93,22 +93,7 @@ describe("CONTORNO_BRASIL", () => {
   });
 });
 
-describe("pontoDoMapa", () => {
-  it("desfaz projetarMapa", () => {
-    for (const p of [RECIFE, PORTO_ALEGRE]) {
-      const [x, y] = projetarMapa(p.lat, p.lon);
-      const volta = pontoDoMapa(x, y);
-      expect(volta?.lat).toBeCloseTo(p.lat, 9);
-      expect(volta?.lon).toBeCloseTo(p.lon, 9);
-    }
-  });
-
-  it("devolve nulo fora do quadro do mapa", () => {
-    expect(pontoDoMapa(0, 0)).toBeNull();
-    const [x, y] = projetarMapa(-36, -50);
-    expect(pontoDoMapa(x, y)).toBeNull();
-  });
-
+describe("svgMapa sem ponto", () => {
   it("sem ponto, desenha o mapa sem a obra nem as direções", () => {
     const svg = svgMapa(null, AZIMUTES);
     expect(svg).toContain("data-contorno");

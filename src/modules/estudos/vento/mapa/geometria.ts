@@ -78,16 +78,22 @@ export function contornoNaTela(
     });
 }
 
-/** A alça fica no +Y do modelo, a `raioPx` da obra. */
+/**
+ * Direção da alça no modelo: 45° do +Y para o +X (horário). Fora dos eixos do modelo, onde costumam ficar as setas
+ * das direções de vento (0°/90°/180°/270° seguem U e V, que quase sempre são X e Y).
+ */
+export const ANGULO_DA_ALCA = 45;
+
+/** A alça fica a `ANGULO_DA_ALCA` do +Y do modelo, a `raioPx` da obra. */
 export function posicaoDaAlca(obraTela: [number, number], norteGraus: number, raioPx: number): [number, number] {
-  const az = azimuteDoVetor([0, 1], norteGraus) * RAD;
+  const az = normalizar(ANGULO_DA_ALCA - norteGraus) * RAD;
   return [obraTela[0] + raioPx * Math.sin(az), obraTela[1] - raioPx * Math.cos(az)];
 }
 
 /** Norte do estudo para a alça sob o ponteiro, em [0, 360) arredondado a 0,5°. */
 export function norteDaAlca(obraTela: [number, number], ponteiro: [number, number]): number {
   const az = Math.atan2(ponteiro[0] - obraTela[0], obraTela[1] - ponteiro[1]) / RAD;
-  return normalizar(Math.round(normalizar(-az) * 2) / 2);
+  return normalizar(Math.round(normalizar(ANGULO_DA_ALCA - az) * 2) / 2);
 }
 
 /**

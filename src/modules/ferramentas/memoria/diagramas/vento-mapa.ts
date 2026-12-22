@@ -32,18 +32,6 @@ export function projetarMapa(lat: number, lon: number): [number, number] {
   return [MARGEM_X + (lon - LON_O) * PX_POR_GRAU * COS_CENTRAL, MARGEM_Y + (LAT_N - lat) * PX_POR_GRAU];
 }
 
-/**
- * Posição no desenho (unidades do `viewBox`) → latitude/longitude, inverso de `projetarMapa`. Nulo fora do quadro do
- * mapa (margens, título e legenda): a tela usa para marcar a obra com um clique.
- */
-export function pontoDoMapa(x: number, y: number): { lat: number; lon: number } | null {
-  const lon = LON_O + (x - MARGEM_X) / (PX_POR_GRAU * COS_CENTRAL);
-  const lat = LAT_N - (y - MARGEM_Y) / PX_POR_GRAU;
-  if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
-  if (lat > LAT_N || lat < LAT_S || lon < LON_O || lon > LON_L) return null;
-  return { lat, lon };
-}
-
 const caminho = (pontos: Ponto[], fechar: boolean): string =>
   pontos
     .map(([lat, lon], i) => {

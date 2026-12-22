@@ -101,9 +101,9 @@ describe("contornoNaTela", () => {
 });
 
 describe("alça de giro", () => {
-  it("ponteiro acima da obra → norte 0; à direita → 270; múltiplo de 0,5", () => {
-    expect(norteDaAlca([100, 100], [100, 40])).toBe(0);
-    expect(norteDaAlca([100, 100], [160, 100])).toBe(270);
+  it("alça a 45° do +Y do modelo: ponteiro acima da obra → norte 45; à direita → 315; múltiplo de 0,5", () => {
+    expect(norteDaAlca([100, 100], [100, 40])).toBe(45);
+    expect(norteDaAlca([100, 100], [160, 100])).toBe(315);
     expect(norteDaAlca([100, 100], [137, 61]) % 0.5).toBe(0);
   });
   it.each([0, 12.5, 90, 181, 359.5])("posição da alça e volta ao norte %s", (n) => {
