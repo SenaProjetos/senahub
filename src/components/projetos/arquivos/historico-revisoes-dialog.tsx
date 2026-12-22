@@ -97,15 +97,17 @@ export function HistoricoRevisoesDialog({ uploadId, nomeDocumento, open, onOpenC
                   </div>
                   <p className="mt-0.5 text-xs text-muted-foreground">Enviado por {r.autor ?? "—"}</p>
                   {r.reemissoes.length > 0 && (
-                    <div className="mt-1.5 flex flex-wrap gap-1">
+                    <ul className="mt-1.5 space-y-1">
                       {r.reemissoes.map((re) => (
-                        <Badge key={re.em} variant="outline" className="text-[10px]" title={re.motivo ?? undefined}>
-                          Reemitida {formatarData(re.em)}
-                          {re.deVersao !== null && re.paraVersao !== null ? ` · v${re.deVersao} → v${re.paraVersao}` : ""}
-                          {re.motivo ? ` · ${re.motivo}` : ""}
-                        </Badge>
+                        <li key={re.em} className="text-xs">
+                          <Badge variant="outline" className="text-[10px]">
+                            Reemitida {formatarData(re.em)}
+                            {re.deVersao !== null && re.paraVersao !== null ? ` · v${re.deVersao} → v${re.paraVersao}` : ""}
+                          </Badge>
+                          {re.motivo && <p className="mt-0.5 break-words text-muted-foreground">{re.motivo}</p>}
+                        </li>
                       ))}
-                    </div>
+                    </ul>
                   )}
                   {(r.pendenciasCriadas > 0 || r.pendenciasResolvidas > 0) && (
                     <div className="mt-1.5 flex flex-wrap gap-1">

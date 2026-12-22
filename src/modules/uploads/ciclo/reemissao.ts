@@ -23,8 +23,17 @@ export type SituacaoReemissao = {
     temPendencia: boolean;
     temPedidoCliente: boolean;
     temControle: boolean;
+    /** Arquivo desta revisão na lixeira: iria junto para a publicada (falsa pendência I6, restauração sem conferência). */
+    temLixeira: boolean;
   };
-  anterior: { numero: number; estado: EstadoRevisao; bloqueada: boolean; arquivos: ArquivoReemissao[] } | null;
+  anterior: {
+    numero: number;
+    estado: EstadoRevisao;
+    bloqueada: boolean;
+    /** Pedido de revisão ou aprovação de entrega do cliente aguardando sobre ESTA revisão. */
+    temClienteAguardando: boolean;
+    arquivos: ArquivoReemissao[];
+  } | null;
 };
 
 export const MOTIVO_REEMISSAO_SO_ADMIN = "Só um administrador pode reemitir uma revisão publicada.";
@@ -37,6 +46,10 @@ export const motivoReemissaoFormatoNovo = (ext: string, rotulo: string) =>
 export const MOTIVO_REEMISSAO_AJUSTE = "Há arquivo com ajuste solicitado nesta revisão. Resolva antes de reemitir.";
 export const MOTIVO_REEMISSAO_VINCULOS =
   "Esta revisão tem apontamento, pedido do cliente ou controle. Ela não pode ser reemitida.";
+export const MOTIVO_REEMISSAO_LIXEIRA =
+  "Há arquivo desta revisão na lixeira. Restaure ou exclua em definitivo antes de reemitir.";
+export const motivoReemissaoClienteAguardando = (rotulo: string) =>
+  `A ${rotulo} tem pedido de revisão ou aprovação do cliente aguardando resposta. Resolva antes de reemitir.`;
 export const rotuloReemitir = (numeroAnterior: number) => `Reemitir como ${rotuloRevisao(numeroAnterior)}…`;
 
 /** Por que NÃO pode reemitir — `null` = pode (falta só o que o serviço confere: nome, hash e carimbo). */
@@ -46,7 +59,9 @@ export function motivoParaNaoReemitir(s: SituacaoReemissao): string | null {
   if (aberta.estado !== "em_andamento") return MOTIVO_REEMISSAO_NAO_ABERTA;
   if (!aberta.ultimaDoDocumento || anterior.numero !== aberta.numero - 1) return MOTIVO_REEMISSAO_NAO_ULTIMA;
   if (anterior.bloqueada) return MOTIVO_BLOQUEADA;
+  if (anterior.temClienteAguardando) return motivoReemissaoClienteAguardando(rotuloRevisao(anterior.numero));
   if (aberta.arquivos.length === 0) return MOTIVO_REEMISSAO_SEM_ARQUIVO;
+  if (aberta.temLixeira) return MOTIVO_REEMISSAO_LIXEIRA;
   const formatos = new Set(anterior.arquivos.map((a) => a.ext));
   const novo = aberta.arquivos.find((a) => !formatos.has(a.ext));
   if (novo) return motivoReemissaoFormatoNovo(novo.ext, rotuloRevisao(anterior.numero));

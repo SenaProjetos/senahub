@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   MOTIVO_REEMISSAO_AJUSTE,
+  MOTIVO_REEMISSAO_LIXEIRA,
+  motivoReemissaoClienteAguardando,
   MOTIVO_REEMISSAO_NAO_ABERTA,
   MOTIVO_REEMISSAO_NAO_ULTIMA,
   MOTIVO_REEMISSAO_SEM_ARQUIVO,
@@ -34,12 +36,13 @@ function situacao(p: { aberta?: Partial<SituacaoReemissao["aberta"]>; anterior?:
       temPendencia: false,
       temPedidoCliente: false,
       temControle: false,
+      temLixeira: false,
       ...p.aberta,
     },
     anterior:
       p.anterior === null
         ? null
-        : { numero: 1, estado: "publicado", bloqueada: false, arquivos: [arq("a-pdf", "pdf"), arq("a-dwg", "dwg")], ...p.anterior },
+        : { numero: 1, estado: "publicado", bloqueada: false, temClienteAguardando: false, arquivos: [arq("a-pdf", "pdf"), arq("a-dwg", "dwg")], ...p.anterior },
   };
 }
 
@@ -107,5 +110,15 @@ describe("trocasDaReemissao", () => {
 describe("rotuloReemitir", () => {
   it("usa o rótulo da revisão anterior", () => {
     expect(rotuloReemitir(1)).toBe("Reemitir como R00…");
+  });
+});
+
+describe("motivoParaNaoReemitir — revisão final", () => {
+  it("arquivo da revisão aberta na lixeira: recusa (não vai para a publicada)", () => {
+    expect(motivoParaNaoReemitir(situacao({ aberta: { temLixeira: true } }))).toBe(MOTIVO_REEMISSAO_LIXEIRA);
+  });
+
+  it("pedido ou aprovação do cliente aguardando na publicada: recusa", () => {
+    expect(motivoParaNaoReemitir(situacao({ anterior: { temClienteAguardando: true } }))).toBe(motivoReemissaoClienteAguardando("R00"));
   });
 });

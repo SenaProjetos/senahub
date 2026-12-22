@@ -22,6 +22,7 @@ import { rotuloRevisao } from "@/lib/utils";
 import { notificarPublicacao, notificarReemissao, notificarTransicao, notificarControle } from "./notificacoes";
 import { MOTIVO_REEMISSAO_SO_ADMIN } from "./reemissao";
 import { problemasDaReemissao, reemitirNoBanco, situacaoDaReemissao, type ConferenciaReemissao } from "./reemissao-service";
+import { apagarCopiasQr } from "@/modules/uploads/qr-prancha/limpeza";
 
 /**
  * Ações do ciclo documental. Cada uma: `defineAction` (sessão, permissão fina, Zod, auditoria) →
@@ -214,7 +215,8 @@ export const reemitirRevisao = defineAction(
       /** Carimbo ilegível: o administrador confirmou a reemissão sem a conferência (vai no evento). */
       confirmarSemCarimbo: z.boolean().optional(),
     }),
-    entidadeId: (_d, input) => input.revisaoId,
+    // A R(n+1) do input é apagada: o registro fica na R(n) que recebeu a versão.
+    entidadeId: (d, input) => (d as { revisaoId?: string } | undefined)?.revisaoId ?? input.revisaoId,
     capturarAntes: async (input) => {
       const aberta = await prisma.documentoRevisao.findUnique({ where: { id: input.revisaoId } });
       const anterior = aberta
@@ -236,6 +238,8 @@ export const reemitirRevisao = defineAction(
       confirmarSemCarimbo: input.confirmarSemCarimbo === true,
     });
     await notificarReemissao(r, user.id, input.motivo);
+    // A cópia carimbada com QR é do arquivo substituído: sai do disco (melhor esforço, nunca lança).
+    for (const u of r.substituidos) await apagarCopiasQr(u);
     revalidatePath(`/projetos/${r.projetoId}`, "layout");
     return { revisaoId: r.revisaoId, numero: r.numero, versao: r.versao };
   },

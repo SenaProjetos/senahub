@@ -5,7 +5,7 @@ import { ActionError } from "@/lib/with-action";
 import { gravarEventoNoTx } from "@/modules/uploads/historico/service";
 import { conferirCarimbo, MOTIVO_CARIMBO_ILEGIVEL } from "./carimbo";
 import { contextoDoNome, type CarimboDoEnvio } from "./envio-analise";
-import { mensagemDosProblemas, problemasDoEnvio } from "./envio-regras";
+import { problemasDoEnvio } from "./envio-regras";
 import type { EstadoRevisao } from "./estados";
 import { motivoParaNaoReemitir, trocasDaReemissao, type ArquivoReemissao, type SituacaoReemissao, type TrocaReemissao } from "./reemissao";
 import { MOTIVO_MUDOU } from "./transicoes";
@@ -55,6 +55,20 @@ async function arquivosVigentes(db: Db, revisaoId: string): Promise<(ArquivoReem
   }));
 }
 
+/**
+ * Pedido de revisão ou aprovação de entrega do cliente aguardando sobre a revisão. O pedido e a aprovação
+ * guardam o arquivo e a impressão digital de HOJE; trocar o arquivo por baixo deles mudaria o que o cliente
+ * está respondendo. Leitura plana: itens → ids das aprovações → contagem das aguardando.
+ */
+async function clienteAguardandoNaRevisao(db: Db, revisaoId: string): Promise<boolean> {
+  const pedidos = await db.pedidoRevisaoCliente.count({ where: { revisaoId, status: "aguardando" } });
+  if (pedidos > 0) return true;
+  const itens = await db.aprovacaoEntregaItem.findMany({ where: { revisaoId }, select: { aprovacaoId: true } });
+  if (itens.length === 0) return false;
+  const ids = [...new Set(itens.map((i) => i.aprovacaoId))];
+  return (await db.aprovacaoEntrega.count({ where: { id: { in: ids }, status: "aguardando" } })) > 0;
+}
+
 /** O que a regra pura precisa, lido do banco (fora ou dentro da transação). */
 export async function situacaoDaReemissao(db: Db, revisaoAbertaId: string): Promise<SituacaoLida> {
   const sel = { id: true, numero: true, estado: true, ultimaVersao: true, documentoId: true } as const;
@@ -83,7 +97,13 @@ export async function situacaoDaReemissao(db: Db, revisaoAbertaId: string): Prom
   const pendencias = await db.pendencia.count({ where: { OR: [{ revisaoOrigemId: aberta.id }, { revisaoResolucaoId: aberta.id }] } });
   const pedidos = await db.pedidoRevisaoCliente.count({ where: { revisaoId: aberta.id } });
   const aprovacoes = await db.aprovacaoEntregaItem.count({ where: { revisaoId: aberta.id } });
-  const controles = await db.controleRevisao.count({ where: { revisaoId: aberta.id, removidoEm: null } });
+  // Todos, inclusive os removidos: o controle removido guarda o histórico e apontaria para a R(n+1) apagada.
+  const controles = await db.controleRevisao.count({ where: { revisaoId: aberta.id } });
+  // `not: undefined` desliga só o filtro global de versão; `excluidoEm` explícito pega a lixeira.
+  const lixeira = await db.upload.count({
+    where: { revisaoId: aberta.id, excluidoEm: { not: null }, substituidoPorId: { not: undefined } },
+  });
+  const clienteAguardando = anterior ? await clienteAguardandoNaRevisao(db, anterior.id) : false;
 
   const lida = (r: typeof aberta): RevisaoLida => ({ ...r, estado: r.estado as EstadoRevisao });
   return {
@@ -95,9 +115,16 @@ export async function situacaoDaReemissao(db: Db, revisaoAbertaId: string): Prom
       temPendencia: pendencias > 0,
       temPedidoCliente: pedidos + aprovacoes > 0,
       temControle: controles > 0,
+      temLixeira: lixeira > 0,
     },
     anterior: anterior
-      ? { numero: anterior.numero, estado: anterior.estado as EstadoRevisao, bloqueada: bloqueios > 0, arquivos: arquivosAnterior }
+      ? {
+          numero: anterior.numero,
+          estado: anterior.estado as EstadoRevisao,
+          bloqueada: bloqueios > 0,
+          temClienteAguardando: clienteAguardando,
+          arquivos: arquivosAnterior,
+        }
       : null,
     ids: { aberta: aberta.id, anterior: anterior?.id ?? null },
     aberta_: lida(aberta),
@@ -112,6 +139,17 @@ export async function situacaoDaReemissao(db: Db, revisaoAbertaId: string): Prom
   };
 }
 
+/** Uma frase só passa como veio; várias levam o prefixo da reemissão (não o do envio para análise). */
+export function mensagemDaReemissao(problemas: readonly string[]): string {
+  if (problemas.length === 1) return problemas[0];
+  return `Corrija antes de reemitir:\n${problemas.map((p) => `• ${p}`).join("\n")}`;
+}
+
+/** O arquivo cujo nome e carimbo valem pela revisão: o PDF, senão o mais recente. */
+export function arquivoPrincipal<T extends ArquivoReemissao>(arquivos: readonly T[]): T | undefined {
+  return arquivos.find((a) => a.ext === "pdf") ?? arquivos[0];
+}
+
 export type ConferenciaReemissao = { problemas: string[]; carimboIlegivel: boolean; trocas: TrocaReemissao[] };
 
 /**
@@ -123,7 +161,7 @@ export async function problemasDaReemissao(db: Db, s: SituacaoLida, carimbo: Car
   const estrutura = motivoParaNaoReemitir(s);
   if (estrutura || !s.anterior) return { problemas: [estrutura ?? ""], carimboIlegivel: false, trocas: [] };
   const anterior = s.anterior;
-  const principal = s.aberta.arquivos.find((a) => a.ext === "pdf") ?? s.aberta.arquivos[0];
+  const principal = arquivoPrincipal(s.aberta.arquivos)!;
   const ctx = await contextoDoNome(db, {
     projetoId: s.documento.projetoId,
     disciplinaId: s.documento.disciplinaId,
@@ -161,6 +199,8 @@ export type ResultadoReemissao = {
   /** Autores dos arquivos movidos (destino do aviso, sem quem reemitiu). */
   autores: string[];
   trocas: TrocaReemissao[];
+  /** Arquivos que deixaram de ser vigentes (para apagar as cópias do QR depois do commit). */
+  substituidos: { id: string; caminho: string }[];
 };
 
 /**
@@ -184,8 +224,10 @@ export async function reemitirNoBanco(p: {
       // Relida sob a trava: outra reemissão, um envio ou uma publicação no meio mudam o resultado.
       const s = await situacaoDaReemissao(tx, p.revisaoAbertaId);
       if (s.ids.anterior !== previa.ids.anterior) throw new ActionError(MOTIVO_MUDOU);
+      // O carimbo foi lido antes da transação: se o PDF vigente mudou no meio, a leitura é de outro arquivo.
+      if (p.carimbo && p.carimbo.nomeArquivo !== arquivoPrincipal(s.aberta.arquivos)?.nome) throw new ActionError(MOTIVO_MUDOU);
       const conf = await problemasDaReemissao(tx, s, p.carimbo);
-      if (conf.problemas.length > 0) throw new ActionError(mensagemDosProblemas(conf.problemas));
+      if (conf.problemas.length > 0) throw new ActionError(mensagemDaReemissao(conf.problemas));
       if (conf.carimboIlegivel && !p.confirmarSemCarimbo) throw new ActionError(MOTIVO_CARIMBO_ILEGIVEL);
       const anterior = s.anterior_!;
       const aberta = s.aberta_;
@@ -198,12 +240,19 @@ export async function reemitirNoBanco(p: {
       });
       if (sobe.count !== 1) throw new ActionError(MOTIVO_MUDOU);
 
-      // Todos os arquivos da R(n+1) — vigentes, substituídos e na lixeira — vão para a R(n) nesta versão. O
-      // `not: undefined` escapa dos filtros globais (lixeira e `versaoAtual`).
-      await tx.upload.updateMany({
+      // Todos os arquivos da R(n+1) — vigentes e substituídos (lixeira já foi recusada) — vão para a R(n) nesta
+      // versão, lidos POR ID sob a trava. `{ not: undefined }` desliga os filtros globais de leitura (versão e
+      // lixeira); o updateMany não passa por eles.
+      const todos = await tx.upload.findMany({
         where: { revisaoId: aberta.id, substituidoPorId: { not: undefined }, excluidoEm: { not: undefined } },
+        select: { id: true },
+      });
+      const idsMovidos = todos.map((u) => u.id);
+      const movidos = await tx.upload.updateMany({
+        where: { id: { in: idsMovidos }, revisaoId: aberta.id },
         data: { revisaoId: anterior.id, versaoNaRevisao: versao },
       });
+      if (movidos.count !== idsMovidos.length) throw new ActionError(MOTIVO_MUDOU);
       const vigentes = s.aberta.arquivos.map((a) => a.id);
       const validados = await tx.upload.updateMany({
         where: { id: { in: vigentes }, revisaoId: anterior.id, excluidoEm: null, substituidoPorId: null },
@@ -218,7 +267,24 @@ export async function reemitirNoBanco(p: {
         if (troca.count !== 1) throw new ActionError(MOTIVO_MUDOU);
       }
 
-      await tx.documentoEvento.updateMany({ where: { revisaoId: aberta.id }, data: { revisaoId: anterior.id } });
+      // Link de seleção guarda ids de upload: o arquivo novo toma o lugar do substituído em cada link do projeto.
+      for (const t of conf.trocas) {
+        const links = await tx.linkPublicoArquivos.findMany({
+          where: { projetoId: s.documento.projetoId, uploadIds: { has: t.antigoId } },
+          select: { id: true, uploadIds: true },
+        });
+        for (const l of links) {
+          const uploadIds = [...new Set(l.uploadIds.map((id) => (id === t.antigoId ? t.novoId : id)))];
+          await tx.linkPublicoArquivos.update({ where: { id: l.id }, data: { uploadIds } });
+        }
+      }
+
+      // Eventos de alteração passam para a R(n); os de estado ficam com a R(n+1) (o histórico do documento
+      // ainda conta que ela existiu, e o histórico de estados da R(n) não ganha transições que não foram dela).
+      await tx.documentoEvento.updateMany({
+        where: { revisaoId: aberta.id, NOT: { tipo: "estado" } },
+        data: { revisaoId: anterior.id },
+      });
       await gravarEventoNoTx(tx, {
         documentoId: aberta.documentoId,
         revisaoId: anterior.id,
@@ -234,7 +300,14 @@ export async function reemitirNoBanco(p: {
           ...(conf.carimboIlegivel ? { semCarimbo: true } : {}),
         },
       });
+      // Um envio no meio (rota de upload sem trava da revisão) deixaria arquivo órfão: recusa.
+      const sobrou = await tx.upload.count({ where: { revisaoId: aberta.id, substituidoPorId: { not: undefined }, excluidoEm: { not: undefined } } });
+      if (sobrou > 0) throw new ActionError(MOTIVO_MUDOU);
       await tx.documentoRevisao.delete({ where: { id: aberta.id } });
+      const substituidos = await tx.upload.findMany({
+        where: { id: { in: conf.trocas.map((t) => t.antigoId) }, substituidoPorId: { not: undefined } },
+        select: { id: true, caminho: true },
+      });
 
       const autores = s.autores.filter((id) => id !== p.userId);
       return {
@@ -247,6 +320,7 @@ export async function reemitirNoBanco(p: {
         disciplinaId: s.documento.disciplinaId,
         autores,
         trocas: conf.trocas,
+        substituidos,
       };
     });
   } catch (err) {

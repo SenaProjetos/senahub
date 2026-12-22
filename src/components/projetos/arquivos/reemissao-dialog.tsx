@@ -53,7 +53,17 @@ export function ReemissaoDialog({ pedido, onFechar }: { pedido: PedidoCiclo; onF
 
   const atual = previa?.revisaoId === revisaoId ? previa : null;
   const rotulo = atual?.rotulo || (pedido.ciclo.anterior ? rotuloRevisao(pedido.ciclo.anterior.numero) : "");
-  const bloqueia = !atual || !!atual.erro || atual.problemas.length > 0 || (atual.carimboIlegivel && !semCarimbo);
+  // Por que o botão está desabilitado, em texto (o leitor de tela recebe pelo aria-describedby).
+  const porQueNao = !atual
+    ? null
+    : atual.erro || atual.problemas.length > 0
+      ? "Corrija o que está acima para reemitir."
+      : atual.carimboIlegivel && !semCarimbo
+        ? "Confirme a reemissão sem a conferência do carimbo."
+        : !motivo.trim()
+          ? "Informe o motivo para reemitir."
+          : null;
+  const bloqueia = !atual || porQueNao !== null;
 
   function executar() {
     if (!revisaoId) return;
@@ -74,7 +84,7 @@ export function ReemissaoDialog({ pedido, onFechar }: { pedido: PedidoCiclo; onF
     <Dialog open onOpenChange={(aberto) => !aberto && !pendente && onFechar()}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>Reemitir como {rotulo}</DialogTitle>
+          <DialogTitle>{rotulo ? `Reemitir como ${rotulo}` : "Reemitir revisão"}</DialogTitle>
           <DialogDescription>
             <span className="block truncate font-medium text-foreground/80" title={pedido.nome}>{pedido.nome}</span>
             Correção só de formatação: os arquivos desta revisão viram a versão seguinte da {rotulo} publicada, e esta
@@ -109,7 +119,7 @@ export function ReemissaoDialog({ pedido, onFechar }: { pedido: PedidoCiclo; onF
             </div>
           )}
           <div className="space-y-1.5">
-            <Label htmlFor="reemissao-motivo">Motivo</Label>
+            <Label htmlFor="reemissao-motivo">Motivo (obrigatório)</Label>
             <textarea
               id="reemissao-motivo"
               value={motivo}
@@ -128,10 +138,15 @@ export function ReemissaoDialog({ pedido, onFechar }: { pedido: PedidoCiclo; onF
               {erro}
             </p>
           )}
+          {porQueNao && (
+            <p id="reemissao-por-que-nao" className="text-xs text-muted-foreground">
+              {porQueNao}
+            </p>
+          )}
         </DialogBody>
         <DialogFooter>
           <Button variant="outline" onClick={onFechar} disabled={pendente}>Cancelar</Button>
-          <Button onClick={executar} disabled={pendente || bloqueia || !motivo.trim()}>
+          <Button onClick={executar} disabled={pendente || bloqueia} aria-describedby={porQueNao ? "reemissao-por-que-nao" : undefined}>
             {pendente ? "Aguarde…" : "Reemitir"}
           </Button>
         </DialogFooter>

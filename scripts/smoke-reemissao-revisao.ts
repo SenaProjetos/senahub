@@ -15,7 +15,10 @@ import { proximoCodigoProjeto } from "../src/modules/projetos/numbering";
 import { aplicarControleNoBanco, arquivarNoBanco, enviarParaAnaliseNoBanco, publicarNoBanco } from "../src/modules/uploads/ciclo/service";
 import { reemitirNoBanco } from "../src/modules/uploads/ciclo/reemissao-service";
 import {
+  MOTIVO_REEMISSAO_AJUSTE,
+  MOTIVO_REEMISSAO_LIXEIRA,
   MOTIVO_REEMISSAO_NAO_ABERTA,
+  motivoReemissaoClienteAguardando,
   MOTIVO_REEMISSAO_SEM_PUBLICADA,
   motivoReemissaoFormatoNovo,
 } from "../src/modules/uploads/ciclo/reemissao";
@@ -127,6 +130,13 @@ async function main() {
     await prisma.documentoEvento.create({
       data: { documentoId: a.d.id, revisaoId: a1.id, tipo: "envio", categoria: "alteracao", userId: usuario.id },
     });
+    await prisma.documentoEvento.create({
+      data: { documentoId: a.d.id, revisaoId: a1.id, tipo: "estado", categoria: "alteracao", userId: usuario.id, detalhe: { de: "em_andamento", para: "em_andamento", revisao: 2 } },
+    });
+    const tokenSelecao = `${tag}_sel`;
+    await prisma.linkPublicoArquivos.create({
+      data: { projetoId: projeto.id, token: tokenSelecao, escopo: "selecao", uploadIds: [a.ups[0].id], criadoPorId: usuario.id },
+    });
     const linkAntes = await idsNoLink();
     check("antes: o link serve a R00 v1", a.ups.every((u) => linkAntes.has(u.id)));
 
@@ -152,7 +162,10 @@ async function main() {
     );
     const evReem = await prisma.documentoEvento.findFirst({ where: { documentoId: a.d.id, tipo: "revisao_reemitida" }, select: { revisaoId: true, detalhe: true } });
     check("evento revisao_reemitida na R00, com motivo", evReem?.revisaoId === a.r.id && (evReem.detalhe as { motivo?: string }).motivo === "Logomarca do contratado");
-    check("eventos da R01 passam para a R00", (await prisma.documentoEvento.count({ where: { revisaoId: a1.id } })) === 0);
+    check("eventos de alteração da R01 passam para a R00", (await prisma.documentoEvento.count({ where: { revisaoId: a.r.id, tipo: "envio" } })) === 1);
+    check("eventos de estado da R01 não entram na R00", (await prisma.documentoEvento.count({ where: { revisaoId: a1.id, tipo: "estado" } })) === 1);
+    const sel = await prisma.linkPublicoArquivos.findUniqueOrThrow({ where: { token: tokenSelecao }, select: { uploadIds: true } });
+    check("link de seleção passa a apontar o arquivo novo", sel.uploadIds.length === 1 && sel.uploadIds[0] === novoPdf.id);
     const controles = await prisma.controleRevisao.findMany({ where: { revisaoId: a.r.id, removidoEm: null }, select: { tipo: true } });
     check("'Enviado ao cliente' continua na R00", controles.some((c) => c.tipo === "enviado_cliente"));
     const linkDepois = await idsNoLink();
@@ -203,6 +216,27 @@ async function main() {
     await upload(g.d.id, g1.id, "pdf");
     check("R00 arquivada: recusa", (await recusa(() => reemitir(g1.id))) === MOTIVO_REEMISSAO_SEM_PUBLICADA);
 
+    const l = await r00Publicada("lixeira", ["pdf"]);
+    const l1 = await r01(l.d.id);
+    await upload(l.d.id, l1.id, "pdf");
+    const naLixeira = await upload(l.d.id, l1.id, "pdf");
+    await prisma.upload.update({ where: { id: naLixeira.id }, data: { excluidoEm: new Date() } });
+    check("arquivo da R01 na lixeira: recusa", (await recusa(() => reemitir(l1.id))) === MOTIVO_REEMISSAO_LIXEIRA);
+
+    const m = await r00Publicada("pedido", ["pdf"]);
+    const m1 = await r01(m.d.id);
+    await upload(m.d.id, m1.id, "pdf");
+    await prisma.pedidoRevisaoCliente.create({
+      data: { projetoId: projeto.id, documentoId: m.d.id, revisaoId: m.r.id, uploadId: m.ups[0].id, autorId: usuario.id, comentario: "smoke" },
+    });
+    check("pedido do cliente aguardando na R00: recusa", (await recusa(() => reemitir(m1.id))) === motivoReemissaoClienteAguardando("R00"));
+
+    const k = await r00Publicada("ajuste", ["pdf"]);
+    const k1 = await r01(k.d.id);
+    const comAjuste = await upload(k.d.id, k1.id, "pdf");
+    await prisma.upload.update({ where: { id: comAjuste.id }, data: { revisaoObs: "corrigir" } });
+    check("arquivo com ajuste solicitado: recusa", (await recusa(() => reemitir(k1.id))) === MOTIVO_REEMISSAO_AJUSTE);
+
     const nada = await prisma.documentoRevisao.findUniqueOrThrow({ where: { id: c.r.id }, select: { ultimaVersao: true } });
     check("recusa não muda nada (R00 segue v1, R01 existe)", nada.ultimaVersao === 1 && (await existe(c1.id)));
 
@@ -217,7 +251,7 @@ async function main() {
     check("corrida: exatamente uma reemissão", feitos === 1 && hr.ultimaVersao === 2);
     check("corrida: a outra recebe uma recusa clara", motivos.length === 1 && (motivos[0] === MOTIVO_MUDOU || motivos[0] === "Revisão não encontrada."));
   } finally {
-    await prisma.linkPublicoArquivos.deleteMany({ where: { token: tokenLink } });
+    await prisma.linkPublicoArquivos.deleteMany({ where: { projetoId: projeto.id } });
     await prisma.projeto.delete({ where: { id: projeto.id } });
     await prisma.cliente.delete({ where: { id: cliente.id } });
   }
