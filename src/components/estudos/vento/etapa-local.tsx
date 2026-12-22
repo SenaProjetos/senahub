@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, type MouseEvent } from "react";
 import { MapPin } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -11,7 +11,8 @@ import { fmtTela } from "@/components/ferramentas/tabela-cargas";
 import { azimuteDaDirecao } from "@/modules/ferramentas/calc/vento/direcoes";
 import { v0NoPonto } from "@/modules/ferramentas/calc/vento/isopletas";
 import { DIRECOES, type Direcao } from "@/modules/ferramentas/calc/vento/tipos";
-import { svgMapa } from "@/modules/ferramentas/memoria/diagramas/vento-mapa";
+import { pontoDoMapa, svgMapa } from "@/modules/ferramentas/memoria/diagramas/vento-mapa";
+import { cn } from "@/lib/utils";
 import type { ConteudoVento } from "@/modules/estudos/vento/conteudo";
 
 import { Aviso, BotaoConfirmar, idDoAlvo, RotuloCampo, type PropsEtapa } from "./comum";
@@ -48,10 +49,23 @@ export function EtapaLocal(p: PropsEtapa & { localizacaoProjeto: LocalizacaoDoPr
 
   const ponto = useMemo(() => (latitude !== null && longitude !== null ? v0NoPonto(latitude, longitude) : null), [latitude, longitude]);
   const mapa = useMemo(() => {
-    if (latitude === null || longitude === null) return null;
     const azimutes = Object.fromEntries(DIRECOES.map((d) => [d, azimuteDaDirecao(d, doc.eixos.anguloGraus, norteGraus)])) as Record<Direcao, number>;
-    return svgMapa({ lat: latitude, lon: longitude }, azimutes);
+    return svgMapa(latitude !== null && longitude !== null ? { lat: latitude, lon: longitude } : null, azimutes);
   }, [latitude, longitude, norteGraus, doc.eixos.anguloGraus]);
+
+  // Clique no mapa marca a obra: a posição na tela volta ao viewBox do SVG e daí a latitude/longitude (2 casas,
+  // ~1 km — mais que isso o clique não distingue). Fora do quadro do mapa não faz nada.
+  const marcarNoMapa = (e: MouseEvent<HTMLDivElement>) => {
+    if (!podeEditar) return;
+    const svg = e.currentTarget.querySelector("svg");
+    const matriz = svg?.getScreenCTM();
+    if (!svg || !matriz) return;
+    const pt = new DOMPoint(e.clientX, e.clientY).matrixTransform(matriz.inverse());
+    const lugar = pontoDoMapa(pt.x, pt.y);
+    if (!lugar) return;
+    const arred = (v: number) => Math.round(v * 100) / 100;
+    atualizar((d) => comLocal(d, { ...d.local, latitude: arred(lugar.lat), longitude: arred(lugar.lon), deOndeVeio: "digitado" }));
+  };
 
   // Apagar a coordenada é uma resposta (sem local); apagar o norte não é norte 0: o campo volta ao valor de antes.
   const digitar = (campo: "latitude" | "longitude" | "norteGraus", v: number | null) => {
@@ -62,7 +76,7 @@ export function EtapaLocal(p: PropsEtapa & { localizacaoProjeto: LocalizacaoDoPr
     proj && atualizar((d) => comLocal(d, { latitude: proj.latitude, longitude: proj.longitude, norteGraus: proj.norteGraus, deOndeVeio: "projeto" }));
 
   return (
-    <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]">
+    <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,26rem)_minmax(0,38rem)]">
       <div className="min-w-0 space-y-4">
         <Card id={idDoAlvo("local")} tabIndex={-1} className="gap-0 py-0 outline-none">
           <CabecalhoCartao n={1} titulo="Localização da obra" />
@@ -146,11 +160,20 @@ export function EtapaLocal(p: PropsEtapa & { localizacaoProjeto: LocalizacaoDoPr
 
       <Card className="min-w-0 gap-0 py-0">
         <CabecalhoCartao titulo="Mapa das isopletas (Figura 1)" />
-        {mapa ? (
-          <div className="p-4 [&>svg]:h-auto [&>svg]:w-full" role="img" aria-label="Localização da obra nas isopletas de V0, com as quatro direções do perfil do terreno" dangerouslySetInnerHTML={{ __html: mapa }} />
-        ) : (
-          <p className="p-4 text-sm text-muted-foreground">O mapa aparece quando a latitude e a longitude estiverem preenchidas.</p>
-        )}
+        <div className="space-y-2 p-4">
+          <p className="text-xs text-muted-foreground">
+            {podeEditar
+              ? "Clique no mapa para marcar a obra (preenche a latitude e a longitude; ajuste fino nos campos)."
+              : "Localização da obra nas isopletas."}
+          </p>
+          <div
+            className={cn("mx-auto max-w-[34rem] [&>svg]:h-auto [&>svg]:w-full", podeEditar && "cursor-crosshair")}
+            role="img"
+            aria-label="Localização da obra nas isopletas de V0, com as quatro direções do perfil do terreno"
+            onClick={marcarNoMapa}
+            dangerouslySetInnerHTML={{ __html: mapa }}
+          />
+        </div>
       </Card>
     </div>
   );

@@ -32,6 +32,18 @@ export function projetarMapa(lat: number, lon: number): [number, number] {
   return [MARGEM_X + (lon - LON_O) * PX_POR_GRAU * COS_CENTRAL, MARGEM_Y + (LAT_N - lat) * PX_POR_GRAU];
 }
 
+/**
+ * Posição no desenho (unidades do `viewBox`) → latitude/longitude, inverso de `projetarMapa`. Nulo fora do quadro do
+ * mapa (margens, título e legenda): a tela usa para marcar a obra com um clique.
+ */
+export function pontoDoMapa(x: number, y: number): { lat: number; lon: number } | null {
+  const lon = LON_O + (x - MARGEM_X) / (PX_POR_GRAU * COS_CENTRAL);
+  const lat = LAT_N - (y - MARGEM_Y) / PX_POR_GRAU;
+  if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
+  if (lat > LAT_N || lat < LAT_S || lon < LON_O || lon > LON_L) return null;
+  return { lat, lon };
+}
+
 const caminho = (pontos: Ponto[], fechar: boolean): string =>
   pontos
     .map(([lat, lon], i) => {
@@ -78,10 +90,11 @@ const limitar = (v: number, min: number, max: number) => Math.min(max, Math.max(
 const f1 = (n: number) => n.toFixed(1);
 
 /**
+ * `ponto`: a obra; nulo desenha só o mapa (a tela ainda sem coordenadas, para marcar com um clique).
  * `azimutes`: azimute (graus a partir do norte verdadeiro, horário) de onde vem o vento de cada direção do estudo;
  * `null` quando a planta não tem o norte (o mapa sai sem as direções).
  */
-export function svgMapa(ponto: { lat: number; lon: number }, azimutes: Record<Direcao, number> | null): string {
+export function svgMapa(ponto: { lat: number; lon: number } | null, azimutes: Record<Direcao, number> | null): string {
   const titulo = "Localização da obra nas isopletas de V0 (Figura 1 da NBR 6123:2023)";
   const partes: string[] = [abrirSvg(L, H, titulo)];
   const [x0, y0] = projetarMapa(LAT_N, LON_O);
@@ -147,7 +160,7 @@ export function svgMapa(ponto: { lat: number; lon: number }, azimutes: Record<Di
   );
 
   // Ponto da obra e direções de vento (de onde o vento vem; a seta aponta para a obra).
-  const [px, py] = projetarMapa(ponto.lat, ponto.lon);
+  const [px, py] = ponto ? projetarMapa(ponto.lat, ponto.lon) : [Number.NaN, Number.NaN];
   if (Number.isFinite(px) && Number.isFinite(py)) {
     if (azimutes) {
       for (const d of DIRECOES) {
