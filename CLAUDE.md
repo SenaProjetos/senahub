@@ -41,6 +41,7 @@ npm run smoke:lixeira-caminho     # "Arquivo indisponível no disco": contador d
 npm run smoke:status-documento     # status documental automático (só FORA do ciclo documental): Enviado/Aprovado/Correção pela chave, revisão vigente, evento automático
 npm run smoke:ciclo-documental     # ciclo ISO 19650: I1–I8, publicar arquiva a anterior e revoga a obra (A1), liberação automática (A2), apontamentos (A3), integridade corrige I5 (A7)
 npm run smoke:pendencias-ciclo     # pendências documentais: assinatura lida do banco, dispensa com evento, uma ativa por alvo, corrida de dois cliques, dispensa velha que não vale para ocorrência nova, job só avisa o aberto
+npm run smoke:reemissao-revisao    # reemissão de revisão publicada: R01 em andamento vira R00 v2 (arquivos, eventos, link público), versões internas, recusas (bloqueio, formato novo, idêntico, em análise, arquivada), corrida = uma
 npm run smoke:pastas-cliente       # pastas Compartilhado/Liberado para obra: revisão marcada na lista/árvore, contagem, validação desfeita
 npm run smoke:portal-entregas      # entregas no portal do cliente: mesmo núcleo do link (portal = link projeto todo por situação), descrição da revisão, download bloqueado, outro projeto/cliente/revisão sem marca nunca saem, ART
 npm run smoke:portal-financeiro     # financeiro do portal do cliente: de quem é o recebível (lançamento × projeto), o que fica fora (previsão, cancelado, acessório, transferência, licitação), líquido da retenção
@@ -621,6 +622,11 @@ while the revision is `em_andamento` (`ultimaVersao`, `Upload.versaoNaRevisao`);
 `DocumentoDisciplina.revisaoCompartilhadaId/revisaoLiberadaObraId` are now a MIRROR of the active
 `enviado_cliente`/`liberado_obra` control, written only by the service (the public link reads them). Daily job
 `ciclo-documental-integridade` (A7). Deploy runs `scripts/migrar-ciclo-documental.ts` (read-only, then `--gravar`).
+**Reemissão** (spec `docs/superpowers/specs/2026-12-22-reemissao-revisao-publicada-design.md`, owner 2026-12-22): the ONE sanctioned way
+for files to enter a published revision. A superuser turns the files of the open R(n+1) into version `ultimaVersao + 1` of the
+published R(n) (`reemitirNoBanco`, `ciclo/reemissao-service.ts`; pure rule `reemissao.ts`): same checks as Enviar para análise
+against R(n) minus the description (`semDescricao`), only formats R(n) has, FOR UPDATE on R(n) then R(n+1), events moved, R(n+1)
+deleted, event `revisao_reemitida`; state, controls and client pointers never change.
 
 **Pendências documentais** (`modules/uploads/ciclo/pendencias*.ts` + `varredura.ts`, tela `/arquivos/pendencias`, spec
 `docs/superpowers/specs/2026-10-15-pendencias-documentais-design.md`): job and screen read the SAME sweep (`violacoesDoCiclo`);

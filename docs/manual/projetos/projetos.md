@@ -764,6 +764,31 @@ projeto desliga em **Arquivos → ⋯ → Ciclo dos documentos → Publicar já 
 Desligado, vale a regra de antes: a revisão nova só vai para o cliente se a anterior já tinha ido, e o resto
 continua manual, em **Enviar ao cliente**.
 
+### Reemitir uma revisão publicada (só administradores)
+
+Revisão publicada não recebe arquivo: o próximo envio abre a revisão seguinte. Quando a mudança é **só de
+formatação**, como a troca da logomarca no carimbo, um número novo não faz sentido. Por exemplo, o cliente
+receberia uma R01 como primeira entrega. Nesse caso:
+
+1. O projetista envia os arquivos corrigidos como sempre. Eles entram na R01, em andamento.
+2. Um administrador abre o menu do documento e escolhe **Reemitir como R00…**.
+3. O diálogo mostra cada arquivo que será trocado e confere o mesmo que o **Enviar para análise**: nome,
+   arquivo idêntico e carimbo. O carimbo tem de dizer **R00**.
+4. Informe o motivo e confirme.
+
+Os arquivos viram a **R00 v2**, e a R01 deixa de existir. A R00 continua publicada e enviada ao cliente, e o link
+público, o portal e o QR passam a servir a v2. A v1 fica no **Histórico do documento**, marcada como substituída,
+com download, e a R00 ganha o selo **Reemitida** com o motivo.
+
+A reemissão é recusada quando:
+
+- a R00 está bloqueada;
+- a R01 traz um formato que a R00 não tem;
+- o arquivo é idêntico ao da R00;
+- a R01 está em análise ou tem apontamento, pedido do cliente ou controle.
+
+Mudança técnica continua sendo revisão nova.
+
 ### Cliente pediu revisão: "Em revisão"
 
 Quando o cliente pede mudança numa prancha que já está com ele, a coordenação registra isso no sistema:

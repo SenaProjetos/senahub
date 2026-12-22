@@ -20,6 +20,12 @@ funcionalidade, veja a seção correspondente no [manual](README.md).
 > automaticamente a partir dos commits a cada publicação e lista *todas* as mudanças —
 > inclusive as internas. Esta aqui é a leitura em linguagem do dia a dia.
 
+## Reemissão de revisão publicada (dezembro/2026)
+
+- **Reemitir como R00:** quando a correção é só de formatação (por exemplo, a logomarca no carimbo), um administrador
+  transforma os arquivos da R01 em andamento na **R00 v2**, com motivo. O cliente continua recebendo R00, e a v1 fica no
+  histórico do documento. Veja [Reemitir uma revisão publicada](projetos/projetos.md).
+
 ## Estudo de vento: mapa da obra (dezembro/2026)
 
 - **Mapa da obra no passo Local:** o OpenStreetMap com as isopletas de V0 por cima e o prédio, lido do IFC, em escala real
