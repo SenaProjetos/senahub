@@ -7,7 +7,7 @@ export function kNParaTf(v: number): number {
 }
 
 /** Número com vírgula e sinal "−" (Unicode); zero arredondado não leva sinal. */
-function formatar(n: number, casas: number): string {
+export function fmtSinal(n: number, casas: number): string {
   const texto = Math.abs(n).toFixed(casas);
   const zero = Number(texto) === 0;
   return `${n < 0 && !zero ? "−" : ""}${texto.replace(".", ",")}`;
@@ -19,5 +19,5 @@ function formatar(n: number, casas: number): string {
  */
 export function fmtKnTf(kN: number, casas: number, unidade: "kN/m²" | "kN/m" | "kN"): string {
   const unidadeTf = unidade.replace("kN", "tf");
-  return `${formatar(kN, casas)} ${unidade} (${formatar(kNParaTf(kN), casas + 1)} ${unidadeTf})`;
+  return `${fmtSinal(kN, casas)} ${unidade} (${fmtSinal(kNParaTf(kN), casas + 1)} ${unidadeTf})`;
 }

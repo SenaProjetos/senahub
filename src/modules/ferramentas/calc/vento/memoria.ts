@@ -113,7 +113,7 @@ function descricaoFeicao(p: ParametrosS1Feicao): string {
   );
 }
 
-function descricaoS1(p: ParametrosS1): string {
+export function descricaoS1(p: ParametrosS1): string {
   switch (p.tipo) {
     case "plano":
       return "terreno plano ou fracamente acidentado";
@@ -807,7 +807,7 @@ function secaoVerificacoes(e: EntradaEdificio, r: ResultadoEdificio): MemoriaSec
   };
 }
 
-function secaoConfirmados(ctx: ContextoMemoriaVento): MemoriaSecao {
+export function secaoConfirmados(ctx: ContextoMemoriaVento): MemoriaSecao {
   const rotulo = (item: string) => ROTULO_ITEM_CONFIRMAVEL[item as ItemConfirmavel] ?? item;
   if (ctx.confirmacoes.length === 0) {
     return { titulo: "Itens confirmados pelo engenheiro", paragrafos: ["Nenhum item confirmado."] };
