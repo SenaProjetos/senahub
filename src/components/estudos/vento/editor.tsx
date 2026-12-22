@@ -27,7 +27,9 @@ import type { Modelos3dDoEstudo } from "@/modules/estudos/vento/vista-3d";
 import { chamarAcao } from "./chamar-acao";
 import { idDoAlvo } from "./comum";
 import { EtapaEscolhas } from "./etapa-escolhas";
-import { EtapaLocal, type LocalizacaoDoProjeto } from "./etapa-local";
+import { importarDoProjeto, type LocalizacaoDoProjeto } from "@/modules/estudos/vento/local";
+
+import { EtapaLocal } from "./etapa-local";
 import { EtapaModelos } from "./etapa-modelos";
 import { EtapaResultado } from "./etapa-resultado";
 import { EtapaTerreno } from "./etapa-terreno";
@@ -72,7 +74,13 @@ export function EstudoVentoEditor(props: Props) {
   const { projetoId, estudo, conteudoInicial, podeEditar, emValidacao, totalEstudos, alteracoes, quem } = props;
   const router = useRouter();
   const confirm = useConfirm();
-  const [estado, setEstado] = useState<Estado>(() => ({ nome: estudo.nome, conteudo: conteudoInicial ?? conteudoVazio() }));
+  // Estudo sem coordenadas abre com a localização da Coordenação (só para quem edita): a importação fica como alteração
+  // não salva, para chegar ao banco no primeiro salvamento. Quem só lê vê o estudo como está gravado.
+  const [estado, setEstado] = useState<Estado>(() => {
+    const base = conteudoInicial ?? conteudoVazio();
+    const importado = podeEditar ? importarDoProjeto(base, props.localizacaoProjeto) : null;
+    return { nome: estudo.nome, conteudo: importado ?? base };
+  });
   const [versao, setVersao] = useState(estudo.versao);
   const [salvo, setSalvo] = useState(() => assinatura({ nome: estudo.nome, conteudo: conteudoInicial ?? conteudoVazio() }));
   const [conflito, setConflito] = useState(false);

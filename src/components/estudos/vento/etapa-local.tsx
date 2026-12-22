@@ -10,28 +10,14 @@ import { CabecalhoCartao } from "@/components/ferramentas/cartoes-condicoes";
 import { fmtTela } from "@/components/ferramentas/tabela-cargas";
 import { azimuteDaDirecao } from "@/modules/ferramentas/calc/vento/direcoes";
 import { v0NoPonto } from "@/modules/ferramentas/calc/vento/isopletas";
+import { comLocal, diferencaDoProjeto, type LocalizacaoDoProjeto } from "@/modules/estudos/vento/local";
 import { DIRECOES, type Direcao } from "@/modules/ferramentas/calc/vento/tipos";
 import { pontoDoMapa, svgMapa } from "@/modules/ferramentas/memoria/diagramas/vento-mapa";
 import { cn } from "@/lib/utils";
-import type { ConteudoVento } from "@/modules/estudos/vento/conteudo";
+import { diferencaDeAngulo, distanciaNoChao } from "@/modules/estudos/vento/entrada-do-estudo";
 
 import { Aviso, BotaoConfirmar, idDoAlvo, RotuloCampo, type PropsEtapa } from "./comum";
 
-export type LocalizacaoDoProjeto = { latitude: number; longitude: number; norteGraus: number } | null;
-
-/** V0 sugerido pelas isopletas no ponto (arredondado a 1 m/s); nulo sem coordenadas ou fora do Brasil. */
-function v0Sugerido(lat: number | null, lon: number | null): number | null {
-  if (lat === null || lon === null) return null;
-  const r = v0NoPonto(lat, lon);
-  return r.foraDoBrasil || !Number.isFinite(r.arredondado) ? null : r.arredondado;
-}
-
-/** Troca o local e recalcula o V0 sugerido: o valor digitado fica, mas a confirmação dele cai (vale para o ponto). */
-function comLocal(d: ConteudoVento, local: ConteudoVento["local"]): ConteudoVento {
-  return { ...d, local, v0: { ...d.v0, sugerido: v0Sugerido(local.latitude, local.longitude) } };
-}
-
-const igual = (a: number | null, b: number) => a !== null && Math.abs(a - b) < 1e-9;
 
 /**
  * Etapa 1 — Local: as coordenadas do projeto (Coordenação → Localização) ou digitadas, o norte, o mapa das isopletas
@@ -42,10 +28,8 @@ export function EtapaLocal(p: PropsEtapa & { localizacaoProjeto: LocalizacaoDoPr
   const { doc, atualizar, podeEditar, localizacaoProjeto } = p;
   const { latitude, longitude, norteGraus } = doc.local;
   const proj = localizacaoProjeto;
-  const diferenteDoProjeto =
-    proj !== null &&
-    doc.local.deOndeVeio === "projeto" &&
-    !(igual(latitude, proj.latitude) && igual(longitude, proj.longitude) && igual(norteGraus, proj.norteGraus));
+  const diferenca = diferencaDoProjeto(doc.local, proj);
+  const diferenteDoProjeto = diferenca !== null;
 
   const ponto = useMemo(() => (latitude !== null && longitude !== null ? v0NoPonto(latitude, longitude) : null), [latitude, longitude]);
   const mapa = useMemo(() => {
@@ -99,7 +83,15 @@ export function EtapaLocal(p: PropsEtapa & { localizacaoProjeto: LocalizacaoDoPr
                 O projeto ainda não tem localização na Coordenação (aba do modelo 3D → Localização). Digite as coordenadas da obra.
               </p>
             )}
-            {diferenteDoProjeto && <Aviso>A localização do projeto mudou desde que foi trazida para o estudo. Use a do projeto de novo ou confira os valores.</Aviso>}
+            {diferenca && proj && latitude !== null && longitude !== null && (
+              <Aviso>
+                {diferenca.ponto &&
+                  `O ponto da obra está a ${fmtTela(distanciaNoChao({ latitude, longitude }, proj), 0)} m da localização do projeto (Coordenação). `}
+                {diferenca.norte &&
+                  `O norte do estudo difere ${fmtTela(diferencaDeAngulo(norteGraus, proj.norteGraus), 1)}° do norte do projeto (Coordenação). `}
+                O estudo não altera a Coordenação. Use a do projeto ou mantenha o ajuste.
+              </Aviso>
+            )}
             <div className="grid grid-cols-2 gap-3">
               <div className="min-w-0 space-y-1">
                 <RotuloCampo htmlFor="vento-latitude">Latitude (°)</RotuloCampo>
