@@ -12,7 +12,7 @@
  * - Tabela 7: oitão `///` = largura y nas duas empenas, b inteiro; canto do beiral `\\\` = x1 × y nos quatro cantos, sem
  *   o oitão; beiral `≡` = largura y entre os cantos; cumeeira (pontilhado) = y de cada lado da cumeeira, entre os oitões.
  *   Cada faixa sai por água (a cobertura é descrita por `agua_1`: y de 0 a b/2, e `agua_2`: b/2 a b).
- * - Tabela 8: H = lado alto (y de 0 a b/2), L = lado baixo; H1/L1 do canto até a distância b ao longo do beiral (com
+ * - Tabela 8: H = lado alto (y de 0 a b/2), L = lado baixo; H1/H2 em faixa de profundidade y junto ao beiral alto (v 0..y) e L1/L2 junto ao baixo (v b−y..b); H1/L1 do canto até a distância b ao longo do beiral (com
  *   a < 2b, até a/2, e não sobra miolo), H2/L2 o miolo, He/Le a faixa de oitão de largura y, que fica com o −2,0 e sai
  *   de H1/L1. Toda a uma água é `agua_1`.
  * - Tabela 9 (calha): trechos ao longo do beiral (largura y, de cada ponta) e a faixa de empena (largura y) de cada
@@ -168,17 +168,21 @@ function umaAgua(c: Coletor, g: GeometriaGalpao) {
   const { a, b, y } = g;
   const alto: [number, number] = [0, b / 2];
   const baixo: [number, number] = [b / 2, b];
-  // H1/L1 vão do canto até b ao longo do beiral (com a < 2b, até a/2); a faixa de oitão (y) fica com He/Le.
+  // H1/H2 e L1/L2 são faixas de profundidade y junto ao beiral (entre o beiral e a linha tracejada da figura); o resto da
+  // água não tem ação local. He/Le ocupam a metade inteira. H1/L1 vão do canto até b ao longo do beiral (com a < 2b, até
+  // a/2); a faixa de oitão (y) fica com He/Le.
+  const faixaH: [number, number] = [0, y];
+  const faixaL: [number, number] = [b - y, b];
   const ext = Math.min(b, a / 2);
   const { H1, H2, L1, L2, He, Le } = ce.cpeMedio;
-  const lados: [string, [number, number], number | null, number | null, number | null][] = [
-    ["H", alto, H1, H2, He],
-    ["L", baixo, L1, L2, Le],
+  const lados: [string, [number, number], [number, number], number | null, number | null, number | null][] = [
+    ["H", alto, faixaH, H1, H2, He],
+    ["L", baixo, faixaL, L1, L2, Le],
   ];
-  for (const [nome, v, c1, c2, ce2] of lados) {
-    c.acao(`${nome}1`, "agua_1", [{ u0: y, u1: ext, v0: v[0], v1: v[1] }, { u0: a - ext, u1: a - y, v0: v[0], v1: v[1] }], c1, origem);
-    c.acao(`${nome}2`, "agua_1", [{ u0: ext, u1: a - ext, v0: v[0], v1: v[1] }], c2, origem);
-    c.acao(`${nome}e`, "agua_1", nasDuasPontas(a, 0, y, v[0], v[1]), ce2, origem);
+  for (const [nome, metade, faixa, c1, c2, ce2] of lados) {
+    c.acao(`${nome}1`, "agua_1", [{ u0: y, u1: ext, v0: faixa[0], v1: faixa[1] }, { u0: a - ext, u1: a - y, v0: faixa[0], v1: faixa[1] }], c1, origem);
+    c.acao(`${nome}2`, "agua_1", [{ u0: ext, u1: a - ext, v0: faixa[0], v1: faixa[1] }], c2, origem);
+    c.acao(`${nome}e`, "agua_1", nasDuasPontas(a, 0, y, metade[0], metade[1]), ce2, origem);
   }
 }
 

@@ -158,14 +158,18 @@ describe("acoesLocais — uma água (Tab. 8)", () => {
     expect(achar(acoes, "agua_1", "Le").cpe).toBeCloseTo(-2.0, 6);
   });
 
-  it("H em y 0..b/2 e L em b/2..b; H1/L1 do canto até b ao longo do beiral, sem o oitão; H2/L2 o miolo", () => {
+  it("H1/H2 são faixas de profundidade y no beiral alto e L1/L2 no baixo (o meio da água não tem ação local); He/Le a metade inteira", () => {
     const { acoes } = rodar(sobre);
     expect(achar(acoes, "agua_1", "H1").rets).toEqual([
-      { u0: 4.5, u1: 30, v0: 0, v1: 15 },
-      { u0: 40, u1: 65.5, v0: 0, v1: 15 },
+      { u0: 4.5, u1: 30, v0: 0, v1: 4.5 },
+      { u0: 40, u1: 65.5, v0: 0, v1: 4.5 },
     ]);
-    expect(achar(acoes, "agua_1", "L1").rets[0]).toEqual({ u0: 4.5, u1: 30, v0: 15, v1: 30 });
-    expect(achar(acoes, "agua_1", "L2").rets).toEqual([{ u0: 30, u1: 40, v0: 15, v1: 30 }]);
+    expect(achar(acoes, "agua_1", "H2").rets).toEqual([{ u0: 30, u1: 40, v0: 0, v1: 4.5 }]);
+    expect(achar(acoes, "agua_1", "L1").rets).toEqual([
+      { u0: 4.5, u1: 30, v0: 25.5, v1: 30 },
+      { u0: 40, u1: 65.5, v0: 25.5, v1: 30 },
+    ]);
+    expect(achar(acoes, "agua_1", "L2").rets).toEqual([{ u0: 30, u1: 40, v0: 25.5, v1: 30 }]);
     expect(achar(acoes, "agua_1", "He").rets).toEqual([
       { u0: 0, u1: 4.5, v0: 0, v1: 15 },
       { u0: 65.5, u1: 70, v0: 0, v1: 15 },
@@ -176,8 +180,8 @@ describe("acoesLocais — uma água (Tab. 8)", () => {
   it("a < 2b: H1/L1 vão até a/2 e não sobra miolo (H2/L2 não saem)", () => {
     const { acoes } = rodar({ ...sobre, a: 40 });
     expect(achar(acoes, "agua_1", "H1").rets).toEqual([
-      { u0: 4.5, u1: 20, v0: 0, v1: 15 },
-      { u0: 20, u1: 35.5, v0: 0, v1: 15 },
+      { u0: 4.5, u1: 20, v0: 0, v1: 4.5 },
+      { u0: 20, u1: 35.5, v0: 0, v1: 4.5 },
     ]);
     expect(acoesLocais(geometriaGalpao(galpaoDeReferencia({ ...sobre, a: 40 })), "uma_agua", 0).acoes.map((a) => a.faixa)).not.toContain("H2");
   });
