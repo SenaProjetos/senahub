@@ -15,6 +15,7 @@ import {
   problemasDoEnvio,
   type ArquivoParaEnvio,
   type DescricaoDoCarimbo,
+  type EntradaEnvio,
 } from "./envio-regras";
 import { conferirCarimbo, MOTIVO_CARIMBO_ILEGIVEL, type LeituraCarimbo } from "./carimbo";
 import type { RevisaoCarregada } from "./service";
@@ -65,8 +66,6 @@ export async function verificarEnvioParaAnalise(
 ): Promise<Record<string, Prisma.InputJsonValue>> {
   const projetoId = r.documento.disciplina.projetoId;
   // Uma leitura por vez: a transação tem UMA conexão (sem Promise.all em `tx` — guard do projeto).
-  const projeto = await tx.projeto.findUniqueOrThrow({ where: { id: projetoId }, select: { codigo: true, ano: true, sequencial: true } });
-  const disciplina = await tx.disciplina.findUniqueOrThrow({ where: { id: r.documento.disciplinaId }, select: { disciplinaId: true } });
   const atuais = await tx.upload.findMany({
     where: { revisaoId: r.id, excluidoEm: null, substituidoPorId: null },
     select: { nomeArquivo: true, hashSha256: true },
@@ -78,12 +77,6 @@ export async function verificarEnvioParaAnalise(
     orderBy: { numero: "desc" },
     select: { uploads: { where: { excluidoEm: null, substituidoPorId: null }, select: { nomeArquivo: true, hashSha256: true } } },
   });
-  // Catálogos e padrão: leituras de configuração, fora da transação (o motor é o do envio de arquivo).
-  const nomenclatura = await resolverNomenclatura(projetoId);
-  const catalogos = await carregarCatalogosNomenclaturaDaVersao(projetoId, nomenclatura.versao?.numero ?? 1);
-  const extensoes = await carregarExtensoesNomenclatura();
-  const vocabulario = montarVocabulario(catalogos, projetoId);
-
   const paraEnvio = (u: { nomeArquivo: string; hashSha256: string }): ArquivoParaEnvio => ({
     nome: u.nomeArquivo,
     ext: extensao(u.nomeArquivo),
@@ -91,13 +84,10 @@ export async function verificarEnvioParaAnalise(
   });
   const arquivos = atuais.map(paraEnvio);
   const principal = atuais.find((u) => extensao(u.nomeArquivo) === "pdf") ?? atuais[0];
-  const nome = interpretarNomeArquivo(principal?.nomeArquivo ?? r.documento.nomeArquivo, {
-    projeto: { codigo: projeto.codigo, ano: projeto.ano, sequencial: projeto.sequencial },
-    disciplinaCatalogoId: disciplina.disciplinaId,
-    padrao: nomenclatura.padrao,
-    vocabulario,
-    extensoes,
-    outrosPadroes: nomenclatura.outrosPadroes,
+  const ctx = await contextoDoNome(tx, {
+    projetoId,
+    disciplinaId: r.documento.disciplinaId,
+    nomeArquivo: principal?.nomeArquivo ?? r.documento.nomeArquivo,
   });
 
   const descricaoLida: DescricaoDoCarimbo | null = opts.carimbo
@@ -105,7 +95,7 @@ export async function verificarEnvioParaAnalise(
         numero: r.numero,
         quadro: opts.carimbo.leitura.quadro,
         revisaoDoCarimbo: opts.carimbo.leitura.revisao,
-        nomenclaturaLivre: !nomenclatura.exigir,
+        nomenclaturaLivre: ctx.nomenclaturaLivre,
       })
     : null;
   // Só se contesta uma leitura que existe: sem quadro (ou sem PDF) a descrição já é a digitada.
@@ -116,16 +106,12 @@ export async function verificarEnvioParaAnalise(
     descricao: r.descricao,
     arquivos,
     anteriores: (anteriorRev?.uploads ?? []).map(paraEnvio),
-    nome,
-    camposDoPadrao: compilarPadrao(nomenclatura.padrao)?.campos ?? [],
-    modelo: nomenclatura.padrao,
-    codigoProjeto: projeto.codigo,
-    nomenclaturaLivre: !nomenclatura.exigir,
+    ...ctx,
     carimbo: descricaoLida,
     contestada,
   };
   const carimbo = opts.carimbo
-    ? conferirCarimbo(opts.carimbo.leitura, { nomeArquivo: opts.carimbo.nomeArquivo, numero: r.numero, conferirRevisao: nomenclatura.exigir })
+    ? conferirCarimbo(opts.carimbo.leitura, { nomeArquivo: opts.carimbo.nomeArquivo, numero: r.numero, conferirRevisao: !ctx.nomenclaturaLivre })
     : null;
   const todos = [...problemasDoEnvio(entrada), ...(carimbo?.problemas ?? [])];
   // Exceção de administrador: só as travas de arquivo seguem valendo; o resto vira registro no histórico.
@@ -164,6 +150,44 @@ export async function verificarEnvioParaAnalise(
     versao: r.ultimaVersao,
     carimbo: carimbo === null ? "sem_pdf" : carimbo.leituraFalhou ? "nao_conferido" : "conferido",
     ...(descricao ? { descricao } : {}),
+  };
+}
+
+/** O que o envio confere a partir do NOME do arquivo: leitura pelo motor e o padrão do projeto. */
+export type ContextoDoNome = Pick<EntradaEnvio, "nome" | "camposDoPadrao" | "modelo"> & {
+  codigoProjeto: string;
+  nomenclaturaLivre: boolean;
+};
+
+/**
+ * Lê o nome pelo MESMO motor e o MESMO padrão que o envio de arquivo usa (`api/uploads/route.ts`). Usado pelo
+ * envio para análise e pela reemissão (`reemissao-service.ts`). `disciplinaId` = a `Disciplina` do projeto.
+ */
+export async function contextoDoNome(
+  tx: Tx,
+  p: { projetoId: string; disciplinaId: string; nomeArquivo: string },
+): Promise<ContextoDoNome> {
+  const projeto = await tx.projeto.findUniqueOrThrow({ where: { id: p.projetoId }, select: { codigo: true, ano: true, sequencial: true } });
+  const disciplina = await tx.disciplina.findUniqueOrThrow({ where: { id: p.disciplinaId }, select: { disciplinaId: true } });
+  // Catálogos e padrão: leituras de configuração, fora da transação (o motor é o do envio de arquivo).
+  const nomenclatura = await resolverNomenclatura(p.projetoId);
+  const catalogos = await carregarCatalogosNomenclaturaDaVersao(p.projetoId, nomenclatura.versao?.numero ?? 1);
+  const extensoes = await carregarExtensoesNomenclatura();
+  const vocabulario = montarVocabulario(catalogos, p.projetoId);
+  const nome = interpretarNomeArquivo(p.nomeArquivo, {
+    projeto: { codigo: projeto.codigo, ano: projeto.ano, sequencial: projeto.sequencial },
+    disciplinaCatalogoId: disciplina.disciplinaId,
+    padrao: nomenclatura.padrao,
+    vocabulario,
+    extensoes,
+    outrosPadroes: nomenclatura.outrosPadroes,
+  });
+  return {
+    nome,
+    camposDoPadrao: compilarPadrao(nomenclatura.padrao)?.campos ?? [],
+    modelo: nomenclatura.padrao,
+    codigoProjeto: projeto.codigo,
+    nomenclaturaLivre: !nomenclatura.exigir,
   };
 }
 

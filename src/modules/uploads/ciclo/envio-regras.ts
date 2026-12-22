@@ -48,6 +48,11 @@ export type EntradaEnvio = {
    * (`problemasDeArquivoIgual`).
    */
   pularConferencias?: boolean;
+  /**
+   * Reemissão de revisão publicada (`reemissao.ts`): a descrição é a da revisão publicada e não muda, então não
+   * se confere. Nome e travas de arquivo continuam valendo.
+   */
+  semDescricao?: boolean;
 };
 
 /** A descrição desta revisão no quadro de revisão do carimbo do PDF. */
@@ -203,7 +208,7 @@ export function problemasDoEnvio(e: EntradaEnvio): string[] {
 
   problemas.push(...problemasDeArquivoIgual(e.arquivos, e.anteriores));
 
-  if (!e.pularConferencias) problemas.push(...problemasDaDescricao(e));
+  if (!e.pularConferencias && !e.semDescricao) problemas.push(...problemasDaDescricao(e));
   return problemas;
 }
 

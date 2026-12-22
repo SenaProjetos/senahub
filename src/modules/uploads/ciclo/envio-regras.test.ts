@@ -167,6 +167,21 @@ describe("problemasDoEnvio (A4)", () => {
   });
 });
 
+describe("problemasDoEnvio — semDescricao (reemissão)", () => {
+  it("problemasDoEnvio com semDescricao não pede descrição na R01", () => {
+    const base = entrada({ numero: 2, descricao: null, carimbo: { tipo: "vazia" } });
+    expect(problemasDoEnvio(base)).toContain(motivoDescricaoVazia("R01"));
+    expect(problemasDoEnvio({ ...base, semDescricao: true })).toEqual([]);
+  });
+
+  it("semDescricao não pula o nome nem as travas de arquivo", () => {
+    const base = entrada({ numero: 2, semDescricao: true, nome: { ...entrada().nome, casouPadrao: false } });
+    expect(problemasDoEnvio(base)[0]).toMatch(/padrão do projeto/);
+    const igual = entrada({ semDescricao: true, anteriores: [{ nome: "a.pdf", ext: "pdf", hash: "h1" }] });
+    expect(problemasDoEnvio(igual)).toEqual([motivoArquivoIgual("pdf")]);
+  });
+});
+
 // Quadro sem âncora "EMISSÃO INICIAL": o número da linha é a revisão (modelo B/C).
 describe("problemasDoEnvio — exceção de administrador (pularConferencias)", () => {
   const nomeForaDoPadrao = { ...entrada().nome, casouPadrao: false as const };
