@@ -21,6 +21,7 @@ import {
 import { svgGalpaoCorte } from "../../../../memoria/diagramas/vento-galpao-corte";
 import { svgGalpaoPlanta } from "../../../../memoria/diagramas/vento-galpao-planta";
 import { pressaoDinamica, s3 } from "../../fatores";
+import { ROTULO_ITEM_CONFIRMAVEL_GALPAO } from "../../confirmacoes";
 import { descricaoS1, secaoConfirmados, type BaseMemoriaVento, type ContextoMemoriaVento } from "../../memoria";
 import { s1NoPonto } from "../../s1";
 import { DIRECOES, type Direcao } from "../../tipos";
@@ -30,9 +31,9 @@ import { fmtKnTf, fmtSinal } from "../unidades";
 import type { CasoCarga } from "./casos";
 import type { Cobertura, EntradaGalpao } from "./entrada";
 import { alturaDeReferencia } from "./geometria";
-import { posicoesDosPorticos, type Barra, type CargaBarra } from "./porticos";
+import { posicoesDosPorticos, type CargaBarra } from "./porticos";
 import type { ResultadoGalpao } from "./calcular";
-import type { Ret, Superficie } from "./zonas";
+import { ROTULO_SUPERFICIE, rotuloBarra, rotuloSuperficie, textoDoRet } from "./rotulos";
 
 const NORMA = "ABNT NBR 6123:2023";
 const DIGITADO = "Digitado";
@@ -52,47 +53,6 @@ const TABELA_DA_COBERTURA: Record<Cobertura, string> = {
   uma_agua: "Tabela 8",
   calha_central: "Tabela 9",
 };
-
-const ROTULO_SUPERFICIE: Record<Superficie, string> = {
-  parede_y0: "Parede y = 0",
-  parede_yb: "Parede y = b",
-  empena_x0: "Empena x = 0",
-  empena_xa: "Empena x = a",
-  agua_1: "Água 1 (y = 0 ao meio)",
-  agua_2: "Água 2 (y = b ao meio)",
-};
-
-const rotuloSuperficie = (s: Superficie, cobertura: Cobertura) =>
-  cobertura === "uma_agua" && s === "agua_1" ? "Água (y = 0 a y = b)" : ROTULO_SUPERFICIE[s];
-
-const rotuloBarra = (b: Barra, cobertura: Cobertura): string => {
-  switch (b) {
-    case "coluna_y0":
-      return "Coluna y = 0";
-    case "coluna_yb":
-      return "Coluna y = b";
-    case "agua_1":
-      return cobertura === "uma_agua" ? "Água (do beiral alto ao baixo)" : "Água 1 (a partir de y = 0)";
-    case "agua_2":
-      return "Água 2 (a partir de y = b)";
-  }
-};
-
-/** Retângulo da zona em texto, com os eixos de cada superfície (como em `zonas.ts`). */
-function textoDoRet(s: Superficie, r: Ret): string {
-  const f = (a: number, b: number) => `${fx(a, 2)}–${fx(b, 2)}`;
-  switch (s) {
-    case "parede_y0":
-    case "parede_yb":
-      return `x ${f(r.u0, r.u1)} × z ${f(r.v0, r.v1)}`;
-    case "empena_x0":
-    case "empena_xa":
-      return `y ${f(r.u0, r.u1)} × z ${f(r.v0, r.v1)}`;
-    case "agua_1":
-    case "agua_2":
-      return `x ${f(r.u0, r.u1)} × y ${f(r.v0, r.v1)}`;
-  }
-}
 
 const tituloDoCaso = (c: CasoCarga) => `Vento a ${c.direcao}°, ${c.rotuloCpi}`;
 
@@ -207,7 +167,7 @@ function secaoEntrada(e: EntradaGalpao, r: ResultadoGalpao, ctx: ContextoMemoria
     },
   ];
 
-  const confirmados = secaoConfirmados(ctx);
+  const confirmados = secaoConfirmados(ctx, ROTULO_ITEM_CONFIRMAVEL_GALPAO);
   return {
     titulo: "Dados de entrada",
     paragrafos: [...(confirmados.paragrafos ?? [])],

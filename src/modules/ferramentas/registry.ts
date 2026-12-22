@@ -74,6 +74,11 @@ export type FerramentaMeta = {
    * do estudo daquele tipo.
    */
   soEstudo?: boolean;
+  /**
+   * Assunto dentro da disciplina (ex.: "Vento"): na galeria, as ferramentas do mesmo assunto ficam juntas sob um
+   * subtítulo (`galeria.ts`). Omitido = na lista solta da disciplina.
+   */
+  assunto?: string;
   icon: LucideIcon;
 };
 
@@ -194,7 +199,7 @@ export const FERRAMENTAS: FerramentaMeta[] = [
   {
     // Chave nova: a "acao-vento" (NBR 6123:1988) foi removida e nunca é reaproveitada.
     key: "vento-nbr6123-2023",
-    nome: "Ação do Vento — NBR 6123:2023",
+    nome: "Vento em edifício (torre) — NBR 6123:2023",
     descricao:
       "Pressão do vento numa altura ou forças por pavimento de um edifício (torre e embasamento), com Ca pelo ábaco, excentricidade, verificações e os valores para lançar no TQS.",
     disciplina: "Estrutural",
@@ -203,6 +208,21 @@ export const FERRAMENTAS: FerramentaMeta[] = [
     exportaveis: ["pdf", "docx", "xlsx"],
     versaoCalc: 1,
     exigeValidacao: true,
+    assunto: "Vento",
+    icon: Wind,
+  },
+  {
+    key: "vento-galpao-nbr6123-2023",
+    nome: "Vento em galpão — NBR 6123:2023",
+    descricao:
+      "Galpão de duas águas, uma água ou calha central: pressões por zona em cada caso de carga (direção × cpi), cargas nos pórticos por grupo, nós, terças, ações locais e atrito, com memória e DXF.",
+    disciplina: "Estrutural",
+    tipo: "completa",
+    norma: "NBR 6123:2023",
+    exportaveis: ["pdf", "docx", "xlsx", "dxf"],
+    versaoCalc: 1,
+    exigeValidacao: true,
+    assunto: "Vento",
     icon: Wind,
   },
   {

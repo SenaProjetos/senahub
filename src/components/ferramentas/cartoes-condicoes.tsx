@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState, type ReactNode } from "react";
+import { useId, useState } from "react";
 
 import { Card } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -9,8 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ISOLACOES, temperaturasDaTabela, type Isolacao } from "@/modules/ferramentas/calc/electrical-demand";
 import { num, type FatorDaTela, type Geral } from "@/modules/ferramentas/carga-linha";
-import { cn } from "@/lib/utils";
-import { NumBadge } from "./guia/guia-ferramenta";
+import { CabecalhoCartao, Leitura } from "./cartao-calculadora";
 import { Segmentado } from "./segmentado";
 import { fmtTela } from "./tabela-cargas";
 
@@ -20,29 +19,8 @@ const OPCOES_LIGACAO = [
   { valor: "tri", rotulo: "Trifásica" },
 ] as const;
 
-/** Cabeçalho dos cards numerados da calculadora (o número casa com o grupo do guia "Como preencher"). */
-export function CabecalhoCartao({ n, titulo, children }: { n?: number; titulo: ReactNode; children?: ReactNode }) {
-  return (
-    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b px-4 py-3">
-      <h2 className="flex items-center gap-2.5 text-sm font-bold">
-        {n != null && <NumBadge n={n} />}
-        {titulo}
-      </h2>
-      {children}
-    </div>
-  );
-}
-
-/** Valor calculado à vista (fundo cinza = calculado, como na tabela). */
-export function Leitura({ rotulo, valor, detalhe, className }: { rotulo: string; valor: string; detalhe?: string; className?: string }) {
-  return (
-    <div className={cn("min-w-0 rounded-sm border border-border/60 bg-muted/40 px-3 py-2", className)}>
-      <p className="font-mono text-[10px] font-bold tracking-[0.12em] text-muted-foreground uppercase">{rotulo}</p>
-      <p className="font-mono text-lg font-extrabold tabular-nums">{valor}</p>
-      {detalhe && <p className="text-xs text-muted-foreground">{detalhe}</p>}
-    </div>
-  );
-}
+// Cabeçalho e leitura moraram aqui; ficam num arquivo leve (sem o motor elétrico) e seguem exportados daqui.
+export { CabecalhoCartao, Leitura } from "./cartao-calculadora";
 
 const CAMPO = "h-8 rounded-sm font-mono tabular-nums";
 

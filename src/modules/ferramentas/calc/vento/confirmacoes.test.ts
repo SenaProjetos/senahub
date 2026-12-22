@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { assinaturaDoItem, pendentesDeConfirmacao, type Confirmacao } from "./confirmacoes";
+import {
+  assinaturaDoItem,
+  pendentesDeConfirmacao,
+  ROTULO_ITEM_CONFIRMAVEL,
+  ROTULO_ITEM_CONFIRMAVEL_GALPAO,
+  type Confirmacao,
+} from "./confirmacoes";
 
 const confirmar = (item: Parameters<typeof assinaturaDoItem>[0], valor: unknown): Confirmacao => ({
   assinatura: assinaturaDoItem(item, valor),
@@ -37,5 +43,25 @@ describe("pendentesDeConfirmacao", () => {
   it("confirmação de outro item com o mesmo valor não vale", () => {
     const confirmados = { s1_0: confirmar("s1_90", { tipo: "plano" }) };
     expect(pendentesDeConfirmacao({ s1_0: { tipo: "plano" } }, confirmados)).toEqual(["s1_0"]);
+  });
+});
+
+describe("rótulos dos itens", () => {
+  it("o edifício mantém o rótulo detalhado das escolhas; o galpão tem o próprio", () => {
+    expect(ROTULO_ITEM_CONFIRMAVEL.escolhas).toBe("Escolhas (categoria, S3, turbulência, vizinhança, fv, Ct e sistema estrutural)");
+    expect(ROTULO_ITEM_CONFIRMAVEL_GALPAO.escolhas).toBe("Escolhas (categoria, classe, S3 e demais parâmetros do cálculo)");
+    expect(ROTULO_ITEM_CONFIRMAVEL_GALPAO.cpi).toBe("Pressão interna (cpi)");
+    expect(ROTULO_ITEM_CONFIRMAVEL_GALPAO.v0).toBe(ROTULO_ITEM_CONFIRMAVEL.v0);
+  });
+});
+
+describe("escolhas e cpi do galpão", () => {
+  it("mudar uma escolha ou o cpi depois de confirmar: a confirmação caduca", () => {
+    const escolhas = { categoria: "II", classe: "B", grupoS3: "3", ct: 0.02 };
+    const cpi = { tipo: "quatro_faces" };
+    const confirmados = { escolhas: confirmar("escolhas", escolhas), cpi: confirmar("cpi", cpi) };
+    expect(pendentesDeConfirmacao({ escolhas, cpi }, confirmados)).toEqual([]);
+    expect(pendentesDeConfirmacao({ escolhas: { ...escolhas, classe: "C" }, cpi }, confirmados)).toEqual(["escolhas"]);
+    expect(pendentesDeConfirmacao({ escolhas, cpi: { tipo: "estanque" } }, confirmados)).toEqual(["cpi"]);
   });
 });

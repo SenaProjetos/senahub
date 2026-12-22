@@ -343,6 +343,22 @@ export const GUIAS: Record<string, GuiaMeta> = {
     ],
     dica: "0° = vento no sentido +X do modelo (como no TQS), 90° = +Y. Cálculo estático: vale com T1 ≤ 1 s e altura até 80 m. A memória só exporta sem pendências.",
   },
+  "vento-galpao-nbr6123-2023": {
+    subtitulo: "Guia dos dados de entrada para o vento em galpão (NBR 6123:2023).",
+    grupos: [
+      { n: 1, titulo: "Vento e terreno", descricao: "V0 pela isopleta da Figura 1 e o S1 de cada direção: plano (1,0), talude ou morro (dt, θ, distância A–B e posição do galpão), vale protegido (0,9) ou o valor direto." },
+      { n: 2, titulo: "Escolhas", descricao: "Categoria de rugosidade (S2), classe pela maior dimensão (A até 20 m, B de 20 a 50 m, C acima), grupo do S3 (Tabela 4), 0,92·S3 só na vedação, alta turbulência, Ct do atrito e o q das paredes (no topo ou por faixas de altura)." },
+      { n: 3, titulo: "Geometria", descricao: "Cobertura (duas águas, uma água ou calha central), comprimento a ≥ b, largura b, pé-direito h no beiral (na uma água, no beiral baixo) e a inclinação em graus, em porcento ou pela altura c da cumeeira; os outros dois valores aparecem ao lado. Na calha central, a platibanda acima do beiral." },
+      { n: 4, titulo: "Estrutura", descricao: "Espaçamento entre pórticos e entre terças de cobertura (ao longo da água) e de fechamento. O último vão pode ser menor que os outros." },
+      { n: 5, titulo: "Pressão interna (cpi)", descricao: "Pela permeabilidade (6.3.2): duas faces opostas permeáveis, quatro faces, faces impermeáveis, abertura dominante a barlavento (proporção das áreas, a partir de 1) ou o valor informado, com justificativa. Cada cpi é um caso de carga." },
+    ],
+    unidades: [
+      "Medidas: m · Ângulos: graus · Inclinação: graus, % ou m",
+      "V0: m/s · q e pressões: kN/m² (tf/m²)",
+      "Cargas nos pórticos e terças: kN/m (tf/m) · Nós e atrito: kN (tf)",
+    ],
+    dica: "Eixos: X ao longo de a (cumeeira), Y ao longo de b, origem num canto. 0° = vento no sentido +X (bate na empena x = 0), 90° = +Y. Pressão positiva empurra a superfície, negativa é sucção. A memória e o DXF só exportam sem pendências.",
+  },
 };
 
 export function getGuia(slug: string): GuiaMeta | undefined {

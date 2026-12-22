@@ -4,7 +4,6 @@ import { useRef, type ReactNode } from "react";
 import { toast } from "sonner";
 import { Download, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { serializar, parse } from "@/modules/ferramentas/savefile";
 
 type Props = {
   ferramenta: string;
@@ -20,6 +19,8 @@ type Props = {
  * Exportar/importar o arquivo `.shcalc.json` de um cálculo, sem a forma dos botões: a tela larga
  * chama `exportar`/`importar` pelo `...` do cabeçalho; `SavefileButtons` os desenha como botões.
  * `campoArquivo` precisa estar na árvore (é o `<input type="file">` escondido do importar).
+ * O `savefile` (esquemas Zod de todas as ferramentas) só é carregado no clique, em pedaço à parte: o Zod fica fora do
+ * pacote da tela.
  */
 export function useSavefile({ ferramenta, versaoCalc, titulo, norma, entradas, onImport }: Omit<Props, "disabled">): {
   exportar: () => void;
@@ -28,7 +29,8 @@ export function useSavefile({ ferramenta, versaoCalc, titulo, norma, entradas, o
 } {
   const inputRef = useRef<HTMLInputElement>(null);
 
-  function exportar() {
+  async function exportar() {
+    const { serializar } = await import("@/modules/ferramentas/savefile");
     const json = serializar({ ferramenta, versaoCalc, titulo, norma, entradas });
     const blob = new Blob([json], { type: "application/json" });
     const url = URL.createObjectURL(blob);
@@ -43,9 +45,10 @@ export function useSavefile({ ferramenta, versaoCalc, titulo, norma, entradas, o
     const file = e.target.files?.[0];
     if (!file) return;
     const reader = new FileReader();
-    reader.onload = (ev) => {
+    reader.onload = async (ev) => {
       const json = ev.target?.result;
       if (typeof json !== "string") return;
+      const { parse } = await import("@/modules/ferramentas/savefile");
       const result = parse(json, ferramenta);
       if (!result.ok) {
         toast.error(result.erro);
@@ -60,7 +63,7 @@ export function useSavefile({ ferramenta, versaoCalc, titulo, norma, entradas, o
   }
 
   return {
-    exportar,
+    exportar: () => void exportar(),
     importar: () => inputRef.current?.click(),
     campoArquivo: (
       <input

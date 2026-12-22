@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { predioComEmbasamento } from "./calc/vento/predio-de-teste";
+import { GALPAO_DE_TESTE } from "./calc/vento/estruturas/galpao/galpao-de-teste";
 import { serializar, parse } from "./savefile";
 
 const entradasValidas = { dimensao: "forca", valor: 1, de: "tf", para: "kN" };
@@ -111,5 +112,25 @@ describe("savefile — vento-nbr6123-2023", () => {
     if (r.ok) return;
     expect(r.erro).toMatch(/incompatíveis/i);
     expect(r.erro).toContain("Escolha o modo de cálculo");
+  });
+});
+
+describe("savefile — vento-galpao-nbr6123-2023", () => {
+  const galpao = JSON.parse(JSON.stringify(GALPAO_DE_TESTE)) as Record<string, unknown>;
+
+  it("o galpão de teste vai e volta igual", () => {
+    const json = serializar({ ferramenta: "vento-galpao-nbr6123-2023", versaoCalc: 1, titulo: "Galpão", entradas: galpao });
+    const r = parse(json, "vento-galpao-nbr6123-2023");
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.data.entradas).toEqual(galpao);
+  });
+
+  it("entrada que o motor recusa vem com a frase do esquema", () => {
+    const json = serializar({ ferramenta: "vento-galpao-nbr6123-2023", versaoCalc: 1, titulo: "Galpão", entradas: { ...galpao, a: 20 } });
+    const r = parse(json);
+    expect(r.ok).toBe(false);
+    if (r.ok) return;
+    expect(r.erro).toContain("a é o comprimento (a ≥ b): troque os valores.");
   });
 });

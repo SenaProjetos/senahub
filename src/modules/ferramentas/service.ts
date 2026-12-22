@@ -64,6 +64,9 @@ import type { DimensionamentoMotor, TrechoResultado } from "./calc/hidraulica";
 import { calcularEdificio, type EntradaEdificio, type ResultadoEdificio } from "./calc/vento/edificio";
 import { entradaFerramentaSchema as ventoSchema } from "./calc/vento/entrada";
 import { esforcosAcumulados } from "./calc/vento/esforcos";
+import { calcularGalpao } from "./calc/vento/estruturas/galpao/calcular";
+import { entradaGalpaoSchema } from "./calc/vento/estruturas/galpao/entrada-schema";
+import { memoriaGalpao } from "./calc/vento/estruturas/galpao/memoria";
 import { memoriaEdificio, memoriaPressao } from "./calc/vento/memoria";
 import { MOTIVO_EXPORTAR_COM_PENDENCIAS } from "./calc/vento/pendencias";
 import { calcularPressao, type EntradaPressao } from "./calc/vento/pressao";
@@ -92,7 +95,7 @@ function flechaE01(e: EntradaFlexao, As: number, AsLinha: number) {
     mServ: e.mServ,
   });
 }
-import { montarMemoriaBase, fmtNum, type MemoriaDoc, type MemoriaIdentificacao } from "./memoria";
+import { montarMemoriaBase, fmtFixo, fmtNum, type MemoriaDoc, type MemoriaIdentificacao } from "./memoria";
 import { svgTensaoSolo } from "./memoria/diagramas/tensao-solo";
 import { svgRecalqueFatias } from "./memoria/diagramas/recalque-fatias";
 import type { ResultadoBase, SnapshotCalculo } from "./types";
@@ -407,6 +410,8 @@ export function calcular(ferramenta: string, entradas: Record<string, unknown>):
     }
     case "vento-nbr6123-2023":
       return resultadoVento(entradas);
+    case "vento-galpao-nbr6123-2023":
+      return resultadoVentoGalpao(entradas);
     default:
       throw new Error(`Ferramenta desconhecida: "${ferramenta}"`);
   }
@@ -479,6 +484,50 @@ function memoriaVento(entradas: Record<string, unknown>, base: BaseArgs, aviso: 
     doc = memoriaEdificio(v.e, r, { origem: {}, confirmacoes: [] }, baseVento);
   }
   // A memória do vento tem o próprio subtítulo; a marca de "em validação" e a de "refeito" vão junto dele.
+  return aviso ? { ...doc, subtitulo: `${doc.subtitulo ?? ""}${aviso}` } : doc;
+}
+
+/** kN/m² com três casas; vários valores (S1 diferente por direção) saem como faixa "menor a maior". */
+function faixaKnM2(valoresNm2: number[]): string {
+  if (valoresNm2.length === 0) return "—";
+  const min = fmtFixo(Math.min(...valoresNm2) / 1000, 3);
+  const max = fmtFixo(Math.max(...valoresNm2) / 1000, 3);
+  return min === max ? min : `${min} a ${max}`;
+}
+
+/**
+ * Resultado do galpão para o painel e o snapshot: o q da estrutura (o da cobertura, em H), o da vedação (classe A em H)
+ * e o número de casos de carga. Pendências e avisos vão como alertas.
+ */
+function resultadoVentoGalpao(entradas: Record<string, unknown>): ResultadoBase {
+  const r = calcularGalpao(entradaGalpaoSchema.parse(entradas));
+  const qCobertura = r.casos.flatMap((c) => c.zonas.filter((z) => z.superficie.startsWith("agua")).map((z) => z.q));
+  const qVedacao = r.qVedacao ? DIRECOES.map((d) => r.qVedacao![d].q) : [];
+  return {
+    campos: {
+      "q estrutura (kN/m²)": faixaKnM2(qCobertura),
+      "q vedação (kN/m²)": faixaKnM2(qVedacao),
+      "Casos de carga": r.casos.length,
+    },
+    alertas: [...r.pendencias.map((p) => p.mensagem), ...r.avisos],
+  };
+}
+
+/** Memória do galpão. Com pendência não sai, com a mesma frase do DXF (`dxf/index.ts`). */
+function memoriaVentoGalpao(entradas: Record<string, unknown>, base: BaseArgs, aviso: string): MemoriaDoc {
+  const e = entradaGalpaoSchema.parse(entradas);
+  const r = calcularGalpao(e);
+  if (r.pendencias.length > 0) {
+    throw new MemoriaBloqueadaError(`${MOTIVO_EXPORTAR_COM_PENDENCIAS} ${r.pendencias.map((p) => p.mensagem).join(" ")}`);
+  }
+  const doc = memoriaGalpao(e, r, { origem: {}, confirmacoes: [] }, {
+    ferramenta: base.ferramenta,
+    titulo: base.titulo,
+    geradoEm: base.geradoEm ?? new Date().toISOString(),
+    autor: base.autor,
+    projeto: base.projeto,
+    identificacao: base.identificacao,
+  });
   return aviso ? { ...doc, subtitulo: `${doc.subtitulo ?? ""}${aviso}` } : doc;
 }
 
@@ -587,6 +636,8 @@ export function montarMemoria(
       return memoriaSapataExcentrica(entradas, base);
     case "vento-nbr6123-2023":
       return memoriaVento(entradas, base, `${emValidacao ? " — EM VALIDAÇÃO, não usar em projeto" : ""}${refeito}`);
+    case "vento-galpao-nbr6123-2023":
+      return memoriaVentoGalpao(entradas, base, `${emValidacao ? " — EM VALIDAÇÃO, não usar em projeto" : ""}${refeito}`);
     default:
       throw new Error(`Ferramenta sem memória: "${ferramenta}"`);
   }

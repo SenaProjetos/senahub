@@ -807,8 +807,12 @@ function secaoVerificacoes(e: EntradaEdificio, r: ResultadoEdificio): MemoriaSec
   };
 }
 
-export function secaoConfirmados(ctx: ContextoMemoriaVento): MemoriaSecao {
-  const rotulo = (item: string) => ROTULO_ITEM_CONFIRMAVEL[item as ItemConfirmavel] ?? item;
+/** Itens confirmados; `rotulos` é a lista do estudo (o galpão tem a própria, `ROTULO_ITEM_CONFIRMAVEL_GALPAO`). */
+export function secaoConfirmados(
+  ctx: ContextoMemoriaVento,
+  rotulos: Record<ItemConfirmavel, string> = ROTULO_ITEM_CONFIRMAVEL,
+): MemoriaSecao {
+  const rotulo = (item: string) => rotulos[item as ItemConfirmavel] ?? item;
   if (ctx.confirmacoes.length === 0) {
     return { titulo: "Itens confirmados pelo engenheiro", paragrafos: ["Nenhum item confirmado."] };
   }

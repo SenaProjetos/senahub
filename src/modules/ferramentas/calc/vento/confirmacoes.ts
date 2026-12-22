@@ -42,8 +42,14 @@ export const ROTULO_ITEM_CONFIRMAVEL: Record<ItemConfirmavel, string> = {
   faixas: "Faixas (embasamento e torre)",
   eixos: "Eixos U/V do prédio",
   cota_terreno: "Cota do terreno (z = 0)",
-  escolhas: "Escolhas (categoria, classe, S3 e demais parâmetros do cálculo)",
+  escolhas: "Escolhas (categoria, S3, turbulência, vizinhança, fv, Ct e sistema estrutural)",
   cpi: "Pressão interna (cpi)",
+};
+
+/** Rótulos do estudo de vento em galpão: as escolhas dele são outras (classe, cpi à parte, sem sistema estrutural). */
+export const ROTULO_ITEM_CONFIRMAVEL_GALPAO: Record<ItemConfirmavel, string> = {
+  ...ROTULO_ITEM_CONFIRMAVEL,
+  escolhas: "Escolhas (categoria, classe, S3 e demais parâmetros do cálculo)",
 };
 
 export type Confirmacao = { assinatura: string; por: string; em: string };

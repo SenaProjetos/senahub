@@ -105,6 +105,13 @@ describe("memoriaGalpao — galpão do memorial (duas águas 40 × 30)", () => {
     expect(t).toContain("Digitado");
   });
 
+  it("as escolhas confirmadas saem com o rótulo do galpão, não o do edifício", () => {
+    const ctx = { origem: {}, confirmacoes: [{ item: "escolhas", por: "Eng. Teste", em: "2026-12-22T11:00:00.000Z" }] };
+    const t = texto(secao(gerar(GALPAO_DE_TESTE, ctx), "Dados de entrada"));
+    expect(t).toContain("Escolhas (categoria, classe, S3 e demais parâmetros do cálculo)");
+    expect(t).not.toContain("sistema estrutural");
+  });
+
   it("sem itens confirmados diz isso", () => {
     const t = texto(secao(gerar(GALPAO_DE_TESTE, { origem: {}, confirmacoes: [] }), "Dados de entrada"));
     expect(t).toContain("Nenhum item confirmado");

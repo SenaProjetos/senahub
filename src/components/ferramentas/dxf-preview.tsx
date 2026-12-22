@@ -2,7 +2,7 @@
 
 import { useMemo } from "react";
 import type { Primitiva } from "@/lib/dxf";
-import { documentoDxf } from "@/modules/ferramentas/dxf";
+import { documentoDxfDaTela } from "@/modules/ferramentas/dxf/preview";
 
 type Props = {
   ferramenta: string;
@@ -48,7 +48,7 @@ export function DxfPreview({ ferramenta, entradas }: Props) {
   const dados = useMemo(() => {
     if (!entradas) return null;
     try {
-      const doc = documentoDxf(ferramenta, entradas);
+      const doc = documentoDxfDaTela(ferramenta, entradas);
       if (!doc) return null;
       const prims = doc.cena();
       if (prims.length === 0) return null;

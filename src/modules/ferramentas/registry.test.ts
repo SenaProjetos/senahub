@@ -113,7 +113,8 @@ describe("vento-nbr6123-2023", () => {
   it("está no catálogo, em validação, exporta PDF, Word e Excel", () => {
     const f = getFerramenta("vento-nbr6123-2023");
     expect(f).toBeDefined();
-    expect(f!.nome).toBe("Ação do Vento — NBR 6123:2023");
+    expect(f!.nome).toBe("Vento em edifício (torre) — NBR 6123:2023");
+    expect(f!.assunto).toBe("Vento");
     expect(f!.disciplina).toBe("Estrutural");
     expect(f!.tipo).toBe("completa");
     expect(f!.norma).toBe("NBR 6123:2023");
@@ -121,5 +122,21 @@ describe("vento-nbr6123-2023", () => {
     expect(f!.soEstudo).toBeFalsy();
     expect(situacaoValidacao(f!)).toBe("em_validacao");
     expect(f!.exportaveis).toEqual(["pdf", "docx", "xlsx"]);
+  });
+});
+
+describe("vento-galpao-nbr6123-2023", () => {
+  it("está no catálogo, em validação, no assunto Vento, exporta memória e DXF", () => {
+    const f = getFerramenta("vento-galpao-nbr6123-2023");
+    expect(f).toBeDefined();
+    expect(f!.nome).toBe("Vento em galpão — NBR 6123:2023");
+    expect(f!.disciplina).toBe("Estrutural");
+    expect(f!.tipo).toBe("completa");
+    expect(f!.norma).toBe("NBR 6123:2023");
+    expect(f!.versaoCalc).toBe(1);
+    expect(f!.assunto).toBe("Vento");
+    expect(f!.soEstudo).toBeFalsy();
+    expect(situacaoValidacao(f!)).toBe("em_validacao");
+    expect(f!.exportaveis).toEqual(["pdf", "docx", "xlsx", "dxf"]);
   });
 });
