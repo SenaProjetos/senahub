@@ -42,6 +42,7 @@ import {
   entradaGalpaoDaTela,
   estadoDeEntradasGalpao,
   inclinacaoLigada,
+  qEstruturaDoCaso,
   ROTULO_COBERTURA,
   rotuloDoCaso,
   tituloSugeridoGalpao,
@@ -575,7 +576,10 @@ function CartaoCpi({ st, setCpi }: { st: EstadoGalpao; setCpi: (p: Partial<Estad
 
 /** q e o que vale para todos os casos: envoltória das barras, terças e atrito. */
 function CartaoGeral({ r, cobertura }: { r: ResultadoGalpao; cobertura: Cobertura }) {
-  const qCobertura = (d: Direcao) => r.casos.find((c) => c.direcao === d)?.zonas.find((z) => z.superficie.startsWith("agua"))?.q;
+  const qCobertura = (d: Direcao) => {
+    const caso = r.casos.find((c) => c.direcao === d);
+    return caso ? (qEstruturaDoCaso(caso) ?? undefined) : undefined;
+  };
   return (
     <Card className="gap-0 py-0">
       <CabecalhoCartao titulo="Pressão dinâmica e envoltórias" />
@@ -647,7 +651,7 @@ function CartaoCaso({
   const itens = Object.fromEntries(r.casos.map((c) => [c.id, rotuloDoCaso(c)]));
   const grupos = r.porticos.find((p) => p.caso === caso.id)?.grupos ?? [];
   const posicoes = posicoesDosPorticos(r.geometria.a, espacamento);
-  const qCobertura = caso.zonas.find((z) => z.superficie.startsWith("agua"))?.q;
+  const qCobertura = qEstruturaDoCaso(caso) ?? undefined;
   return (
     <Card className="gap-0 py-0">
       <CabecalhoCartao titulo="Caso de carga">
@@ -677,7 +681,12 @@ function CartaoCaso({
           <Leitura rotulo="cpi" valor={fmtSinal(caso.cpi, 2)} />
         </div>
 
-        <div className="max-w-4xl [&>svg]:h-auto [&>svg]:w-full" dangerouslySetInnerHTML={{ __html: planta }} />
+        <div
+          role="img"
+          aria-label={`Planta das zonas — ${rotuloDoCaso(caso)}`}
+          className="max-w-4xl [&>svg]:h-auto [&>svg]:w-full"
+          dangerouslySetInnerHTML={{ __html: planta }}
+        />
 
         <Tabela
           rotulo="Zonas"

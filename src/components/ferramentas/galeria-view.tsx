@@ -4,6 +4,7 @@ import Link from "next/link";
 import { agruparPorAssunto } from "@/modules/ferramentas/galeria";
 import { ferramentaVisivel, porDisciplina, situacaoValidacao, type FerramentaMeta } from "@/modules/ferramentas/registry";
 import type { Disciplina } from "@/modules/ferramentas/types";
+import { CabecalhoPagina } from "@/components/shell/cabecalho-pagina";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Zap, Wrench } from "lucide-react";
@@ -20,20 +21,21 @@ export function GaleriaView({ podeVerEmValidacao }: { podeVerEmValidacao: boolea
 
   if (disciplinas.length === 0) {
     return (
-      <div className="p-6 text-center text-muted-foreground text-sm">
-        Nenhuma ferramenta liberada ainda. As calculadoras novas aparecem aqui depois da validação do engenheiro.
+      <div className="p-6 space-y-8">
+        <CabecalhoPagina titulo="Ferramentas de Engenharia" />
+        <p className="text-center text-muted-foreground text-sm">
+          Nenhuma ferramenta liberada ainda. As calculadoras novas aparecem aqui depois da validação do engenheiro.
+        </p>
       </div>
     );
   }
 
   return (
     <div className="p-6 space-y-8">
-      <div>
-        <h1 className="text-2xl font-semibold">Ferramentas de Engenharia</h1>
-        <p className="text-muted-foreground text-sm mt-1">
-          Calculadoras rápidas e ferramentas de dimensionamento para projetos.
-        </p>
-      </div>
+      <CabecalhoPagina
+        titulo="Ferramentas de Engenharia"
+        descricao="Calculadoras rápidas e ferramentas de dimensionamento para projetos."
+      />
 
       {disciplinas.map((disciplina) => (
         <section key={disciplina}>

@@ -22,6 +22,18 @@ type Props = {
  * O `savefile` (esquemas Zod de todas as ferramentas) só é carregado no clique, em pedaço à parte: o Zod fica fora do
  * pacote da tela.
  */
+/** O pedaço do `savefile` não carregou (rede caiu, versão nova publicada): sem isso o clique não faria nada. */
+const ERRO_AO_CARREGAR = "Não foi possível carregar o arquivo. Tente de novo.";
+
+async function carregarSavefile(): Promise<typeof import("@/modules/ferramentas/savefile") | null> {
+  try {
+    return await import("@/modules/ferramentas/savefile");
+  } catch {
+    toast.error(ERRO_AO_CARREGAR);
+    return null;
+  }
+}
+
 export function useSavefile({ ferramenta, versaoCalc, titulo, norma, entradas, onImport }: Omit<Props, "disabled">): {
   exportar: () => void;
   importar: () => void;
@@ -30,8 +42,9 @@ export function useSavefile({ ferramenta, versaoCalc, titulo, norma, entradas, o
   const inputRef = useRef<HTMLInputElement>(null);
 
   async function exportar() {
-    const { serializar } = await import("@/modules/ferramentas/savefile");
-    const json = serializar({ ferramenta, versaoCalc, titulo, norma, entradas });
+    const mod = await carregarSavefile();
+    if (!mod) return;
+    const json = mod.serializar({ ferramenta, versaoCalc, titulo, norma, entradas });
     const blob = new Blob([json], { type: "application/json" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
@@ -48,8 +61,9 @@ export function useSavefile({ ferramenta, versaoCalc, titulo, norma, entradas, o
     reader.onload = async (ev) => {
       const json = ev.target?.result;
       if (typeof json !== "string") return;
-      const { parse } = await import("@/modules/ferramentas/savefile");
-      const result = parse(json, ferramenta);
+      const mod = await carregarSavefile();
+      if (!mod) return;
+      const result = mod.parse(json, ferramenta);
       if (!result.ok) {
         toast.error(result.erro);
         return;

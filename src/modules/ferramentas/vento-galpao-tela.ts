@@ -264,6 +264,14 @@ export function rotuloDoCaso(caso: CasoCarga): string {
   return `${caso.direcao}° · ${caso.rotuloCpi}`;
 }
 
+/**
+ * q da estrutura no caso: o da zona da cobertura (primeira água; todas as águas do caso têm o mesmo q, o de H).
+ * Regra única do painel, do snapshot e da tela. Sem zona de água, nulo.
+ */
+export function qEstruturaDoCaso(caso: CasoCarga): number | null {
+  return caso.zonas.find((z) => z.superficie.startsWith("agua"))?.q ?? null;
+}
+
 /** Título sugerido ao salvar. */
 export function tituloSugeridoGalpao(st: EstadoGalpao): string {
   return `Vento — galpão ${ROTULO_COBERTURA[st.cobertura].toLowerCase()} ${st.a.trim() || "?"} × ${st.b.trim() || "?"} m`;

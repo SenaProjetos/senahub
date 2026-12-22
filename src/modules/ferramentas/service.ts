@@ -67,6 +67,7 @@ import { esforcosAcumulados } from "./calc/vento/esforcos";
 import { calcularGalpao } from "./calc/vento/estruturas/galpao/calcular";
 import { entradaGalpaoSchema } from "./calc/vento/estruturas/galpao/entrada-schema";
 import { memoriaGalpao } from "./calc/vento/estruturas/galpao/memoria";
+import { qEstruturaDoCaso } from "./vento-galpao-tela";
 import { memoriaEdificio, memoriaPressao } from "./calc/vento/memoria";
 import { MOTIVO_EXPORTAR_COM_PENDENCIAS } from "./calc/vento/pendencias";
 import { calcularPressao, type EntradaPressao } from "./calc/vento/pressao";
@@ -501,7 +502,7 @@ function faixaKnM2(valoresNm2: number[]): string {
  */
 function resultadoVentoGalpao(entradas: Record<string, unknown>): ResultadoBase {
   const r = calcularGalpao(entradaGalpaoSchema.parse(entradas));
-  const qCobertura = r.casos.flatMap((c) => c.zonas.filter((z) => z.superficie.startsWith("agua")).map((z) => z.q));
+  const qCobertura = r.casos.map(qEstruturaDoCaso).filter((q): q is number => q !== null);
   const qVedacao = r.qVedacao ? DIRECOES.map((d) => r.qVedacao![d].q) : [];
   return {
     campos: {

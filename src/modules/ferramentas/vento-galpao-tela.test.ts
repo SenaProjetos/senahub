@@ -8,6 +8,7 @@ import {
   estadoDeEntradasGalpao,
   estadoInicialGalpao,
   inclinacaoLigada,
+  qEstruturaDoCaso,
   rotuloDoCaso,
   tituloSugeridoGalpao,
   type EstadoGalpao,
@@ -105,5 +106,12 @@ describe("estado da tela do galpão", () => {
     const { resultado } = calcularGalpaoDaTela(digitado());
     expect(rotuloDoCaso(resultado!.casos[0]!)).toBe("0° · cpi −0,30 (quatro faces permeáveis)");
     expect(tituloSugeridoGalpao(digitado())).toBe("Vento — galpão duas águas 40 × 30 m");
+  });
+  it("q da estrutura do caso = q da zona da cobertura (água); sem água, nulo", () => {
+    const { resultado } = calcularGalpaoDaTela(digitado());
+    const caso = resultado!.casos[0]!;
+    const agua = caso.zonas.find((z) => z.superficie.startsWith("agua"))!;
+    expect(qEstruturaDoCaso(caso)).toBe(agua.q);
+    expect(qEstruturaDoCaso({ ...caso, zonas: caso.zonas.filter((z) => !z.superficie.startsWith("agua")) })).toBeNull();
   });
 });
