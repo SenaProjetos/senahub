@@ -51,6 +51,7 @@ export const TIPOS_EVENTO = {
   envio_sem_carimbo: { categoria: "alteracao", rotulo: "Enviou para análise sem conferência de carimbo" },
   envio_com_excecao: { categoria: "alteracao", rotulo: "Enviou para análise com exceção de administrador" },
   publicacao_sem_dwg: { categoria: "alteracao", rotulo: "Publicou sem DWG" },
+  revisao_reemitida: { categoria: "alteracao", rotulo: "Reemitiu a revisão" },
   download: { categoria: "acesso", rotulo: "Baixou" },
   visualizacao: { categoria: "acesso", rotulo: "Visualizou" },
 } as const satisfies Record<string, { categoria: CategoriaEvento; rotulo: string }>;
@@ -224,6 +225,13 @@ export function complementoEvento(tipo: TipoEvento, detalhe: unknown): string | 
     case "envio_sem_carimbo":
     case "publicacao_sem_dwg":
       return texto("motivo");
+    case "revisao_reemitida": {
+      const arquivos = Array.isArray(d.arquivos) ? (d.arquivos as unknown[]).filter((x) => typeof x === "string").join(", ") : null;
+      const versoes = typeof d.deVersao === "number" && typeof d.paraVersao === "number" ? `v${d.deVersao} → v${d.paraVersao}` : null;
+      const rev = typeof d.revisao === "number" ? rotuloRevisao(d.revisao) : null;
+      const partes = [rev, versoes, texto("motivo"), arquivos || null, d.semCarimbo === true ? "sem conferência de carimbo" : null].filter(Boolean);
+      return partes.length ? partes.join(" · ") : null;
+    }
     case "envio_com_excecao": {
       const dispensados = Array.isArray(d.dispensados) ? (d.dispensados as unknown[]).filter((x) => typeof x === "string").join(" ") : null;
       return [texto("motivo"), dispensados ? `Dispensado: ${dispensados}` : null].filter(Boolean).join(" · ") || null;

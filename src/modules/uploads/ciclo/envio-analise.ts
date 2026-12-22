@@ -164,7 +164,7 @@ export type ContextoDoNome = Pick<EntradaEnvio, "nome" | "camposDoPadrao" | "mod
  * envio para análise e pela reemissão (`reemissao-service.ts`). `disciplinaId` = a `Disciplina` do projeto.
  */
 export async function contextoDoNome(
-  tx: Tx,
+  tx: Pick<Tx, "projeto" | "disciplina">,
   p: { projetoId: string; disciplinaId: string; nomeArquivo: string },
 ): Promise<ContextoDoNome> {
   const projeto = await tx.projeto.findUniqueOrThrow({ where: { id: p.projetoId }, select: { codigo: true, ano: true, sequencial: true } });

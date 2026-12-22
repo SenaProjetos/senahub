@@ -65,6 +65,15 @@ describe("camposAlterados", () => {
 });
 
 describe("complementoEvento", () => {
+  it("reemissão: revisão, versões, motivo e arquivos", () => {
+    const d = { motivo: "Logomarca do contratado", revisao: 1, daRevisao: 2, deVersao: 1, paraVersao: 2, arquivos: ["X.pdf", "X.dwg"] };
+    expect(TIPOS_EVENTO.revisao_reemitida.rotulo).toBe("Reemitiu a revisão");
+    expect(complementoEvento("revisao_reemitida", d)).toBe("R00 · v1 → v2 · Logomarca do contratado · X.pdf, X.dwg");
+    expect(complementoEvento("revisao_reemitida", { ...d, semCarimbo: true })).toBe(
+      "R00 · v1 → v2 · Logomarca do contratado · X.pdf, X.dwg · sem conferência de carimbo",
+    );
+  });
+
   it("descreve cada campo alterado dos metadados", () => {
     expect(
       complementoEvento("metadados", { campos: { fase: { de: null, para: "BS" }, titulo: { de: "A", para: "B" } } }),
