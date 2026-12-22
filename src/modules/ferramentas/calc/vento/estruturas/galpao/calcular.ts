@@ -27,11 +27,8 @@ import { zonasDiagonaisUmaAgua } from "./zonas";
 
 export type ResultadoGalpao = {
   geometria: GeometriaGalpao;
-  /**
-   * q da vedação (classe A em z = H) por direção. Com entrada em pendência nada foi calculado e o objeto vem vazio:
-   * quem lê confere `pendencias` antes.
-   */
-  qVedacao: Record<Direcao, FaixaQ>;
+  /** q da vedação (classe A em z = H) por direção; `null` quando a entrada tem problema e nada foi calculado. */
+  qVedacao: Record<Direcao, FaixaQ> | null;
   casos: CasoCarga[];
   /** Um item por caso, com os grupos de pórticos de mesma carga. */
   porticos: { caso: string; grupos: ReturnType<typeof gruposDePorticos> }[];
@@ -51,7 +48,7 @@ export type ResultadoGalpao = {
 
 const vazio = (geometria: GeometriaGalpao, pendencias: Pendencia[]): ResultadoGalpao => ({
   geometria,
-  qVedacao: {} as Record<Direcao, FaixaQ>,
+  qVedacao: null,
   casos: [],
   porticos: [],
   envoltoria: [],
@@ -81,7 +78,8 @@ export function calcularGalpao(entrada: EntradaGalpao): ResultadoGalpao {
   }
 
   const { casos, pendencias, avisos } = casosDeCarga(e, g);
-  if (casos.length === 0 && !pendencias.some((p) => p.mensagem === MENSAGEM_SEM_CASOS)) {
+  // Só quando nada mais explica o vazio: com outra pendência, a dica sobre a permeabilidade pode enganar.
+  if (casos.length === 0 && pendencias.length === 0) {
     pendencias.push({ codigo: "entrada_incompleta", mensagem: MENSAGEM_SEM_CASOS, alvo: "cpi" });
   }
 

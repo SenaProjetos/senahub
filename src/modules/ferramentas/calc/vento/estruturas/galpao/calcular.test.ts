@@ -36,8 +36,8 @@ describe("calcularGalpao — memorial vento0 (duas águas 40 × 30, h 6, θ 8°,
     const q = r.casos[0]!.zonas[0]!.q;
     expect(q / 1000).toBeCloseTo(0.51, 2);
     for (const d of DIRECOES) {
-      expect(r.qVedacao[d].q).toBeGreaterThan(0);
-      expect(r.qVedacao[d].z1).toBeCloseTo(r.geometria.H, 9);
+      expect(r.qVedacao![d].q).toBeGreaterThan(0);
+      expect(r.qVedacao![d].z1).toBeCloseTo(r.geometria.H, 9);
     }
   });
 
@@ -104,6 +104,7 @@ describe("calcularGalpao — entrada e pendências", () => {
     expect(r.pendencias.map((p) => p.mensagem)).toContain("a é o comprimento (a ≥ b): troque os valores.");
     expect(r.casos).toEqual([]);
     expect(r.porticos).toEqual([]);
+    expect(r.qVedacao).toBeNull();
   });
 
   it("abertura dominante a barlavento com proporção < 1: pendência, nunca resultado vazio mudo", () => {
