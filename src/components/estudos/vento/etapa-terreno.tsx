@@ -12,7 +12,7 @@ import { formatarDataHora } from "@/lib/utils";
 import { azimuteDaDirecao } from "@/modules/ferramentas/calc/vento/direcoes";
 import type { ParametrosS1 } from "@/modules/ferramentas/calc/vento/s1";
 import { DIRECOES, type Direcao } from "@/modules/ferramentas/calc/vento/tipos";
-import { svgPerfil } from "@/modules/ferramentas/memoria/diagramas/vento-perfil";
+import { RECORTE_PREDIO, svgPerfil } from "@/modules/ferramentas/memoria/diagramas/vento-perfil";
 import { s1DaEntrada, s1ParaEntrada } from "@/modules/ferramentas/vento-tela";
 import { lerTerrenoVentoAction } from "@/modules/estudos/vento/acoes-vento";
 import {
@@ -115,9 +115,17 @@ function CartaoDirecao(p: Props & { direcao: Direcao; aviso?: string }) {
   const sugestao = useMemo(() => sugestaoDoS1(doc, d), [doc, d]);
   const az = azimuteDaDirecao(d, doc.eixos.anguloGraus, doc.local.norteGraus);
   const titulo = `Vento a ${d}° — vem de ${Math.round(az)}° (azimute)`;
+  const [aproximado, setAproximado] = useState(false);
   const svg = useMemo(
-    () => (perfil ? svgPerfil(perfil, doc.s1[d], { titulo, alturaPredio: alturaDeReferencia(doc) }) : null),
-    [perfil, doc, d, titulo],
+    () =>
+      perfil
+        ? svgPerfil(perfil, doc.s1[d], {
+            titulo,
+            alturaPredio: alturaDeReferencia(doc),
+            recorte: aproximado ? RECORTE_PREDIO : undefined,
+          })
+        : null,
+    [perfil, doc, d, titulo, aproximado],
   );
   const setS1 = (s: ParametrosS1) => atualizar((x) => ({ ...x, s1: { ...x.s1, [d]: s } }));
   const igualSugestao = sugestao !== null && JSON.stringify(sugestao.params) === JSON.stringify(doc.s1[d]);
@@ -126,7 +134,21 @@ function CartaoDirecao(p: Props & { direcao: Direcao; aviso?: string }) {
     <Card id={idDoAlvo(`terreno:${d}`)} tabIndex={-1} className="min-w-0 gap-0 py-0 outline-none">
       <CabecalhoCartao titulo={titulo} />
       <div className="space-y-3 p-4">
-        {svg && <div className="[&>svg]:h-auto [&>svg]:w-full" dangerouslySetInnerHTML={{ __html: svg }} />}
+        {svg && (
+          <div className="space-y-1">
+            <div className="[&>svg]:h-auto [&>svg]:w-full" dangerouslySetInnerHTML={{ __html: svg }} />
+            <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+              <Button type="button" size="xs" variant="outline" aria-pressed={aproximado} onClick={() => setAproximado((a) => !a)}>
+                {aproximado ? "Ver o perfil inteiro" : "Aproximar no prédio"}
+              </Button>
+              <span>
+                {aproximado
+                  ? `Trecho de ${Math.abs(RECORTE_PREDIO.de)} m a barlavento a ${RECORTE_PREDIO.ate} m a sotavento. A sugestão do S1 usa o perfil inteiro.`
+                  : "A escala vertical é exagerada para mostrar o relevo: confira o desnível pelos números do eixo."}
+              </span>
+            </div>
+          </div>
+        )}
         {aviso && <Aviso>Atenção: {aviso}. Confira se o relevo desta direção é o real antes de confirmar o S1.</Aviso>}
         {sugestao && (
           <div className="space-y-2 rounded-sm bg-muted/40 p-2 text-xs">

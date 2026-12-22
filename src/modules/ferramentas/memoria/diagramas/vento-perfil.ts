@@ -15,7 +15,22 @@ export type OpcoesPerfil = {
   titulo?: string;
   /** Altura do prédio acima do terreno (m), para desenhá-lo em escala. */
   alturaPredio?: number;
+  /**
+   * Só um trecho do perfil (distâncias em m, barlavento negativo), para ver o terreno junto ao prédio. Fora dele não
+   * aparecem terreno nem pontos A/B/C; a legenda continua a do perfil inteiro.
+   */
+  recorte?: { de: number; ate: number };
 };
+
+/** Recorte "Aproximar no prédio": 300 m, com mais barlavento (de onde o vento vem) do que sotavento. */
+export const RECORTE_PREDIO = { de: -200, ate: 100 } as const;
+
+/**
+ * Maior exagero da escala vertical sobre a horizontal. O perfil cobre quilômetros e o desnível costuma ser de metros:
+ * sem limite, o eixo das cotas se ajusta ao desnível e um terreno quase plano vira "montanha" (exagero de ~100×).
+ * Acima deste limite a faixa de cotas cresce, e o exagero que fica é escrito no desenho.
+ */
+export const EXAGERO_MAXIMO = 10;
 
 const L = 560;
 const H = 236;
@@ -23,6 +38,40 @@ const ESQ = 56;
 const DIR = 16;
 const TOPO = 34;
 const BASE = 178;
+
+const LARGURA_UTIL = L - ESQ - DIR;
+const ALTURA_UTIL = BASE - TOPO;
+
+/**
+ * Faixa de cotas do desenho: a das cotas com 12% de folga, alargada para cima até o exagero vertical ficar
+ * em `EXAGERO_MAXIMO`. `exagero` = quantas vezes a escala vertical é maior que a horizontal.
+ */
+export function faixaDeCotas(
+  cotaMin: number,
+  cotaMax: number,
+  larguraM: number,
+): { yMin: number; yMax: number; exagero: number } {
+  let yMin = cotaMin;
+  let yMax = cotaMax;
+  if (yMax - yMin < 2) {
+    yMin -= 1;
+    yMax += 1;
+  }
+  const folga = (yMax - yMin) * 0.12;
+  yMin -= folga;
+  yMax += folga;
+  const minima = (ALTURA_UTIL * larguraM) / (LARGURA_UTIL * EXAGERO_MAXIMO);
+  // Cresce para cima: o terreno fica embaixo, como num corte, e o espaço a mais é céu.
+  if (yMax - yMin < minima) yMax = yMin + minima;
+  const exagero = ALTURA_UTIL / (yMax - yMin) / (LARGURA_UTIL / larguraM);
+  return { yMin, yMax, exagero };
+}
+
+/** Texto do exagero vertical, escrito no desenho. */
+export function textoDoExagero(exagero: number): string {
+  if (Math.abs(exagero - 1) < 0.05) return "escala vertical = horizontal";
+  return `escala vertical ${fmtNum(exagero, exagero < 9.95 ? 1 : 0)}× a horizontal`;
+}
 
 /** Passo "redondo" (1, 2 ou 5 × 10^n) para ~`alvo` divisões. */
 function passoRedondo(intervalo: number, alvo: number): number {
@@ -81,9 +130,20 @@ function legendaDoS1(s1: ParametrosS1): string[] {
 const LINHA_LEGENDA = 13;
 
 export function svgPerfil(perfil: AmostraPerfil[], s1: ParametrosS1, opcoes: OpcoesPerfil = {}): string {
-  const pts = perfil
+  const todos = perfil
     .filter((p) => Number.isFinite(p.distancia) && Number.isFinite(p.cota))
     .sort((a, b) => a.distancia - b.distancia);
+  const recorte = opcoes.recorte && opcoes.recorte.ate > opcoes.recorte.de ? opcoes.recorte : null;
+  const dentro = (x: number) => !recorte || (x >= recorte.de && x <= recorte.ate);
+  // No recorte, o terreno vai até as bordas (cota interpolada nelas), sem as amostras de fora.
+  const pts =
+    recorte && todos.length >= 2
+      ? [
+          { distancia: recorte.de, cota: cotaEm(todos, recorte.de) },
+          ...todos.filter((p) => p.distancia > recorte.de && p.distancia < recorte.ate),
+          { distancia: recorte.ate, cota: cotaEm(todos, recorte.ate) },
+        ]
+      : todos;
   const titulo = opcoes.titulo ?? "Perfil do terreno";
 
   // Pontos A, B, C da norma, nas distâncias do perfil (o prédio fica em 0, a `distanciaDeB` de B); na envoltória,
@@ -100,32 +160,25 @@ export function svgPerfil(perfil: AmostraPerfil[], s1: ParametrosS1, opcoes: Opc
   const legenda = legendaDoS1(s1);
   const alturaSvg = H + LINHA_LEGENDA * (legenda.length - 1);
 
-  const xs = [...pts.map((p) => p.distancia), 0, ...marcos.map((m) => m.x)];
+  const xs = recorte ? [recorte.de, recorte.ate] : [...pts.map((p) => p.distancia), 0, ...marcos.map((m) => m.x)];
   let xMin = Math.min(...xs);
   let xMax = Math.max(...xs);
   if (xMax - xMin < 1) {
     xMin -= 50;
     xMax += 50;
   }
-  const cotaPredio = cotaEm(pts, 0);
+  const cotaPredio = cotaEm(todos, 0);
   const altura = opcoes.alturaPredio && opcoes.alturaPredio > 0 ? opcoes.alturaPredio : 0;
   const cotas = [...pts.map((p) => p.cota), cotaPredio, cotaPredio + altura];
-  let yMin = Math.min(...cotas);
-  let yMax = Math.max(...cotas);
-  if (yMax - yMin < 2) {
-    yMin -= 1;
-    yMax += 1;
-  }
-  const folga = (yMax - yMin) * 0.12;
-  yMin -= folga;
-  yMax += folga;
+  const { yMin, yMax, exagero } = faixaDeCotas(Math.min(...cotas), Math.max(...cotas), xMax - xMin);
 
-  const px = (x: number) => ESQ + ((x - xMin) / (xMax - xMin)) * (L - ESQ - DIR);
-  const py = (y: number) => BASE - ((y - yMin) / (yMax - yMin)) * (BASE - TOPO);
+  const px = (x: number) => ESQ + ((x - xMin) / (xMax - xMin)) * LARGURA_UTIL;
+  const py = (y: number) => BASE - ((y - yMin) / (yMax - yMin)) * ALTURA_UTIL;
 
   const partes: string[] = [];
   partes.push(
     `<text x="${ESQ}" y="18" font-size="12" font-weight="700" fill="${PALETA_VENTO.texto}">${escSvg(titulo)}</text>`,
+    `<text x="${L - DIR}" y="18" text-anchor="end" font-size="9.5" fill="${PALETA_VENTO.suave}" data-exagero="${c(exagero)}">${textoDoExagero(exagero)}</text>`,
   );
 
   // Grade e eixos.
@@ -164,6 +217,7 @@ export function svgPerfil(perfil: AmostraPerfil[], s1: ParametrosS1, opcoes: Opc
 
   // A, B, C (na envoltória, o rótulo das elevações pares desce uma linha para não encavalar).
   for (const m of marcos) {
+    if (!dentro(m.x)) continue;
     const x = px(m.x);
     const yRotulo = m.k % 2 === 1 ? TOPO + 10 : TOPO - 3;
     partes.push(
@@ -175,6 +229,7 @@ export function svgPerfil(perfil: AmostraPerfil[], s1: ParametrosS1, opcoes: Opc
   // dt de cada elevação: cota de A até a de B, ao lado de B.
   if (pts.length >= 2) {
     feicoes.forEach((f, k) => {
+      if (!dentro(-f.distanciaDeB) || !dentro(-f.distanciaDeB - f.distanciaAB)) return;
       const xb = px(-f.distanciaDeB) + 7;
       const ya = py(cotaEm(pts, -f.distanciaDeB - f.distanciaAB));
       const yb = py(cotaEm(pts, -f.distanciaDeB));
