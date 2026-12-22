@@ -49,6 +49,14 @@ describe("problemasDoGalpao", () => {
     expect(problemasDoGalpao(calha({ modo: "altura", valor: 1 }))).toHaveLength(1);
   });
 
+  it("calha em graus ou porcento não depende de b válido; por altura depende", () => {
+    const calha = (modo: "graus" | "porcento" | "altura", valor: number) =>
+      galpaoDeReferencia({ cobertura: "calha_central", b: 0, inclinacao: { modo, valor } });
+    expect(caminhos(calha("graus", -12))).toEqual(["b"]);
+    expect(caminhos(calha("porcento", -21.25))).toEqual(["b"]);
+    expect(caminhos(calha("altura", 3.2)).sort()).toEqual(["b", "inclinacao.valor"]);
+  });
+
   it("duas águas e uma água: inclinação positiva e menor que 90°", () => {
     const duas = (valor: number, modo: "graus" | "porcento" | "altura" = "graus") =>
       galpaoDeReferencia({ inclinacao: { modo, valor } });

@@ -51,6 +51,51 @@ describe("geometriaGalpao", () => {
     }
   });
 
+  it("modo altura e porcento em uma água e na calha (i negativo na calha)", () => {
+    const um = (modo: "altura" | "porcento", valor: number) =>
+      geometriaGalpao(galpaoDeReferencia({ cobertura: "uma_agua", inclinacao: { modo, valor } }));
+    const calha = (modo: "altura" | "porcento", valor: number) =>
+      geometriaGalpao(galpaoDeReferencia({ cobertura: "calha_central", inclinacao: { modo, valor } }));
+
+    const ua = um("altura", 5);
+    expect(ua.c).toBe(5);
+    expect(ua.H).toBe(11);
+    expect(ua.i).toBeCloseTo(100 * (5 / 30), 8);
+    expect(ua.theta).toBeCloseTo((Math.atan(5 / 30) * 180) / Math.PI, 8);
+
+    const up = um("porcento", 20);
+    expect(up.i).toBe(20);
+    expect(up.c).toBeCloseTo(6, 10);
+    expect(up.H).toBeCloseTo(12, 10);
+
+    for (const sinal of [1, -1]) {
+      const ca = calha("altura", sinal * 3.2);
+      expect(ca.c).toBe(3.2);
+      expect(ca.hp).toBe(3.2);
+      expect(ca.H).toBeCloseTo(9.2, 10);
+      expect(ca.i).toBeCloseTo(-100 * (3.2 / 15), 8);
+      expect(ca.theta).toBeCloseTo(-(Math.atan(3.2 / 15) * 180) / Math.PI, 8);
+
+      const cp = calha("porcento", sinal * 21.25);
+      expect(cp.i).toBe(-21.25);
+      expect(cp.c).toBeCloseTo(15 * 0.2125, 10);
+      expect(cp.H).toBeCloseTo(6 + 15 * 0.2125, 10);
+      expect(cp.theta).toBeLessThan(0);
+    }
+  });
+
+  it("x1: cada termo do min/max manda quando é o que vale", () => {
+    // a/4 vence b/3 e 2h não limita: max(10, 15) = 15, 2h = 20
+    const a4 = geometriaGalpao(galpaoDeReferencia({ a: 60, b: 30, h: 10 }));
+    expect(a4.x1).toBe(15);
+    expect(a4.faixaCpeParede).toBe(6); // 0,2·b < h
+    expect(a4.y).toBeCloseTo(4.5, 10); // 0,15·b < h
+    // b/3 vence a/4 e 2h não limita: max(10, 7,5) = 10
+    const b3 = geometriaGalpao(galpaoDeReferencia({ a: 30, b: 30, h: 20 }));
+    expect(b3.x1).toBe(10);
+    expect(b3.faixaCpeParede).toBe(6);
+  });
+
   it("limites de x1, y e faixa da parede", () => {
     // x1 limitado por 2h; y por h; faixa por h
     const g = geometriaGalpao(galpaoDeReferencia({ a: 90, b: 30, h: 3 }));

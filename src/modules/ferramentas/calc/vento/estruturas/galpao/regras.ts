@@ -50,7 +50,9 @@ export function problemasDoGalpao(e: EntradaGalpao): ProblemaDaEntrada[] {
   if (!Number.isFinite(valor)) {
     erro("Informe a inclinação da cobertura.", ["inclinacao", "valor"]);
   } else if (e.cobertura === "calha_central") {
-    const theta = positivo(e.b) ? thetaDaInclinacao(e) : Number.NaN;
+    // Só o modo "altura" depende de b; em graus e porcento o θ vale sem ele.
+    const precisaDeB = e.inclinacao.modo === "altura";
+    const theta = precisaDeB && !positivo(e.b) ? Number.NaN : thetaDaInclinacao(e);
     if (!(theta <= -10 + FOLGA_GRAUS && theta >= -15 - FOLGA_GRAUS)) {
       erro("A Tabela 9 vale para inclinação de −10° a −15°.", ["inclinacao", "valor"]);
     }
