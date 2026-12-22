@@ -53,10 +53,10 @@ function extremosEm(casos: CasoCarga[], superficies: Superficie[], coord: number
     min = Math.min(min, p);
   };
   for (const caso of casos) {
-    const qv = caso.locais[0]?.q;
+    const qv = caso.qVedacao;
     for (const z of caso.zonas) {
       if (!superficies.includes(z.superficie) || !dentro(coord, z.ret.v0, z.ret.v1)) continue;
-      ver(qv === undefined ? z.pressao : (z.ce - caso.cpi) * qv);
+      ver((z.ce - caso.cpi) * qv);
     }
     for (const l of caso.locais) {
       if (!superficies.includes(l.superficie)) continue;

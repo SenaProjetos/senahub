@@ -39,6 +39,14 @@ describe("casosDeCarga — memorial (duas águas, 40 × 30, h 6, θ 8°, S3 = 1,
     expect(a1.pressao).toBeCloseTo(-0.5 * 510.3, 0);
   });
 
+  it("cada caso guarda o q da vedação da sua direção, o mesmo das ações locais", () => {
+    for (const c of r.casos) {
+      expect(c.qVedacao).toBeCloseTo(qVedacao(e, c.direcao, g.H).q, 9);
+      for (const l of c.locais) expect(l.q).toBe(c.qVedacao);
+    }
+    expect(caso(r.casos, "0|-0.3").qVedacao).toBeGreaterThan(0);
+  });
+
   it("0|-0,3: ação local de parede = (cpe médio − cpi)·q da vedação (classe A em H)", () => {
     const c = caso(r.casos, "0|-0.3");
     const qv = qVedacao(e, 0, g.H);

@@ -28,6 +28,8 @@ export type CasoCarga = {
   rotuloCpi: string;
   zonas: ZonaComPressao[];
   locais: LocalComPressao[];
+  /** q da vedação (classe A em z = H, N/m²) da direção do caso: o das ações locais e o das terças. */
+  qVedacao: number;
 };
 
 const EPS = 1e-9;
@@ -99,6 +101,7 @@ export function casosDeCarga(
           q: qz,
           pressao: (zona.ce - c.cpi) * qz,
         })),
+        qVedacao: qLocal,
         locais: l.acoes.map((a) => ({
           ...a,
           rets: a.rets.map((r) => ({ ...r })),

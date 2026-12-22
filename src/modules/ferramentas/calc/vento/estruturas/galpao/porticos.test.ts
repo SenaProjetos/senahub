@@ -181,7 +181,7 @@ describe("cargasDoPortico — faixas de altura, uma água e calha", () => {
   it("fora da tabela (sem zonas): sem barras", () => {
     const e = galpaoDeReferencia({ h: 200 });
     const g = geometriaGalpao(e);
-    const c: CasoCarga = { id: "0|0", direcao: 0, cpi: 0, rotuloCpi: "", zonas: [], locais: [] };
+    const c: CasoCarga = { id: "0|0", direcao: 0, cpi: 0, rotuloCpi: "", zonas: [], locais: [], qVedacao: 0 };
     expect(cargasDoPortico(c, 5, 5, g, e.cobertura)).toEqual([]);
   });
 });

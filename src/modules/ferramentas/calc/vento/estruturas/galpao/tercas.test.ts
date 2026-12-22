@@ -4,7 +4,7 @@ import { galpaoDeReferencia } from "./galpao-de-teste";
 import { geometriaGalpao } from "./geometria";
 import { tercasDaCobertura, tercasDoFechamento } from "./tercas";
 
-const qVedacaoDe = (casos: CasoCarga[]) => casos[0]!.locais[0]!.q;
+const qVedacaoDe = (casos: CasoCarga[]) => casos[0]!.qVedacao;
 
 /** Pressões candidatas da terça em y: zonas das águas com o q da vedação e ações locais cuja faixa a toca. */
 function candidatasEmY(casos: CasoCarga[], y: number): number[] {
