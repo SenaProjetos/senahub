@@ -156,6 +156,7 @@ export function CoordenacaoView({
   apontamentosIniciais,
   vistasIniciais,
   localizacaoInicial,
+  enderecoProjeto,
   projetoId,
   projetoCodigo,
   projetoNome,
@@ -180,6 +181,8 @@ export function CoordenacaoView({
   vistasIniciais: VistaView[];
   /** Onde fica o projeto (insolação); null = ainda não informado. */
   localizacaoInicial: LocalizacaoDoProjeto | null;
+  /** Endereço do cadastro do projeto: abre preenchida a busca por endereço do mapa da localização. */
+  enderecoProjeto?: string | null;
   projetoId: string;
   projetoCodigo: string;
   projetoNome: string;
@@ -1291,7 +1294,7 @@ export function CoordenacaoView({
                   <ControleSol
                     engine={engineDaQualidade}
                     localizacao={localizacao}
-                    editar={podeGerir ? { projetoId, onSalva: setLocalizacao } : undefined}
+                    editar={podeGerir ? { projetoId, onSalva: setLocalizacao, endereco: enderecoProjeto } : undefined}
                   />
                   <ControleSolo engine={engineDaQualidade} projetoId={projetoId} />
                   <ControlePisos engine={engineDaQualidade} />

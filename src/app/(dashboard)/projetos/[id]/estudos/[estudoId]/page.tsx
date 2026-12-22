@@ -12,7 +12,7 @@ import {
 import { EstudoEditor } from "@/components/estudos/estudo-editor";
 import { EstudoCargasDemandaEditor } from "@/components/estudos/cargas-demanda/editor";
 import { EstudoVentoEditor } from "@/components/estudos/vento/editor";
-import { localizacaoDoProjeto } from "@/modules/coordenacao/queries";
+import { enderecoDoProjeto, localizacaoDoProjeto } from "@/modules/coordenacao/queries";
 import { conteudoVazio as conteudoVazioVento } from "@/modules/estudos/vento/conteudo";
 import { modelos3dDoEstudo, modelosParaVento, vigentesDosModelos } from "@/modules/estudos/vento/leitura";
 
@@ -38,7 +38,7 @@ export default async function EstudoPage({ params }: { params: Promise<{ id: str
 
   if (estudo.tipo === "vento") {
     // Localização do projeto (Coordenação) e os IFCs vigentes: lidos aqui, no servidor; a tela só escolhe entre eles.
-    const [localizacao, modelos] = await Promise.all([localizacaoDoProjeto(id), modelosParaVento(id)]);
+    const [localizacao, enderecoProjeto, modelos] = await Promise.all([localizacaoDoProjeto(id), enderecoDoProjeto(id), modelosParaVento(id)]);
     const doc = estudo.conteudo ?? conteudoVazioVento();
     const vigentes = await vigentesDosModelos(id, doc, modelos);
     // Vista 3D: a conversão de todo IFC que o estudo pode ler (uma leitura nova na tela também acha a sua).
@@ -55,6 +55,7 @@ export default async function EstudoPage({ params }: { params: Promise<{ id: str
         alteracoes={alteracoes}
         quem={user.name}
         localizacaoProjeto={localizacao}
+        enderecoProjeto={enderecoProjeto}
         modelos={modelos}
         vigentes={vigentes}
         modelos3d={modelos3d}

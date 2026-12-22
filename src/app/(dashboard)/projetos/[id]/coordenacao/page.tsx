@@ -11,6 +11,7 @@ import {
   dashboardApontamentos,
   vistasDoProjeto,
   localizacaoDoProjeto,
+  enderecoDoProjeto,
 } from "@/modules/coordenacao/queries";
 import {
   contarConflitosAbertos,
@@ -60,6 +61,7 @@ export default async function CoordenacaoPage({
     vistas,
     ultima,
     localizacao,
+    enderecoProjeto,
     testesConflito,
     conjuntosSelecao,
     disciplinasResponsavel,
@@ -77,6 +79,7 @@ export default async function CoordenacaoPage({
     vistasDoProjeto(id),
     ultimaGeracao(id),
     localizacaoDoProjeto(id),
+    enderecoDoProjeto(id),
     testesDoProjeto(id),
     conjuntosDoProjeto(id),
     disciplinasParaResponsavel(id),
@@ -163,6 +166,7 @@ export default async function CoordenacaoPage({
           apontamentosIniciais={apontamentos}
           vistasIniciais={vistas}
           localizacaoInicial={localizacao}
+          enderecoProjeto={enderecoProjeto}
           projetoId={id}
           projetoCodigo={formatarCodigo(projeto.codigo)}
           projetoNome={projeto.nome}

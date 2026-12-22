@@ -15,6 +15,7 @@ import {
 } from "@/modules/coordenacao/viewer/sol";
 import { salvarLocalizacaoProjeto } from "@/modules/coordenacao/actions";
 import { MapaLocalizacao } from "@/components/coordenacao/mapa-localizacao";
+import { BuscaEndereco } from "@/components/mapa/busca-endereco";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -53,7 +54,7 @@ export function ControleSol({
   engine: ViewerEngine | null;
   localizacao: LocalizacaoDoProjeto | null;
   /** Só na Compatibilização, para quem gerencia: grava a localização do projeto. */
-  editar?: { projetoId: string; onSalva: (l: LocalizacaoDoProjeto) => void };
+  editar?: { projetoId: string; onSalva: (l: LocalizacaoDoProjeto) => void; endereco?: string | null };
   /** "icone" = botão quadrado da barra da Compatibilização; "texto" = botão do portal. */
   variante?: "icone" | "texto";
 }) {
@@ -103,6 +104,7 @@ export function ControleSol({
               engine={engine}
               inicial={localizacao}
               projetoId={editar.projetoId}
+              endereco={editar.endereco}
               onSalva={(l) => {
                 editar.onSalva(l);
                 setEditando(false);
@@ -189,12 +191,14 @@ function FormLocalizacao({
   engine,
   inicial,
   projetoId,
+  endereco,
   onSalva,
   onCancelar,
 }: {
   engine: ViewerEngine | null;
   inicial: LocalizacaoDoProjeto | null;
   projetoId: string;
+  endereco?: string | null;
   onSalva: (l: LocalizacaoDoProjeto) => void;
   onCancelar?: () => void;
 }) {
@@ -250,6 +254,15 @@ function FormLocalizacao({
         eixo Y do modelo até o norte verdadeiro (o &quot;norte verdadeiro&quot; do Revit); 0 se o modelo já aponta para o
         norte. Ou clique no lote no mapa.
       </p>
+      <BuscaEndereco
+        enderecoInicial={endereco}
+        dicaAoEscolher="clique no lote para acertar o ponto."
+        onEscolher={(r) => {
+          setLatitude(r.latitude.toFixed(6));
+          setLongitude(r.longitude.toFixed(6));
+          setVersaoMapa((v) => v + 1);
+        }}
+      />
       <MapaLocalizacao
         key={versaoMapa}
         latitude={noMapa(latitude)}

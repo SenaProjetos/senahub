@@ -32,7 +32,10 @@ Para uma conta rápida, sem modelo nem projeto, use a calculadora **Ação do Ve
 ### 1. Local
 
 1. Marque a obra. Um estudo sem coordenadas já abre com a localização do projeto (Coordenação → Localização), se houver.
-   Também dá para digitar a **latitude** e a **longitude** ou clicar no **Mapa da obra**.
+   Também dá para digitar a **latitude** e a **longitude**, clicar no **Mapa da obra** ou buscar o endereço: digite o
+   endereço ou o CEP e clique em **Buscar** (o campo já vem com o endereço do cadastro do projeto). A busca usa o
+   OpenStreetMap e o ponto costuma cair na rua ou no bairro, não no lote: depois de escolher, arraste o prédio no mapa
+   para o lugar certo.
 2. Confira o **Norte verdadeiro**: o ângulo entre o +Y do modelo e o norte, no sentido horário. Ele diz de que lado do terreno
    vem o vento de cada direção.
 3. Confira no **Mapa da obra** (OpenStreetMap, com as isopletas da norma por cima):

@@ -318,6 +318,12 @@ export async function localizacaoDoProjeto(projetoId: string): Promise<Localizac
   return l ?? null;
 }
 
+/** Endereço do projeto (texto livre do cadastro), para abrir a busca por endereço do mapa já preenchida. */
+export async function enderecoDoProjeto(projetoId: string): Promise<string | null> {
+  const p = await prisma.projeto.findUnique({ where: { id: projetoId }, select: { endereco: true } });
+  return p?.endereco?.trim() || null;
+}
+
 /** Vistas salvas de um projeto (câmera + modelos visíveis + corte), mais recentes primeiro. */
 export async function vistasDoProjeto(projetoId: string): Promise<VistaView[]> {
   const rows = await prisma.vistaCoordenacao.findMany({

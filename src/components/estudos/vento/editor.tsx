@@ -48,6 +48,8 @@ type Props = {
   /** Nome de quem está editando (vai nas confirmações). */
   quem: string;
   localizacaoProjeto: LocalizacaoDoProjeto;
+  /** Endereço do cadastro do projeto: abre preenchida a busca por endereço da etapa Local. */
+  enderecoProjeto: string | null;
   modelos: ModeloIfcOpcao[];
   vigentes: { estrutural: string | null; arquitetura: string | null };
   /** Acesso ao visualizador e a conversão `.frag` dos IFCs do projeto, para a vista 3D do Resultado. */
@@ -55,7 +57,7 @@ type Props = {
 };
 
 const ETAPAS: { id: Etapa; rotulo: string; guia: string }[] = [
-  { id: "local", rotulo: "Local", guia: "Traga a localização do projeto (ou digite), confira o norte e confirme o V0 das isopletas." },
+  { id: "local", rotulo: "Local", guia: "Traga a localização do projeto (ou busque o endereço), confira o norte e confirme o V0 das isopletas." },
   { id: "modelos", rotulo: "Modelos", guia: "Leia os IFCs da estrutura e da arquitetura e confira o pareamento, a planta com os eixos, a cota do terreno e as faixas." },
   { id: "terreno", rotulo: "Terreno", guia: "Leia o perfil do terreno nas quatro direções, ajuste o S1 sugerido e confirme cada direção." },
   { id: "escolhas", rotulo: "Escolhas", guia: "Escolha a categoria de rugosidade, o grupo do S3, a turbulência, a vizinhança, o fv, o Ct e o sistema estrutural." },
@@ -295,7 +297,7 @@ export function EstudoVentoEditor(props: Props) {
         {atualEtapa.guia}
       </p>
 
-      {etapa === "local" && <EtapaLocal {...comum} localizacaoProjeto={props.localizacaoProjeto} />}
+      {etapa === "local" && <EtapaLocal {...comum} localizacaoProjeto={props.localizacaoProjeto} enderecoProjeto={props.enderecoProjeto} />}
       {etapa === "modelos" && <EtapaModelos {...comum} estudoId={estudo.id} opcoes={props.modelos} vigentes={props.vigentes} geo={calc.geometria} />}
       {etapa === "terreno" && <EtapaTerreno {...comum} estudoId={estudo.id} />}
       {etapa === "escolhas" && <EtapaEscolhas {...comum} />}

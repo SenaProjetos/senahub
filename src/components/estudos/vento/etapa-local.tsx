@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { MapPin } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -8,6 +8,7 @@ import { Card } from "@/components/ui/card";
 import { CampoNumero } from "@/components/estudos/cargas-demanda/campos";
 import { CabecalhoCartao } from "@/components/ferramentas/cartoes-condicoes";
 import { fmtTela } from "@/components/ferramentas/tabela-cargas";
+import { BuscaEndereco } from "@/components/mapa/busca-endereco";
 import { v0NoPonto } from "@/modules/ferramentas/calc/vento/isopletas";
 import { comLocal, diferencaDoProjeto, type LocalizacaoDoProjeto } from "@/modules/estudos/vento/local";
 import { diferencaDeAngulo, distanciaNoChao } from "@/modules/estudos/vento/entrada-do-estudo";
@@ -21,8 +22,10 @@ import { Aviso, BotaoConfirmar, idDoAlvo, RotuloCampo, type PropsEtapa } from ".
  * da obra (OpenStreetMap com as isopletas, o prédio e as direções) e o V0 sugerido no ponto, para confirmar. O mapa só
  * pede ladrilhos ao OpenStreetMap: a região aparece, nunca o nome ou outro dado do projeto.
  */
-export function EtapaLocal(p: PropsEtapa & { localizacaoProjeto: LocalizacaoDoProjeto }) {
-  const { doc, atualizar, podeEditar, localizacaoProjeto } = p;
+export function EtapaLocal(p: PropsEtapa & { localizacaoProjeto: LocalizacaoDoProjeto; enderecoProjeto: string | null }) {
+  const { doc, atualizar, podeEditar, localizacaoProjeto, enderecoProjeto } = p;
+  // Muda quando o ponto vem da busca por endereço: o mapa volta a abrir centrado nele.
+  const [versaoMapa, setVersaoMapa] = useState(0);
   const { latitude, longitude, norteGraus } = doc.local;
   const proj = localizacaoProjeto;
   const diferenca = diferencaDoProjeto(doc.local, proj);
@@ -58,7 +61,7 @@ export function EtapaLocal(p: PropsEtapa & { localizacaoProjeto: LocalizacaoDoPr
               </div>
             ) : (
               <p className="text-sm text-muted-foreground">
-                O projeto ainda não tem localização na Coordenação (aba do modelo 3D → Localização). Digite as coordenadas da obra.
+                O projeto ainda não tem localização na Coordenação (aba do modelo 3D → Localização). Busque o endereço ou digite as coordenadas da obra.
               </p>
             )}
             {diferenca && proj && latitude !== null && longitude !== null && (
@@ -69,6 +72,16 @@ export function EtapaLocal(p: PropsEtapa & { localizacaoProjeto: LocalizacaoDoPr
                   `O norte do estudo difere ${fmtTela(diferencaDeAngulo(norteGraus, proj.norteGraus), 1)}° do norte do projeto (Coordenação). `}
                 {podeEditar ? "O estudo não altera a Coordenação. Use a do projeto ou mantenha o ajuste." : "O estudo não altera a Coordenação."}
               </Aviso>
+            )}
+            {podeEditar && (
+              <BuscaEndereco
+                enderecoInicial={enderecoProjeto}
+                dicaAoEscolher="arraste o prédio no mapa para o lugar certo."
+                onEscolher={(r) => {
+                  atualizar((d) => comLocal(d, { ...d.local, latitude: r.latitude, longitude: r.longitude, deOndeVeio: "digitado" }));
+                  setVersaoMapa((v) => v + 1);
+                }}
+              />
             )}
             <div className="grid grid-cols-2 gap-3">
               <div className="min-w-0 space-y-1">
@@ -131,7 +144,7 @@ export function EtapaLocal(p: PropsEtapa & { localizacaoProjeto: LocalizacaoDoPr
       <Card className="min-w-0 gap-0 py-0">
         <CabecalhoCartao titulo="Mapa da obra" />
         <div className="space-y-2 p-4">
-          <MapaVento doc={doc} podeEditar={podeEditar} onMudarLocal={(mudar) => atualizar((d) => comLocal(d, mudar(d.local)))} />
+          <MapaVento key={versaoMapa} doc={doc} podeEditar={podeEditar} onMudarLocal={(mudar) => atualizar((d) => comLocal(d, mudar(d.local)))} />
         </div>
       </Card>
     </div>

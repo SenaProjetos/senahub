@@ -25,6 +25,8 @@ funcionalidade, veja a seção correspondente no [manual](README.md).
 - **Mapa da obra no passo Local:** o OpenStreetMap com as isopletas de V0 por cima e o prédio, lido do IFC, em escala real
   sobre o lote. Arraste o prédio para acertar o ponto e gire pela alça para alinhar o norte com o lote, sem depender da seta
   de norte do projeto de arquitetura.
+- **Busca por endereço ou CEP** no passo Local do estudo e na localização da Coordenação (Insolação): escolha um dos
+  endereços encontrados no OpenStreetMap e confira o ponto no mapa, que costuma cair na rua, não no lote.
 - **Localização da Coordenação já vem no estudo novo.** O estudo nunca altera a Coordenação; se você ajustar o ponto ou o
   norte, um aviso mostra a diferença.
 - **Perfil do terreno mais fiel:** a escala vertical exagerada vem escrita no desenho e fica limitada a 10 vezes, para um
