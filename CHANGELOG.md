@@ -2,6 +2,41 @@
 
 Todas as mudanças relevantes do SenaHub. Formato baseado em Conventional Commits; versionamento SemVer.
 
+## [1.42.0](https://github.com/SenaProjetos/senahub/compare/v1.41.0...v1.42.0) (2026-12-22)
+
+
+### ✨ Funcionalidades
+
+* **arquivos:** escritor da reemissão de revisão publicada ([1d8c2cd](https://github.com/SenaProjetos/senahub/commit/1d8c2cd871717af0bc178771f467b28c9f6d8b1b))
+* **arquivos:** reemitir como R00 no menu do documento ([2958e7b](https://github.com/SenaProjetos/senahub/commit/2958e7b3c343920e853d8d994f821ddf775f74b8))
+* **arquivos:** regra da reemissão de revisão publicada ([2534016](https://github.com/SenaProjetos/senahub/commit/25340163fb8ee9f090cfcd8cb0c1db00bc411bd0))
+* **estudos,coordenacao:** busca por endereço ou CEP no mapa ([4c3bf9f](https://github.com/SenaProjetos/senahub/commit/4c3bf9f54f01e8d661d0d8f1aca18829822f1acd))
+* **estudos:** clique no mapa das isopletas marca a obra ([42cfe36](https://github.com/SenaProjetos/senahub/commit/42cfe365711ff4fcd03067120d1dfa64cae1bb89))
+* **estudos:** estudo sem coordenadas abre com a localização da Coordenação ([c9bee59](https://github.com/SenaProjetos/senahub/commit/c9bee593e672bc148a0e2a4df5476c433ff4d35a))
+* **estudos:** geometria do mapa do vento (projeção, contorno, alça e isopletas) ([636def5](https://github.com/SenaProjetos/senahub/commit/636def5f1bda12eb52da5ff35405ef05b873055d))
+* **estudos:** leitura do terreno vale até 100 m e 2° do ponto lido ([3e11737](https://github.com/SenaProjetos/senahub/commit/3e11737d56fac800fe045f136324f7c407756326))
+* **estudos:** mapa do OpenStreetMap com o prédio e as isopletas na etapa Local ([5c064fe](https://github.com/SenaProjetos/senahub/commit/5c064fe3227665cc5241b12513d72e2ac2fb4b03))
+* **estudos:** perfil do terreno com exagero vertical limitado e aproximar no prédio ([5f3bf8e](https://github.com/SenaProjetos/senahub/commit/5f3bf8e9f086e1521c767e3b63b5b54cfcdfef3c))
+* **ferramentas:** ábaco do Ca abre sozinho quando há ponto fora ([f4f14f1](https://github.com/SenaProjetos/senahub/commit/f4f14f165216092000f65809b167d4c9a01fe374))
+* **ferramentas:** Ca lido na borda do ábaco quando o ponto cai fora ([4dd9711](https://github.com/SenaProjetos/senahub/commit/4dd9711f976b251cb7fc49d65bddbba68f4f025b))
+* **mapa:** roda do mouse aproxima e afasta no ponto do cursor ([3425850](https://github.com/SenaProjetos/senahub/commit/3425850a193e73290b4c2318cb66a31fc5866efa))
+* **ponto:** espelho mostra o saldo do dia no lugar das extras ([f82091c](https://github.com/SenaProjetos/senahub/commit/f82091c2482236803cdbd12ae5bee7142b0f9b6b))
+
+
+### 🐛 Correções
+
+* **arquivos:** correções da revisão final da reemissão ([fcb2922](https://github.com/SenaProjetos/senahub/commit/fcb2922a7843cf28ecb581b59b1dc87af8582531))
+* **deploy:** deploy automático não para no stderr do git e do npm ([3a3f0e8](https://github.com/SenaProjetos/senahub/commit/3a3f0e8aa3ae9697fe57dad0aef18c97c9dfd7f5))
+* **estudos:** ajuste fino no mapa mantém o S1 confirmado e grava ao soltar ([effd7b0](https://github.com/SenaProjetos/senahub/commit/effd7b0fa0f5212e7f404f0f9be44563ae9b0dbf))
+* **estudos:** memória do vento com o timbrado da empresa ([abf4b01](https://github.com/SenaProjetos/senahub/commit/abf4b01500c5c538f2ceab3f7d1f34cdb6ccaf32))
+* **jobs:** partida do pg-boss tenta de novo quando o banco demora ([f40b772](https://github.com/SenaProjetos/senahub/commit/f40b7726e04b7cc0791711b00c51f1737f822988))
+
+
+### ♻️ Refatorações
+
+* **arquivos:** conferências do envio reaproveitáveis pela reemissão ([9065b5f](https://github.com/SenaProjetos/senahub/commit/9065b5f2f0eab4fd67135c4ca316d6cd8e2d6e5a))
+* **coordenacao:** mapa de ladrilhos genérico com camadas ([02ec31f](https://github.com/SenaProjetos/senahub/commit/02ec31fa6b41dd5790828a0927b213b44e4de686))
+
 ## [1.41.0](https://github.com/SenaProjetos/senahub/compare/v1.40.0...v1.41.0) (2026-12-21)
 
 
