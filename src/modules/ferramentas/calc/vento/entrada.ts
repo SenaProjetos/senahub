@@ -45,7 +45,8 @@ const feicaoSchema = z.discriminatedUnion("tipo", [taludeSchema, morroSchema], {
   error: "Cada elevação da envoltória do S1 é um talude ou um morro.",
 });
 
-const s1Forma = z.discriminatedUnion(
+/** A forma do S1 sem as regras, para quem já confere o S1 nas regras do próprio esquema. */
+export const s1Forma = z.discriminatedUnion(
   "tipo",
   [
     z.object({ tipo: z.literal("plano") }),

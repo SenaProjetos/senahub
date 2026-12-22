@@ -1,0 +1,33 @@
+/**
+ * Entrada de teste do galpão (só os testes importam): o galpão do memorial de referência — duas águas, 40 × 30 m,
+ * pé-direito 6 m, θ = 8°. Puro: só dados.
+ */
+
+import type { EntradaGalpao } from "./entrada";
+
+const PLANO = { tipo: "plano" } as const;
+
+export function galpaoDeReferencia(sobre: Partial<EntradaGalpao> = {}): EntradaGalpao {
+  return {
+    v0: 30,
+    s1: { 0: PLANO, 90: PLANO, 180: PLANO, 270: PLANO },
+    categoria: "II",
+    classe: "B",
+    grupoS3: "2",
+    reduzirS3Vedacao: false,
+    cobertura: "duas_aguas",
+    a: 40,
+    b: 30,
+    h: 6,
+    inclinacao: { modo: "graus", valor: 8 },
+    espacamentoPorticos: 6,
+    tercasCobertura: 1.5,
+    tercasFechamento: 1.5,
+    cpi: { tipo: "quatro_faces" },
+    modoQ: "topo",
+    cortes: [],
+    ct: 0.01,
+    altaTurbulencia: false,
+    ...sobre,
+  };
+}
