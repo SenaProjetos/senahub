@@ -33,7 +33,8 @@ o `pdftotext` embaralha as colunas.
   - Estrutura principal (panos, pórticos): classe escolhida; paredes por faixa de altura ou no topo; cobertura sempre em H.
   - Vedação, telha, terça e fixação: classe A, sempre em z = H (recomendação de 5.3).
   - Opção 0,92·S3 só para a vedação (nota da Tab. 4).
-  - Calha central: S2 em z = h, a cota da calha (título da Tab. 9).
+  - Calha central: S2 em z = h, com h = beiral (topo das paredes); a calha fica em h − c e a platibanda h'p acima de h
+    (figura da Tab. 9).
 - Sistema de eixos do galpão: X ao longo de a (cumeeira), Y ao longo de b, origem num canto, z a partir do chão. Direção 0° =
   vento +X (bate na empena x = 0), 90° = +Y (bate na parede y = 0), 180° e 270° os opostos. Mesma convenção do edifício
   (0° = +X).

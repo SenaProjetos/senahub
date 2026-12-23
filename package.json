@@ -36,6 +36,7 @@
     "smoke:modelos-briefing": "tsx --tsconfig tsconfig.server.json scripts/smoke-modelos-briefing.ts",
     "smoke:estudos": "tsx --tsconfig tsconfig.server.json scripts/smoke-estudos.ts",
     "smoke:vento": "tsx --tsconfig tsconfig.server.json scripts/smoke-vento.ts",
+    "smoke:vento-galpao": "tsx --tsconfig tsconfig.server.json scripts/smoke-vento-galpao.ts",
     "terreno:baixar": "tsx --tsconfig tsconfig.server.json scripts/terreno-baixar.ts",
     "smoke:formularios-lote4b": "tsx --tsconfig tsconfig.server.json scripts/smoke-formularios-lote4b.ts",
     "smoke:briefing-status": "tsx --tsconfig tsconfig.server.json scripts/smoke-briefing-status.ts",
