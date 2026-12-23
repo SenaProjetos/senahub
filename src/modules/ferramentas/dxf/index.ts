@@ -6,11 +6,14 @@
  */
 
 import type { DxfDocumento } from "@/lib/dxf";
+import { calcularCoberturaIsolada } from "../calc/vento/estruturas/cobertura-isolada/calcular";
+import { entradaCoberturaSchema } from "../calc/vento/estruturas/cobertura-isolada/entrada-schema";
 import { calcularGalpao } from "../calc/vento/estruturas/galpao/calcular";
 import { entradaGalpaoSchema } from "../calc/vento/estruturas/galpao/entrada-schema";
 import { MOTIVO_EXPORTAR_COM_PENDENCIAS } from "../calc/vento/pendencias";
 import { MemoriaBloqueadaError } from "../export-util";
 import { documentoDxfDaTela } from "./preview";
+import { desenharCoberturaIsolada } from "./vento-cobertura-isolada";
 import { desenharGalpaoVento } from "./vento-galpao";
 
 /** Monta o documento DXF (geometria) da ferramenta, ou null. Lança se as entradas forem inválidas. */
@@ -23,6 +26,14 @@ export function documentoDxf(ferramenta: string, entradas: unknown): DxfDocument
       throw new MemoriaBloqueadaError(`${MOTIVO_EXPORTAR_COM_PENDENCIAS} ${r.pendencias.map((p) => p.mensagem).join(" ")}`);
     }
     return desenharGalpaoVento(e, r);
+  }
+  if (ferramenta === "vento-cobertura-isolada-nbr6123-2023") {
+    const e = entradaCoberturaSchema.parse(entradas);
+    const r = calcularCoberturaIsolada(e);
+    if (r.pendencias.length > 0) {
+      throw new MemoriaBloqueadaError(`${MOTIVO_EXPORTAR_COM_PENDENCIAS} ${r.pendencias.map((p) => p.mensagem).join(" ")}`);
+    }
+    return desenharCoberturaIsolada(e, r);
   }
   return documentoDxfDaTela(ferramenta, entradas);
 }
