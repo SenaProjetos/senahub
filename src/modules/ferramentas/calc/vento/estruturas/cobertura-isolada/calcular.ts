@@ -44,6 +44,10 @@ export const AVISO_ABAS = "Abas: valem para até 30° com a vertical (7.2.5.1)";
 export const PENDENCIA_A_MENOR_QUE_B =
   "a < b: o cálculo como edificação fechada (Tab. 7/8) pede a cumeeira ao longo da maior dimensão — confira a geometria";
 
+/** Método 2: o rótulo do caso diz o que o cpi de obstrução significa (spec §6), no lugar do "(informado)" do galpão. */
+export const ROTULO_CPI_OBSTRUCAO_SOTAVENTO = "cpi +0,80 (obstrução na borda de sotavento)";
+export const ROTULO_CPI_OBSTRUCAO_BARLAVENTO = "cpi −0,30 (obstrução na borda de barlavento)";
+
 /** Atrito de 7.2.2 com o vento paralelo à geratriz (0° e 180°), cada um com o q da estrutura da sua direção. */
 export type AtritoCobertura = { direcao: 0 | 180; q: number; nPorticos: number; ft: number; porPortico: number };
 
@@ -120,7 +124,15 @@ export function calcularCoberturaIsolada(e: EntradaCobertura): ResultadoCobertur
   let galpao: ResultadoGalpao | null = null;
   let tabelas: ResultadoCobertura["tabelas"] = null;
   if (metodo.tipo === "galpao") {
-    galpao = calcularGalpao(entradaGalpao, { semParedes: true });
+    const bruto = calcularGalpao(entradaGalpao, { semParedes: true });
+    // Só `casos` guarda o rótulo; pórticos, terças e envoltória apontam o caso pelo `id`.
+    galpao = {
+      ...bruto,
+      casos: bruto.casos.map((c) => ({
+        ...c,
+        rotuloCpi: c.cpi > 0 ? ROTULO_CPI_OBSTRUCAO_SOTAVENTO : ROTULO_CPI_OBSTRUCAO_BARLAVENTO,
+      })),
+    };
     const aMenorQueB = galpao.pendencias.some(ehPendenciaAMenorQueB);
     pendencias.push(...galpao.pendencias.filter((p) => !ehPendenciaAMenorQueB(p)));
     if (aMenorQueB) pendencias.push({ codigo: "entrada_incompleta", mensagem: PENDENCIA_A_MENOR_QUE_B, alvo: "a" });

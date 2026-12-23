@@ -30,6 +30,18 @@ describe("DXF da cobertura isolada", () => {
     for (const t of textos) expect(t).toMatch(/^[\x20-\x7e]*$/);
   });
 
+  it("método 1 uma água: a convenção diz onde fica o beiral alto", () => {
+    const convencoes = (e: typeof METODO_1) =>
+      gerar(e)
+        .cena()
+        .flatMap((p) => (p.tipo === "texto" && p.conteudo.startsWith("Convencao") ? [p.conteudo] : []));
+    const uma = coberturaDeReferencia({ cobertura: "uma_agua", h: 15, inclinacao: { modo: "graus", valor: 10 } });
+    expect(calcularCoberturaIsolada(uma).metodo.tipo).toBe("tabelas");
+    expect(convencoes(uma).length).toBeGreaterThan(0);
+    for (const t of convencoes(uma)) expect(t.endsWith(" Uma agua: beiral alto em y = 0.")).toBe(true);
+    for (const t of convencoes(METODO_1)) expect(t).not.toContain("beiral alto");
+  });
+
   it("método 2: as camadas do galpão sem parede", () => {
     expect(calcularCoberturaIsolada(COBERTURA_DE_TESTE).metodo.tipo).toBe("galpao");
     const camadas = camadasDeCaso(gerar(COBERTURA_DE_TESTE));

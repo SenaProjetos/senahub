@@ -5,6 +5,8 @@ import {
   AVISO_COLUNAS,
   AVISO_PLACAS_RETICULADOS,
   PENDENCIA_A_MENOR_QUE_B,
+  ROTULO_CPI_OBSTRUCAO_BARLAVENTO,
+  ROTULO_CPI_OBSTRUCAO_SOTAVENTO,
   calcularCoberturaIsolada,
 } from "./calcular";
 import { COBERTURA_DE_TESTE, coberturaDeReferencia } from "./cobertura-de-teste";
@@ -18,6 +20,13 @@ describe("calcularCoberturaIsolada — memorial vento1 (método 2)", () => {
     expect(r.tabelas).toBeNull();
     expect(r.galpao).not.toBeNull();
     expect(r.galpao!.semParedes).toBe(true);
+  });
+
+  it("o rótulo de cada caso diz o que o cpi significa, não (informado)", () => {
+    for (const c of r.galpao!.casos) {
+      expect(c.rotuloCpi).toBe(c.cpi > 0 ? ROTULO_CPI_OBSTRUCAO_SOTAVENTO : ROTULO_CPI_OBSTRUCAO_BARLAVENTO);
+    }
+    expect(r.galpao!.casos.find((c) => c.id === "90|0.8")!.rotuloCpi).toBe("cpi +0,80 (obstrução na borda de sotavento)");
   });
 
   it("q da estrutura 526 N/m² em z = 9,61, S2 0,976", () => {

@@ -25,7 +25,7 @@ import {
   type MemoriaValor,
 } from "../../../../memoria";
 import { svgCoberturaCorte } from "../../../../memoria/diagramas/vento-cobertura-corte";
-import { ROTULO_ITEM_CONFIRMAVEL_GALPAO } from "../../confirmacoes";
+import { ROTULO_ITEM_CONFIRMAVEL_COBERTURA } from "../../confirmacoes";
 import { s3 } from "../../fatores";
 import { descricaoS1, secaoConfirmados, type BaseMemoriaVento, type ContextoMemoriaVento } from "../../memoria";
 import { DIRECOES, type Direcao } from "../../tipos";
@@ -146,7 +146,7 @@ function secaoEntrada(e: EntradaCobertura, r: ResultadoCobertura, ctx: ContextoM
 
   // No método 1 não há pressão interna: uma confirmação antiga de cpi não vale para este cálculo.
   const ctxConfirmados = ehMetodo1(r) ? { ...ctx, confirmacoes: ctx.confirmacoes.filter((c) => c.item !== "cpi") } : ctx;
-  const confirmados = secaoConfirmados(ctxConfirmados, ROTULO_ITEM_CONFIRMAVEL_GALPAO);
+  const confirmados = secaoConfirmados(ctxConfirmados, ROTULO_ITEM_CONFIRMAVEL_COBERTURA);
   return {
     titulo: "Dados de entrada",
     paragrafos: [...(confirmados.paragrafos ?? [])],

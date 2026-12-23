@@ -17,7 +17,9 @@ describe("documento do estudo de vento em cobertura isolada", () => {
     expect(tipoVento("vento_cobertura_isolada")).toBe(true);
     expect(tipoDaLinha("vento_cobertura_isolada")).toBe("vento_cobertura_isolada");
     expect(TIPO_ESTUDO_ROTULO.vento_cobertura_isolada).toBe("Vento — cobertura isolada");
-    expect(TIPO_ESTUDO_DESCRICAO.vento_cobertura_isolada).toBe("Tabelas 24 e 25 ou edificação fechada (7.2.1)");
+    expect(TIPO_ESTUDO_DESCRICAO.vento_cobertura_isolada).toBe(
+      "Panos, cargas nos pórticos, terças, atrito, abas e vedações de uma cobertura isolada (uma ou duas águas), pelas Tabelas 24/25 ou como edificação fechada, com a localização e o terreno do projeto.",
+    );
   });
 
   it("a validação do motor é a da calculadora da cobertura isolada no registro", () => {

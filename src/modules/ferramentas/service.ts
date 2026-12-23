@@ -67,6 +67,7 @@ import { esforcosAcumulados } from "./calc/vento/esforcos";
 import { calcularCoberturaIsolada } from "./calc/vento/estruturas/cobertura-isolada/calcular";
 import { entradaCoberturaSchema } from "./calc/vento/estruturas/cobertura-isolada/entrada-schema";
 import { memoriaCoberturaIsolada } from "./calc/vento/estruturas/cobertura-isolada/memoria";
+import { TABELA_METODO_1 } from "./calc/vento/estruturas/cobertura-isolada/rotulos";
 import { calcularGalpao } from "./calc/vento/estruturas/galpao/calcular";
 import { entradaGalpaoSchema } from "./calc/vento/estruturas/galpao/entrada-schema";
 import { memoriaGalpao } from "./calc/vento/estruturas/galpao/memoria";
@@ -539,8 +540,8 @@ function memoriaVentoGalpao(entradas: Record<string, unknown>, base: BaseArgs, a
 
 /** Nome curto do método no painel e no snapshot. */
 const ROTULO_METODO_COBERTURA = {
-  uma_agua: "Tabela 24 (cobertura isolada)",
-  duas_aguas: "Tabela 25 (cobertura isolada)",
+  uma_agua: `${TABELA_METODO_1.uma_agua} (cobertura isolada)`,
+  duas_aguas: `${TABELA_METODO_1.duas_aguas} (cobertura isolada)`,
 } as const;
 
 /**

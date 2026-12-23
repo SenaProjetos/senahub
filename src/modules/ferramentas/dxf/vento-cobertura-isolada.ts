@@ -93,7 +93,8 @@ function desenharCasosDaTabela(e: EntradaCobertura, casos: CasoTabela[]): DxfDoc
     doc.texto(
       { x: c0.x, y: c1.y + 2.2 * altTexto },
       altTexto,
-      "Convencao de sinais: positivo = comprime a cobertura (para baixo), negativo = levanta (para cima). Pressoes em kN/m2; coordenadas em mm.",
+      "Convencao de sinais: positivo = comprime a cobertura (para baixo), negativo = levanta (para cima). Pressoes em kN/m2; coordenadas em mm." +
+        (e.cobertura === "uma_agua" ? " Uma agua: beiral alto em y = 0." : ""),
       { camada: "TEXTO" },
     );
 

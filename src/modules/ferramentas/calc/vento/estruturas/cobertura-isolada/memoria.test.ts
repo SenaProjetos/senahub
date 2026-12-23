@@ -67,6 +67,13 @@ describe("memoriaCoberturaIsolada — memorial vento1 (método 2)", () => {
     expect(s5.paragrafos!.join("\n")).toContain("obstrução na borda de sotavento");
   });
 
+  it("o título de cada caso diz o que o cpi significa", () => {
+    const t = texto(s5);
+    expect(t).toContain("Vento a 90°, cpi +0,80 (obstrução na borda de sotavento)");
+    expect(t).toContain("cpi −0,30 (obstrução na borda de barlavento)");
+    expect(t).not.toContain("(informado)");
+  });
+
   it("os valores do memorial: −4,945 kN/m no pórtico e Ft = 315,63 kN", () => {
     const t = texto(s5);
     expect(t).toContain("−4,945");

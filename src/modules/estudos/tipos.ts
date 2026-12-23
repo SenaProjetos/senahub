@@ -33,7 +33,8 @@ export const TIPO_ESTUDO_DESCRICAO: Record<TipoDeEstudo, string> = {
   [TIPO_ESTUDO_VENTO]: "Forças de vento por pavimento de torres, a partir dos IFCs, da localização e do terreno do projeto.",
   [TIPO_ESTUDO_VENTO_GALPAO]:
     "Pressões por zona, cargas nos pórticos, terças e atrito de um galpão (duas águas, uma água ou calha central), com a localização e o terreno do projeto.",
-  [TIPO_ESTUDO_VENTO_COBERTURA_ISOLADA]: "Tabelas 24 e 25 ou edificação fechada (7.2.1)",
+  [TIPO_ESTUDO_VENTO_COBERTURA_ISOLADA]: 
+    "Panos, cargas nos pórticos, terças, atrito, abas e vedações de uma cobertura isolada (uma ou duas águas), pelas Tabelas 24/25 ou como edificação fechada, com a localização e o terreno do projeto.",
 };
 
 /** Tipo gravado → tipo conhecido. Qualquer outra coisa (linha antiga, nula) cai no legado. */

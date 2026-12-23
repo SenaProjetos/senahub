@@ -62,6 +62,7 @@ export const ETAPA_DO_ITEM: Record<ItemConfirmavel, "local" | "modelos" | "terre
   cota_terreno: "modelos",
   escolhas: "escolhas",
   cpi: "escolhas",
+  // Só para completar o Record: a edificação nunca tem este item, e a cobertura o confirma na etapa Geometria.
   obstrucao: "escolhas",
 };
 
