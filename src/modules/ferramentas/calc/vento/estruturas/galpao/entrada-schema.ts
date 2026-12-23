@@ -8,7 +8,7 @@ import { s1Forma } from "../../entrada";
 import type { EntradaGalpao } from "./entrada";
 import { problemasDoGalpao, type ProblemaDaEntrada } from "./regras";
 
-const numero = (rotulo: string) => z.number({ error: `${rotulo}: informe um número.` });
+export const numero = (rotulo: string) => z.number({ error: `${rotulo}: informe um número.` });
 
 const condicaoCpiSchema = z.discriminatedUnion(
   "tipo",
@@ -29,13 +29,18 @@ const condicaoCpiSchema = z.discriminatedUnion(
   { error: "Escolha a condição de pressão interna." },
 );
 
-const forma = z.object({
+/** As escolhas do vento (`EscolhasVento`), comuns ao galpão e à cobertura isolada. */
+export const escolhasVentoForma = {
   v0: numero("A velocidade básica V0"),
   s1: z.object({ 0: s1Forma, 90: s1Forma, 180: s1Forma, 270: s1Forma }),
   categoria: z.enum(["I", "II", "III", "IV", "V"], { error: "Escolha a categoria de rugosidade." }),
   classe: z.enum(["A", "B", "C"], { error: "Escolha a classe da edificação." }),
   grupoS3: z.enum(["1", "2", "3", "4", "5"], { error: "Escolha o grupo do fator S3." }),
   reduzirS3Vedacao: z.boolean({ error: "Informe se usa 0,92·S3 na vedação." }),
+};
+
+const forma = z.object({
+  ...escolhasVentoForma,
   cobertura: z.enum(["duas_aguas", "uma_agua", "calha_central"], { error: "Escolha o tipo de cobertura." }),
   a: numero("O comprimento a"),
   b: numero("A largura b"),
