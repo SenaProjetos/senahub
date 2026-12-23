@@ -5,7 +5,7 @@ import { entradaGalpaoSchema } from "@/modules/ferramentas/calc/vento/estruturas
 import { geometriaGalpao, alturaDeReferencia as alturaDoQ } from "@/modules/ferramentas/calc/vento/estruturas/galpao/geometria";
 import { galpaoDeReferencia } from "@/modules/ferramentas/calc/vento/estruturas/galpao/galpao-de-teste";
 
-import { aplicarTerreno, lugarDaLeitura } from "../vento/entrada-do-estudo";
+import { aplicarTerreno, lugarDaLeitura, MOTIVO_PENDENCIAS_NA_MEMORIA as MOTIVO_EDIFICIO } from "../vento/entrada-do-estudo";
 import { conteudoVazio, type ConteudoGalpao } from "./conteudo";
 import {
   alturaParaOTerreno,
@@ -15,6 +15,7 @@ import {
   contornoDoGalpao,
   entradaDoEstudo,
   etapaDoAlvo,
+  MOTIVO_PENDENCIAS_NA_MEMORIA,
   PENDENCIA_CLASSE,
   valoresConfirmaveis,
 } from "./entrada-do-estudo";
@@ -102,6 +103,23 @@ describe("entradaDoEstudo (galpão)", () => {
     const doc = tudoConfirmado(preenchido());
     const { pendencias } = entradaDoEstudo({ ...doc, categoria: "III" });
     expect(pendencias.map((p) => p.alvo)).toEqual(["escolhas"]);
+  });
+
+  it("com alta turbulência, mudar o pé-direito derruba a confirmação das escolhas (6.1.3.1 compara a altura)", () => {
+    const doc = tudoConfirmado({ ...preenchido(), altaTurbulencia: true });
+    expect(entradaDoEstudo(doc).pendencias).toEqual([]);
+    const alvos = entradaDoEstudo({ ...doc, geometria: { ...doc.geometria, h: doc.geometria.h! + 1 } }).pendencias.map((p) => p.alvo);
+    expect(alvos).toContain("escolhas");
+  });
+
+  it("sem alta turbulência, mudar o pé-direito não derruba a confirmação das escolhas", () => {
+    const doc = tudoConfirmado(preenchido());
+    const alvos = entradaDoEstudo({ ...doc, geometria: { ...doc.geometria, h: doc.geometria.h! + 1 } }).pendencias.map((p) => p.alvo);
+    expect(alvos).not.toContain("escolhas");
+  });
+
+  it("a frase da memória bloqueada é a mesma do edifício", () => {
+    expect(MOTIVO_PENDENCIAS_NA_MEMORIA).toBe(MOTIVO_EDIFICIO);
   });
 
   it("mudar o V0 ou o ponto da obra derruba a confirmação do V0", () => {

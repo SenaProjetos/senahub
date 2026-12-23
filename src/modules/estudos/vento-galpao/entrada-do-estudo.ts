@@ -21,12 +21,19 @@ import type { Ponto2 } from "@/modules/ferramentas/calc/vento/geometria";
 import type { Pendencia } from "@/modules/ferramentas/calc/vento/pendencias";
 import type { Categoria, Classe } from "@/modules/ferramentas/calc/vento/tipos";
 
-import { avisosDoLocal, confirmarComValor, PENDENCIA_V0, situacaoDaConfirmacao, valoresDoLocal } from "../vento/entrada-do-estudo";
+import {
+  avisosDoLocal,
+  confirmarComValor,
+  MOTIVO_PENDENCIAS_NA_MEMORIA,
+  PENDENCIA_V0,
+  situacaoDaConfirmacao,
+  valoresDoLocal,
+} from "../vento/entrada-do-estudo";
 import type { ConteudoGalpao } from "./conteudo";
 
 export { PENDENCIA_V0 };
 export const PENDENCIA_CLASSE = "Escolha a classe da edificação.";
-export const MOTIVO_PENDENCIAS_NA_MEMORIA = "Resolva as pendências do estudo antes de gerar a memória.";
+export { MOTIVO_PENDENCIAS_NA_MEMORIA };
 
 export type EtapaGalpao = "local" | "terreno" | "geometria" | "escolhas" | "resultado";
 
@@ -132,17 +139,20 @@ export function contornoDoGalpao(doc: ConteudoGalpao): Ponto2[] {
  * Valor atual de cada item confirmável do galpão (o que a assinatura cobre):
  * - V0 e S1: os mesmos do edifício (`valoresDoLocal`), com a altura H do galpão.
  * - Escolhas: categoria, classe, S3 (e a redução na vedação), q das paredes (com os cortes, no modo por faixas), Ct e
- *   turbulência, com o ponto da obra (a rugosidade é do lugar). Só existe com a categoria e a classe escolhidas.
+ *   turbulência, com o ponto da obra (a rugosidade é do lugar); com alta turbulência, também a altura H (6.1.3.1 compara
+ *   o galpão com os vizinhos). Só existe com a categoria e a classe escolhidas.
  * - cpi: a condição de permeabilidade inteira (tipo, faces, proporção ou valores e justificativa).
  * Não há pareamento, faixas, eixos nem cota do terreno: a geometria é digitada, não lida.
  */
 export function valoresConfirmaveis(doc: ConteudoGalpao): Partial<Record<ItemConfirmavel, unknown>> {
-  const v = valoresDoLocal(doc, alturaParaOTerreno(doc) ?? null);
+  const H = alturaParaOTerreno(doc) ?? null;
+  const v = valoresDoLocal(doc, H);
   const { latitude, longitude } = doc.local;
   if (doc.categoria && doc.classe) {
     const { categoria, classe, grupoS3, reduzirS3Vedacao, modoQ, ct, altaTurbulencia } = doc;
     const cortes = modoQ === "faixas" ? doc.cortes : [];
-    v.escolhas = { categoria, classe, grupoS3, reduzirS3Vedacao, modoQ, cortes, ct, altaTurbulencia, latitude, longitude };
+    // Como no edifício: com alta turbulência (6.1.3.1, que compara a altura com a dos vizinhos) a altura entra.
+    v.escolhas = { categoria, classe, grupoS3, reduzirS3Vedacao, modoQ, cortes, ct, altaTurbulencia, latitude, longitude, altura: altaTurbulencia ? H : null };
   }
   v.cpi = { cpi: doc.cpi };
   return v;
