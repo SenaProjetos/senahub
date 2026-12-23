@@ -91,7 +91,7 @@ type Props = {
   exportaveis: FormatoExport[];
 };
 
-function CampoNumero({
+export function CampoNumero({
   id,
   rotulo,
   valor,
@@ -116,7 +116,7 @@ function CampoNumero({
   );
 }
 
-function CampoEscolha<T extends string>({
+export function CampoEscolha<T extends string>({
   id,
   rotulo,
   valor,

@@ -35,10 +35,17 @@ import { secaoEsforcosGalpao, secaoVkQGalpao } from "../galpao/memoria";
 import { posicoesDosPorticos } from "../galpao/porticos";
 import { rotuloBarra } from "../galpao/rotulos";
 import type { ResultadoCobertura } from "./calcular";
-import type { BordaAba, TipoAba } from "./complementos";
 import type { CoberturaIsolada, EntradaCobertura } from "./entrada";
-import type { CasoTabela, GrupoTabela } from "./metodo-tabelas";
+import type { GrupoTabela } from "./metodo-tabelas";
 import { paraGalpao } from "./para-galpao";
+import {
+  linhasDoMetodo,
+  ROTULO_BORDA_ABA,
+  ROTULO_COBERTURA_ISOLADA as ROTULO_COBERTURA,
+  ROTULO_TIPO_ABA,
+  TABELA_METODO_1,
+  tituloDoCaso,
+} from "./rotulos";
 import { sentido } from "./tabelas";
 
 const NORMA = "ABNT NBR 6123:2023";
@@ -48,31 +55,13 @@ const RAD = Math.PI / 180;
 const fx = (n: number, casas: number) => (Number.isFinite(n) ? fmtFixo(n, casas) : "—");
 const kNm2 = (nPorM2: number, casas = 2) => fmtKnTf(nPorM2 / 1000, casas, "kN/m²");
 
-const ROTULO_COBERTURA: Record<CoberturaIsolada, string> = { duas_aguas: "duas águas", uma_agua: "uma água" };
-/** Tabela do método 1 (7.2.1). */
-const TABELA_METODO_1: Record<CoberturaIsolada, string> = { uma_agua: "Tabela 24", duas_aguas: "Tabela 25" };
 /** Tabela da cobertura no método 2 (edificação fechada). */
 const TABELA_METODO_2: Record<CoberturaIsolada, string> = { duas_aguas: "Tabela 7", uma_agua: "Tabela 8" };
-
-const ROTULO_BORDA_ABA: Record<BordaAba, string> = {
-  y0: "Longitudinal y = 0",
-  yb: "Longitudinal y = b",
-  x0: "Transversal x = 0",
-  xa: "Transversal x = a",
-};
-const ROTULO_TIPO_ABA: Record<TipoAba, string> = {
-  perpendicular_barlavento: "Perpendicular ao vento, a barlavento",
-  perpendicular_sotavento: "Perpendicular ao vento, a sotavento",
-  paralela: "Paralela ao vento (a meia altura)",
-};
 
 const SEM_CALCULO = "nada foi calculado: a entrada tem pendências (veja a seção Limites de validade).";
 
 const ehMetodo1 = (r: ResultadoCobertura) => r.metodo.tipo === "tabelas";
-const tituloDoCaso = (c: Pick<CasoTabela, "direcao" | "carregamento">) =>
-  `Vento a ${c.direcao}°, carregamento ${c.carregamento}`;
 const comSentido = (kN: number, unidade: "kN/m²" | "kN/m") => `${fmtKnTf(kN, unidade === "kN/m" ? 3 : 2, unidade)} ${sentido(kN)}`;
-const pontoFinal = (t: string) => (t.endsWith(".") ? t : `${t}.`);
 
 function numerar(secoes: MemoriaSecao[]): MemoriaSecao[] {
   return secoes.map((s, i) => ({ ...s, titulo: `${i + 1}. ${s.titulo}` }));
@@ -182,22 +171,9 @@ function secaoVkQ(e: EntradaCobertura, r: ResultadoCobertura): MemoriaSecao {
 // ---------------------------------------------------------------------------------------------------------------
 // 5: cartão Método, esforços do método, atrito, abas e vedações
 
+/** O cartão "Método" é o mesmo da tela (`rotulos.ts`). */
 function cartaoMetodo(e: EntradaCobertura, r: ResultadoCobertura): string[] {
-  const motivo = `Motivo: ${pontoFinal(r.metodo.motivo)}`;
-  if (ehMetodo1(r)) {
-    return [
-      `Método: ${TABELA_METODO_1[e.cobertura]} da cobertura isolada de ${ROTULO_COBERTURA[e.cobertura]} (7.2.1).`,
-      motivo,
-      "Casos: 90° e 270° (perpendiculares à geratriz) × carregamentos 1 e 2, cada um independente; 0° e 180° (paralelos " +
-        "à geratriz) só têm o atrito (7.2.2).",
-    ];
-  }
-  return [
-    "Método: edificação fechada com cpi de obstrução (7.2.1).",
-    motivo,
-    "Casos: 90°/270° e 0°/180° × cpi +0,8 (obstrução na borda de sotavento) e −0,3 (obstrução na borda de " +
-      "barlavento), cada um independente; a cobertura inteira recebe os dois casos, a favor da segurança.",
-  ];
+  return linhasDoMetodo(e.cobertura, r.metodo);
 }
 
 /** Grupo de pórticos mais carregado do caso (maior |kN/m| nas pontas das águas): é o desenhado no corte. */

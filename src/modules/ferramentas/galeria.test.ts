@@ -36,8 +36,12 @@ describe("agruparPorAssunto", () => {
     expect(agruparPorAssunto([meta("x")])).toEqual([{ assunto: null, ferramentas: [meta("x")] }]);
   });
 
-  it("no catálogo, o Estrutural tem o bloco Vento com as duas calculadoras de vento", () => {
+  it("no catálogo, o Estrutural tem o bloco Vento com as três calculadoras de vento", () => {
     const vento = agruparPorAssunto(FERRAMENTAS.filter((f) => f.disciplina === "Estrutural")).find((b) => b.assunto === "Vento");
-    expect(vento?.ferramentas.map((f) => f.key)).toEqual(["vento-nbr6123-2023", "vento-galpao-nbr6123-2023"]);
+    expect(vento?.ferramentas.map((f) => f.key)).toEqual([
+      "vento-nbr6123-2023",
+      "vento-galpao-nbr6123-2023",
+      "vento-cobertura-isolada-nbr6123-2023",
+    ]);
   });
 });

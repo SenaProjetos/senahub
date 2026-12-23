@@ -226,6 +226,20 @@ export const FERRAMENTAS: FerramentaMeta[] = [
     icon: Wind,
   },
   {
+    key: "vento-cobertura-isolada-nbr6123-2023",
+    nome: "Vento em cobertura isolada — NBR 6123:2023",
+    descricao:
+      "Cobertura isolada de uma ou duas águas (7.2): pelas Tabelas 24 e 25 ou, fora do campo delas, como edificação fechada com cpi de obstrução; panos, pórticos por grupo, terças, atrito, abas e vedações, com memória e DXF.",
+    disciplina: "Estrutural",
+    tipo: "completa",
+    norma: "NBR 6123:2023",
+    exportaveis: ["pdf", "docx", "xlsx", "dxf"],
+    versaoCalc: 1,
+    exigeValidacao: true,
+    assunto: "Vento",
+    icon: Wind,
+  },
+  {
     key: "combinacoes-acoes",
     nome: "Combinações de Ações",
     descricao: "Combinações últimas (normal, especial, excepcional) e de serviço (quase-permanente, frequente, rara) a partir das ações permanentes e variáveis.",

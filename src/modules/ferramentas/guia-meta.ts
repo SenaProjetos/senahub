@@ -359,6 +359,22 @@ export const GUIAS: Record<string, GuiaMeta> = {
     ],
     dica: "Eixos: X ao longo de a (cumeeira), Y ao longo de b, origem num canto. 0° = vento no sentido +X (bate na empena x = 0), 90° = +Y. Pressão positiva empurra a superfície, negativa é sucção. A memória e o DXF só exportam sem pendências.",
   },
+  "vento-cobertura-isolada-nbr6123-2023": {
+    subtitulo: "Guia dos dados de entrada para o vento em cobertura isolada (NBR 6123:2023, 7.2).",
+    grupos: [
+      { n: 1, titulo: "Vento e terreno", descricao: "V0 pela isopleta da Figura 1 e o S1 de cada direção: plano (1,0), talude ou morro (dt, θ, distância A–B e posição da cobertura), vale protegido (0,9) ou o valor direto." },
+      { n: 2, titulo: "Escolhas", descricao: "Categoria de rugosidade (S2), classe pela maior dimensão (A até 20 m, B de 20 a 50 m, C acima), grupo do S3 (Tabela 4) e 0,92·S3 só na vedação. O q é sempre o do topo, z = h + c." },
+      { n: 3, titulo: "Geometria", descricao: "Cobertura (duas águas ou uma água), comprimento a ao longo da geratriz, largura b = ℓ2, altura livre h até o beiral mais baixo e a inclinação em graus, em porcento ou pela altura c; os outros dois valores aparecem ao lado." },
+      { n: 4, titulo: "Estrutura e obstrução", descricao: "Espaçamento entre pórticos e entre terças (ao longo da água) e se pode haver obstrução sob ou junto à cobertura (mercadorias, fechamento parcial): com obstrução, a cobertura é calculada como edificação fechada." },
+      { n: 5, titulo: "Abas", descricao: "Altura das abas nas bordas ao longo de a e ao longo de b (0 = sem aba): 1,3·q a barlavento, 0,8·q a sotavento e 0,05·q na paralela ao vento (7.2.5)." },
+    ],
+    unidades: [
+      "Medidas: m · Ângulos: graus · Inclinação: graus, % ou m",
+      "V0: m/s · q e pressões: kN/m² (tf/m²)",
+      "Cargas nos pórticos, terças e abas: kN/m (tf/m) · Atrito: kN (tf)",
+    ],
+    dica: "Com h ≥ 0,5·ℓ2, sem obstrução e tgθ no campo da tabela, valem as Tabelas 24 e 25 (positivo ↓ comprime, negativo ↑ levanta); senão, edificação fechada com cpi +0,8 e −0,3. O cartão Método diz qual vale e por quê. A memória e o DXF só exportam sem pendências.",
+  },
 };
 
 export function getGuia(slug: string): GuiaMeta | undefined {

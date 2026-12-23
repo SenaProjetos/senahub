@@ -31,6 +31,7 @@ import { ReservoirForm } from "./reservoir-form";
 import { CorrenteDemandaView } from "./corrente-demanda-view";
 import { VentoForm } from "./vento/vento-form";
 import { GalpaoVentoForm } from "./vento/galpao-form";
+import { CoberturaVentoForm } from "./vento/cobertura-form";
 import { AvisoValidacao } from "./aviso-validacao";
 import { PumpRecalqueForm } from "./pump-recalque-form";
 import { PoolPumpForm } from "./pool-pump-form";
@@ -153,6 +154,19 @@ export function FerramentaView({ ferramentaKey, recentes }: Props) {
   if (meta.key === "vento-galpao-nbr6123-2023") {
     return (
       <GalpaoVentoForm
+        key={formKey}
+        initialEntradas={initialEntradas}
+        onSalvo={handleSalvo}
+        recentes={recentes}
+        onAbrir={handleAbrir}
+        exportaveis={meta.exportaveis}
+      />
+    );
+  }
+
+  if (meta.key === "vento-cobertura-isolada-nbr6123-2023") {
+    return (
+      <CoberturaVentoForm
         key={formKey}
         initialEntradas={initialEntradas}
         onSalvo={handleSalvo}

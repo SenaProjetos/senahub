@@ -27,6 +27,7 @@ import { entradaSchema as poolPumpSchema } from "./calc/pool-pump";
 import { entradaSchema as soilInfiltrationSchema } from "./calc/soil-infiltration";
 import { entradaFerramentaSchema as ventoSchema } from "./calc/vento/entrada";
 import { entradaGalpaoSchema as ventoGalpaoSchema } from "./calc/vento/estruturas/galpao/entrada-schema";
+import { entradaCoberturaSchema as ventoCoberturaSchema } from "./calc/vento/estruturas/cobertura-isolada/entrada-schema";
 
 export const SAVEFILE_APP = "senahub" as const;
 export const SAVEFILE_KIND = "shcalc" as const;
@@ -67,10 +68,15 @@ const ENTRADAS_SCHEMAS: Record<string, z.ZodTypeAny> = {
   "esgoto-infiltracao": soilInfiltrationSchema,
   "vento-nbr6123-2023": ventoSchema,
   "vento-galpao-nbr6123-2023": ventoGalpaoSchema,
+  "vento-cobertura-isolada-nbr6123-2023": ventoCoberturaSchema,
 };
 
 /** Ferramentas cujo schema já fala com o engenheiro em pt-BR: a primeira mensagem dele vai junto do erro. */
-const COM_MENSAGEM_DO_SCHEMA = new Set(["vento-nbr6123-2023", "vento-galpao-nbr6123-2023"]);
+const COM_MENSAGEM_DO_SCHEMA = new Set([
+  "vento-nbr6123-2023",
+  "vento-galpao-nbr6123-2023",
+  "vento-cobertura-isolada-nbr6123-2023",
+]);
 
 const savefileSchema = headerSchema.extend({
   entradas: z.record(z.string(), z.unknown()),

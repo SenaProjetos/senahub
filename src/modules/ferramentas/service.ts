@@ -64,6 +64,9 @@ import type { DimensionamentoMotor, TrechoResultado } from "./calc/hidraulica";
 import { calcularEdificio, type EntradaEdificio, type ResultadoEdificio } from "./calc/vento/edificio";
 import { entradaFerramentaSchema as ventoSchema } from "./calc/vento/entrada";
 import { esforcosAcumulados } from "./calc/vento/esforcos";
+import { calcularCoberturaIsolada } from "./calc/vento/estruturas/cobertura-isolada/calcular";
+import { entradaCoberturaSchema } from "./calc/vento/estruturas/cobertura-isolada/entrada-schema";
+import { memoriaCoberturaIsolada } from "./calc/vento/estruturas/cobertura-isolada/memoria";
 import { calcularGalpao } from "./calc/vento/estruturas/galpao/calcular";
 import { entradaGalpaoSchema } from "./calc/vento/estruturas/galpao/entrada-schema";
 import { memoriaGalpao } from "./calc/vento/estruturas/galpao/memoria";
@@ -413,6 +416,8 @@ export function calcular(ferramenta: string, entradas: Record<string, unknown>):
       return resultadoVento(entradas);
     case "vento-galpao-nbr6123-2023":
       return resultadoVentoGalpao(entradas);
+    case "vento-cobertura-isolada-nbr6123-2023":
+      return resultadoVentoCobertura(entradas);
     default:
       throw new Error(`Ferramenta desconhecida: "${ferramenta}"`);
   }
@@ -532,6 +537,49 @@ function memoriaVentoGalpao(entradas: Record<string, unknown>, base: BaseArgs, a
   return aviso ? { ...doc, subtitulo: `${doc.subtitulo ?? ""}${aviso}` } : doc;
 }
 
+/** Nome curto do método no painel e no snapshot. */
+const ROTULO_METODO_COBERTURA = {
+  uma_agua: "Tabela 24 (cobertura isolada)",
+  duas_aguas: "Tabela 25 (cobertura isolada)",
+} as const;
+
+/**
+ * Resultado da cobertura isolada para o painel e o snapshot: o método, o q da estrutura e o da vedação (em H) e o número de
+ * casos de carga do método. Pendências e avisos vão como alertas.
+ */
+function resultadoVentoCobertura(entradas: Record<string, unknown>): ResultadoBase {
+  const e = entradaCoberturaSchema.parse(entradas);
+  const r = calcularCoberturaIsolada(e);
+  const casos = r.tabelas?.casos.length ?? r.galpao?.casos.length ?? 0;
+  return {
+    campos: {
+      Método: r.metodo.tipo === "tabelas" ? ROTULO_METODO_COBERTURA[e.cobertura] : "Edificação fechada com cpi de obstrução",
+      "q estrutura (kN/m²)": faixaKnM2(r.q ? DIRECOES.map((d) => r.q![d].estrutura.q) : []),
+      "q vedação (kN/m²)": faixaKnM2(r.q ? DIRECOES.map((d) => r.q![d].vedacao.q) : []),
+      "Casos de carga": casos,
+    },
+    alertas: [...r.pendencias.map((p) => p.mensagem), ...r.avisos],
+  };
+}
+
+/** Memória da cobertura isolada. Com pendência não sai, com a mesma frase do DXF (`dxf/index.ts`). */
+function memoriaVentoCobertura(entradas: Record<string, unknown>, base: BaseArgs, aviso: string): MemoriaDoc {
+  const e = entradaCoberturaSchema.parse(entradas);
+  const r = calcularCoberturaIsolada(e);
+  if (r.pendencias.length > 0) {
+    throw new MemoriaBloqueadaError(`${MOTIVO_EXPORTAR_COM_PENDENCIAS} ${r.pendencias.map((p) => p.mensagem).join(" ")}`);
+  }
+  const doc = memoriaCoberturaIsolada(e, r, { origem: {}, confirmacoes: [] }, {
+    ferramenta: base.ferramenta,
+    titulo: base.titulo,
+    geradoEm: base.geradoEm ?? new Date().toISOString(),
+    autor: base.autor,
+    projeto: base.projeto,
+    identificacao: base.identificacao,
+  });
+  return aviso ? { ...doc, subtitulo: `${doc.subtitulo ?? ""}${aviso}` } : doc;
+}
+
 /** Monta o snapshot pronto para persistir em CalculoFerramenta. */
 export function snapshotParaSalvar(
   ferramenta: string,
@@ -639,6 +687,8 @@ export function montarMemoria(
       return memoriaVento(entradas, base, `${emValidacao ? " — EM VALIDAÇÃO, não usar em projeto" : ""}${refeito}`);
     case "vento-galpao-nbr6123-2023":
       return memoriaVentoGalpao(entradas, base, `${emValidacao ? " — EM VALIDAÇÃO, não usar em projeto" : ""}${refeito}`);
+    case "vento-cobertura-isolada-nbr6123-2023":
+      return memoriaVentoCobertura(entradas, base, `${emValidacao ? " — EM VALIDAÇÃO, não usar em projeto" : ""}${refeito}`);
     default:
       throw new Error(`Ferramenta sem memória: "${ferramenta}"`);
   }

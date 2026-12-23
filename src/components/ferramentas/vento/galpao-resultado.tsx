@@ -223,7 +223,8 @@ export function CartaoCaso({
   );
 }
 
-function Tabela({ rotulo, colunas, linhas }: { rotulo: string; colunas: string[]; linhas: string[][] }) {
+/** Tabela de resultado com título; a primeira coluna em texto, as outras em números. */
+export function Tabela({ rotulo, colunas, linhas }: { rotulo: string; colunas: string[]; linhas: string[][] }) {
   return (
     <div className="min-w-0 space-y-1.5">
       <h3 className="text-xs font-bold tracking-wide text-muted-foreground uppercase">{rotulo}</h3>
