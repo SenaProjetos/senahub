@@ -21,9 +21,10 @@ const EPS = 1e-9;
 /** a ≤ b com tolerância de ponto flutuante. */
 const ate = (a: number, b: number) => a <= b + EPS;
 
-/** Texto do sentido de um cp (positivo comprime, negativo levanta). */
-export function sentido(cp: number): "↓ comprime a cobertura" | "↑ levanta a cobertura" {
-  return cp >= 0 ? "↓ comprime a cobertura" : "↑ levanta a cobertura";
+/** Texto do sentido de um cp (positivo comprime, negativo levanta, zero não carrega). */
+export function sentido(cp: number): "↓ comprime a cobertura" | "↑ levanta a cobertura" | "sem carga" {
+  if (Math.abs(cp) < EPS) return "sem carga";
+  return cp > 0 ? "↓ comprime a cobertura" : "↑ levanta a cobertura";
 }
 
 /**

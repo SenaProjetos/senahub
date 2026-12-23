@@ -102,4 +102,8 @@ describe("sentido", () => {
     expect(sentido(0.94)).toBe("↓ comprime a cobertura");
     expect(sentido(-0.66)).toBe("↑ levanta a cobertura");
   });
+  it("zero não carrega", () => {
+    expect(sentido(0)).toBe("sem carga");
+    expect(sentido(-0)).toBe("sem carga");
+  });
 });

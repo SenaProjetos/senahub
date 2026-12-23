@@ -56,13 +56,13 @@ export const conteudoSchema = z.object({
   s1: s1PorDirecaoSchema,
   geometria: geometriaSchema,
   /** Pode haver obstrução sob ou junto à cobertura (7.2.1): força o método da edificação fechada. Item confirmado. */
-  obstrucao: z.boolean().default(false),
+  obstrucao: z.boolean({ error: "Informe se pode haver obstrução sob ou junto à cobertura." }).default(false),
   /** Sem padrão: nula é a pendência "Escolha a categoria de rugosidade." */
-  categoria: z.enum(["I", "II", "III", "IV", "V"]).nullable(),
+  categoria: z.enum(["I", "II", "III", "IV", "V"], { error: "Escolha a categoria de rugosidade." }).nullable(),
   /** Sem padrão: nula é a pendência "Escolha a classe da edificação." */
-  classe: z.enum(["A", "B", "C"]).nullable(),
-  grupoS3: z.enum(["1", "2", "3", "4", "5"]),
-  reduzirS3Vedacao: z.boolean(),
+  classe: z.enum(["A", "B", "C"], { error: "Escolha a classe da edificação." }).nullable(),
+  grupoS3: z.enum(["1", "2", "3", "4", "5"], { error: "Escolha o grupo do fator S3." }),
+  reduzirS3Vedacao: z.boolean({ error: "Informe se o S3 da vedação é reduzido." }),
   confirmacoes: confirmacoesSchema,
   observacoes: z.string().trim().max(2000, "As observações aceitam até 2000 caracteres.").optional(),
 });

@@ -39,7 +39,8 @@ export function nomeCamadaDoCasoTabela(caso: Pick<CasoTabela, "id">): string {
 
 /** O sentido de `sentido(cp)` em ASCII: a seta não cabe no R12. */
 function sentidoAscii(cp: number): string {
-  return sentido(cp).startsWith("↓") ? "para baixo" : "para cima";
+  const s = sentido(cp);
+  return s === "sem carga" ? s : s.startsWith("↓") ? "para baixo" : "para cima";
 }
 
 function desenharCasosDaTabela(e: EntradaCobertura, casos: CasoTabela[]): DxfDocumento {

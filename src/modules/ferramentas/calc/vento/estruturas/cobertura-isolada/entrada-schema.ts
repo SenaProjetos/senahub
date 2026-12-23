@@ -17,14 +17,14 @@ const forma = z.object({
   inclinacao: z.object({
     modo: z.enum(["graus", "porcento", "altura"], { error: "Escolha como informar a inclinação." }),
     valor: numero("A inclinação"),
-  }),
+  }, { error: "Informe a inclinação." }),
   espacamentoPorticos: numero("O espaçamento entre pórticos"),
   tercas: numero("O espaçamento das terças"),
   obstrucao: z.boolean({ error: "Informe se pode haver obstrução sob ou junto à cobertura." }),
   abas: z.object({
     longitudinal: numero("A altura da aba longitudinal"),
     transversal: numero("A altura da aba transversal"),
-  }),
+  }, { error: "Informe as alturas das abas." }),
 });
 
 /** Cada problema das regras puras vira um erro do Zod no campo dele. */
