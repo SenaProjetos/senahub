@@ -193,7 +193,10 @@ export function svgGalpaoPlanta(caso: CasoCarga, g: GeometriaGalpao): string {
     `<rect x="150" y="${H - 44}" width="12" height="12" fill="${SOBREPRESSAO}" fill-opacity="0.32" stroke="${PALETA_VENTO.texto}" stroke-width="0.8"/>`,
     `<text x="168" y="${H - 34}" font-size="10.5" fill="${PALETA_VENTO.texto}">sobrepressão (positivo)</text>`,
     `<text data-nota x="16" y="${H - 14}" font-size="10.5" fill="${PALETA_VENTO.suave}">${escSvg(
-      "Pressão p = (Ce − cpi)·q em kN/m². Paredes rebatidas a partir da base; a altura z cresce para fora da cobertura.",
+      // Sem zona de parede (galpão calculado sem paredes, cobertura isolada) não há o que rebater.
+      zy0 + zyb + zx0 + zxa > 0
+        ? "Pressão p = (Ce − cpi)·q em kN/m². Paredes rebatidas a partir da base; a altura z cresce para fora da cobertura."
+        : "Pressão p = (Ce − cpi)·q em kN/m².",
     )}</text>`,
   );
 

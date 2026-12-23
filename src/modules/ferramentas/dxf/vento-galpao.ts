@@ -29,6 +29,14 @@ const SENTIDO_DO_VENTO: Record<number, string> = {
   270: "sentido -Y, bate na parede y = b",
 };
 
+/** Sem paredes (cobertura isolada): o sentido pela geratriz, sem falar em parede nem empena. */
+const SENTIDO_SEM_PAREDES: Record<number, string> = {
+  0: "sentido +X, paralelo a geratriz",
+  90: "sentido +Y, perpendicular a geratriz",
+  180: "sentido -X, paralelo a geratriz",
+  270: "sentido -Y, perpendicular a geratriz",
+};
+
 /** Número com vírgula e hífen ASCII; zero arredondado não leva sinal. */
 function numero(v: number, casas: number): string {
   const t = v.toFixed(casas);
@@ -120,13 +128,14 @@ export function desenharGalpaoVento(e: EntradaGalpao, r: ResultadoGalpao): DxfDo
     doc.texto(
       { x: topo.x, y: topo.y + 4.5 * altTexto },
       altTexto * 1.4,
-      `CASO ${i + 1} - vento a ${caso.direcao} graus (${SENTIDO_DO_VENTO[caso.direcao] ?? ""}) - cpi = ${numero(Number(caso.cpi.toFixed(3)), 3).replace(/,?0+$/, "")}`,
+      `CASO ${i + 1} - vento a ${caso.direcao} graus (${(r.semParedes ? SENTIDO_SEM_PAREDES : SENTIDO_DO_VENTO)[caso.direcao] ?? ""}) - cpi = ${numero(Number(caso.cpi.toFixed(3)), 3).replace(/,?0+$/, "")}`,
       { camada: "TEXTO" },
     );
     doc.texto(
       { x: topo.x, y: topo.y + 2.2 * altTexto },
       altTexto,
-      "Convencao de sinais: p = (Ce - cpi).q; positivo = sobrepressao, negativo = succao. Pressoes em kN/m2; coordenadas em mm; paredes rebatidas a partir da base.",
+      "Convencao de sinais: p = (Ce - cpi).q; positivo = sobrepressao, negativo = succao. Pressoes em kN/m2; coordenadas em mm" +
+        (r.semParedes ? "." : "; paredes rebatidas a partir da base."),
       { camada: "TEXTO" },
     );
 

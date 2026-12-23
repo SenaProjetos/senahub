@@ -2,6 +2,10 @@
  * Motor do vento em galpão (NBR 6123:2023): junta geometria, q, zonas, casos de carga (direção × cpi), pórticos por
  * grupo, nós, terças, ações locais e atrito num resultado só. Puro: não lê o banco nem a tela, e não muda a entrada.
  *
+ * Opção `semParedes` (cobertura isolada fora das Tabelas 24/25, calculada como edificação sem paredes, 7.2.1): os casos
+ * ficam só com as zonas e as ações locais das águas, então pórticos, envoltória e nós ficam sem colunas; as terças de
+ * fechamento e o atrito de 6.1.5 saem (a cobertura isolada tem o seu, 7.2.2). Sem a opção, nada muda.
+ *
  * Entrada com problema (`problemasDoGalpao`) devolve só pendências: nada é calculado. Pendências e avisos de todas as
  * etapas voltam juntos, sem repetir a mesma frase. Toda pendência bloqueia a memória e o DXF (quem exporta confere).
  */
@@ -27,6 +31,8 @@ import { zonasDiagonaisUmaAgua } from "./zonas";
 
 export type ResultadoGalpao = {
   geometria: GeometriaGalpao;
+  /** Calculado sem paredes (opção de `calcularGalpao`): só as águas, sem colunas, terças de fechamento e atrito. */
+  semParedes: boolean;
   /** q da vedação (classe A em z = H) por direção; `null` quando a entrada tem problema e nada foi calculado. */
   qVedacao: Record<Direcao, FaixaQ> | null;
   casos: CasoCarga[];
@@ -46,8 +52,9 @@ export type ResultadoGalpao = {
   avisos: string[];
 };
 
-const vazio = (geometria: GeometriaGalpao, pendencias: Pendencia[]): ResultadoGalpao => ({
+const vazio = (geometria: GeometriaGalpao, semParedes: boolean, pendencias: Pendencia[]): ResultadoGalpao => ({
   geometria,
+  semParedes,
   qVedacao: null,
   casos: [],
   porticos: [],
@@ -68,7 +75,13 @@ export const AVISO_DIAGONAIS_UMA_AGUA =
 const MENSAGEM_SEM_CASOS =
   "Nenhum caso de carga pôde ser calculado com a pressão interna escolhida. Confira a condição de permeabilidade.";
 
-export function calcularGalpao(entrada: EntradaGalpao): ResultadoGalpao {
+export type OpcoesGalpao = { semParedes?: boolean };
+
+/** Superfície das águas (a cobertura): o que fica com `semParedes`. */
+const ehAgua = (s: string) => s === "agua_1" || s === "agua_2";
+
+export function calcularGalpao(entrada: EntradaGalpao, opcoes: OpcoesGalpao = {}): ResultadoGalpao {
+  const semParedes = opcoes.semParedes === true;
   // Só o schema Zod preenche a platibanda; numa chamada direta ela pode faltar, e isso não é erro da pessoa.
   const e: EntradaGalpao = { ...entrada, platibanda: entrada.platibanda ?? 0 };
   const g = geometriaGalpao(e);
@@ -77,11 +90,21 @@ export function calcularGalpao(entrada: EntradaGalpao): ResultadoGalpao {
   if (problemas.length > 0) {
     return vazio(
       g,
+      semParedes,
       problemas.map((p) => ({ codigo: "entrada_incompleta", mensagem: p.mensagem, alvo: String(p.caminho[0] ?? "") })),
     );
   }
 
-  const { casos, pendencias, avisos } = casosDeCarga(e, g);
+  const calculados = casosDeCarga(e, g);
+  const { pendencias, avisos } = calculados;
+  // Sem paredes: o corte é um só, aqui. Pórticos, envoltória, nós e terças leem as zonas dos casos.
+  const casos = semParedes
+    ? calculados.casos.map((c) => ({
+        ...c,
+        zonas: c.zonas.filter((z) => ehAgua(z.superficie)),
+        locais: c.locais.filter((l) => ehAgua(l.superficie)),
+      }))
+    : calculados.casos;
   // Só quando nada mais explica o vazio: com outra pendência, a dica sobre a permeabilidade pode enganar.
   if (casos.length === 0 && pendencias.length === 0) {
     pendencias.push({ codigo: "entrada_incompleta", mensagem: MENSAGEM_SEM_CASOS, alvo: "cpi" });
@@ -105,7 +128,7 @@ export function calcularGalpao(entrada: EntradaGalpao): ResultadoGalpao {
     qDaVedacao[d] = qVedacao(e, d, hq);
     // Atrito: q da estrutura principal na cobertura (classe escolhida, z = hq), é o q do memorial (6,86 kN a 0°).
     const qAtrito = qEstrutura(e, d, "topo", [], g.h, hq).cobertura.q;
-    atritos.push(...atrito(g, qAtrito, e.ct, e.cobertura, [d]));
+    if (!semParedes) atritos.push(...atrito(g, qAtrito, e.ct, e.cobertura, [d]));
   }
 
   const diagonais = e.cobertura === "uma_agua" ? zonasDiagonaisUmaAgua(g) : null;
@@ -113,13 +136,14 @@ export function calcularGalpao(entrada: EntradaGalpao): ResultadoGalpao {
 
   return {
     geometria: g,
+    semParedes,
     qVedacao: qDaVedacao,
     casos,
     porticos,
     envoltoria: envoltoriaDasBarras(casos, posicoes, g, e.cobertura),
     nos,
     tercasCobertura: tercasDaCobertura(casos, g, e.tercasCobertura),
-    tercasFechamento: tercasDoFechamento(casos, g, e.tercasFechamento),
+    tercasFechamento: semParedes ? [] : tercasDoFechamento(casos, g, e.tercasFechamento),
     diagonais,
     atrito: atritos,
     pendencias,

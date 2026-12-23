@@ -58,7 +58,10 @@ export const fx = (n: number | null | undefined, casas: number) =>
   n == null || !Number.isFinite(n) ? "—" : n.toLocaleString("pt-BR", { minimumFractionDigits: casas, maximumFractionDigits: casas });
 const kNm2 = (nPorM2: number) => fmtKnTf(nPorM2 / 1000, 2, "kN/m²");
 
-/** q e o que vale para todos os casos: envoltória das barras, terças e atrito. */
+/**
+ * q e o que vale para todos os casos: envoltória das barras, terças e atrito. Com `r.semParedes` (cobertura isolada) o
+ * resultado já vem só com as águas: sem colunas, terças do fechamento e atrito de 6.1.5.
+ */
 export function CartaoGeral({ r, cobertura }: { r: ResultadoGalpao; cobertura: Cobertura }) {
   const qCobertura = (d: Direcao) => {
     const caso = r.casos.find((c) => c.direcao === d);
@@ -87,7 +90,7 @@ export function CartaoGeral({ r, cobertura }: { r: ResultadoGalpao; cobertura: C
             linhas={r.tercasCobertura.map((t) => [fx(t.y, 2), t.tipo, fmtKnTf(t.kNmMax, 3, "kN/m"), fmtKnTf(t.kNmMin, 3, "kN/m")])}
           />
         )}
-        {r.tercasFechamento.length > 0 && (
+        {!r.semParedes && r.tercasFechamento.length > 0 && (
           <Tabela
             rotulo={tituloEnvoltoria("Terças do fechamento (q da vedação)", cobertura)}
             colunas={["Parede", "z (m)", "Tipo", "Carga máx.", "Carga mín."]}
@@ -107,7 +110,7 @@ export function CartaoGeral({ r, cobertura }: { r: ResultadoGalpao; cobertura: C
             linhas={r.diagonais.map((dg) => [dg.direcao > 0 ? "+45°" : "−45°", fmtSinal(dg.H, 2), fmtSinal(dg.L, 2)])}
           />
         )}
-        {r.atrito.length > 0 && (
+        {!r.semParedes && r.atrito.length > 0 && (
           <Tabela
             rotulo="Atrito (6.1.5), à parte das cargas dos pórticos"
             colunas={["Direção", "Telhado", "Paredes", "Total"]}

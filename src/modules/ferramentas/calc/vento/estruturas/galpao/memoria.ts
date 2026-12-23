@@ -191,7 +191,8 @@ const linhaDeFaixa = (rotulo: string, f: FaixaQ): (string | number)[] => [
   fx(f.q / 1000, 3),
 ];
 
-function secaoVkQ(e: EntradaGalpao, r: ResultadoGalpao): MemoriaSecao {
+/** Seção "Vk e q" do galpão; com `r.semParedes`, sem as faixas das paredes (a cobertura isolada a reaproveita). */
+export function secaoVkQGalpao(e: EntradaGalpao, r: ResultadoGalpao): MemoriaSecao {
   const q = r.qVedacao;
   if (!q) {
     return {
@@ -213,7 +214,7 @@ function secaoVkQ(e: EntradaGalpao, r: ResultadoGalpao): MemoriaSecao {
       titulo: `Vk e q — vento a ${d}°`,
       colunas: ["Superfície", "Faixa z (m)", "S2", "Vk (m/s)", "q (N/m²)", "q (kN/m²)"],
       linhas: [
-        ...est.paredes.map((f) => linhaDeFaixa("Parede (estrutura principal)", f)),
+        ...(r.semParedes ? [] : est.paredes.map((f) => linhaDeFaixa("Parede (estrutura principal)", f))),
         linhaDeFaixa("Cobertura (estrutura principal)", est.cobertura),
         linhaDeFaixa("Vedação, telha, terça e fixação (classe A)", q[d]),
       ],
@@ -244,9 +245,13 @@ function secaoVkQ(e: EntradaGalpao, r: ResultadoGalpao): MemoriaSecao {
   return {
     titulo: "Vk e q",
     paragrafos: [
-      "Estrutura principal (panos das zonas e pórticos): classe escolhida; paredes " +
-        (e.modoQ === "topo" ? "numa faixa só, avaliada no topo" : "por faixa de altura, cada faixa avaliada no topo dela") +
-        `; cobertura sempre em z = ${fx(hq, 2)} m. Vedação, telha, terça e fixação: classe A, em z = ${fx(hq, 2)} m` +
+      "Estrutura principal (panos das zonas e pórticos): classe escolhida; " +
+        (r.semParedes
+          ? ""
+          : "paredes " +
+            (e.modoQ === "topo" ? "numa faixa só, avaliada no topo" : "por faixa de altura, cada faixa avaliada no topo dela") +
+            "; ") +
+        `cobertura sempre em z = ${fx(hq, 2)} m. Vedação, telha, terça e fixação: classe A, em z = ${fx(hq, 2)} m` +
         (e.reduzirS3Vedacao ? ", com S3 × 0,92." : "."),
       ...(e.cobertura === "calha_central"
         ? ["Calha central: o S2 é calculado na altura do beiral h (topo das paredes); a calha fica abaixo dele."]
@@ -274,7 +279,11 @@ function grupoMaisCarregado(grupos: { porticos: number[]; cargas: CargaBarra[] }
   return melhor;
 }
 
-function secaoEsforcos(e: EntradaGalpao, r: ResultadoGalpao): MemoriaSecao {
+/**
+ * Seção "Coeficientes, pressões e esforços" do galpão. Com `r.semParedes` o resultado já vem sem zonas de parede, colunas,
+ * terças de fechamento e atrito (as tabelas vazias não saem); muda só o texto que fala delas.
+ */
+export function secaoEsforcosGalpao(e: EntradaGalpao, r: ResultadoGalpao): MemoriaSecao {
   const g = r.geometria;
   const cobertura = e.cobertura;
   const tabelas: MemoriaTabela[] = [];
@@ -290,7 +299,7 @@ function secaoEsforcos(e: EntradaGalpao, r: ResultadoGalpao): MemoriaSecao {
   paragrafos.push(
     "Cada hipótese de pressão interna é um caso de carga independente. Por caso: planta das zonas, corte do pórtico " +
       "mais carregado, tabela de zonas, ações locais, grupos de pórticos e nós; depois a envoltória por barra, as " +
-      "terças e o atrito.",
+      (r.semParedes ? "terças da cobertura." : "terças e o atrito."),
   );
 
   const posicoes = posicoesDosPorticos(e.a, e.espacamentoPorticos);
@@ -534,8 +543,8 @@ export function memoriaGalpao(
     secaoObjetivo(e),
     secaoBase(e),
     secaoEntrada(e, r, ctx),
-    secaoVkQ(e, r),
-    secaoEsforcos(e, r),
+    secaoVkQGalpao(e, r),
+    secaoEsforcosGalpao(e, r),
     secaoLimites(r),
     secaoNotas(e, r),
   ];
