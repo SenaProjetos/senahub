@@ -20,6 +20,18 @@ funcionalidade, veja a seção correspondente no [manual](README.md).
 > automaticamente a partir dos commits a cada publicação e lista *todas* as mudanças —
 > inclusive as internas. Esta aqui é a leitura em linguagem do dia a dia.
 
+## Vento em cobertura isolada (dezembro/2026)
+
+- **Calculadora Vento em cobertura isolada (NBR 6123:2023)** em Ferramentas, no assunto Vento: cobertura de uma ou duas águas
+  sobre pilares, sem paredes (postos, estacionamentos, quadras, passarelas). O sistema escolhe o método sozinho e diz por quê:
+  pelas Tabelas 24 e 25, quando a cobertura é alta e estreita, ou como edificação fechada com a pressão interna de obstrução, que
+  é o caso da maioria. Saem os panos com o sentido escrito ("comprime" ou "levanta" a cobertura), as cargas nos pórticos em kN/m,
+  as terças, o atrito, as abas e as vedações. Exporta a memória (PDF, Word, Excel) e o DXF.
+- **Estudo Vento — cobertura isolada** no projeto, com o mesmo cálculo e o local e o terreno do projeto. A caixa "pode haver
+  obstrução" decide o método, então também precisa ser confirmada.
+- Os dois estão **em validação** pelo engenheiro: por enquanto só quem gere as ferramentas os vê. Veja
+  [Vento em cobertura isolada](projetos/estudo-de-vento-cobertura-isolada.md).
+
 ## Vento em galpão (dezembro/2026)
 
 - **Calculadora Vento em galpão (NBR 6123:2023)** em Ferramentas, no assunto Vento: galpão de duas águas, uma água ou calha

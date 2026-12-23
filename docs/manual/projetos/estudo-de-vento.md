@@ -24,7 +24,8 @@ Para uma conta rápida, sem modelo nem projeto, use a calculadora **Vento em edi
 ## Como acessar
 
 - No projeto: aba **Estudos** → **Novo estudo** → aba **Estrutural** → **Vento — NBR 6123:2023** → **Edifício (torre)**. Para
-  galpão, veja [Vento em galpão](estudo-de-vento-galpao.md).
+  galpão, veja [Vento em galpão](estudo-de-vento-galpao.md); para cobertura isolada, [Vento em cobertura
+  isolada](estudo-de-vento-cobertura-isolada.md).
 - Editar é do **responsável de disciplina** do projeto (ou de quem atua em disciplina alheia). Quem só enxerga o projeto lê.
 - Salve com o botão **Salvar** ou **Ctrl+S**. Se outra pessoa salvou antes, o sistema avisa e não grava por cima.
 

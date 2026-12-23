@@ -3489,6 +3489,51 @@
       ]
     },
     {
+      "titulo": "Vento em cobertura isolada (NBR 6123:2023)",
+      "path": "projetos/estudo-de-vento-cobertura-isolada.md",
+      "descricao": "Vento numa cobertura isolada de uma ou duas águas (postos, estacionamentos, quadras, passarelas), pelas Tabelas 24 e 25 ou como edificação fechada com cpi de obstrução.",
+      "resumo": "A calculadora Vento em cobertura isolada e o estudo Vento — cobertura isolada do projeto, a escolha automática do método, os casos de carga, o que sai no resultado, a memória e o DXF, e os limites conhecidos.",
+      "tags": [
+        "estudos",
+        "vento",
+        "estrutural",
+        "nbr 6123",
+        "cobertura isolada",
+        "pórtico",
+        "terça",
+        "memória de cálculo",
+        "dxf"
+      ],
+      "palavrasChave": [
+        "vento",
+        "cobertura isolada",
+        "nbr 6123",
+        "duas águas",
+        "uma água",
+        "tabela 24",
+        "tabela 25",
+        "obstrução",
+        "cpi",
+        "pórtico",
+        "terça",
+        "atrito",
+        "aba",
+        "vedação",
+        "telha",
+        "posto",
+        "estacionamento",
+        "quadra",
+        "passarela"
+      ],
+      "sinonimos": [
+        "vento em cobertura isolada",
+        "cobertura aberta",
+        "telheiro",
+        "carga de vento na cobertura",
+        "vento no posto"
+      ]
+    },
+    {
       "titulo": "Treinamentos (vídeos)",
       "path": "sistema/treinamentos.md",
       "descricao": "Vídeos curtos que mostram como usar o SenaHub, e como publicá-los.",

@@ -59,6 +59,7 @@ exportação.
 | **Combinações de Ações** | NBR 8681:2003 | PDF, XLSX |
 | **Vento em edifício (torre)** (pressão numa altura ou forças por pavimento) | NBR 6123:2023 | PDF, DOCX, XLSX |
 | **Vento em galpão** (duas águas, uma água ou calha central) | NBR 6123:2023 | PDF, DOCX, XLSX, DXF |
+| **Vento em cobertura isolada** (uma ou duas águas, sem paredes) | NBR 6123:2023 | PDF, DOCX, XLSX, DXF |
 
 ### Fundações
 | Ferramenta | Norma | Exporta |
@@ -99,6 +100,17 @@ na calha), o espaçamento dos pórticos e das terças e a pressão interna. O re
 planta das zonas, pressões por zona, ações locais e as cargas nos pórticos por grupo, mais a envoltória das barras, as terças e o
 atrito. Exporta a memória (PDF, Word, Excel) e o **DXF**, com uma camada por caso. Também está **em validação**. O mesmo cálculo
 existe como estudo do projeto: veja [Vento em galpão](../projetos/estudo-de-vento-galpao.md).
+
+### Vento em cobertura isolada (NBR 6123:2023)
+
+Cobertura isolada de **uma água** ou **duas águas**, sobre pilares e sem paredes (postos, estacionamentos, quadras, passarelas).
+Informe o vento (como no galpão), a geometria (a, b, a altura livre h até o beiral, a inclinação por θ, i ou c), o espaçamento
+dos pórticos e das terças, a altura das abas e se pode haver **obstrução** sob a cobertura. O **método** é escolhido sozinho e sai
+escrito com o motivo: pelas Tabelas 24 e 25 quando a cobertura é alta e estreita (h ≥ 0,5·ℓ2) e sem obstrução, ou como edificação
+fechada com cpi de obstrução (+0,8 e −0,3) nos outros casos, que são quase todos. Saem os panos com o sentido por extenso, as
+cargas nos pórticos por grupo, as terças, o atrito, as abas e as vedações; exporta a memória e o **DXF**. Também está **em
+validação**. O mesmo cálculo existe como estudo do projeto: veja
+[Vento em cobertura isolada](../projetos/estudo-de-vento-cobertura-isolada.md).
 
 ## Tipos de ferramenta
 

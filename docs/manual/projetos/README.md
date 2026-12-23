@@ -29,6 +29,7 @@ Documentação de projetos e do trabalho operacional.
 | [Estudo de cargas e demanda por concessionária](estudo-cargas-e-demanda.md) | `/projetos/{projeto}/estudos` | ✅ documentado |
 | [Estudo de vento (NBR 6123:2023)](estudo-de-vento.md) | `/projetos/{projeto}/estudos` | ✅ documentado |
 | [Vento em galpão (NBR 6123:2023)](estudo-de-vento-galpao.md) | `/projetos/{projeto}/estudos` · `/ferramentas` | ✅ documentado |
+| [Vento em cobertura isolada (NBR 6123:2023)](estudo-de-vento-cobertura-isolada.md) | `/projetos/{projeto}/estudos` · `/ferramentas` | ✅ documentado |
 
 > Abas do detalhe do projeto (Serviços, Arquivos, Financeiro do projeto, Inputs)
 > serão documentadas em páginas próprias numa próxima rodada.
