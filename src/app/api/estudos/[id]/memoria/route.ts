@@ -73,8 +73,9 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
         preencherWorkbookMemoria(wb, res.doc);
         preencherAbaForcas(wb, res.entrada, res.resultado, res.anguloEixoUGraus);
       };
-    } else if (res.tipo === "vento_galpao") {
-      // Estudo de vento em galpão: a memória da calculadora com o timbrado da empresa (PDF e Word), como o do edifício.
+    } else if (res.tipo === "vento_galpao" || res.tipo === "vento_cobertura_isolada") {
+      // Estudos de vento em galpão e em cobertura isolada: a memória da calculadora com o timbrado da empresa (PDF e Word),
+      // como o do edifício.
       const empresa = await empresaParaTimbrado();
       html = () => abrirFaixaDoCabecalho(renderMemoriaHtml(res.doc), empresa);
       cabecalhoPdf = cabecalhoPdfDoTimbrado(empresa) ?? undefined;

@@ -15,7 +15,8 @@ export type ItemConfirmavel =
   | "eixos"
   | "cota_terreno"
   | "escolhas"
-  | "cpi";
+  | "cpi"
+  | "obstrucao";
 
 /** Ordem fixa (a da tela e a da memória). */
 export const ITENS_CONFIRMAVEIS: readonly ItemConfirmavel[] = [
@@ -30,6 +31,8 @@ export const ITENS_CONFIRMAVEIS: readonly ItemConfirmavel[] = [
   "cota_terreno",
   "escolhas",
   "cpi",
+  // No fim: a ordem dos itens que já existiam (tela e memória dos estudos gravados) não muda.
+  "obstrucao",
 ];
 
 export const ROTULO_ITEM_CONFIRMAVEL: Record<ItemConfirmavel, string> = {
@@ -44,6 +47,7 @@ export const ROTULO_ITEM_CONFIRMAVEL: Record<ItemConfirmavel, string> = {
   cota_terreno: "Cota do terreno (z = 0)",
   escolhas: "Escolhas (categoria, S3, turbulência, vizinhança, fv, Ct e sistema estrutural)",
   cpi: "Pressão interna (cpi)",
+  obstrucao: "Obstrução sob ou junto à cobertura (decide o método)",
 };
 
 /** Rótulos do estudo de vento em galpão: as escolhas dele são outras (classe, cpi à parte, sem sistema estrutural). */
@@ -51,6 +55,12 @@ export const ROTULO_ITEM_CONFIRMAVEL_GALPAO: Record<ItemConfirmavel, string> = {
   ...ROTULO_ITEM_CONFIRMAVEL,
   escolhas: "Escolhas (categoria, classe, S3 e demais parâmetros do cálculo)",
 };
+
+/**
+ * Rótulos do estudo de vento em cobertura isolada: os do galpão. A obstrução (só a cobertura a confirma) já está na base;
+ * o cpi não é confirmado (no método 2 ele é o de obstrução, fixo pela norma).
+ */
+export const ROTULO_ITEM_CONFIRMAVEL_COBERTURA: Record<ItemConfirmavel, string> = ROTULO_ITEM_CONFIRMAVEL_GALPAO;
 
 export type Confirmacao = { assinatura: string; por: string; em: string };
 

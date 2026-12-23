@@ -13,9 +13,11 @@ import { EstudoEditor } from "@/components/estudos/estudo-editor";
 import { EstudoCargasDemandaEditor } from "@/components/estudos/cargas-demanda/editor";
 import { EstudoVentoEditor } from "@/components/estudos/vento/editor";
 import { EstudoVentoGalpaoEditor } from "@/components/estudos/vento-galpao/editor";
+import { EstudoVentoCoberturaEditor } from "@/components/estudos/vento-cobertura-isolada/editor";
 import { enderecoDoProjeto, localizacaoDoProjeto } from "@/modules/coordenacao/queries";
 import { conteudoVazio as conteudoVazioVento } from "@/modules/estudos/vento/conteudo";
 import { conteudoVazio as conteudoVazioGalpao } from "@/modules/estudos/vento-galpao/conteudo";
+import { conteudoVazio as conteudoVazioCobertura } from "@/modules/estudos/vento-cobertura-isolada/conteudo";
 import { modelos3dDoEstudo, modelosParaVento, vigentesDosModelos } from "@/modules/estudos/vento/leitura";
 
 export const metadata: Metadata = { title: "Estudo — projeto" };
@@ -74,6 +76,26 @@ export default async function EstudoPage({ params }: { params: Promise<{ id: str
         estudo={resumo}
         conteudoInicial={estudo.conteudo}
         vazio={conteudoVazioGalpao()}
+        podeEditar={podeEditar}
+        emValidacao={liberacao.emValidacao}
+        totalEstudos={totalEstudos}
+        alteracoes={alteracoes}
+        quem={user.name}
+        localizacaoProjeto={localizacao}
+        enderecoProjeto={enderecoProjeto}
+      />
+    );
+  }
+
+  if (estudo.tipo === "vento_cobertura_isolada") {
+    // Como o galpão: etapas Local e Terreno do edifício, geometria digitada.
+    const [localizacao, enderecoProjeto] = await Promise.all([localizacaoDoProjeto(id), enderecoDoProjeto(id)]);
+    return (
+      <EstudoVentoCoberturaEditor
+        projetoId={id}
+        estudo={resumo}
+        conteudoInicial={estudo.conteudo}
+        vazio={conteudoVazioCobertura()}
         podeEditar={podeEditar}
         emValidacao={liberacao.emValidacao}
         totalEstudos={totalEstudos}

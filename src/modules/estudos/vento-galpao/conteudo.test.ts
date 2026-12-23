@@ -11,7 +11,7 @@ describe("documento do estudo de vento em galpão", () => {
   it("o tipo é a chave persistida vento_galpao e entra na lista dos tipos e na família vento", () => {
     expect(TIPO_ESTUDO_VENTO_GALPAO).toBe("vento_galpao");
     expect(TIPOS_DE_ESTUDO).toContain("vento_galpao");
-    expect(TIPOS_VENTO).toEqual(["vento", "vento_galpao"]);
+    expect(TIPOS_VENTO).toEqual(["vento", "vento_galpao", "vento_cobertura_isolada"]);
     expect(tipoDaLinha("vento_galpao")).toBe("vento_galpao");
     expect(TIPO_ESTUDO_ROTULO.vento_galpao).toBe("Vento — galpão");
   });

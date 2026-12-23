@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 
 import { Card } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
@@ -58,14 +58,20 @@ export function CoberturaResumo({
   r,
   cobertura,
   pendencias,
+  avisos,
+  onIrPara,
 }: {
   r: ResultadoCobertura | null;
   cobertura: CoberturaIsolada;
   pendencias: PendenciaTela[];
+  /** Padrão: os do motor. O estudo passa também os do terreno. */
+  avisos?: string[];
+  /** "Ir para" de uma pendência (padrão: foca o campo pelo id; o estudo troca de etapa antes). */
+  onIrPara?: (campo: string) => void;
 }) {
   return (
     <>
-      <ListaPendencias pendencias={pendencias} avisos={r?.avisos ?? []} />
+      <ListaPendencias pendencias={pendencias} avisos={avisos ?? r?.avisos ?? []} onIrPara={onIrPara} />
       {r?.q && <CartaoMetodo cobertura={cobertura} r={r} />}
       {r?.q && r.galpao && r.galpao.casos.length > 0 && <CartaoGeral r={r.galpao} cobertura={cobertura} />}
       {r?.q && r.tabelas && <CartaoGeralTabelas r={r} cobertura={cobertura} />}
@@ -158,6 +164,8 @@ function CartaoCasoTabela({
   onCaso: (id: string) => void;
 }) {
   const t = r.tabelas!;
+  // Id único: a tela do estudo e a da calculadora não podem repetir o id do seletor.
+  const idCaso = useId();
   const itens = Object.fromEntries(t.casos.map((c) => [c.id, rotuloDoCasoTabela(c)]));
   const grupos = t.porticos.find((p) => p.caso === caso.id)?.grupos ?? [];
   const posicoes = posicoesDosPorticos(r.geometria.a, espacamento);
@@ -172,11 +180,11 @@ function CartaoCasoTabela({
       <div className="space-y-4 p-4">
         <div className="grid gap-3 sm:grid-cols-[minmax(0,22rem)_minmax(0,10rem)]">
           <div className="min-w-0 space-y-1">
-            <Label htmlFor="vc-caso" className="text-xs text-muted-foreground">
+            <Label htmlFor={idCaso} className="text-xs text-muted-foreground">
               Direção × carregamento ({t.casos.length} casos)
             </Label>
             <Select items={itens} value={caso.id} onValueChange={(v) => v && onCaso(v)}>
-              <SelectTrigger id="vc-caso" className="h-8 w-full rounded-sm">
+              <SelectTrigger id={idCaso} className="h-8 w-full rounded-sm">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
