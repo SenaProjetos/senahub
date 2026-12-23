@@ -3448,6 +3448,47 @@
       ]
     },
     {
+      "titulo": "Vento em galpão (NBR 6123:2023)",
+      "path": "projetos/estudo-de-vento-galpao.md",
+      "descricao": "Pressões do vento por zona, cargas nos pórticos, terças, ações locais e atrito de um galpão de duas águas, uma água ou calha central.",
+      "resumo": "A calculadora Vento em galpão e o estudo Vento — galpão do projeto, os casos de carga (direção × cpi), o que sai no resultado, a memória e o DXF, e os limites conhecidos.",
+      "tags": [
+        "estudos",
+        "vento",
+        "estrutural",
+        "nbr 6123",
+        "galpão",
+        "pórtico",
+        "terça",
+        "memória de cálculo",
+        "dxf"
+      ],
+      "palavrasChave": [
+        "vento",
+        "galpão",
+        "nbr 6123",
+        "duas águas",
+        "uma água",
+        "calha central",
+        "cpe",
+        "cpi",
+        "pressão interna",
+        "pórtico",
+        "terça",
+        "ação local",
+        "oitão",
+        "cumeeira",
+        "atrito",
+        "platibanda"
+      ],
+      "sinonimos": [
+        "vento em galpão",
+        "carga de vento no galpão",
+        "vento no pórtico",
+        "galpão metálico"
+      ]
+    },
+    {
       "titulo": "Treinamentos (vídeos)",
       "path": "sistema/treinamentos.md",
       "descricao": "Vídeos curtos que mostram como usar o SenaHub, e como publicá-los.",

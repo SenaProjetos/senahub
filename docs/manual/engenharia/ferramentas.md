@@ -57,7 +57,8 @@ exportação.
 | **Resumo de Aço** (corte e dobra) | NBR 7480 | XLSX, PDF |
 | **Descida de Cargas** | NBR 6120:2019 | PDF, XLSX |
 | **Combinações de Ações** | NBR 8681:2003 | PDF, XLSX |
-| **Ação do Vento** (pressão numa altura ou forças por pavimento) | NBR 6123:2023 | PDF, DOCX, XLSX |
+| **Vento em edifício (torre)** (pressão numa altura ou forças por pavimento) | NBR 6123:2023 | PDF, DOCX, XLSX |
+| **Vento em galpão** (duas águas, uma água ou calha central) | NBR 6123:2023 | PDF, DOCX, XLSX, DXF |
 
 ### Fundações
 | Ferramenta | Norma | Exporta |
@@ -66,7 +67,7 @@ exportação.
 | **Sapatas Excêntricas** (e de divisa) | NBR 6118/6122 | PDF, DOCX, XLSX, DXF |
 | **Estaca por SPT** (Aoki-Velloso, Décourt-Quaresma) | NBR 6122 | PDF, XLSX |
 
-### Ação do Vento (NBR 6123:2023)
+### Vento em edifício (torre) (NBR 6123:2023)
 
 Dois modos, escolhidos no alto da tela:
 
@@ -89,6 +90,15 @@ memória sai marcada "não usar em projeto". O período fundamental T1 precisa f
 Para calcular um prédio **do projeto**, com as cotas e as larguras lidas dos IFC e o S1 lido do terreno, use o
 [Estudo de vento](../projetos/estudo-de-vento.md), na aba **Estudos**. Ele explica também o lançamento no TQS e os
 **limites conhecidos**, que valem para os dois.
+
+### Vento em galpão (NBR 6123:2023)
+
+Galpão de planta retangular com cobertura de **duas águas**, **uma água** ou **calha central**. Informe o vento (V0, S1 por
+direção, categoria e classe, que não vêm preenchidas, e o S3), a geometria (a, b, h, a inclinação por θ, i ou c, a platibanda
+na calha), o espaçamento dos pórticos e das terças e a pressão interna. O resultado sai por **caso de carga** (direção × cpi):
+planta das zonas, pressões por zona, ações locais e as cargas nos pórticos por grupo, mais a envoltória das barras, as terças e o
+atrito. Exporta a memória (PDF, Word, Excel) e o **DXF**, com uma camada por caso. Também está **em validação**. O mesmo cálculo
+existe como estudo do projeto: veja [Vento em galpão](../projetos/estudo-de-vento-galpao.md).
 
 ## Tipos de ferramenta
 

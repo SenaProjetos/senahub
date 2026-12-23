@@ -15,7 +15,7 @@ Calcular as **forças do vento em cada pavimento** de um edifício, nas quatro d
 IFC da estrutura, o IFC da arquitetura e o local da obra. O estudo sugere os valores, o engenheiro **confere e
 confirma** cada um, e no fim saem a memória de cálculo e o quadro **Lançar no TQS**.
 
-Para uma conta rápida, sem modelo nem projeto, use a calculadora **Ação do Vento** em
+Para uma conta rápida, sem modelo nem projeto, use a calculadora **Vento em edifício (torre)** em
 [Ferramentas](../engenharia/ferramentas.md). As duas usam o mesmo cálculo.
 
 > **Em validação.** Até o engenheiro assinar a ficha de validação, só quem gere as ferramentas vê este tipo de estudo, e a
@@ -23,7 +23,8 @@ Para uma conta rápida, sem modelo nem projeto, use a calculadora **Ação do Ve
 
 ## Como acessar
 
-- No projeto: aba **Estudos** → **Novo estudo** → **Vento (NBR 6123:2023)**.
+- No projeto: aba **Estudos** → **Novo estudo** → aba **Estrutural** → **Vento — NBR 6123:2023** → **Edifício (torre)**. Para
+  galpão, veja [Vento em galpão](estudo-de-vento-galpao.md).
 - Editar é do **responsável de disciplina** do projeto (ou de quem atua em disciplina alheia). Quem só enxerga o projeto lê.
 - Salve com o botão **Salvar** ou **Ctrl+S**. Se outra pessoa salvou antes, o sistema avisa e não grava por cima.
 

@@ -20,6 +20,18 @@ funcionalidade, veja a seção correspondente no [manual](README.md).
 > automaticamente a partir dos commits a cada publicação e lista *todas* as mudanças —
 > inclusive as internas. Esta aqui é a leitura em linguagem do dia a dia.
 
+## Vento em galpão (dezembro/2026)
+
+- **Calculadora Vento em galpão (NBR 6123:2023)** em Ferramentas, no assunto Vento: galpão de duas águas, uma água ou calha
+  central. Sai, para cada direção do vento e cada hipótese de pressão interna, a planta com as zonas, as pressões, as ações
+  locais e as cargas nos pórticos em kN/m, além das terças e do atrito. Exporta a memória (PDF, Word, Excel) e o DXF.
+- **Estudo Vento — galpão** no projeto, com o mesmo cálculo e o local e o terreno do projeto, como o estudo do edifício. Mudou
+  uma escolha ou a pressão interna depois de confirmar? A memória pede a confirmação de novo.
+- **Novo estudo com abas por disciplina:** Elétrica e Estrutural. O diálogo abre na aba da disciplina de que você é responsável,
+  e os estudos de vento ficam juntos (Edifício e Galpão).
+- Os dois cálculos de vento em galpão estão **em validação** pelo engenheiro: por enquanto só quem gere as ferramentas os vê.
+  Veja [Vento em galpão](projetos/estudo-de-vento-galpao.md).
+
 ## Reemissão de revisão publicada (dezembro/2026)
 
 - **Reemitir como R00:** quando a correção é só de formatação (por exemplo, a logomarca no carimbo), um administrador

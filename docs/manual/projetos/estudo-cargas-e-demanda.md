@@ -22,7 +22,7 @@ valores da concessionária escolhida.
 ## Como acessar
 
 - Pelas **Ferramentas**: abra **Cargas e demanda**, escolha o projeto e confirme o **Criar estudo**.
-- Ou pelo projeto: aba **Estudos** → **Novo estudo** → **Cargas e demanda por concessionária** (já vem marcado) → **Criar estudo**.
+- Ou pelo projeto: aba **Estudos** → **Novo estudo** → aba **Elétrica** → **Cargas e demanda por concessionária** (já vem marcado) → **Criar estudo**.
 - Ver exige a permissão de usar as ferramentas e enxergar o projeto. Editar é do **responsável de disciplina**
   do projeto (ou de quem atua em disciplina alheia).
 - O motor foi validado pelo engenheiro em 23/11/2026 e este tipo de estudo está liberado a todos que usam as ferramentas.
