@@ -4,6 +4,7 @@ import type { BaseMemoriaVento, ContextoMemoriaVento } from "../../memoria";
 import { calcularGalpao } from "./calcular";
 import { GALPAO_DE_TESTE, galpaoDeReferencia } from "./galpao-de-teste";
 import { memoriaGalpao } from "./memoria";
+import { AVISO_TAB6_AB_ACIMA_DE_4 } from "./zonas";
 
 const ehDeParede = (s: string) => s.startsWith("parede") || s.startsWith("empena");
 
@@ -70,6 +71,25 @@ describe("calcularGalpao — semParedes", () => {
     expect(r.casos.length).toBeGreaterThan(0);
     for (const c of r.casos) for (const z of c.zonas) expect(z.superficie).toBe("agua_1");
     for (const b of r.envoltoria) expect(b.barra).toBe("agua_1");
+  });
+});
+
+describe("calcularGalpao — semParedes não lê a Tabela 6", () => {
+  it("a/b > 4: o aviso da Tabela 6 sai só no galpão com paredes", () => {
+    const e = galpaoDeReferencia({ a: 130 });
+    expect(calcularGalpao(e).avisos).toContain(AVISO_TAB6_AB_ACIMA_DE_4);
+    const sem = calcularGalpao(e, { semParedes: true });
+    expect(sem.avisos).not.toContain(AVISO_TAB6_AB_ACIMA_DE_4);
+    expect(sem.avisos.some((a) => a.includes("Tabela 6"))).toBe(false);
+    expect(sem.pendencias).toEqual([]);
+  });
+
+  it("h/b fora da Tabela 6: nenhuma pendência da Tabela 6 com semParedes (as da cobertura ficam)", () => {
+    const e = galpaoDeReferencia({ b: 10, a: 40, h: 70 });
+    expect(calcularGalpao(e).pendencias.some((p) => p.mensagem.startsWith("Tabela 6"))).toBe(true);
+    const sem = calcularGalpao(e, { semParedes: true });
+    expect(sem.pendencias.length).toBeGreaterThan(0);
+    expect(sem.pendencias.some((p) => p.mensagem.startsWith("Tabela 6"))).toBe(false);
   });
 });
 

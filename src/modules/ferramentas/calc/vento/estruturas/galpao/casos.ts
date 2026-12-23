@@ -65,6 +65,8 @@ const cpiNoId = (cpi: number) => String(Number(cpi.toFixed(3)));
 export function casosDeCarga(
   e: EntradaGalpao,
   g: GeometriaGalpao,
+  /** Sem paredes (cobertura isolada): só as zonas e as ações locais das águas; a Tabela 6 nem é lida. */
+  semParedes = false,
 ): { casos: CasoCarga[]; pendencias: Pendencia[]; avisos: string[] } {
   const casos: CasoCarga[] = [];
   const pendencias: Pendencia[] = [];
@@ -78,8 +80,8 @@ export function casosDeCarga(
   const { cobertura: hq, paredes: hParedes } = alturaDeReferencia(g, e.cobertura);
 
   for (const d of DIRECOES) {
-    const z = zonasDaDirecao(g, e.cobertura, d, e.altaTurbulencia);
-    const l = acoesLocais(g, e.cobertura, d);
+    const z = zonasDaDirecao(g, e.cobertura, d, e.altaTurbulencia, semParedes);
+    const l = acoesLocais(g, e.cobertura, d, semParedes);
     juntar(z.pendencias, z.avisos);
     juntar(l.pendencias, l.avisos);
 

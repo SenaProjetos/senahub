@@ -77,9 +77,6 @@ const MENSAGEM_SEM_CASOS =
 
 export type OpcoesGalpao = { semParedes?: boolean };
 
-/** Superfície das águas (a cobertura): o que fica com `semParedes`. */
-const ehAgua = (s: string) => s === "agua_1" || s === "agua_2";
-
 export function calcularGalpao(entrada: EntradaGalpao, opcoes: OpcoesGalpao = {}): ResultadoGalpao {
   const semParedes = opcoes.semParedes === true;
   // Só o schema Zod preenche a platibanda; numa chamada direta ela pode faltar, e isso não é erro da pessoa.
@@ -95,16 +92,9 @@ export function calcularGalpao(entrada: EntradaGalpao, opcoes: OpcoesGalpao = {}
     );
   }
 
-  const calculados = casosDeCarga(e, g);
-  const { pendencias, avisos } = calculados;
-  // Sem paredes: o corte é um só, aqui. Pórticos, envoltória, nós e terças leem as zonas dos casos.
-  const casos = semParedes
-    ? calculados.casos.map((c) => ({
-        ...c,
-        zonas: c.zonas.filter((z) => ehAgua(z.superficie)),
-        locais: c.locais.filter((l) => ehAgua(l.superficie)),
-      }))
-    : calculados.casos;
+  // Sem paredes, os casos já vêm só com as águas (e sem pendência ou aviso da Tabela 6); pórticos, envoltória, nós e
+  // terças leem as zonas dos casos, então ficam sem colunas sozinhos.
+  const { casos, pendencias, avisos } = casosDeCarga(e, g, semParedes);
   // Só quando nada mais explica o vazio: com outra pendência, a dica sobre a permeabilidade pode enganar.
   if (casos.length === 0 && pendencias.length === 0) {
     pendencias.push({ codigo: "entrada_incompleta", mensagem: MENSAGEM_SEM_CASOS, alvo: "cpi" });
@@ -127,8 +117,7 @@ export function calcularGalpao(entrada: EntradaGalpao, opcoes: OpcoesGalpao = {}
   for (const d of DIRECOES) {
     qDaVedacao[d] = qVedacao(e, d, hq);
     // Atrito: q da estrutura principal na cobertura (classe escolhida, z = hq), é o q do memorial (6,86 kN a 0°).
-    const qAtrito = qEstrutura(e, d, "topo", [], g.h, hq).cobertura.q;
-    if (!semParedes) atritos.push(...atrito(g, qAtrito, e.ct, e.cobertura, [d]));
+    if (!semParedes) atritos.push(...atrito(g, qEstrutura(e, d, "topo", [], g.h, hq).cobertura.q, e.ct, e.cobertura, [d]));
   }
 
   const diagonais = e.cobertura === "uma_agua" ? zonasDiagonaisUmaAgua(g) : null;
