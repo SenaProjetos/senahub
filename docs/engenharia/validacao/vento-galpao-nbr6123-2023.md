@@ -180,6 +180,7 @@ As decisões 1 a 11 são do plano. As outras foram tomadas durante a implementa�
 | 15 | Calha central: h/b | a Tab. 9 vale para h/b = 0,5; aceito como 0,5 quando \|h/b − 0,5\| ≤ 0,05, com aviso impresso; além disso, pendência. Sem essa folga quase nenhuma calha real sairia | |
 | 16 | Calha central: platibanda | a platibanda acima de h não é zona de parede; com h'p > 0 sai o aviso "calcule-a como platibanda (7.1)" — o motor não a calcula | |
 | 17 | Altura das paredes por cobertura | duas águas: as duas paredes longas até h; uma água: parede de y = 0 (lado alto) até H, parede de y = b (lado baixo) até h; calha: as duas paredes longas até h. As zonas das empenas são recortadas pelo perfil do telhado (área real do oitão) | |
+| 17a | Uma água, q por faixa: a parede baixa | as faixas de altura das paredes são cortadas até H; o pedaço de cima da parede baixa (que termina em h) usa o q do topo da sua faixa, que pode ficar acima de h. Segue a decisão 11, a favor da segurança (q um pouco maior) | |
 | 18 | Uma água: α = 90° | o vento a 90° (vindo do lado alto, y = 0, para +Y) usa a coluna α = **+90°** da Tab. 8; 270° usa −90°. **Conferir na figura da Tab. 8** | |
 | 19 | Uma água com θ < 5° | Tab. 7 completa, **incluindo a faixa de cumeeira em b/2**, que não existe no telhado de uma água. A favor da segurança; **o engenheiro confirma** | |
 | 20 | Calha: ações locais nas duas pontas | as faixas locais da Tab. 9 são espelhadas para as duas empenas e os dois beirais em todo caso (a decisão 9 dizia "a partir da empena de barlavento"). A favor da segurança | |
@@ -188,6 +189,7 @@ As decisões 1 a 11 são do plano. As outras foram tomadas durante a implementa�
 | 23 | Pórticos: o que entra | só as colunas das paredes longas e as águas da cobertura, pelas pressões das zonas. As empenas (vão para o contraventamento do oitão) e as ações locais (só vedação, terça e fixação) nunca carregam o pórtico transversal | |
 | 24 | Nome das camadas do DXF | o separador decimal é "_" (CASO_0_CPI-0_3), porque o R12 tira a vírgula do nome da camada (CASO_0_CPI-0,3 viraria CASO_0_CPI-03) | |
 | 25 | a < b digitado | pendência "a é o comprimento (a ≥ b): troque os valores"; o motor não troca a e b por dentro (mudaria as zonas de lugar em relação ao desenho) | |
+| 26 | Uma água: direções de ±45° (Tab. 8) | saem só como Ce, numa tabela na tela e na memória (spec 5.2), com o aviso "Direções de ±45° (Tab. 8): Ce na tabela, fora dos casos, pórticos e terças — confira". Não são casos de carga: as envoltórias das barras e das terças cobrem só 0°/90°/180°/270° e o título diz isso. Uma sucção a 45° num pórtico interno pode passar da envoltória: **o engenheiro confere à parte** | |
 
 ### 4. Caso de teste — memorial vento0
 
@@ -238,6 +240,8 @@ O mesmo caso roda no `npm run smoke:vento-galpao` (estudo gravado no banco, mem�
 | **Platibanda** | não é calculada (aviso: calcular como platibanda, 7.1) | ☐ |
 | **Planta retangular** | a × b, com a ≥ b; outra forma não é aceita | ☐ |
 | **Nós dos pórticos** | as forças nos nós saem do primeiro pórtico de cada grupo | ☐ |
+| **DXF só na calculadora** | fase 1: o estudo do projeto exporta a memória (PDF, Word, Excel) e salva o PDF nos arquivos, mas o DXF sai só pela calculadora (cálculo salvo) | ☐ |
+| **Direções de ±45° na uma água** | só o Ce, fora dos casos e das envoltórias (decisão 26) | ☐ |
 | **Terreno** | o S1 pelo terreno (ANADEM) é o mesmo do estudo de vento em edifícios, com os limites da ficha `vento-nbr6123-2023.md` | ☐ |
 
 ## Perguntas ao engenheiro

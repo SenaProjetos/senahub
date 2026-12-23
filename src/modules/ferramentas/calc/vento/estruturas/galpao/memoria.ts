@@ -33,7 +33,7 @@ import type { Cobertura, EntradaGalpao } from "./entrada";
 import { alturaDeReferencia } from "./geometria";
 import { posicoesDosPorticos, type CargaBarra } from "./porticos";
 import type { ResultadoGalpao } from "./calcular";
-import { ROTULO_SUPERFICIE, rotuloBarra, rotuloSuperficie, textoDoRet } from "./rotulos";
+import { ROTULO_SUPERFICIE, rotuloBarra, rotuloSuperficie, textoDoRet, tituloEnvoltoria } from "./rotulos";
 
 const NORMA = "ABNT NBR 6123:2023";
 const DIGITADO = "Digitado";
@@ -392,7 +392,7 @@ function secaoEsforcos(e: EntradaGalpao, r: ResultadoGalpao): MemoriaSecao {
 
   if (r.envoltoria.length > 0) {
     tabelas.push({
-      titulo: "Envoltória por barra (maior e menor carga entre todos os casos e pórticos)",
+      titulo: tituloEnvoltoria("Envoltória por barra (maior e menor carga entre todos os casos e pórticos)", cobertura),
       colunas: ["Barra", "Máxima kN/m (tf/m)", "Mínima kN/m (tf/m)"],
       linhas: r.envoltoria.map((b) => [
         rotuloBarra(b.barra, cobertura),
@@ -404,7 +404,7 @@ function secaoEsforcos(e: EntradaGalpao, r: ResultadoGalpao): MemoriaSecao {
 
   if (r.tercasCobertura.length > 0) {
     tabelas.push({
-      titulo: "Terças de cobertura (envoltória entre os casos, q da vedação)",
+      titulo: tituloEnvoltoria("Terças de cobertura (envoltória entre os casos, q da vedação)", cobertura),
       colunas: [
         "y (m)",
         "Tipo",
@@ -425,7 +425,7 @@ function secaoEsforcos(e: EntradaGalpao, r: ResultadoGalpao): MemoriaSecao {
   }
   if (r.tercasFechamento.length > 0) {
     tabelas.push({
-      titulo: "Terças de fechamento (envoltória entre os casos, q da vedação)",
+      titulo: tituloEnvoltoria("Terças de fechamento (envoltória entre os casos, q da vedação)", cobertura),
       colunas: [
         "Parede",
         "z (m)",

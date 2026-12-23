@@ -61,6 +61,10 @@ const vazio = (geometria: GeometriaGalpao, pendencias: Pendencia[]): ResultadoGa
   avisos: [],
 });
 
+/** Uma água: as direções de ±45° da Tabela 8 saem só como Ce (spec 5.2), fora dos casos e das envoltórias. */
+export const AVISO_DIAGONAIS_UMA_AGUA =
+  "Direções de ±45° (Tab. 8): Ce na tabela, fora dos casos, pórticos e terças — confira";
+
 const MENSAGEM_SEM_CASOS =
   "Nenhum caso de carga pôde ser calculado com a pressão interna escolhida. Confira a condição de permeabilidade.";
 
@@ -104,6 +108,9 @@ export function calcularGalpao(entrada: EntradaGalpao): ResultadoGalpao {
     atritos.push(...atrito(g, qAtrito, e.ct, e.cobertura, [d]));
   }
 
+  const diagonais = e.cobertura === "uma_agua" ? zonasDiagonaisUmaAgua(g) : null;
+  if (diagonais && diagonais.length > 0 && !avisos.includes(AVISO_DIAGONAIS_UMA_AGUA)) avisos.push(AVISO_DIAGONAIS_UMA_AGUA);
+
   return {
     geometria: g,
     qVedacao: qDaVedacao,
@@ -113,7 +120,7 @@ export function calcularGalpao(entrada: EntradaGalpao): ResultadoGalpao {
     nos,
     tercasCobertura: tercasDaCobertura(casos, g, e.tercasCobertura),
     tercasFechamento: tercasDoFechamento(casos, g, e.tercasFechamento),
-    diagonais: e.cobertura === "uma_agua" ? zonasDiagonaisUmaAgua(g) : null,
+    diagonais,
     atrito: atritos,
     pendencias,
     avisos,

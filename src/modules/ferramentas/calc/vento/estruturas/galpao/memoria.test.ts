@@ -138,6 +138,15 @@ describe("memoriaGalpao — galpão do memorial (duas águas 40 × 30)", () => {
 });
 
 describe("memoriaGalpao — avisos e limites", () => {
+  it("uma água: as envoltórias dizem que cobrem só 0°/90°/180°/270°; duas águas sem o sufixo", () => {
+    const titulos = (doc: MemoriaDoc) => secao(doc, "Coeficientes").tabelas!.map((t) => t.titulo ?? "");
+    const uma = titulos(gerar(galpaoDeReferencia({ cobertura: "uma_agua", inclinacao: { modo: "graus", valor: 10 } })));
+    const envoltorias = uma.filter((t) => t.includes("nvoltória"));
+    expect(envoltorias.length).toBe(3);
+    for (const t of envoltorias) expect(t).toContain("(0°/90°/180°/270°)");
+    expect(titulos(gerar()).some((t) => t.includes("(0°/90°/180°/270°)"))).toBe(false);
+  });
+
   it("os avisos do motor aparecem na seção 6, um a um", () => {
     const e = galpaoDeReferencia({ cobertura: "uma_agua", inclinacao: { modo: "graus", valor: 3 } });
     const r = calcularGalpao(e);

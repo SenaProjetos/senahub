@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DIRECOES } from "../../tipos";
-import { calcularGalpao } from "./calcular";
+import { AVISO_DIAGONAIS_UMA_AGUA, calcularGalpao } from "./calcular";
 import { GALPAO_DE_TESTE, galpaoDeReferencia } from "./galpao-de-teste";
 
 describe("calcularGalpao — memorial vento0 (duas águas 40 × 30, h 6, θ 8°, pórticos a 5 m, terças 2,5, Ct 0,02)", () => {
@@ -125,6 +125,12 @@ describe("calcularGalpao — entrada e pendências", () => {
     const r = calcularGalpao(galpaoDeReferencia({ cobertura: "uma_agua", inclinacao: { modo: "graus", valor: 10 } }));
     expect(r.diagonais).not.toBeNull();
     expect(r.diagonais!.length).toBe(2);
+  });
+
+  it("uma água: aviso das direções de ±45° (só tabela, fora dos casos); duas águas não tem", () => {
+    const uma = calcularGalpao(galpaoDeReferencia({ cobertura: "uma_agua", inclinacao: { modo: "graus", valor: 10 } }));
+    expect(uma.avisos).toContain(AVISO_DIAGONAIS_UMA_AGUA);
+    expect(calcularGalpao(GALPAO_DE_TESTE).avisos).not.toContain(AVISO_DIAGONAIS_UMA_AGUA);
   });
 
   it("não muda a entrada recebida", () => {

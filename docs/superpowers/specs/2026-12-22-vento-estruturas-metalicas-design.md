@@ -192,6 +192,8 @@ Nome do estudo  [______________________]
 Etapas como no estudo do edifício, sem a de modelos IFC: **Local** (mapa, V0, terreno — reaproveitados), **Geometria** (dados
 digitados + vista em corte/3D esquemática cotada que acompanha as entradas), **Escolhas** (rugosidade, S3, classe, cpi, q por
 faixa ou no topo), **Resultado** (seletor de direção × hipótese de cpi; plantas, corte, tabelas; exportar memória e DXF).
+Fase 1: o DXF sai só pela calculadora; o estudo exporta a memória e salva o PDF nos arquivos do projeto (aceito na revisão
+final de 2026-12-22, registrado nos limites da ficha de validação).
 Na calculadora avulsa, Local é só digitar V0 e S1 (como hoje na avulsa do edifício).
 
 ### 6.2 Memória

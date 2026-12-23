@@ -10,7 +10,7 @@ import type { ResultadoGalpao } from "@/modules/ferramentas/calc/vento/estrutura
 import type { CasoCarga } from "@/modules/ferramentas/calc/vento/estruturas/galpao/casos";
 import type { Cobertura, ModoInclinacao } from "@/modules/ferramentas/calc/vento/estruturas/galpao/entrada";
 import { posicoesDosPorticos } from "@/modules/ferramentas/calc/vento/estruturas/galpao/porticos";
-import { rotuloBarra, rotuloSuperficie, textoDoRet } from "@/modules/ferramentas/calc/vento/estruturas/galpao/rotulos";
+import { rotuloBarra, rotuloSuperficie, textoDoRet, tituloEnvoltoria } from "@/modules/ferramentas/calc/vento/estruturas/galpao/rotulos";
 import { fmtKnTf, fmtSinal } from "@/modules/ferramentas/calc/vento/estruturas/unidades";
 import { ROTULO_CATEGORIA, ROTULO_GRUPO_S3 } from "@/modules/ferramentas/calc/vento/tabelas";
 import { DIRECOES, type Categoria, type Classe, type Direcao, type GrupoS3 } from "@/modules/ferramentas/calc/vento/tipos";
@@ -75,21 +75,21 @@ export function CartaoGeral({ r, cobertura }: { r: ResultadoGalpao; cobertura: C
         />
         {r.envoltoria.length > 0 && (
           <Tabela
-            rotulo="Envoltória por barra (entre todos os casos e pórticos)"
+            rotulo={tituloEnvoltoria("Envoltória por barra (entre todos os casos e pórticos)", cobertura)}
             colunas={["Barra", "Máxima", "Mínima"]}
             linhas={r.envoltoria.map((b) => [rotuloBarra(b.barra, cobertura), fmtKnTf(b.max, 3, "kN/m"), fmtKnTf(b.min, 3, "kN/m")])}
           />
         )}
         {r.tercasCobertura.length > 0 && (
           <Tabela
-            rotulo="Terças da cobertura (q da vedação)"
+            rotulo={tituloEnvoltoria("Terças da cobertura (q da vedação)", cobertura)}
             colunas={["y (m)", "Tipo", "Carga máx.", "Carga mín."]}
             linhas={r.tercasCobertura.map((t) => [fx(t.y, 2), t.tipo, fmtKnTf(t.kNmMax, 3, "kN/m"), fmtKnTf(t.kNmMin, 3, "kN/m")])}
           />
         )}
         {r.tercasFechamento.length > 0 && (
           <Tabela
-            rotulo="Terças do fechamento (q da vedação)"
+            rotulo={tituloEnvoltoria("Terças do fechamento (q da vedação)", cobertura)}
             colunas={["Parede", "z (m)", "Tipo", "Carga máx.", "Carga mín."]}
             linhas={r.tercasFechamento.map((t) => [
               rotuloSuperficie(t.parede, cobertura),
@@ -98,6 +98,13 @@ export function CartaoGeral({ r, cobertura }: { r: ResultadoGalpao; cobertura: C
               fmtKnTf(t.kNmMax, 3, "kN/m"),
               fmtKnTf(t.kNmMin, 3, "kN/m"),
             ])}
+          />
+        )}
+        {r.diagonais && r.diagonais.length > 0 && (
+          <Tabela
+            rotulo="Direções de ±45° (Tab. 8): só o Ce, fora dos casos — aplique (Ce − cpi)·q à parte"
+            colunas={["Direção", "Ce lado alto (H)", "Ce lado baixo (L)"]}
+            linhas={r.diagonais.map((dg) => [dg.direcao > 0 ? "+45°" : "−45°", fmtSinal(dg.H, 2), fmtSinal(dg.L, 2)])}
           />
         )}
         {r.atrito.length > 0 && (

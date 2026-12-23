@@ -58,18 +58,21 @@ Escolha o caso de carga no alto do resultado. Para cada um:
 
 E para o galpão inteiro: a pressão dinâmica da estrutura e a da vedação lado a lado, a **envoltória** das barras dos pórticos, as
 **terças** de cobertura e de fechamento (maior pressão e maior sucção) e o **atrito**, quando a norma o exige. A **memória** traz
-também o corte do pórtico mais carregado, as forças nos nós de cada grupo e, na uma água, as direções de 45°.
+também o corte do pórtico mais carregado e as forças nos nós de cada grupo.
+
+Na **uma água**, as direções de ±45° da Tabela 8 saem só como Ce, numa tabela à parte (na tela e na memória), com um aviso: não
+são casos de carga, e as envoltórias dizem "(0°/90°/180°/270°)" no título. Confira à parte a sucção a 45° nos pórticos e terças.
 
 ## Pendências, memória e DXF
 
-- As **pendências** aparecem acima do resultado, com **Ir para**. Enquanto houver alguma, a memória e o DXF não saem.
+- As **pendências** aparecem acima do resultado, com **Ir para o campo**. Enquanto houver alguma, a memória e o DXF não saem.
 - Fora do campo de uma tabela da norma (h/b, θ ou a/b sem valor) é pendência: o programa **nunca extrapola**. Dois casos viram só
   aviso: a/b acima de 4 nas paredes (usa a linha 2 a 4) e uma água com θ abaixo de 5° (calculada pela Tabela 7).
 - No estudo, o V0, o S1 de cada direção, as **escolhas** e a **pressão interna** precisam ser **confirmados**. Mudou um deles
   depois de confirmar? A confirmação perde a validade e a memória volta a ficar bloqueada até confirmar de novo.
 - **Memória** em PDF, Word ou Excel; no estudo, **Salvar nos arquivos do projeto** grava o PDF no Geral do projeto, categoria
   "Memórias de cálculo".
-- **DXF** (só na calculadora, depois de salvar o cálculo): um arquivo com uma camada por caso de carga (ex.: `CASO_0_CPI-0_3`) e as
+- **DXF** (só na calculadora, depois de salvar o cálculo; o estudo não exporta DXF nesta fase): um arquivo com uma camada por caso de carga (ex.: `CASO_0_CPI-0_3`) e as
   plantas empilhadas.
 
 ## Limites conhecidos

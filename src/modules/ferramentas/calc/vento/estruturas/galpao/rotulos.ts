@@ -19,6 +19,13 @@ export const ROTULO_SUPERFICIE: Record<Superficie, string> = {
   agua_2: "Água 2 (y = b ao meio)",
 };
 
+/**
+ * Título de uma envoltória (barras, terças): na uma água ela cobre só as quatro direções principais, porque as de ±45° da
+ * Tabela 8 saem só como Ce, fora dos casos — o título diz isso.
+ */
+export const tituloEnvoltoria = (titulo: string, cobertura: Cobertura) =>
+  cobertura === "uma_agua" ? `${titulo} (0°/90°/180°/270°)` : titulo;
+
 export const rotuloSuperficie = (s: Superficie, cobertura: Cobertura) =>
   cobertura === "uma_agua" && s === "agua_1" ? "Água (y = 0 a y = b)" : ROTULO_SUPERFICIE[s];
 
