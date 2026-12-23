@@ -155,7 +155,7 @@ export function ProjetoForm({
         <DialogHeader>
           <DialogTitle>Novo projeto</DialogTitle>
           <DialogDescription>
-            O número AAXXXX é gerado automaticamente ao salvar.
+            O código do projeto (ano + sequencial) é gerado automaticamente ao salvar.
           </DialogDescription>
         </DialogHeader>
 

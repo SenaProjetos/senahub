@@ -20,6 +20,11 @@ funcionalidade, veja a seção correspondente no [manual](README.md).
 > automaticamente a partir dos commits a cada publicação e lista *todas* as mudanças —
 > inclusive as internas. Esta aqui é a leitura em linguagem do dia a dia.
 
+## Código dos projetos a partir de 2027 (dezembro/2026)
+
+- **Três dígitos no sequencial:** o primeiro projeto cadastrado em 2027 é o `27001`. Os projetos até 2026 mantêm o código
+  que já têm (`260142`), inclusive no nome das pranchas.
+
 ## Vento em cobertura isolada (dezembro/2026)
 
 - **Calculadora Vento em cobertura isolada (NBR 6123:2023)** em Ferramentas, no assunto Vento: cobertura de uma ou duas águas

@@ -54,8 +54,8 @@ disciplinas técnicas, responsáveis, prazos, progresso, revisões e situação.
    final**, valor de contrato.
 3. Defina os **membros** da equipe e as **disciplinas** (nome, prazo, valor e
    responsáveis de cada uma).
-4. **Salvar**. O sistema gera automaticamente o **código** no formato `AAXXXX`
-   (ano + sequencial) e cria os canais de chat do projeto.
+4. **Salvar**. O sistema gera automaticamente o **código** (ano +
+   sequencial: `27001` a partir de 2027, `260142` até 2026) e cria os canais de chat do projeto.
 
 > Exige `projetos:gerir`.
 
@@ -1156,8 +1156,10 @@ contrato** com a nota de motivo. Quem usa é a coordenação do projeto (a mesma
 
 ## FAQ
 
-**Como o código do projeto é gerado?** Automaticamente, no formato `AAXXXX` (ano +
-sequencial).
+**Como o código do projeto é gerado?** Automaticamente: dois dígitos do ano mais o
+sequencial do ano. A partir de 2027 o sequencial tem três dígitos (`27001`); projetos até 2026 continuam
+com quatro (`260142`). Vale o ano em que o projeto é cadastrado. No nome dos arquivos, use o código
+exatamente como aparece no projeto.
 
 **Por que não consigo aprovar uma disciplina?** "Aprovado" só vem da validação da
 entrega — não é uma troca manual de status.

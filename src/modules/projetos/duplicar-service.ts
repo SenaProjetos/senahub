@@ -16,7 +16,7 @@ import { paraDataUtc, reagendarProjeto } from "@/modules/planejamento/agenda";
 import { reservarIdsParaLinhas } from "@/modules/planejamento/id-corporativo";
 
 /**
- * Duplica um projeto: novo código AAXXXX, nome + " (cópia)", mesmo cliente/tipo e disciplinas
+ * Duplica um projeto: novo código (numbering.ts), nome + " (cópia)", mesmo cliente/tipo e disciplinas
  * (catálogo/nome/ordem/valor/prazo e a estrutura de etapas por fase). Copia responsáveis, membros, EAP e
  * composição de preço conforme as flags. Uploads, revisões e pagamentos nunca são copiados.
  *

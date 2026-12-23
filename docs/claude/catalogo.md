@@ -2652,7 +2652,7 @@ Tabelas do banco (Prisma). Campos pelo nome; `campo→Model` = ligação com out
 - **Projeto** Campos: ano, sequencial, codigo, tipo, tipoEmpreendimento→TipoEmpreendimento, situacao, nome, descricao, cliente→Cliente, areaM2, endereco, prazoContrato, prazoPlanejado, valorContrato, abasConfig, cor, briefing→BriefingProjeto, linkInput→LinkPublicoInput, proposta→Proposta, licitacao→Licitacao, cronograma→CronogramaProjeto, composicaoPreco→ProjetoComposicaoPreco, nomenclaturaConfig→NomenclaturaConfig, nomenclaturaVersao→NomenclaturaVersao, configDocumentos→ConfigDocumentosProjeto, negociacao→Negociacao, conversaPortal→ConversaPortal
 - **ProjetoComposicaoPreco** — Composição de preço detalhada do projeto (memória de cálculo) (B3). Campos: projeto→Projeto, observacao
 - **ProjetoMembro** Campos: projeto→Projeto, user→User
-- **ProjetoSequencia** — Sequência atômica do número AAXXXX por ano. Campos: ano, ultimo
+- **ProjetoSequencia** — Sequência atômica do número do projeto por ano (AAXXXX até 2026, AAXXX a partir de 2027). Campos: ano, ultimo
 - **Proposta** Campos: ano, sequencial, numero, titulo, cliente→Cliente, lead→Lead, negociacao→Negociacao, status, externa, formato, modelo→ModeloProposta, obraEndereco, obraCidade, obraUF, areaM2, validade, observacoes, token, autor→User, projeto→Projeto, enviadaEm, aceitaEm, alertaValidadeEm, motivoPerdaRef→MotivoPerda, concorrente, observacaoRecusa
 - **PropostaCondicao** Campos: proposta→Proposta, descricao, tipo, valor, ordem
 - **PropostaItem** Campos: proposta→Proposta, disciplinaTextoLegado, disciplina→DisciplinaCatalogo, descricao, valor, ordem

@@ -1,6 +1,6 @@
 /**
  * Smoke da Onda 1 contra o banco de dev: exercita o fluxo crítico
- * cliente → projeto (numeração AAXXXX) → disciplina → uploads A/B →
+ * cliente → projeto (numeração ano + sequencial) → disciplina → uploads A/B →
  * validação → pagamento automático (regra de ouro). Idempotente: limpa o que cria.
  *
  * Uso: npm run smoke:onda1
@@ -30,7 +30,7 @@ async function main() {
       data: { ano, sequencial, codigo, tipo: "particular", nome: `${tag}_prj`, clienteId: cliente.id },
     });
   });
-  check("código AAXXXX com 6 dígitos", /^\d{6}$/.test(projeto.codigo));
+  check("código com 6 dígitos até 2026, 5 a partir de 2027", (projeto.ano >= 2027 ? /^\d{5}$/ : /^\d{6}$/).test(projeto.codigo));
 
   const disciplina = await prisma.disciplina.create({
     data: {

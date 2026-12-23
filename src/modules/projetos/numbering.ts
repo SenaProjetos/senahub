@@ -1,8 +1,12 @@
 import type { Prisma } from "@/generated/prisma/client";
 
+/** Primeiro ano com sequencial de 3 dígitos (27001). Até 2026 são 4 (260142), e código já dado não muda. */
+const ANO_SEQUENCIAL_CURTO = 2027;
+
 /**
- * Gera o próximo código sequencial AAXXXX do ano dentro de uma transação.
- * AA = ano com 2 dígitos, XXXX = sequencial zero-padded.
+ * Gera o próximo código sequencial do ano dentro de uma transação: ano com 2 dígitos + sequencial
+ * com zeros à esquerda (AAXXX a partir de 2027, AAXXXX até 2026). Passou de 999, o número cresce
+ * (271000) sem repetir código.
  * A tabela ProjetoSequencia garante atomicidade (sem corrida).
  */
 export async function proximoCodigoProjeto(
@@ -15,7 +19,8 @@ export async function proximoCodigoProjeto(
     update: { ultimo: { increment: 1 } },
   });
   const sequencial = seq.ultimo;
-  const codigo = `${String(ano % 100).padStart(2, "0")}${String(sequencial).padStart(4, "0")}`;
+  const largura = ano >= ANO_SEQUENCIAL_CURTO ? 3 : 4;
+  const codigo = `${String(ano % 100).padStart(2, "0")}${String(sequencial).padStart(largura, "0")}`;
   return { ano, sequencial, codigo };
 }
 

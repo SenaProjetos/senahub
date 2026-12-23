@@ -1309,7 +1309,7 @@ model ReferenciaTecnica {
   @@map("referencia_tecnica")
 }
 
-/// Sequência atômica do número AAXXXX por ano.
+/// Sequência atômica do número do projeto por ano (AAXXXX até 2026, AAXXX a partir de 2027).
 model ProjetoSequencia {
   ano    Int @id
   ultimo Int @default(0)
@@ -1321,7 +1321,7 @@ model Projeto {
   id             String          @id @default(cuid())
   ano            Int
   sequencial     Int
-  /// Código de exibição AAXXXX (ex.: 260142).
+  /// Código de exibição: AAXXXX até 2026 (260142), AAXXX a partir de 2027 (27001).
   codigo         String          @unique
   tipo           TipoProjeto     @default(particular)
   /// Tipo de Empreendimento (D13): sugere o modelo de EAP na criação e vem preenchido quando o

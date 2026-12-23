@@ -60,8 +60,8 @@ const VOCABULARIO: readonly TermoGuia[] = [
   {
     termo: "Código do projeto",
     definicao:
-      "O identificador sequencial no formato AAXXXX — dois dígitos do ano mais quatro do sequencial. É por ele que o time se refere ao projeto em conversa.",
-    exemplo: "260142 é o 142º projeto aberto em 2026.",
+      "O identificador sequencial: dois dígitos do ano mais o número do projeto naquele ano, com três dígitos a partir de 2027 e quatro até 2026. É por ele que o time se refere ao projeto em conversa.",
+    exemplo: "27001 é o 1º projeto aberto em 2027; 260142 é o 142º de 2026.",
   },
   {
     termo: "Tipo de projeto",
