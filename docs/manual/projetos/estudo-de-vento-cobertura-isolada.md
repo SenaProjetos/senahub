@@ -74,7 +74,7 @@ Escolha o caso de carga no alto do resultado. Para cada um:
 
 E para a cobertura inteira: a pressão dinâmica da estrutura e a da vedação lado a lado, a **envoltória** das águas dos pórticos e
 das **terças** (maior carga para baixo e maior para cima), o **atrito** (7.2.2, também por pórtico), as **abas**, quando houver, e
-as **vedações** (±2,0 × q, para a telha e a fixação). A **memória** traz também o corte do pórtico mais carregado e as forças nos nós.
+as **vedações** (±2,0 × q, para a telha e a fixação). A **memória** traz também o corte do pórtico mais carregado e, como edificação fechada, as forças nos nós.
 
 ## Pendências, memória e DXF
 

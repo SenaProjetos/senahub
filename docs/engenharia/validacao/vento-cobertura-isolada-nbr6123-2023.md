@@ -150,7 +150,7 @@ reticulados fora (7.2.3, 7.2.4). Nove pórticos.
 | 90°, carreg. 2: pórtico interno | água 1 −1,933 kN/m · água 2 −2,948 kN/m | | |
 | 270° | o espelho de 90° (água 2 a barlavento) | | |
 | Envoltória das duas águas | ↓ +2,763 kN/m · ↑ −2,948 kN/m | | |
-| Terças (15, todas iguais) | ↓ +1,430 kN/m (90°/C1) · ↑ −1,526 kN/m (270°/C2) | | 0,937 × 610,3 × 2,5 e 1,0 × 610,3 × 2,5; terça de borda com a largura inteira (I3) |
+| Terças (15, todas iguais) | ↓ +1,430 kN/m · ↑ −1,526 kN/m; governam, na água 1, ↓ 90°/C1 e ↑ 270°/C2; na água 2, ↓ 270°/C1 e ↑ 90°/C2 | | 0,937 × 610,3 × 2,5 e 1,0 × 610,3 × 2,5; terça de borda com a largura inteira (I3) |
 | Atrito 7.2.2 | 353,77 kN · 39,31 kN por pórtico | | 0,5 × 589,6 × 40 × 30 |
 | Vedações | ±1,221 kN/m² | | |
 
@@ -165,8 +165,12 @@ terças a cada 2,5·cos 10° = 2,462 m:
 | 270° (do lado baixo), carreg. 1 | +0,176 / +2,0 (↓ comprime) | +0,401 · +0,850 · +1,299 · +1,748 · +1,986 | |
 | 270° (do lado baixo), carreg. 2 | −0,176 / −2,0 (↑ levanta) | −0,401 · −0,850 · −1,299 · −1,748 · −1,986 | |
 
-Os dois casos rodam no `npm run smoke:vento-cobertura-isolada` (estudos gravados no banco, memória pelo serviço, PDF nos arquivos)
-e nos testes de `cobertura-isolada/` (`calcular.test.ts`, `metodo-tabelas.test.ts`, `tabelas.test.ts`).
+Onde cada caso roda:
+
+- `npm run smoke:vento-cobertura-isolada` (estudos gravados no banco, memória pelo serviço): o `vento1` (§4) e a duas águas com
+  h = 16 m; o PDF nos arquivos sai só do `vento1`. A uma água não passa pelo smoke.
+- Testes de unidade em `cobertura-isolada/`: o `vento1` em `calcular.test.ts`; os números desta seção (duas águas h = 16 m e uma
+  água h = 6 m), com o arredondamento da ficha, em `ficha.test.ts`.
 
 ## Limites conhecidos
 
