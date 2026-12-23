@@ -11,7 +11,7 @@ import type { Cobertura, GeometriaGalpao } from "../../calc/vento/estruturas/gal
 import type { Barra, CargaBarra } from "../../calc/vento/estruturas/galpao/porticos";
 import { alturaDoTelhado } from "../../calc/vento/estruturas/galpao/zonas";
 import { fmtSinal } from "../../calc/vento/estruturas/unidades";
-import { abrirSvg, c, escSvg, PALETA_VENTO } from "./vento-comum";
+import { abrirSvg, c, escSvg, PALETA_VENTO, svgSeta } from "./vento-comum";
 
 const L = 820;
 const H = 440;
@@ -85,14 +85,8 @@ export function svgGalpaoCorte(g: GeometriaGalpao, cobertura: Cobertura, cargas:
         const bx = a[0] + (b[0] - a[0]) * f;
         const by = a[1] + (b[1] - a[1]) * f;
         const fora: Ponto = [bx + nx * COMPRIMENTO_SETA, by + ny * COMPRIMENTO_SETA];
-        const de = sobrepressao ? fora : [bx, by];
-        const para = sobrepressao ? [bx, by] : fora;
-        const ang = Math.atan2(para[1] - de[1], para[0] - de[0]);
-        const ponta = 7;
-        setas.push(
-          `<line x1="${c(de[0])}" y1="${c(de[1])}" x2="${c(para[0] - (ponta / 2) * Math.cos(ang))}" y2="${c(para[1] - (ponta / 2) * Math.sin(ang))}" stroke="${cor}" stroke-width="1.5"/>` +
-            `<polygon points="${c(para[0])},${c(para[1])} ${c(para[0] - ponta * Math.cos(ang - 0.4))},${c(para[1] - ponta * Math.sin(ang - 0.4))} ${c(para[0] - ponta * Math.cos(ang + 0.4))},${c(para[1] - ponta * Math.sin(ang + 0.4))}" fill="${cor}"/>`,
-        );
+        const ponto: Ponto = [bx, by];
+        setas.push(sobrepressao ? svgSeta(fora, ponto, cor) : svgSeta(ponto, fora, cor));
       }
       // Valor no meio do trecho, além das setas.
       const mx = (a[0] + b[0]) / 2 + nx * (COMPRIMENTO_SETA + 10);

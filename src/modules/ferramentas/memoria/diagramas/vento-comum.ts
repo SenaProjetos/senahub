@@ -91,6 +91,16 @@ export function abrirSvg(largura: number, altura: number, titulo: string): strin
   );
 }
 
+/** Seta de `de` a `para` (linha + ponta cheia de 7 px), na cor dada; coordenadas de tela. */
+export function svgSeta(de: readonly [number, number], para: readonly [number, number], cor: string): string {
+  const ang = Math.atan2(para[1] - de[1], para[0] - de[0]);
+  const ponta = 7;
+  return (
+    `<line x1="${c(de[0])}" y1="${c(de[1])}" x2="${c(para[0] - (ponta / 2) * Math.cos(ang))}" y2="${c(para[1] - (ponta / 2) * Math.sin(ang))}" stroke="${cor}" stroke-width="1.5"/>` +
+    `<polygon points="${c(para[0])},${c(para[1])} ${c(para[0] - ponta * Math.cos(ang - 0.4))},${c(para[1] - ponta * Math.sin(ang - 0.4))} ${c(para[0] - ponta * Math.cos(ang + 0.4))},${c(para[1] - ponta * Math.sin(ang + 0.4))}" fill="${cor}"/>`
+  );
+}
+
 /**
  * Cores usadas no SVG que não são da paleta (para os testes): todo `#hex` e todo valor de `fill`, `stroke`,
  * `stop-color` e `color` que não seja `none`.

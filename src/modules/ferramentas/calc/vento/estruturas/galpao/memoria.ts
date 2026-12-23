@@ -191,8 +191,14 @@ const linhaDeFaixa = (rotulo: string, f: FaixaQ): (string | number)[] => [
   fx(f.q / 1000, 3),
 ];
 
-/** Seção "Vk e q" do galpão; com `r.semParedes`, sem as faixas das paredes (a cobertura isolada a reaproveita). */
-export function secaoVkQGalpao(e: EntradaGalpao, r: ResultadoGalpao): MemoriaSecao {
+/**
+ * Seção "Vk e q" do galpão; com `r.semParedes`, sem as faixas das paredes. A cobertura isolada a reaproveita nos dois
+ * métodos: lê só a geometria, o q da vedação e `semParedes`, por isso o tipo pede só esses campos.
+ */
+export function secaoVkQGalpao(
+  e: EntradaGalpao,
+  r: Pick<ResultadoGalpao, "geometria" | "qVedacao" | "semParedes">,
+): MemoriaSecao {
   const q = r.qVedacao;
   if (!q) {
     return {
