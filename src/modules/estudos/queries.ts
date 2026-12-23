@@ -59,6 +59,20 @@ export async function podeEditarEstudosDoProjeto(user: SessionUser, projetoId: s
   return podeEditarEstudos({ atuaEmDisciplinaAlheia, ehResponsavelDeDisciplina: responsavel > 0 });
 }
 
+/**
+ * Siglas do catálogo (`DisciplinaCatalogo.codigo`) das disciplinas do projeto em que a pessoa é responsável HOJE
+ * (`DisciplinaResponsavel` só guarda os atuais; o histórico fica em outra tabela). O "Novo estudo" abre na aba delas.
+ * Quem chama já conferiu que a pessoa enxerga o projeto.
+ */
+export async function codigosDasDisciplinasDaPessoa(userId: string, projetoId: string): Promise<string[]> {
+  const linhas = await prisma.disciplinaResponsavel.findMany({
+    where: { userId, disciplina: { projetoId } },
+    select: { disciplina: { select: { catalogo: { select: { codigo: true } } } } },
+  });
+  const codigos = linhas.map((l) => l.disciplina.catalogo?.codigo).filter((c): c is string => !!c);
+  return [...new Set(codigos)];
+}
+
 export type EstudoResumo = {
   id: string;
   tipo: TipoDeEstudo;

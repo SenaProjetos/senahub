@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Plus, Ruler, TriangleAlert } from "lucide-react";
@@ -8,16 +8,19 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { useConfirm } from "@/components/ui/confirm-dialog";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { RadioGroup, RadioGroupItem, RadioGroupMarca } from "@/components/ui/radio-group";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { BotaoAcoes } from "@/components/ui/acoes-menu";
 import { LinhaComMenu } from "@/components/ui/linha-com-menu";
 import type { AcaoItemAcao } from "@/components/ui/acoes";
 import { formatarDataHora } from "@/lib/utils";
 import { AVISO_EM_VALIDACAO, MOTIVO_SEM_EDICAO, TIPO_ESTUDO_CARGAS, TIPO_ESTUDO_CARGAS_DEMANDA, type TipoDeEstudo } from "@/modules/estudos/acesso";
 import { ACAO_ESTUDO_DUPLICAR, ACAO_ESTUDO_EXCLUIR, MOTIVO_LIMITE_ESTUDOS, hrefDoEstudo, itensDeEstudo } from "@/modules/estudos/acoes";
+import { ABA_DO_TIPO, abasDoNovoEstudo, type AbaDoNovoEstudo } from "@/modules/estudos/abas-novo-estudo";
 import { MAX_ESTUDOS_POR_PROJETO } from "@/modules/estudos/conteudo";
 import { criarEstudoAction, duplicarEstudoAction, excluirEstudoAction } from "@/modules/estudos/actions";
 import { fmtNum } from "@/modules/ferramentas/memoria";
@@ -30,11 +33,13 @@ type Props = {
   podeEditar: boolean;
   emValidacao: boolean;
   tiposLiberados: TipoDeEstudo[];
+  /** Siglas das disciplinas de que a pessoa é responsável no projeto: o "Novo estudo" abre na aba delas. */
+  codigosDaPessoa?: string[];
   /** Vem da galeria de Ferramentas (`?novo=`): abre o "Novo estudo" já com este tipo marcado. */
   abrirNovoDoTipo?: TipoDeEstudo | null;
 };
 
-export function EstudosView({ projetoId, estudos, podeEditar, emValidacao, tiposLiberados, abrirNovoDoTipo = null }: Props) {
+export function EstudosView({ projetoId, estudos, podeEditar, emValidacao, tiposLiberados, codigosDaPessoa = [], abrirNovoDoTipo = null }: Props) {
   const router = useRouter();
   const confirm = useConfirm();
   const [, startTransition] = useTransition();
@@ -119,7 +124,7 @@ export function EstudosView({ projetoId, estudos, podeEditar, emValidacao, tipos
         </ul>
       )}
 
-      <NovoEstudoDialog projetoId={projetoId} aberto={novoAberto} onOpenChange={aoMudarNovo} tipos={tiposLiberados} tipoInicial={abrirNovoDoTipo} />
+      <NovoEstudoDialog projetoId={projetoId} aberto={novoAberto} onOpenChange={aoMudarNovo} tipos={tiposLiberados} codigosDaPessoa={codigosDaPessoa} tipoInicial={abrirNovoDoTipo} />
     </div>
   );
 }
@@ -177,21 +182,33 @@ function NovoEstudoDialog({
   aberto,
   onOpenChange,
   tipos,
+  codigosDaPessoa,
   tipoInicial,
 }: {
   projetoId: string;
   aberto: boolean;
   onOpenChange: (v: boolean) => void;
   tipos: TipoDeEstudo[];
+  codigosDaPessoa: string[];
   tipoInicial: TipoDeEstudo | null;
 }) {
   const router = useRouter();
   const [pendente, startTransition] = useTransition();
   const [nome, setNome] = useState("");
-  // O estudo por concessionária (passo a passo) é o padrão quando liberado; o por ambiente continua à escolha.
-  const [tipo, setTipo] = useState<TipoDeEstudo>(tipoInicial ?? (tipos.includes(TIPO_ESTUDO_CARGAS_DEMANDA) ? TIPO_ESTUDO_CARGAS_DEMANDA : TIPO_ESTUDO_CARGAS));
-  // O tipo escolhido sempre é um dos liberados (quem não gere as ferramentas vê só os já validados).
-  const tipoEfetivo = tipos.includes(tipo) ? tipo : (tipos[0] ?? TIPO_ESTUDO_CARGAS);
+  const { abas, abaInicial } = useMemo(() => abasDoNovoEstudo(tipos, codigosDaPessoa, tipoInicial), [tipos, codigosDaPessoa, tipoInicial]);
+  // O estudo por concessionária (passo a passo) é o padrão da aba Elétrica quando liberado; o por ambiente continua à escolha.
+  const padraoDaAba = (a: AbaDoNovoEstudo | undefined): TipoDeEstudo | undefined => {
+    const todos = a?.grupos.flatMap((g) => g.tipos) ?? [];
+    return todos.includes(TIPO_ESTUDO_CARGAS_DEMANDA) ? TIPO_ESTUDO_CARGAS_DEMANDA : todos[0];
+  };
+  const [abaEscolhida, setAbaEscolhida] = useState(abaInicial);
+  const [tipoEscolhido, setTipoEscolhido] = useState<TipoDeEstudo | null>(tipoInicial);
+  // A aba e o tipo sempre existem entre os liberados (quem não gere as ferramentas vê só os já validados), e o tipo
+  // é sempre da aba aberta: o que ficou marcado noutra aba não é criado por engano.
+  const aba = abas.find((a) => a.nome === abaEscolhida) ?? abas[0];
+  const tiposDaAba = aba?.grupos.flatMap((g) => g.tipos) ?? [];
+  const tipoEfetivo = tipoEscolhido && tiposDaAba.includes(tipoEscolhido) ? tipoEscolhido : (padraoDaAba(aba) ?? TIPO_ESTUDO_CARGAS);
+  const escolheTipo = tipos.length > 1;
 
   function criar(ev: React.FormEvent) {
     ev.preventDefault();
@@ -204,35 +221,69 @@ function NovoEstudoDialog({
     });
   }
 
+  function opcoesDaAba(a: AbaDoNovoEstudo) {
+    return (
+      <RadioGroup<TipoDeEstudo> aria-label={`Tipo de estudo — ${a.nome}`} value={tipoEfetivo} onValueChange={(v) => setTipoEscolhido(v)} className="gap-3">
+        {a.grupos.map((g) => (
+          <div key={g.assunto ?? "sem-assunto"} role="group" aria-label={g.assunto ?? undefined} className="grid gap-1.5">
+            {g.assunto && <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{g.assunto}</p>}
+            {g.tipos.map((t) => (
+              <RadioGroupItem
+                key={t}
+                value={t}
+                className="flex items-start gap-2.5 rounded-md border p-2.5 text-left data-checked:border-primary data-checked:bg-muted"
+              >
+                <RadioGroupMarca className="mt-0.5" />
+                <span className="flex min-w-0 flex-col gap-0.5">
+                  <span className="text-sm font-semibold">{ABA_DO_TIPO[t].rotuloNoGrupo ?? TIPO_ESTUDO_ROTULO[t]}</span>
+                  <span className="text-xs text-muted-foreground">{TIPO_ESTUDO_DESCRICAO[t]}</span>
+                </span>
+              </RadioGroupItem>
+            ))}
+          </div>
+        ))}
+      </RadioGroup>
+    );
+  }
+
   return (
     <Dialog open={aberto} onOpenChange={onOpenChange}>
-      <DialogContent>
-        <form onSubmit={criar} className="space-y-4">
+      <DialogContent className="sm:max-w-lg">
+        <form onSubmit={criar} className="flex min-h-0 flex-1 flex-col gap-4">
           <DialogHeader>
             <DialogTitle>Novo estudo</DialogTitle>
             <DialogDescription>Dê um nome ao estudo (ex.: Edificação principal, Casa de apoio). O conteúdo entra na próxima tela.</DialogDescription>
           </DialogHeader>
-          {tipos.length > 1 && (
-            <div role="radiogroup" aria-label="Tipo de estudo" className="grid gap-2">
-              {tipos.map((t) => (
-                <button
-                  key={t}
-                  type="button"
-                  role="radio"
-                  aria-checked={t === tipoEfetivo}
-                  onClick={() => setTipo(t)}
-                  className="flex flex-col gap-0.5 rounded-md border p-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring aria-checked:border-primary aria-checked:bg-muted"
-                >
-                  <span className="text-sm font-semibold">{TIPO_ESTUDO_ROTULO[t]}</span>
-                  <span className="text-xs text-muted-foreground">{TIPO_ESTUDO_DESCRICAO[t]}</span>
-                </button>
-              ))}
+          <DialogBody className="space-y-4">
+            {escolheTipo && aba && (
+              <Tabs
+                value={aba.nome}
+                onValueChange={(v) => {
+                  setAbaEscolhida(String(v));
+                  setTipoEscolhido(null);
+                }}
+              >
+                {abas.length > 1 && (
+                  <TabsList variant="line" activateOnFocus aria-label="Disciplina do estudo" className="w-full justify-start">
+                    {abas.map((a) => (
+                      <TabsTrigger key={a.nome} value={a.nome} className="flex-none px-3">
+                        {a.nome}
+                      </TabsTrigger>
+                    ))}
+                  </TabsList>
+                )}
+                {abas.map((a) => (
+                  <TabsContent key={a.nome} value={a.nome} tabIndex={-1} className="pt-1">
+                    {opcoesDaAba(a)}
+                  </TabsContent>
+                ))}
+              </Tabs>
+            )}
+            <div className="space-y-1.5">
+              <Label htmlFor="novo-estudo-nome">Nome do estudo</Label>
+              <Input id="novo-estudo-nome" value={nome} maxLength={120} autoFocus onChange={(e) => setNome(e.target.value)} />
             </div>
-          )}
-          <div className="space-y-1.5">
-            <Label htmlFor="novo-estudo-nome">Nome do estudo</Label>
-            <Input id="novo-estudo-nome" value={nome} maxLength={120} autoFocus onChange={(e) => setNome(e.target.value)} />
-          </div>
+          </DialogBody>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               Cancelar

@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { requireInterno, requirePermission } from "@/lib/session";
 import { projetoVisivel } from "@/modules/planejamento/queries";
 import { tipoDeEstudoValido } from "@/modules/estudos/acesso";
-import { estudosDoProjeto, liberacaoDosEstudos, podeEditarEstudosDoProjeto, tiposLiberadosParaPessoa } from "@/modules/estudos/queries";
+import { codigosDasDisciplinasDaPessoa, estudosDoProjeto, liberacaoDosEstudos, podeEditarEstudosDoProjeto, tiposLiberadosParaPessoa } from "@/modules/estudos/queries";
 import { EstudosView } from "@/components/estudos/estudos-view";
 
 export const metadata: Metadata = { title: "Estudos — projeto" };
@@ -21,7 +21,11 @@ export default async function EstudosProjetoPage({ params, searchParams }: { par
   // Cada tipo de estudo segue a validação do próprio motor: o que ainda está em validação não aparece (nem se cria)
   // para quem não gere as ferramentas.
   const tiposLiberados = await tiposLiberadosParaPessoa(user);
-  const [estudos, podeEditar] = await Promise.all([estudosDoProjeto(id, tiposLiberados), podeEditarEstudosDoProjeto(user, id)]);
+  const [estudos, podeEditar, codigosDaPessoa] = await Promise.all([
+    estudosDoProjeto(id, tiposLiberados),
+    podeEditarEstudosDoProjeto(user, id),
+    codigosDasDisciplinasDaPessoa(user.id, id),
+  ]);
 
-  return <EstudosView projetoId={id} estudos={estudos} podeEditar={podeEditar} emValidacao={liberacao.emValidacao} tiposLiberados={tiposLiberados} abrirNovoDoTipo={tipoDeEstudoValido(novo) && tiposLiberados.includes(novo) ? novo : null} />;
+  return <EstudosView projetoId={id} estudos={estudos} podeEditar={podeEditar} emValidacao={liberacao.emValidacao} tiposLiberados={tiposLiberados} codigosDaPessoa={codigosDaPessoa} abrirNovoDoTipo={tipoDeEstudoValido(novo) && tiposLiberados.includes(novo) ? novo : null} />;
 }
