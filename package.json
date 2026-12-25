@@ -13,6 +13,7 @@
     "start": "tsx --tsconfig tsconfig.server.json server.ts",
     "lint": "eslint",
     "test": "vitest run",
+    "pranchas:test": "servicos\\pranchas\\.venv\\Scripts\\python.exe -m pytest servicos/pranchas",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:seed": "tsx --tsconfig tsconfig.server.json prisma/seed.ts",

@@ -116,3 +116,8 @@ docs/calculadora-eletrica/normas-e-catalogos/
 
 # Normas técnicas (direito autoral da ABNT): só na máquina, nunca no git
 docs/engenharia/referencias/*.pdf
+
+# motor de pranchas (Python): ambiente e caches locais
+/servicos/pranchas/.venv/
+__pycache__/
+.pytest_cache/

@@ -24,6 +24,7 @@ const eslintConfig = [
       ".claude/worktrees/**", // checkouts temporários de agente: já são lintados na própria raiz
       "docs/**", // documentação e scripts avulsos de extração de normas (.cjs), nenhum é código do produto
       "prints-auditoria/**", // scripts de captura de tela das auditorias (pasta fora do git)
+      "servicos/pranchas/**", // motor em Python; a .venv dele traz .js de bibliotecas
     ],
   },
 ];
