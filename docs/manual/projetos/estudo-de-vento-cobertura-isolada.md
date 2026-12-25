@@ -1,7 +1,7 @@
 ---
 titulo: Vento em cobertura isolada (NBR 6123:2023)
 descricao: Vento numa cobertura isolada de uma ou duas águas (postos, estacionamentos, quadras, passarelas), pelas Tabelas 24 e 25 ou como edificação fechada com cpi de obstrução.
-resumo: A calculadora Vento em cobertura isolada e o estudo Vento — cobertura isolada do projeto, a escolha automática do método, os casos de carga, o que sai no resultado, a memória e o DXF, e os limites conhecidos.
+resumo: A calculadora Vento em cobertura isolada e o estudo Vento — cobertura isolada do projeto, a escolha automática do método, os casos de carga, o que sai no resultado, a aprovação das leituras de tabela, a memória e o DXF, e os limites conhecidos.
 tags: [estudos, vento, estrutural, nbr 6123, cobertura isolada, pórtico, terça, memória de cálculo, dxf]
 palavras-chave: [vento, cobertura isolada, nbr 6123, duas águas, uma água, tabela 24, tabela 25, obstrução, cpi, pórtico, terça, atrito, aba, vedação, telha, posto, estacionamento, quadra, passarela]
 sinonimos: [vento em cobertura isolada, cobertura aberta, telheiro, carga de vento na cobertura, vento no posto]
@@ -73,12 +73,31 @@ Escolha o caso de carga no alto do resultado. Para cada um:
   pontas).
 
 E para a cobertura inteira: a pressão dinâmica da estrutura e a da vedação lado a lado, a **envoltória** das águas dos pórticos e
-das **terças** (maior carga para baixo e maior para cima), o **atrito** (7.2.2, também por pórtico), as **abas**, quando houver, e
+das **terças** (maior carga para baixo e maior para cima), o **atrito** (7.2.2, também por pórtico, pela largura de influência:
+o pórtico de extremidade leva meio vão), as **abas**, quando houver, e
 as **vedações** (±2,0 × q, para a telha e a fixação). A **memória** traz também o corte do pórtico mais carregado e, como edificação fechada, as forças nos nós.
+
+## Leituras de tabela e aprovação do responsável técnico
+
+Como no [Vento em galpão](estudo-de-vento-galpao.md#leituras-de-tabela-e-aprovação-do-responsável-técnico), toda interpolação,
+leitura entre linhas, extrapolação ou extensão da norma aparece no cartão **Leituras de tabela** do resultado, e o responsável
+técnico precisa dar ciência e aprovar.
+
+- Pelas **Tabelas 24/25** não há leitura: as tabelas são uma fórmula contínua.
+- Como **edificação fechada**, aparecem as leituras do galpão (Tabelas 7 a 9, sem a Tabela 6, porque não há paredes). Quando a
+  edificação fechada vale só porque a inclinação está fora do campo das Tabelas 24/25 (com a altura dentro dele), isso é uma
+  **extensão** e pede justificativa.
+- Marque **Ciente e aprovo como responsável técnico** e clique em **Aprovar leituras**. Com extrapolação ou extensão, a
+  **justificativa** é obrigatória (pelo menos 20 caracteres).
+- Sem aprovação, o resultado mostra a faixa "Resultados preliminares: falta a aprovação do RT para as leituras de tabela", e a
+  memória e o DXF não saem. Mudou algo que muda a lista? A aprovação perde a validade.
+- Na calculadora, a aprovação fica gravada no cálculo salvo. No estudo, é o último item a confirmar. A memória traz a lista, o nome
+  de quem aprovou, a data e a justificativa.
 
 ## Pendências, memória e DXF
 
-- As **pendências** aparecem acima do resultado, com **Ir para o campo**. Enquanto houver alguma, a memória e o DXF não saem.
+- As **pendências** aparecem acima do resultado, com **Ir para o campo**. Enquanto houver alguma, a memória e o DXF não saem. A
+  falta da aprovação das leituras é uma delas.
 - No estudo, o V0, o S1 de cada direção, as **escolhas** e a **obstrução** precisam ser **confirmados** — a obstrução também
   quando a caixa fica desmarcada, porque ela decide o método. Mudou um deles depois de confirmar? A confirmação perde a validade e
   a memória volta a ficar bloqueada até confirmar de novo.
@@ -94,7 +113,7 @@ as **vedações** (±2,0 × q, para a telha e a fixação). A **memória** traz 
 - Como edificação fechada, a cumeeira tem de ficar ao longo da maior dimensão (a ≥ b); se não, é pendência para conferir a
   geometria. Valem também os limites do [Vento em galpão](estudo-de-vento-galpao.md).
 - Duas águas muito planas (tgθ abaixo de 0,07, por exemplo 5%) com h alto ficam fora da Tabela 25: o cálculo é como edificação
-  fechada, com aviso.
+  fechada, e essa escolha é uma leitura para aprovar com justificativa.
 - As abas valem para até 30° com a vertical.
 - Algumas escolhas foram feitas **a favor da segurança** e estão na ficha de validação para o engenheiro aceitar ou corrigir:
   o atrito 0,5·q·a·b como impresso na edição de 2023, os dois cpi de obstrução na cobertura inteira, as vedações com o q classe
@@ -103,7 +122,7 @@ as **vedações** (±2,0 × q, para a telha e a fixação). A **memória** traz 
 ## Funcionalidades relacionadas
 
 - [Ferramentas de Engenharia](../engenharia/ferramentas.md) · [Vento em galpão](estudo-de-vento-galpao.md) ·
-  [Estudo de vento (edifício)](estudo-de-vento.md)
+  [Vento em cobertura em arco](estudo-de-vento-arco.md) · [Estudo de vento (edifício)](estudo-de-vento.md)
 
 ## FAQ
 

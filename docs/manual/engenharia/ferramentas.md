@@ -60,6 +60,7 @@ exportação.
 | **Vento em edifício (torre)** (pressão numa altura ou forças por pavimento) | NBR 6123:2023 | PDF, DOCX, XLSX |
 | **Vento em galpão** (duas águas, uma água ou calha central) | NBR 6123:2023 | PDF, DOCX, XLSX, DXF |
 | **Vento em cobertura isolada** (uma ou duas águas, sem paredes) | NBR 6123:2023 | PDF, DOCX, XLSX, DXF |
+| **Vento em cobertura em arco** (arco circular, fechado ou aberto) | NBR 6123:2023 | PDF, DOCX, XLSX, DXF |
 
 ### Fundações
 | Ferramenta | Norma | Exporta |
@@ -111,6 +112,25 @@ fechada com cpi de obstrução (+0,8 e −0,3) nos outros casos, que são quase 
 cargas nos pórticos por grupo, as terças, o atrito, as abas e as vedações; exporta a memória e o **DXF**. Também está **em
 validação**. O mesmo cálculo existe como estudo do projeto: veja
 [Vento em cobertura isolada](../projetos/estudo-de-vento-cobertura-isolada.md).
+
+### Vento em cobertura em arco (NBR 6123:2023)
+
+Cobertura em **arco circular**, **fechada** (galpão em arco, com paredes) ou **aberta** (sobre pilares, como cobertura de quadra).
+Informe o vento (como no galpão), a geometria (a ao longo da geratriz, o vão b, a altura h até o arranque e a flecha f), o
+espaçamento dos pórticos e das terças (medido ao longo do arco) e, no fechado, a pressão interna; no aberto, o caso para baixo e
+as abas. Saem a pressão nas seis partes do arco pelas Tabelas 15 a 17, os panos, a carga em cada barra do pórtico com as
+componentes horizontal e vertical, as forças nos nós das terças, as terças, as telhas e o atrito; exporta a memória e o **DXF**.
+O arco aberto é uma extensão da norma (a edificação fechada de mesma cobertura, com cpi +0,8 e −0,3). Também está **em
+validação**. O mesmo cálculo existe como estudo do projeto: veja
+[Vento em cobertura em arco](../projetos/estudo-de-vento-arco.md).
+
+### Leituras de tabela (vento)
+
+Nas três calculadoras de vento de galpão, cobertura isolada e arco, toda interpolação, leitura entre linhas, extrapolação ou
+extensão da norma aparece no cartão **Leituras de tabela** do resultado. O responsável técnico marca **Ciente e aprovo como
+responsável técnico** e clica em **Aprovar leituras**; com extrapolação ou extensão, a justificativa é obrigatória. Sem a
+aprovação, a memória e o DXF não saem. Veja os detalhes em
+[Vento em galpão](../projetos/estudo-de-vento-galpao.md#leituras-de-tabela-e-aprovação-do-responsável-técnico).
 
 ## Tipos de ferramenta
 

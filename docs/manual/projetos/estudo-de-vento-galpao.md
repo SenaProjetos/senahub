@@ -1,7 +1,7 @@
 ---
 titulo: Vento em galpão (NBR 6123:2023)
 descricao: Pressões do vento por zona, cargas nos pórticos, terças, ações locais e atrito de um galpão de duas águas, uma água ou calha central.
-resumo: A calculadora Vento em galpão e o estudo Vento — galpão do projeto, os casos de carga (direção × cpi), o que sai no resultado, a memória e o DXF, e os limites conhecidos.
+resumo: A calculadora Vento em galpão e o estudo Vento — galpão do projeto, os casos de carga (direção × cpi), o que sai no resultado, a aprovação das leituras de tabela pelo responsável técnico, a memória e o DXF, e os limites conhecidos.
 tags: [estudos, vento, estrutural, nbr 6123, galpão, pórtico, terça, memória de cálculo, dxf]
 palavras-chave: [vento, galpão, nbr 6123, duas águas, uma água, calha central, cpe, cpi, pressão interna, pórtico, terça, ação local, oitão, cumeeira, atrito, platibanda]
 sinonimos: [vento em galpão, carga de vento no galpão, vento no pórtico, galpão metálico]
@@ -63,11 +63,32 @@ também o corte do pórtico mais carregado e as forças nos nós de cada grupo.
 Na **uma água**, as direções de ±45° da Tabela 8 saem só como Ce, numa tabela à parte (na tela e na memória), com um aviso: não
 são casos de carga, e as envoltórias dizem "(0°/90°/180°/270°)" no título. Confira à parte a sucção a 45° nos pórticos e terças.
 
+## Leituras de tabela e aprovação do responsável técnico
+
+Sempre que o cálculo **interpola** uma tabela (por exemplo, o Ce com a inclinação entre duas linhas da Tabela 7), lê um valor
+**entre linhas**, **extrapola** (usa a linha mais próxima porque a entrada está fora da tabela) ou aplica uma **extensão da
+norma**, isso aparece no cartão **Leituras de tabela** do resultado: a tabela, a entrada, as linhas usadas e o valor lido. O
+responsável técnico precisa dar ciência e aprovar.
+
+- Marque **Ciente e aprovo como responsável técnico** e clique em **Aprovar leituras**. O nome e a data ficam gravados.
+- Com **extrapolação** ou **extensão** a **justificativa** é obrigatória (pelo menos 20 caracteres). Só com interpolação e
+  leitura entre linhas, ela é opcional.
+- Enquanto não houver aprovação, o resultado mostra a faixa "Resultados preliminares: falta a aprovação do RT para as leituras de
+  tabela", e a memória e o DXF não saem. Os números continuam na tela.
+- Mudou algo que muda a lista (a geometria, a inclinação, a pressão interna)? A aprovação perde a validade e precisa ser feita de
+  novo.
+- Na calculadora, a aprovação fica gravada no cálculo salvo. No estudo, é o último item a confirmar. Estudos antigos pedem a
+  aprovação na próxima vez que forem abertos; memórias já salvas ficam como estão.
+- A memória traz a lista das leituras, "Ciente e aprovado pelo responsável técnico: nome, em data" e a justificativa.
+- Os números do galpão não mudaram: só passaram a ser mostrados e aprovados.
+
 ## Pendências, memória e DXF
 
-- As **pendências** aparecem acima do resultado, com **Ir para o campo**. Enquanto houver alguma, a memória e o DXF não saem.
-- Fora do campo de uma tabela da norma (h/b, θ ou a/b sem valor) é pendência: o programa **nunca extrapola**. Dois casos viram só
-  aviso: a/b acima de 4 nas paredes (usa a linha 2 a 4) e uma água com θ abaixo de 5° (calculada pela Tabela 7).
+- As **pendências** aparecem acima do resultado, com **Ir para o campo**. Enquanto houver alguma, a memória e o DXF não saem. A
+  falta da aprovação das leituras é uma delas.
+- Fora do campo de uma tabela da norma (h/b, θ ou a/b sem valor) é pendência. Dois casos saem pela linha mais próxima e viram
+  leitura para aprovar com justificativa: a/b acima de 4 nas paredes (usa a linha 2 a 4) e uma água com θ abaixo de 5°
+  (calculada pela Tabela 7).
 - No estudo, o V0, o S1 de cada direção, as **escolhas** e a **pressão interna** precisam ser **confirmados**. Mudou um deles
   depois de confirmar? A confirmação perde a validade e a memória volta a ficar bloqueada até confirmar de novo.
 - **Memória** em PDF, Word ou Excel; no estudo, **Salvar nos arquivos do projeto** grava o PDF no Geral do projeto, categoria
@@ -86,7 +107,8 @@ são casos de carga, e as envoltórias dizem "(0°/90°/180°/270°)" no título
 
 ## Funcionalidades relacionadas
 
-- [Ferramentas de Engenharia](../engenharia/ferramentas.md) · [Estudo de vento (edifício)](estudo-de-vento.md)
+- [Ferramentas de Engenharia](../engenharia/ferramentas.md) · [Estudo de vento (edifício)](estudo-de-vento.md) ·
+  [Vento em cobertura isolada](estudo-de-vento-cobertura-isolada.md) · [Vento em cobertura em arco](estudo-de-vento-arco.md)
 
 ## FAQ
 

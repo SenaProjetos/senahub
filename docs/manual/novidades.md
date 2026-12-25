@@ -25,6 +25,21 @@ funcionalidade, veja a seção correspondente no [manual](README.md).
 - **Três dígitos no sequencial:** o primeiro projeto cadastrado em 2027 é o `27001`. Os projetos até 2026 mantêm o código
   que já têm (`260142`), inclusive no nome das pranchas.
 
+## Vento em cobertura em arco e aprovação das leituras de tabela (dezembro/2026)
+
+- **Calculadora Vento em cobertura em arco (NBR 6123:2023)** em Ferramentas, no assunto Vento: arco circular fechado (galpão em
+  arco, com paredes) ou aberto (sobre pilares, como cobertura de quadra). Saem a pressão nas seis partes do arco, os panos, a
+  carga em cada barra do pórtico com as partes horizontal e vertical, as forças nos nós das terças, as terças, as telhas e o
+  atrito. Exporta a memória (PDF, Word, Excel) e o DXF.
+- **Estudo Vento — cobertura em arco** no projeto, com o mesmo cálculo e o local e o terreno do projeto.
+- **Leituras de tabela:** no galpão, na cobertura isolada e no arco, toda vez que o cálculo interpola uma tabela, extrapola ou
+  usa uma extensão da norma, isso aparece num cartão próprio. O responsável técnico dá ciência e aprova (com justificativa quando
+  há extrapolação ou extensão). Sem a aprovação, a memória e o DXF não saem. Os números do galpão e da cobertura não mudaram.
+- **Atrito por pórtico na cobertura isolada:** cada pórtico recebe a parte do atrito da sua largura de influência, então o de
+  extremidade leva a metade do intermediário. O total não mudou.
+- Os três estão **em validação** pelo engenheiro: por enquanto só quem gere as ferramentas os vê. Veja
+  [Vento em cobertura em arco](projetos/estudo-de-vento-arco.md).
+
 ## Vento em cobertura isolada (dezembro/2026)
 
 - **Calculadora Vento em cobertura isolada (NBR 6123:2023)** em Ferramentas, no assunto Vento: cobertura de uma ou duas águas

@@ -3451,7 +3451,7 @@
       "titulo": "Vento em galpão (NBR 6123:2023)",
       "path": "projetos/estudo-de-vento-galpao.md",
       "descricao": "Pressões do vento por zona, cargas nos pórticos, terças, ações locais e atrito de um galpão de duas águas, uma água ou calha central.",
-      "resumo": "A calculadora Vento em galpão e o estudo Vento — galpão do projeto, os casos de carga (direção × cpi), o que sai no resultado, a memória e o DXF, e os limites conhecidos.",
+      "resumo": "A calculadora Vento em galpão e o estudo Vento — galpão do projeto, os casos de carga (direção × cpi), o que sai no resultado, a aprovação das leituras de tabela pelo responsável técnico, a memória e o DXF, e os limites conhecidos.",
       "tags": [
         "estudos",
         "vento",
@@ -3479,7 +3479,11 @@
         "oitão",
         "cumeeira",
         "atrito",
-        "platibanda"
+        "platibanda",
+        "leituras de tabela",
+        "interpolação",
+        "extrapolação",
+        "responsável técnico"
       ],
       "sinonimos": [
         "vento em galpão",
@@ -3492,7 +3496,7 @@
       "titulo": "Vento em cobertura isolada (NBR 6123:2023)",
       "path": "projetos/estudo-de-vento-cobertura-isolada.md",
       "descricao": "Vento numa cobertura isolada de uma ou duas águas (postos, estacionamentos, quadras, passarelas), pelas Tabelas 24 e 25 ou como edificação fechada com cpi de obstrução.",
-      "resumo": "A calculadora Vento em cobertura isolada e o estudo Vento — cobertura isolada do projeto, a escolha automática do método, os casos de carga, o que sai no resultado, a memória e o DXF, e os limites conhecidos.",
+      "resumo": "A calculadora Vento em cobertura isolada e o estudo Vento — cobertura isolada do projeto, a escolha automática do método, os casos de carga, o que sai no resultado, a aprovação das leituras de tabela, a memória e o DXF, e os limites conhecidos.",
       "tags": [
         "estudos",
         "vento",
@@ -3523,7 +3527,9 @@
         "posto",
         "estacionamento",
         "quadra",
-        "passarela"
+        "passarela",
+        "leituras de tabela",
+        "responsável técnico"
       ],
       "sinonimos": [
         "vento em cobertura isolada",
@@ -3531,6 +3537,57 @@
         "telheiro",
         "carga de vento na cobertura",
         "vento no posto"
+      ]
+    },
+    {
+      "titulo": "Estudo de vento — cobertura em arco (NBR 6123:2023)",
+      "path": "projetos/estudo-de-vento-arco.md",
+      "descricao": "Vento numa cobertura em arco circular, fechada (galpão em arco, com paredes) ou aberta (sobre pilares, como cobertura de quadra), pelas Tabelas 15 a 17.",
+      "resumo": "A calculadora Vento em cobertura em arco e o estudo Vento — cobertura em arco do projeto, as duas condições, o caso para baixo do arco aberto, o que sai no resultado, a aprovação das leituras de tabela, a memória e o DXF, e os limites conhecidos.",
+      "tags": [
+        "estudos",
+        "vento",
+        "estrutural",
+        "nbr 6123",
+        "arco",
+        "abóbada",
+        "pórtico",
+        "terça",
+        "memória de cálculo",
+        "dxf"
+      ],
+      "palavrasChave": [
+        "vento",
+        "arco",
+        "abóbada",
+        "cobertura em arco",
+        "nbr 6123",
+        "tabela 15",
+        "tabela 16",
+        "tabela 17",
+        "tabela 25",
+        "flecha",
+        "vão",
+        "geratriz",
+        "cpi",
+        "pórtico",
+        "terça",
+        "nós",
+        "atrito",
+        "aba",
+        "telha",
+        "quadra",
+        "galpão em arco",
+        "interpolação",
+        "extrapolação",
+        "responsável técnico"
+      ],
+      "sinonimos": [
+        "vento em arco",
+        "galpão em arco",
+        "cobertura de quadra",
+        "cobertura curva",
+        "vento na abóbada"
       ]
     },
     {
