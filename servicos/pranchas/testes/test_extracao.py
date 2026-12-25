@@ -124,7 +124,8 @@ def test_recusa_atalho(tmp_path):
 
 
 @pytest.mark.parametrize("tipo", [tarfile.SYMTYPE, tarfile.LNKTYPE])
-def test_recusa_link_simbolico_ou_fisico(tmp_path, tipo):
+def test_recusa_link_simbolico_ou_fisico(tmp_path, tipo, monkeypatch):
+    monkeypatch.setattr(extracao, "ASSINATURAS", (b"",))  # tar só serve para montar o link
     caminho = tmp_path / "a.tar"
     with tarfile.open(caminho, "w") as t:
         bde = tarfile.TarInfo("P/EDIFICIO.BDE")
@@ -146,12 +147,81 @@ def test_so_extensoes(tmp_path):
     assert pasta == tmp_path / "d" / "P"
 
 
-def test_recusa_conteudo_de_pasta_com_extensao(tmp_path):
-    """O tar trata o nome pedido também como pasta: o que vier junto não pode ficar."""
-    zipado = criar_zip(tmp_path / "a.zip", ["P/EDIFICIO.BDE", "P/a.LDF", "P/a.LDF/b.exe"])
+@pytest.mark.parametrize("invertido", [False, True])
+def test_conteudo_de_pasta_com_extensao_nao_chega_ao_disco(tmp_path, invertido):
+    """O tar trata o nome pedido também como pasta; sem -n o .exe seria gravado."""
+    nomes = ["P/a.LDF", "P/a.LDF/big.exe"]
+    zipado = criar_zip(tmp_path / "a.zip", ["P/EDIFICIO.BDE"] + (nomes[::-1] if invertido else nomes))
+    # A conferência depois da extração exige exatamente o pedido: passar prova que o .exe não foi gravado.
+    pasta = extrair(zipado, listar(zipado)[0], tmp_path / "d")
+    assert arquivos(pasta) == ["EDIFICIO.BDE", "a.LDF"]
+
+
+def test_pasta_chamada_edificio_bde(tmp_path):
+    zipado = criar_zip(tmp_path / "a.zip", ["P/EDIFICIO.BDE/", "P/a.exe"])
+    assert listar(zipado) == []
     with pytest.raises(ErroMostravel):
-        extrair(zipado, listar(zipado)[0], tmp_path / "d")
+        extrair(zipado, Edificio("P", "P", None), tmp_path / "d")
     assert not (tmp_path / "d").exists()
+
+
+def test_nunca_extrai_com_lista_vazia(tmp_path, monkeypatch):
+    zipado = criar_zip(tmp_path / "a.zip", ["P/EDIFICIO.BDE", "P/a.exe"])
+    edificio = listar(zipado)[0]
+    monkeypatch.setattr(extracao, "EXTENSOES", set())
+    with pytest.raises(ErroMostravel):
+        extrair(zipado, edificio, tmp_path / "d")
+    assert not (tmp_path / "d").exists()
+
+
+@pytest.mark.filterwarnings("ignore:Duplicate name")
+@pytest.mark.parametrize("repetido", ["P/a.LDF", "p/A.ldf"])
+def test_recusa_nome_repetido(tmp_path, repetido):
+    zipado = criar_zip(tmp_path / "a.zip", ["P/EDIFICIO.BDE", "P/a.LDF", repetido])
+    with pytest.raises(ErroMostravel, match="não são aceitos"):
+        listar(zipado)
+
+
+def test_edificio_na_raiz_com_arquivo_de_outro_nome(tmp_path):
+    zipado = criar_zip(tmp_path / "9f3a.zip", ["EDIFICIO.BDE", "Espacial/Guarita.E3D", "ESPACIAL/sub/outro.E3D"])
+    assert listar(zipado) == [Edificio("Guarita", "", "Espacial/Guarita.E3D")]
+
+
+def test_edificio_na_raiz_com_dois_e3d(tmp_path):
+    zipado = criar_zip(tmp_path / "9f3a.zip", ["EDIFICIO.BDE", "ESPACIAL/A.E3D", "ESPACIAL/B.E3D"])
+    with pytest.raises(ErroMostravel, match="pasta do edifício"):
+        listar(zipado)
+
+
+def test_lista_do_tar_fica_fora_do_destino(tmp_path, monkeypatch):
+    zipado = criar_zip(tmp_path / "a.zip", ["P/EDIFICIO.BDE"])
+    listas, original = [], extracao._tar
+
+    def espiar(arquivo, modo, *resto):
+        if "-T" in resto:
+            listas.append(Path(resto[resto.index("-T") + 1]))
+        return original(arquivo, modo, *resto)
+
+    monkeypatch.setattr(extracao, "_tar", espiar)
+    extrair(zipado, listar(zipado)[0], tmp_path / "d")
+    assert tmp_path / "d" not in listas[0].parents
+    assert not listas[0].exists()
+
+
+def test_tar_que_nao_termina(tmp_path, monkeypatch):
+    zipado = criar_zip(tmp_path / "a.zip", ["P/EDIFICIO.BDE"])
+    monkeypatch.setattr(extracao, "TEMPO_LIMITE", 0.000001, raising=False)
+    with pytest.raises(ErroMostravel, match="demorou demais"):
+        listar(zipado)
+
+
+def test_outro_formato_nao_chega_ao_tar(tmp_path, monkeypatch):
+    caminho = tmp_path / "a.zip"
+    with tarfile.open(caminho, "w") as t:
+        t.addfile(tarfile.TarInfo("P/EDIFICIO.BDE"))
+    monkeypatch.setattr(extracao.subprocess, "run", lambda *a, **k: pytest.fail("chamou o tar"))
+    with pytest.raises(ErroMostravel, match="senha ou danificado"):
+        listar(caminho)
 
 
 def test_teto(tmp_path, monkeypatch):
