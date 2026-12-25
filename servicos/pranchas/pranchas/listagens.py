@@ -48,6 +48,8 @@ class LdfPavimento:
     nao_lidos: list[str] = field(default_factory=list)  # estão na listagem, mas a medida não foi reconhecida
     # ficticia, rampa_de_baixo, nasce, morre, escada ou rampa, quando o LDF declara
     marcas: dict[str, str] = field(default_factory=dict)
+    # tabela ("vigas", "pilares" ou "lajes") → nome → quantos elementos têm esse nome, quando mais de um
+    repetidos: dict[str, dict[str, int]] = field(default_factory=dict)
 
 
 @dataclass
@@ -77,9 +79,12 @@ class Listagens:
     processado_em: str | None  # data-hora local do LDF mais novo, pelo cabeçalho
     # nível (cm) por número do piso, que é o do 3D; pavimento repetido tem mais de um piso
     cotas: dict[str, dict[str, float]] = field(default_factory=dict)
+    # data-hora local de gravação do .E3D. O formato não guarda a data: é a do arquivo, que o tar preserva.
+    e3d_em: str | None = None
 
 
-def ler_listagens(pasta: Path) -> Listagens:
+def ler_listagens(pasta: Path, e3d: Path | None = None) -> Listagens:
+    """`e3d` é o modelo 3D que vai ser lido junto: a pasta ESPACIAL pode ter versões antigas dele."""
     pasta = Path(pasta)
     r = Listagens({}, {}, ler_cobrimentos(pasta), {}, {}, [], {}, None, [], [], None)
     sapatas_ruins, datas = set(), []
@@ -112,6 +117,8 @@ def ler_listagens(pasta: Path) -> Listagens:
     r.sapatas_dimensionadas = ler_sapatas(_texto(pasta / "FUNDAC" / "S0001.DAT") or "")
     if datas and all(datas):  # sem uma das datas não se sabe qual é a mais nova
         r.processado_em = max(datas).isoformat()
+    if e3d is not None:
+        r.e3d_em = datetime.fromtimestamp(Path(e3d).stat().st_mtime).isoformat(timespec="seconds")
     caminho = pasta / "ESTRUTURAL.XML"
     if caminho.is_file():
         try:
@@ -174,6 +181,12 @@ def ler_ldf(texto: str) -> LdfPavimento:
         angulo = angulos.get(nome)
         _guardar(r.lajes, titulos.get(nome, nome), _dados_da_laje(resto, float(angulo[1]) if angulo else None), ruins)
     r.nao_lidos = sorted(ruins)
+
+    for tabela, linhas, geometria in (("vigas", vigas, geo_vigas), ("pilares", pilares, geo_pilares), ("lajes", lajes, geo_lajes)):
+        titulos = _titulos(geometria)
+        contagem = Counter(titulos.get(nome, nome) for nome, _ in linhas if nome not in ("PSU", *fundacoes))
+        if mais_de_um := {nome: n for nome, n in contagem.items() if n > 1}:
+            r.repetidos[tabela] = mais_de_um
 
     repetidas = set()
     geo_pilares = [(nome, resto) for nome, resto in geo_pilares if nome not in fundacoes]

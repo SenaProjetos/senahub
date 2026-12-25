@@ -146,12 +146,27 @@ def test_sapata_bloco_e_estaca():
 
 
 def test_nenhum_solido_perdido():
-    tipos = ["TIPOVIGA", "VIGAMATNP", "TIPOPILAR", "TIPOLAJE", "TIPOFUND", "TIPOEST", "TIPOESCADA", "TIPORAMPA",
+    tipos = ["TIPOVIGA", "VIGAMATNP", "TIPOPILAR", "PILARMATNP", "TIPOLAJE", "TIPOFUND", "TIPOEST", "TIPOESCADA", "TIPORAMPA",
              "TIPOOBJETO", "TIPOCAP", "99"]
     m = montar(cru(*(solido(t, "X", ret(0, 0, 100, 100)) for t in tipos)), listagens(), "E")
     assert sum(len(e.solidos) for e in m.elementos) == len(tipos)
-    # Três desconhecidos no mesmo lugar e com o mesmo nome são um elemento "outro" com três sólidos.
-    assert [(e.tipo, len(e.solidos)) for e in m.elementos if e.tipo in ("viga", "outro")] == [("viga", 2), ("outro", 3)]
+    assert [(e.tipo, len(e.solidos)) for e in m.elementos if e.tipo in ("viga", "pilar")] == [
+        ("pilar", 2), ("viga", 2)]
+    # Tipos desconhecidos diferentes não se juntam, mesmo com nome e lugar iguais.
+    assert [(e.id, e.tipo_tqs) for e in m.elementos if e.tipo == "outro"] == [
+        ("outro:Térreo:X", "99"), ("outro:Térreo:X#2", "TIPOCAP"), ("outro:Térreo:X#3", "TIPOOBJETO")]
+    assert {e.tipo_tqs for e in m.elementos if e.tipo != "outro"} == {None}
+
+
+def test_pecas_sem_nome_nunca_se_juntam():
+    e = montar(cru(solido("TIPOEST", "", ret(30, 0, 60, 30)), solido("TIPOEST", "", ret(0, 0, 30, 30))), listagens(), "E").elementos
+    assert [(x.id, min(x.contorno)[0], len(x.solidos)) for x in e] == [("estaca:Térreo:", 0, 1), ("estaca:Térreo:#2", 30, 1)]
+
+
+def test_peca_partida_por_furo_diz_o_que_fazer():
+    laje = solido("TIPOLAJE", "L1", ret(0, 0, 500, 100), ret(100, -10, 150, 110))
+    with pytest.raises(ErroMostravel, match=r"L1 \(Térreo\).*furo.*No TQS, divida"):
+        montar(cru(laje), listagens(), "E")
 
 
 def test_material_divergente_fica_none():

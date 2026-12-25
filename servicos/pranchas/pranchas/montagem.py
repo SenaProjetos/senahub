@@ -24,7 +24,7 @@ from pranchas.modelo import FORMATO, Elemento, ErroMostravel, Material, Modelo, 
 TIPOS = {
     "TIPOPILAR": "pilar", "TIPOVIGA": "viga", "TIPOLAJE": "laje", "TIPOEST": "estaca", "TIPOESCADA": "escada",
     "TIPORAMPA": "rampa",
-    "VIGAMATNP": "viga",  # viga de perfil metálico: no LDF está entre as vigas
+    "VIGAMATNP": "viga", "PILARMATNP": "pilar",  # de perfil metálico: no LDF estão entre as vigas e os pilares
 }
 ORDEM_DOS_TIPOS = ("pilar", "viga", "laje", "sapata", "bloco", "estaca", "escada", "rampa", "outro")
 FOLGA = 0.7  # o que `limpar` fecha
@@ -47,13 +47,18 @@ def montar(cru: dict, listagens: Listagens, edificio: str) -> Modelo:
         for nome, pasta in pastas.items()
     ]
 
-    grupos: dict[tuple[str, str, str], list[_Peca]] = {}
+    grupos: dict[tuple[str, str, str, str], list[_Peca]] = {}
     for e in cru["elementos"]:
-        chave = e["pavimento"], _tipo(e, listagens), e["titulo"]
+        tipo = _tipo(e, listagens)
+        chave = e["pavimento"], tipo, e["titulo"], e["tipo"] if tipo == "outro" else ""
         grupos.setdefault(chave, []).append(_peca(e))
-    elementos = []
-    for chave in sorted(grupos, key=lambda c: (ordens[c[0]], ORDEM_DOS_TIPOS.index(c[1]), c[2])):
-        elementos += _elementos(*chave, grupos[chave], listagens, pastas[chave[0]])
+    elementos, ids = [], Counter()
+    for chave in sorted(grupos, key=lambda c: (ordens[c[0]], ORDEM_DOS_TIPOS.index(c[1]), *c[2:])):
+        for elemento in _elementos(*chave, grupos[chave], listagens, pastas[chave[0]]):
+            ids[elemento.id] += 1
+            if ids[elemento.id] > 1:
+                elemento.id += f"#{ids[elemento.id]}"
+            elementos.append(elemento)
 
     return Modelo(
         formato=FORMATO, edificio=edificio, versao_tqs=cru["versao_tqs"], processado_em=listagens.processado_em or "",
@@ -125,9 +130,12 @@ def _projecao(face: list) -> BaseGeometry:
     return unary_union(poligonos(make_valid(Polygon(pontos))))
 
 
-def _elementos(pavimento: str, tipo: str, nome: str, pecas: list[_Peca], listagens: Listagens, pasta: str) -> list[Elemento]:
+def _elementos(
+    pavimento: str, tipo: str, nome: str, tipo_tqs: str, pecas: list[_Peca], listagens: Listagens, pasta: str
+) -> list[Elemento]:
     partes = []
-    for juntas in _que_se_tocam(pecas):
+    # Sem nome não há como saber se duas peças encostadas são o mesmo elemento.
+    for juntas in _que_se_tocam(pecas) if nome else [[p] for p in pecas]:
         partes += _separar(juntas, _onde(nome, pavimento))
     partes.sort(key=lambda p: (round(p[0].centroid.x, 1), round(p[0].centroid.y, 1), min(x.z0 for x in p[1])))
 
@@ -142,12 +150,12 @@ def _elementos(pavimento: str, tipo: str, nome: str, pecas: list[_Peca], listage
         secoes = []
     return [
         Elemento(
-            id=f"{tipo}:{pavimento}:{nome}" + (f"#{k}" if k > 1 else ""), tipo=tipo, nome=nome, pavimento=pavimento,
+            id=f"{tipo}:{pavimento}:{nome}", tipo=tipo, nome=nome, pavimento=pavimento,
             contorno=_anel(contorno.exterior), vazios=[_anel(v) for v in contorno.interiors],
             z0=min(p.z0 for p in juntas), z1=max(p.z1 for p in juntas), solidos=[p.solido for p in juntas],
-            secoes=list(secoes), laje=ldf.lajes.get(nome) if tipo == "laje" else None,
+            secoes=list(secoes), laje=ldf.lajes.get(nome) if tipo == "laje" else None, tipo_tqs=tipo_tqs or None,
         )
-        for k, (contorno, juntas) in enumerate(partes, 1)
+        for contorno, juntas in partes
     ]
 
 
@@ -178,7 +186,10 @@ def _separar(pecas: list[_Peca], onde: str) -> list[tuple[Polygon, list[_Peca]]]
         return [(contornos[0], pecas)]
     partes = [(c, [p for p in pecas if p.planta.intersection(c).area > p.planta.area / 2]) for c in contornos]
     if sum(len(p) for _, p in partes) != len(pecas) or not all(p for _, p in partes):
-        raise ErroMostravel(f"O contorno de {onde} sai em pedaços separados no modelo 3D e não sabemos desenhá-lo.")
+        raise ErroMostravel(
+            f"{onde} sai em pedaços separados no modelo 3D: um furo corta a peça de lado a lado. "
+            "No TQS, divida a peça no lugar do furo ou afaste o furo da borda, processe e gere o backup de novo."
+        )
     return partes
 
 

@@ -2,6 +2,7 @@ import json
 import os
 import subprocess
 import sys
+from datetime import datetime
 from pathlib import Path
 
 import pytest
@@ -458,6 +459,21 @@ def test_processado_em_vem_do_cabecalho_do_ldf_mais_novo(outra, esperado, tmp_pa
     outro.parent.mkdir()
     outro.write_bytes(LDF.replace("23/12/2026 - 14:09:00", outra).encode("cp1252"))
     assert ler_listagens(tmp_path).processado_em == esperado
+
+
+def test_data_do_3d(tmp_path):
+    gravar(tmp_path, ldf=LDF)
+    e3d = tmp_path / "Predio.E3D"
+    e3d.write_bytes(b"")
+    quando = datetime(2026, 12, 23, 13, 57, 30)
+    os.utime(e3d, (quando.timestamp(),) * 2)
+    assert ler_listagens(tmp_path, e3d).e3d_em == "2026-12-23T13:57:30"
+    assert ler_listagens(tmp_path).e3d_em is None
+
+
+def test_titulos_repetidos():
+    assert ler_ldf(LDF).repetidos == {}
+    assert ler_ldf(LDF.replace("V9     'VT1 [B26 - B22]'", "V9     'V4'")).repetidos == {"vigas": {"V4": 2}}
 
 
 def test_mesma_saida_em_qualquer_processo(tmp_path):

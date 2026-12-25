@@ -3,6 +3,7 @@ import io
 import os
 import tarfile
 import zipfile
+from datetime import datetime
 from pathlib import Path
 
 import pytest
@@ -19,7 +20,7 @@ def longo(caminho):
 def criar_zip(caminho, nomes):
     with zipfile.ZipFile(caminho, "w") as z:
         for nome in nomes:
-            item = zipfile.ZipInfo("x")
+            item = zipfile.ZipInfo("x", (2026, 3, 18, 11, 7, 40))
             item.filename = nome  # sem a normalização do ZipInfo
             z.writestr(item, b"conteudo")
     return caminho
@@ -41,6 +42,8 @@ def test_zip_com_pasta_a_mais(tmp_path):
     pasta = extrair(zipado, edificio, tmp_path / "d")
     assert pasta == tmp_path / "d" / "Bloco A"
     assert arquivos(pasta) == ["EDIFICIO.BDE", "PAV/PAV.LDF"]
+    # A data do .E3D só existe no arquivo: a extração não pode trocá-la pela de hoje.
+    assert datetime.fromtimestamp((pasta / "EDIFICIO.BDE").stat().st_mtime) == datetime(2026, 3, 18, 11, 7, 40)
 
 
 def test_edificio_dentro_de_outro(tmp_path):

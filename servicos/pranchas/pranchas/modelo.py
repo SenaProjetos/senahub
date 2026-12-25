@@ -57,6 +57,7 @@ class Elemento:
     solidos: list[Solido]
     secoes: list[Secao]
     laje: DadosLaje | None
+    tipo_tqs: str | None = None  # só em "outro": o tipo que o TQS declara
 
 
 @dataclass
