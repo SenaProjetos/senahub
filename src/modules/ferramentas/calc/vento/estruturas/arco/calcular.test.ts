@@ -4,10 +4,13 @@ import { exigeJustificativa } from "../leituras";
 import { ARCO_ABERTO_DE_TESTE, ARCO_DE_TESTE, arcoDeReferencia } from "./arco-de-teste";
 import {
   AVISO_CASOS_INDEPENDENTES,
+  AVISO_CASOS_INDEPENDENTES_SEM_BAIXO,
   AVISO_ORIENTACAO_623,
   AVISO_SECAO_CIRCULAR,
   AVISO_TAB18_A_20,
   calcularArco,
+  pendenciasDasColunas,
+  pendenciaSemColunas,
 } from "./calcular";
 
 const chaves = (r: ReturnType<typeof calcularArco>) => r.leituras.map((l) => l.chave);
@@ -65,7 +68,20 @@ describe("calcularArco — aberto", () => {
         AVISO_CASOS_INDEPENDENTES,
       ]),
     );
+    expect(r.avisos).not.toContain(AVISO_CASOS_INDEPENDENTES_SEM_BAIXO);
     expect(r.pendencias).toEqual([]);
+  });
+
+  it("com `nenhum`, o aviso dos casos independentes não fala em caso para baixo", () => {
+    const sem = calcularArco(arcoDeReferencia({ condicao: "aberto", casoParaBaixo: { tipo: "nenhum" } }));
+    expect(sem.avisos).toContain(AVISO_CASOS_INDEPENDENTES_SEM_BAIXO);
+    expect(sem.avisos).not.toContain(AVISO_CASOS_INDEPENDENTES);
+    expect(sem.avisos.some((a) => a.includes("caso para baixo"))).toBe(false);
+    const informado = calcularArco(
+      arcoDeReferencia({ condicao: "aberto", casoParaBaixo: { tipo: "informado", partes1a3: 0.5, partes4a6: 0.2 } }),
+    );
+    expect(informado.avisos).toContain(AVISO_CASOS_INDEPENDENTES);
+    expect(informado.avisos).not.toContain(AVISO_CASOS_INDEPENDENTES_SEM_BAIXO);
   });
 
   it("abas só com altura: as quatro direções com o q da estrutura", () => {
@@ -124,7 +140,26 @@ describe("calcularArco — fechado (memorial vento2)", () => {
     expect(r.avisos).toEqual(expect.arrayContaining([AVISO_ORIENTACAO_623, AVISO_SECAO_CIRCULAR, AVISO_TAB18_A_20]));
     expect(r.avisos).not.toContain(AVISO_COLUNAS);
     expect(r.avisos).not.toContain(AVISO_CASOS_INDEPENDENTES);
+    expect(r.avisos).not.toContain(AVISO_CASOS_INDEPENDENTES_SEM_BAIXO);
     expect(r.pendencias).toEqual([]);
+  });
+
+  it("a < b com duas faces permeáveis (empenas): cada caso acha as paredes, e todo grupo tem as duas colunas", () => {
+    const e = arcoDeReferencia({ a: 20, cpi: { tipo: "duas_faces", facesPermeaveis: "empenas" } });
+    const curto = calcularArco(e);
+    expect(curto.pendencias).toEqual([]);
+    expect(curto.paredes!.casos.map((c) => c.id)).toEqual(curto.casos.map((c) => c.id));
+    expect(curto.casos.find((c) => c.direcao === 0)!.cpi).toBe(0.2);
+    expect(curto.casos.find((c) => c.direcao === 90)!.cpi).toBe(-0.3);
+    for (const p of curto.porticos) {
+      for (const g of p.grupos) expect(g.colunas.map((c) => c.barra).sort()).toEqual(["coluna_y0", "coluna_yb"]);
+    }
+  });
+
+  it("caso da cobertura sem o caso de paredes de mesmo id: pendência, nunca coluna vazia calada", () => {
+    expect(pendenciasDasColunas(["0|0", "90|0.2"], ["0|0", "90|-0.3"])).toEqual([pendenciaSemColunas("90|0.2")]);
+    expect(pendenciaSemColunas("90|0.2")).toMatchObject({ codigo: "entrada_incompleta", alvo: "cpi" });
+    expect(pendenciasDasColunas(["0|0"], ["0|0"])).toEqual([]);
   });
 
   it("a < b: os pórticos têm colunas", () => {

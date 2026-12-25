@@ -116,14 +116,20 @@ function zonaNoArco(z: ZonaComPressao, trocou: boolean, g: GeometriaArco): ZonaC
   return zona;
 }
 
-function localNoArco(l: LocalComPressao, trocou: boolean, g: GeometriaArco): LocalComPressao {
+/** Retângulo com altura: o recorte em h (parede de altura zero) não deixa faixa de altura zero. */
+const temAltura = (r: Ret) => r.v1 - r.v0 > EPS;
+
+/** A ação local nos eixos do arco, só com os retângulos que têm altura; null quando nenhum sobra. */
+function localNoArco(l: LocalComPressao, trocou: boolean, g: GeometriaArco): LocalComPressao | null {
   let superficie = l.superficie;
-  const rets = l.rets.map((r) => {
-    const m = paraOArco(l.superficie, r, trocou, g);
-    superficie = m.superficie;
-    return m.ret;
-  });
-  return { ...l, superficie, rets };
+  const rets = l.rets
+    .map((r) => {
+      const m = paraOArco(l.superficie, r, trocou, g);
+      superficie = m.superficie;
+      return m.ret;
+    })
+    .filter(temAltura);
+  return rets.length > 0 ? { ...l, superficie, rets } : null;
 }
 
 const direcaoNoArco = (d: Direcao, trocou: boolean): Direcao => (trocou ? (((d + 270) % 360) as Direcao) : d);
@@ -158,8 +164,8 @@ export function paredesDoArco(
         ...c,
         id: `${direcao}|${cpiNoId(c.cpi)}`,
         direcao,
-        zonas: c.zonas.map((z) => zonaNoArco(z, trocouEixos, g)).filter((z) => z.ret.v1 - z.ret.v0 > EPS),
-        locais: c.locais.map((l) => localNoArco(l, trocouEixos, g)),
+        zonas: c.zonas.map((z) => zonaNoArco(z, trocouEixos, g)).filter((z) => temAltura(z.ret)),
+        locais: c.locais.flatMap((l) => localNoArco(l, trocouEixos, g) ?? []),
       };
     })
     .sort((m, n) => ordem(m) - ordem(n));

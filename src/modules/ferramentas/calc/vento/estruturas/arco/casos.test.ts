@@ -187,6 +187,10 @@ describe("casosDaCobertura — aberto", () => {
     const com = (x: number) =>
       calcular(arcoDeReferencia({ condicao: "aberto", casoParaBaixo: { tipo: "informado", partes1a3: x, partes4a6: 0.2 } }));
     expect(assinaturaDasLeituras(com(0.5).leituras)).not.toBe(assinaturaDasLeituras(com(0.504).leituras));
+    // A entrada da leitura sai com vírgula decimal e a precisão digitada.
+    expect(com(0.504).leituras.find((l) => l.chave === "baixo")!.entrada).toBe(
+      "coeficientes informados pelo RT: partes 1–3 = 0,504; partes 4–6 = 0,2",
+    );
   });
 
   it("tab25 com tgθeq fora de 0,07–0,6 (f = 0,9, tg 0,06): pendência, sem caso para baixo", () => {

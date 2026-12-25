@@ -128,6 +128,23 @@ describe("paredesDoArco — fechado a ≥ b (memorial vento2)", () => {
   });
 });
 
+describe("paredesDoArco — h = 0 (arco desde o chão)", () => {
+  it("nenhuma zona nem ação local de altura zero, com ou sem eixos trocados", () => {
+    for (const e of [arcoDeReferencia({ h: 0 }), arcoDeReferencia({ h: 0, a: 20 })]) {
+      const r = montar(e);
+      for (const c of r.casos) {
+        for (const z of c.zonas) expect(z.ret.v1 - z.ret.v0).toBeGreaterThan(0);
+        for (const l of c.locais) {
+          expect(l.rets.length).toBeGreaterThan(0);
+          for (const ret of l.rets) expect(ret.v1 - ret.v0).toBeGreaterThan(0);
+        }
+        expect(c.zonas.some((z) => z.superficie.startsWith("parede"))).toBe(false);
+        expect(c.locais.some((l) => l.superficie.startsWith("parede"))).toBe(false);
+      }
+    }
+  });
+});
+
 describe("paredesDoArco — fechado a < b (eixos trocados)", () => {
   const e = ARCO_CURTO; // a 20, b 30
   const r = montar(e);

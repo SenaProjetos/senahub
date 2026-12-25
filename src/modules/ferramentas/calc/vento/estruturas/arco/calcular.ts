@@ -42,9 +42,26 @@ export const AVISO_SECAO_CIRCULAR =
 /** Aviso fixo (D14). */
 export const AVISO_TAB18_A_20 =
   "Tabelas 18 a 20 (escoamento turbulento) e as faixas da Fig. 8 não entram neste cálculo";
-/** Aviso fixo do aberto (D1, D2). */
+/** Aviso fixo do aberto (D1, D2), com caso para baixo. */
 export const AVISO_CASOS_INDEPENDENTES =
   "Cada caso (cpi +0,8, cpi −0,3 e o caso para baixo) é independente: os casos não se somam, e a envoltória sai só nos esforços";
+/** O mesmo aviso quando não há caso para baixo (opção `nenhum`, ou Tab. 25 fora do campo, com a pendência). */
+export const AVISO_CASOS_INDEPENDENTES_SEM_BAIXO =
+  "Cada caso (cpi +0,8 e cpi −0,3) é independente: os casos não se somam, e a envoltória sai só nos esforços";
+
+/** Pendência de um caso da cobertura do fechado sem o caso de paredes de mesmo id (o pórtico ficaria sem colunas). */
+export const pendenciaSemColunas = (id: string): Pendencia => ({
+  codigo: "entrada_incompleta",
+  alvo: "cpi",
+  mensagem:
+    `O caso ${id} da cobertura não tem o caso das paredes com a mesma pressão interna: o pórtico ficaria sem as colunas. ` +
+    "Confira a condição de permeabilidade.",
+});
+
+/** Fechado: uma pendência por caso da cobertura sem o caso de paredes de mesmo id. */
+export function pendenciasDasColunas(idsCobertura: string[], idsParedes: string[]): Pendencia[] {
+  return idsCobertura.filter((id) => !idsParedes.includes(id)).map(pendenciaSemColunas);
+}
 
 /** Um grupo de pórticos de mesma carga: as seis cordas e, no fechado, as duas colunas (do caso de mesmo id). */
 export type GrupoPorticoArco = { porticos: number[]; largura: number; cargas: CargaArco[]; colunas: CargaBarra[] };
@@ -175,10 +192,17 @@ export function calcularArco(e: EntradaArco): ResultadoArco {
 
   const pendencias: Pendencia[] = [];
   juntar(pendencias, [...cobertura.pendencias, ...(paredes?.pendencias ?? [])], (a, b) => a.mensagem === b.mensagem);
+  if (paredes) {
+    const idsParedes = paredes.colunas.map((c) => c.caso);
+    juntar(pendencias, pendenciasDasColunas(cobertura.casos.map((c) => c.id), idsParedes), (a, b) => a.mensagem === b.mensagem);
+  }
 
   const avisos: string[] = [];
   juntar(avisos, [AVISO_ORIENTACAO_623, AVISO_SECAO_CIRCULAR, AVISO_TAB18_A_20]);
-  if (aberto) juntar(avisos, [AVISO_COLUNAS, AVISO_CASOS_INDEPENDENTES]);
+  if (aberto) {
+    const comBaixo = cobertura.casos.some((c) => c.tipo === "para_baixo");
+    juntar(avisos, [AVISO_COLUNAS, comBaixo ? AVISO_CASOS_INDEPENDENTES : AVISO_CASOS_INDEPENDENTES_SEM_BAIXO]);
+  }
   if (listaAbas.length > 0) juntar(avisos, [AVISO_ABAS]);
   juntar(avisos, cobertura.avisos);
   if (paredes) juntar(avisos, avisosSemLeituras(paredes.avisos, leituras));

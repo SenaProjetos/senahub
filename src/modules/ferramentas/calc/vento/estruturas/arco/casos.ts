@@ -78,6 +78,9 @@ const textoTab25NaoSeAplica = (tg: number) =>
 
 const semMenosZero = (n: number) => n + 0;
 
+/** O número como digitado, com vírgula decimal (sem arredondar). */
+const decimal = (n: number) => String(n).replace(".", ",");
+
 /** Índice (0 a 5) na lista contada do barlavento da parte geométrica `p` na direção `d` (90° ou 270°). */
 const indiceDoBarlavento = (p: Parte, d: Direcao) => (d === 270 ? 6 - p : p - 1);
 
@@ -165,7 +168,8 @@ function casoParaBaixo(e: EntradaArco, g: GeometriaArco, cMais08: Cpe6): CasoPar
       leitura: leitura(
         "7.2",
         "coeficientes do RT (estudo, ensaio ou critério na justificativa)",
-        `coeficientes informados pelo RT: partes 1–3 = ${String(x)}; partes 4–6 = ${String(y)}`,
+        // Precisão cheia (a assinatura muda na 3ª casa), com a vírgula decimal da tela e da memória.
+        `coeficientes informados pelo RT: partes 1–3 = ${decimal(x)}; partes 4–6 = ${decimal(y)}`,
         `partes 1–3 = ${fmtSinal(x, 2)}; partes 4–6 = ${fmtSinal(y, 2)}`,
         textoInformado(x, y),
       ),
