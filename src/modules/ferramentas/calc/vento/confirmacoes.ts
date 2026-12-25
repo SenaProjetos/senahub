@@ -16,7 +16,8 @@ export type ItemConfirmavel =
   | "cota_terreno"
   | "escolhas"
   | "cpi"
-  | "obstrucao";
+  | "obstrucao"
+  | "leituras_tabela";
 
 /** Ordem fixa (a da tela e a da memória). */
 export const ITENS_CONFIRMAVEIS: readonly ItemConfirmavel[] = [
@@ -33,6 +34,7 @@ export const ITENS_CONFIRMAVEIS: readonly ItemConfirmavel[] = [
   "cpi",
   // No fim: a ordem dos itens que já existiam (tela e memória dos estudos gravados) não muda.
   "obstrucao",
+  "leituras_tabela",
 ];
 
 export const ROTULO_ITEM_CONFIRMAVEL: Record<ItemConfirmavel, string> = {
@@ -48,6 +50,7 @@ export const ROTULO_ITEM_CONFIRMAVEL: Record<ItemConfirmavel, string> = {
   escolhas: "Escolhas (categoria, S3, turbulência, vizinhança, fv, Ct e sistema estrutural)",
   cpi: "Pressão interna (cpi)",
   obstrucao: "Obstrução sob ou junto à cobertura (decide o método)",
+  leituras_tabela: "Interpolações, extrapolações e extensões — ciência e aprovação do responsável técnico",
 };
 
 /** Rótulos do estudo de vento em galpão: as escolhas dele são outras (classe, cpi à parte, sem sistema estrutural). */
@@ -62,7 +65,13 @@ export const ROTULO_ITEM_CONFIRMAVEL_GALPAO: Record<ItemConfirmavel, string> = {
  */
 export const ROTULO_ITEM_CONFIRMAVEL_COBERTURA: Record<ItemConfirmavel, string> = ROTULO_ITEM_CONFIRMAVEL_GALPAO;
 
-export type Confirmacao = { assinatura: string; por: string; em: string };
+export type Confirmacao = {
+  assinatura: string;
+  por: string;
+  em: string;
+  /** Só em `leituras_tabela`: obrigatória quando há extrapolação ou extensão de norma. */
+  justificativa?: string;
+};
 
 /** JSON com as chaves dos objetos em ordem alfabética (a ordem dos arrays conta). */
 function jsonEstavel(valor: unknown): string {

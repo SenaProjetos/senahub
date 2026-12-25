@@ -64,6 +64,8 @@ export const ETAPA_DO_ITEM: Record<ItemConfirmavel, "local" | "modelos" | "terre
   cpi: "escolhas",
   // Só para completar o Record: a edificação nunca tem este item, e a cobertura o confirma na etapa Geometria.
   obstrucao: "escolhas",
+  // Também só para o Record: a edificação não tem leituras de tabela.
+  leituras_tabela: "escolhas",
 };
 
 const positivo = (n: number) => Number.isFinite(n) && n > 0;
