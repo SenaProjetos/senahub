@@ -142,9 +142,10 @@ class Prancha:
     # --- primitivas. `id=None` desenha sem registrar em `itens`.
 
     def texto(self, id, t, p, h, al, giro=0, layer="GER-TEXTO", papel=False, fator=1.0):
-        self._espaco(layer, papel).add_text(
+        entidade = self._espaco(layer, papel).add_text(
             para_text(t), height=h, rotation=giro, dxfattribs={"layer": layer, "style": ESTILO, "width": fator},
         ).set_placement(p, align=ALINHAMENTOS[al])
+        entidade.dxf.insert = _inicio_do_texto(t, p, h, al, giro, fator)
         self._registrar(id, "texto", _retangulo_do_texto(t, p, h, al, giro, fator), papel)
 
     def linha(self, id, a, b, layer, papel=False, ltscale=1.0):
@@ -255,7 +256,7 @@ class Prancha:
                     self.linha(None, a, b, "GER-HACHURA", papel=True)
 
     def _carimbo(self):
-        # No layer 0 (cor 7) as linhas do bloco saem com a pena fina; no da moldura sairiam com 0,8 mm.
+        # No layer 0 (cor 7) as linhas do bloco saem com a pena fina; no da moldura sairiam com 0,7 mm.
         ref = self._papel.add_blockref(CARIMBO, (FOLHAS[self.folha][0] - MARGEM, MARGEM), dxfattribs={"layer": "0"})
         campos = _campos(self.carimbo, self.folha)
         ref.add_auto_attribs({tag: para_text(t) for tag, t in campos.items()})
@@ -269,6 +270,9 @@ class Prancha:
                 self.avisos.append(f"O texto do campo {_nome(a.dxf.tag)} saiu com {medida} mm no carimbo, difícil de ler. "
                                    f"Se puder, encurte: “{t[:60]}…”.")
             a.dxf.height, a.dxf.width = altura, fator
+            alinhamento, ponto, _ = a.get_placement()
+            al = next(sigla for sigla, valor in ALINHAMENTOS.items() if valor == alinhamento)
+            a.dxf.insert = _inicio_do_texto(t, ponto, altura, al, 0, fator)
         contorno = self.doc.blocks.get(CARIMBO).query('LWPOLYLINE[layer=="CARIMBO-LOGO"]').first
         x, y, _ = ref.dxf.insert
         self._registrar("carimbo", "carimbo", [(x + px, y + py) for px, py in contorno.get_points("xy")], True)
@@ -368,15 +372,20 @@ def encolher(t: str, largura: float, h: float) -> tuple[float, float]:
     return (h, fator) if fator >= FATOR_MINIMO else (h * fator / FATOR_MINIMO, FATOR_MINIMO)
 
 
+def _inicio_do_texto(t, p, h, al, giro, fator) -> Vec2:
+    """Início da linha de base. Vai no `insert`: ao abrir o DWG, o AutoCAD desenha dali, sem refazer o alinhamento."""
+    dx = {"L": 0, "C": -0.5, "R": -1}[al[-1]] * _medida(t)[0]
+    dy = -0.5 if al[0] == "M" else 0
+    return Vec2(p) + Vec2(dx * h * fator, dy * h).rotate_deg(giro)
+
+
 def _retangulo_do_texto(t, p, h, al, giro, fator) -> list[Ponto]:
     avanco, x0, y0, x1, y1 = _medida(t)
     if not avanco:
         return []
-    dx = {"L": 0, "C": -avanco / 2, "R": -avanco}[al[-1]]
-    dy = -0.5 if al[0] == "M" else 0
-    origem = Vec2(p)
+    inicio = _inicio_do_texto(t, p, h, al, giro, fator)
     cantos = [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
-    return [tuple(origem + Vec2((x + dx) * h * fator, (y + dy) * h).rotate_deg(giro)) for x, y in cantos]
+    return [tuple(inicio + Vec2(x * h * fator, y * h).rotate_deg(giro)) for x, y in cantos]
 
 
 def _item(id_: str, tipo: str, forma, cortado: bool) -> Item:

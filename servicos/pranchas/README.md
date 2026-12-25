@@ -253,6 +253,10 @@ o mesmo arquivo.
 - **Texto do usuário:** sai como foi escrito. No DXF, `^` é gravado como `^ ` e `%%` como `%%%%%%`, porque lá os dois começam códigos;
   o PDF leva o original. Caractere que a Arial não tem para a geração. Texto do carimbo que encolheu abaixo de 1,8 mm vira frase em
   `Prancha.avisos` e não impede a entrega.
+- **O que o AutoCAD lê diferente do ezdxf** (o PDF e a prévia não mostram o defeito): no CTB, a pena com cor própria precisa de
+  `color_policy=5` e cor `0xC3rrggbb`, senão a plotagem sai colorida; no DWG, o texto centralizado é desenhado a partir do `insert`,
+  que `papel.py` calcula; hachura do carimbo não pode ter contorno de texto, que vira buraco branco. Ao trocar o padrão, plote uma
+  folha no AutoCAD.
 - **Quadro de revisão:** a linha 01 é a `EMISSÃO INICIAL` (R00), como nas folhas entregues. Se a R00 tiver outra descrição, o número
   impresso passa a ser o da revisão (00, 01…), que é como `quadro-revisao.ts` lê sem essa linha. Com mais de cinco revisões ficam a
   emissão inicial e as quatro últimas.

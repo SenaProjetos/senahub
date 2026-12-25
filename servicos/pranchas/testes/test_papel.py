@@ -1,5 +1,9 @@
 import math
+import re
+import struct
+import zlib
 
+import ezdxf
 import pytest
 from ezdxf.addons import text2path
 from ezdxf.document import Drawing
@@ -326,3 +330,59 @@ def test_letra_pequena_no_carimbo_vira_aviso():
     assert Prancha("A1", carimbo(), PADRAO).avisos == []  # os números do quadro têm 1,5 mm no padrão, sem encolher
     [aviso] = Prancha("A1", carimbo(rt=("Nome Muito Comprido " * 4, "CREA 0")), PADRAO).avisos
     assert "responsável técnico" in aviso
+
+
+# --- penas
+
+def test_autocad_usa_a_cor_das_penas():
+    # Lido cru: o ezdxf ignora estes sinais e mostra a cor certa mesmo quando o AutoCAD plota colorido.
+    bruto = (PADRAO / papel.CTB).read_bytes()
+    soma, tamanho, comprimido = struct.unpack("<3I", bruto[48:60])
+    texto = zlib.decompress(bruto[60:]).decode("latin-1")
+    assert (soma, tamanho, comprimido) == (zlib.adler32(bruto[60:]), len(texto), len(bruto) - 60)
+    penas = re.findall(r"\n  color=(-?\d+)\n  mode_color=(-?\d+)\n  color_policy=(\d+)\n", texto)
+    assert len(penas) == 255
+    for cor, cor_do_modo, politica in penas:
+        assert (int(cor) & 0xFFFFFFFF) >> 24 == 0xC3  # cor explícita
+        assert cor == cor_do_modo
+        assert int(politica) & 4  # usar a cor da pena, não a do objeto
+
+
+def test_espessura_do_layer_e_a_da_pena():
+    # O número da pena no CTB conta a partir de 1 (0 = a do objeto). O AutoCAD usa a pena; o PDF e a prévia, a do layer.
+    texto = zlib.decompress((PADRAO / papel.CTB).read_bytes()[60:]).decode("latin-1")
+    tabela = [float(v) for v in re.findall(r"^ \d+=([\d.]+)$", texto, re.M)]
+    penas = [int(n) for n in re.findall(r"\n  lineweight=(\d+)\n", texto)]
+    for layer in Prancha("A1", carimbo(), PADRAO).doc.layers:
+        if layer.dxf.name.startswith(("GER-", "EST-", "SENA_")):
+            assert layer.dxf.lineweight == round(tabela[penas[layer.dxf.color - 1] - 1] * 100), layer.dxf.name
+
+
+# --- o que o AutoCAD lê diferente do ezdxf
+
+@pytest.mark.parametrize("giro", [0, 35])
+@pytest.mark.parametrize("al", papel.ALINHAMENTOS)
+def test_ponto_de_insercao_do_texto_alinhado(al, giro):
+    # No DWG o AutoCAD desenha a partir do início da linha de base (`insert`), sem refazer a conta do alinhamento.
+    p = Prancha("A1", carimbo(), PADRAO)
+    p.texto("t", "Seção 20/50", (300, 300), 5, al, giro=giro, papel=True, fator=0.8)
+    [e] = [e for e in _folha(p).query("TEXT") if e.dxf.text == "Seção 20/50"]
+    antes = _caixa_real(e)
+    e.dxf.halign = e.dxf.valign = 0
+    assert _caixa_real(e) == pytest.approx(antes, abs=0.3)  # o ezdxf alinha pela tinta da letra
+
+
+def test_ponto_de_insercao_no_carimbo():
+    p = Prancha("A1", carimbo(rt=("Nome Muito Comprido Mesmo Para Caber No Campo", "CREA 0")), PADRAO)
+    textos = [a for a in _atributos(p).values() if a.dxf.text] + list(p.doc.blocks.get(papel.CARIMBO).query("TEXT"))
+    assert {"RT_NOME", "REV1_DATA"} <= {a.dxf.tag for a in textos if a.dxftype() == "ATTRIB" and a.dxf.halign}
+    for a in textos:
+        antes = _caixa_real(a)
+        a.dxf.halign = a.dxf.valign = 0
+        assert _caixa_real(a) == pytest.approx(antes, abs=0.3), a.dxf.text
+
+
+def test_hachura_do_carimbo_sem_recorte_de_texto():
+    # O AutoCAD deixa um buraco branco onde havia texto quando a hachura foi feita; o ezdxf não mostra.
+    for h in Prancha("A1", carimbo(), PADRAO).doc.blocks.get(papel.CARIMBO).query("HATCH"):
+        assert not [c for c in h.paths if c.path_type_flags & ezdxf.const.BOUNDARY_PATH_TEXTBOX]
