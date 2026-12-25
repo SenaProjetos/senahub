@@ -185,7 +185,7 @@ export async function autoStore(params: AutoStoreParams): Promise<void> {
       geradoEm: new Date().toISOString(),
       identificacao,
     });
-  } catch { /* sem memória, pula exportações */ }
+  } catch { /* sem memória (ex.: vento com pendências, que o diálogo de salvar avisa), pula exportações */ }
 
   if (!doc) return;
 

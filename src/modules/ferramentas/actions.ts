@@ -12,6 +12,7 @@ import { formatarRegistro } from "@/modules/usuarios/registro";
 import { calcular, snapshotParaSalvar } from "./service";
 import { ferramentaRemovida, ferramentaVisivel, getFerramenta, MOTIVO_CALCULADORA_REMOVIDA, situacaoValidacao, versaoCalcDe } from "./registry";
 import { autoStore } from "./auto-store";
+import { entradasComAprovacaoDoAutor } from "./calc/vento/estruturas/leituras-schema";
 
 const base = { modulo: "ferramentas", interno: true, recurso: "ferramentas" } as const;
 const rev = () => revalidatePath("/ferramentas");
@@ -60,10 +61,13 @@ export const salvarCalculo = defineAction(
       throw new ActionError("Calculadora em validação: salve sem vincular a projeto ou disciplina.");
     }
 
+    // A aprovação das leituras de tabela só vale se é de quem salva (a memória imprime o nome como a aprovação do RT).
+    const entradas = entradasComAprovacaoDoAutor(i.ferramenta, i.entradas, user.name);
+
     // Recalcula no servidor — não confia no resultado que veio do cliente.
     let resultado: ReturnType<typeof calcular>;
     try {
-      resultado = calcular(i.ferramenta, i.entradas);
+      resultado = calcular(i.ferramenta, entradas);
     } catch (e) {
       // Entrada que o motor recusa (arquivo importado corrompido, campo fora da faixa): diz o que é.
       if (e instanceof z.ZodError) throw new ActionError(`Dados inválidos: ${e.issues[0]?.message ?? "confira os campos."}`);
@@ -74,7 +78,7 @@ export const salvarCalculo = defineAction(
       i.titulo,
       meta.norma,
       versaoCalcDe(i.ferramenta),
-      i.entradas,
+      entradas,
       resultado,
     );
 
@@ -109,7 +113,7 @@ export const salvarCalculo = defineAction(
       void autoStore({
         ferramenta: i.ferramenta,
         titulo: i.titulo,
-        entradas: i.entradas,
+        entradas,
         projetoId: i.projetoId,
         disciplinaId: i.disciplinaId,
         autorId: user.id,

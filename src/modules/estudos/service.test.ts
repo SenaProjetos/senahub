@@ -18,8 +18,9 @@ vi.mock("@/modules/planejamento/queries", () => ({ projetoVisivel: projetoVisive
 
 import type { SessionUser } from "@/lib/session";
 
-import { MOTIVO_ALTERADO_POR_OUTRA_PESSOA, MOTIVO_SEM_EDICAO } from "./acesso";
+import { MOTIVO_ALTERADO_POR_OUTRA_PESSOA, MOTIVO_SEM_EDICAO, TIPO_ESTUDO_VENTO_ARCO } from "./acesso";
 import { conteudoVazio, MAX_ESTUDOS_POR_PROJETO } from "./conteudo";
+import { conteudoVazio as conteudoVazioArco } from "./vento-arco/conteudo";
 import {
   MOTIVO_ESTUDO_INEXISTENTE,
   MOTIVO_LIMITE_DE_ESTUDOS,
@@ -117,6 +118,23 @@ describe("salvarEstudo (trava otimista)", () => {
     prismaMock.estudoProjeto.updateMany.mockResolvedValue({ count: 0 });
     prismaMock.estudoProjeto.count.mockResolvedValue(0);
     await expect(salvarEstudo(user, entrada)).rejects.toThrow(MOTIVO_ESTUDO_INEXISTENTE);
+  });
+
+  it("estudo de vento: confirmação nova leva o nome da sessão; a que não mudou fica como gravada", async () => {
+    const gravado = { ...conteudoVazioArco(), confirmacoes: { v0: { assinatura: "a", por: "Bruno", em: "2026-12-01T10:00:00.000Z" } } };
+    prismaMock.estudoProjeto.findUnique.mockResolvedValue({ ...linha, tipo: TIPO_ESTUDO_VENTO_ARCO, conteudo: gravado });
+    const enviado = {
+      ...gravado,
+      confirmacoes: {
+        v0: { assinatura: "a", por: "Ana", em: "2026-12-24T00:00:00.000Z" },
+        leituras_tabela: { assinatura: "L", por: "Fulano", em: "1999-01-01", justificativa: "ok" },
+      },
+    };
+    await salvarEstudo({ id: "u1", name: "Ana" } as SessionUser, { id: "e1", versao: 3, nome: "Arco", conteudo: enviado });
+    const gravou = prismaMock.estudoProjeto.updateMany.mock.calls[0][0].data.conteudo as typeof enviado;
+    expect(gravou.confirmacoes.v0).toEqual(gravado.confirmacoes.v0);
+    expect(gravou.confirmacoes.leituras_tabela.por).toBe("Ana");
+    expect(gravou.confirmacoes.leituras_tabela.em).not.toBe("1999-01-01");
   });
 });
 

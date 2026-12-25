@@ -4,10 +4,11 @@ import type { SessionUser } from "@/lib/session";
 import type { Prisma } from "@/generated/prisma/client";
 import { projetoVisivel } from "@/modules/planejamento/queries";
 
-import { MOTIVO_ALTERADO_POR_OUTRA_PESSOA, MOTIVO_SEM_EDICAO, TIPO_ESTUDO_CARGAS, type TipoDeEstudo } from "./acesso";
+import { MOTIVO_ALTERADO_POR_OUTRA_PESSOA, MOTIVO_SEM_EDICAO, TIPO_ESTUDO_CARGAS, tipoVento, type TipoDeEstudo } from "./acesso";
 import { MAX_ESTUDOS_POR_PROJETO } from "./conteudo";
 import { liberacaoDosEstudos, podeEditarEstudosDoProjeto } from "./queries";
 import { conteudoVazioDoTipo, tipoDaLinha, validarConteudoDoTipo } from "./tipos";
+import { carimbarConfirmacoes, confirmacoesGravadas } from "./vento/carimbo-confirmacoes";
 
 /**
  * Regras de negócio do Estudos, compartilhadas pelas actions (sem Next/HTTP). Toda escrita passa por
@@ -59,6 +60,16 @@ export async function criarEstudo(user: SessionUser, i: { projetoId: string; nom
   return { id: e.id, projetoId: i.projetoId };
 }
 
+/**
+ * Estudo de vento: quem confirmou e quando vêm do servidor, nunca da tela (a memória imprime o nome como a aprovação do
+ * RT). Confirmação nova ou mudada leva o nome de quem grava; a que não mudou fica como estava (`carimbo-confirmacoes.ts`).
+ * A comparação é com o documento lido para a trava de versão: se outra pessoa gravou no meio, o `updateMany` recusa.
+ */
+function comConfirmacoesCarimbadas(novo: unknown, gravado: unknown, nome: string): unknown {
+  const doc = novo as { confirmacoes: Parameters<typeof carimbarConfirmacoes>[1] };
+  return { ...doc, confirmacoes: carimbarConfirmacoes(confirmacoesGravadas(gravado), doc.confirmacoes, nome, new Date().toISOString()) };
+}
+
 /** Grava o estudo inteiro. `updateMany` condicionado à versão lida: 0 linhas = outra pessoa gravou antes. */
 export async function salvarEstudo(user: SessionUser, i: { id: string; versao: number; nome: string; conteudo: unknown }) {
   const atual = await estudoOuErro(i.id);
@@ -67,9 +78,10 @@ export async function salvarEstudo(user: SessionUser, i: { id: string; versao: n
   // O documento tem de caber no esquema do TIPO do estudo (o do outro tipo não serve).
   const valido = validarConteudoDoTipo(tipo, i.conteudo);
   if (!valido.ok) throw new ActionError(valido.mensagem);
+  const conteudo = tipoVento(tipo) ? comConfirmacoesCarimbadas(valido.conteudo, atual.conteudo, user.name) : valido.conteudo;
   const r = await prisma.estudoProjeto.updateMany({
     where: { id: i.id, versao: i.versao },
-    data: { nome: i.nome, conteudo: comoJson(valido.conteudo), versao: { increment: 1 }, atualizadoPorId: user.id },
+    data: { nome: i.nome, conteudo: comoJson(conteudo), versao: { increment: 1 }, atualizadoPorId: user.id },
   });
   if (r.count !== 1) {
     // Outra pessoa gravou antes — ou o estudo foi excluído no meio: a mensagem tem de dizer qual.

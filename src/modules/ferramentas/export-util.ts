@@ -10,9 +10,10 @@ import { MOTIVO_EXPORTAR_COM_PENDENCIAS, type Pendencia } from "./calc/vento/pen
 export class MemoriaBloqueadaError extends Error {}
 
 /**
- * Memória e DXF do galpão e da cobertura na calculadora: as pendências do motor e, por último, a das leituras de tabela sem
- * a aprovação do RT para a lista atual (`entradas.aprovacaoLeituras`, lida à parte: o esquema da entrada a descarta; forma
- * errada conta como ausente). Com alguma, recusa com a mesma frase nos dois. Devolve o que a seção da memória mostra.
+ * Memória e DXF do galpão, da cobertura isolada e do arco na calculadora: as pendências do motor e, por último, a das
+ * leituras de tabela sem a aprovação do RT para a lista atual (`entradas.aprovacaoLeituras`, lida à parte: o esquema da
+ * entrada a descarta; forma errada conta como ausente; ao salvar, só fica a aprovação de quem salva —
+ * `entradasComAprovacaoDoAutor`). Com alguma, recusa com a mesma frase nos dois. Devolve o que a seção da memória mostra.
  */
 export function exigirLeiturasAprovadas(
   entradas: unknown,
