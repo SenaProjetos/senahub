@@ -274,7 +274,10 @@ class Prancha:
                                    f"Se puder, encurte: “{t[:60]}…”.")
             a.dxf.height, a.dxf.width = altura, fator
             alinhamento, ponto, _ = a.get_placement()
-            al = next(sigla for sigla, valor in ALINHAMENTOS.items() if valor == alinhamento)
+            al = next((sigla for sigla, valor in ALINHAMENTOS.items() if valor == alinhamento), None)
+            if al is None:
+                raise ErroMostravel(f"No padrão gráfico, o campo {_nome(a.dxf.tag)} do carimbo tem um alinhamento que a prancha não "
+                                    f"usa. Alinhe-o pela linha de base ou pelo meio.")
             a.dxf.insert = _inicio_do_texto(t, ponto, altura, al, 0, fator)
         contorno = self.doc.blocks.get(CARIMBO).query('LWPOLYLINE[layer=="CARIMBO-LOGO"]').first
         x, y, _ = ref.dxf.insert

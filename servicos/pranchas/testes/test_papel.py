@@ -1,5 +1,6 @@
 import math
 import re
+import shutil
 import struct
 import zlib
 
@@ -7,6 +8,7 @@ import ezdxf
 import pytest
 from ezdxf.addons import text2path
 from ezdxf.document import Drawing
+from ezdxf.enums import TextEntityAlignment
 from ezdxf.math import Vec2
 from shapely import box
 
@@ -404,3 +406,14 @@ def test_nada_na_folha_e_transparente():
     entidades = [e for espaco in (*p.doc.layouts, *p.doc.blocks) for e in espaco]
     assert not [e for e in entidades if e.dxf.hasattr("transparency") and e.transparency]
     assert not [l.dxf.name for l in p.doc.layers if l.transparency]
+
+
+def test_alinhamento_do_carimbo_que_nao_e_suportado(tmp_path):
+    for nome in ("layers.dxf", papel.CTB):
+        shutil.copyfile(PADRAO / nome, tmp_path / nome)
+    doc = ezdxf.readfile(PADRAO / "carimbo.dxf")
+    [campo] = doc.blocks.get(papel.CARIMBO).query('ATTDEF[tag=="PROJETO"]')
+    campo.set_placement(campo.dxf.insert, align=TextEntityAlignment.TOP_LEFT)
+    doc.saveas(tmp_path / "carimbo.dxf")
+    with pytest.raises(ErroMostravel, match="campo projeto"):
+        Prancha("A1", carimbo(), tmp_path)

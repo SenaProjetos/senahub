@@ -56,11 +56,16 @@ def _abrindo(caminho: Path):
 def dxf(p: Prancha, caminho: Path) -> None:
     if p.janelas:
         j = p.janelas[0]
-        p.doc.set_modelspace_vport(height=(j.retangulo[3] - j.retangulo[1]) * j.escala / 10, center=j.centro)
+        # Muda a vista que já existe: `set_modelspace_vport` cria outra, com identificador novo a cada exportação.
+        [vista] = p.doc.viewports.get_config("*Active")
+        vista.dxf.center, vista.dxf.height = j.centro, (j.retangulo[3] - j.retangulo[1]) * j.escala / 10
     auditoria = p.doc.audit()
     if auditoria.errors:
         print(f"{caminho}: {[e.message for e in auditoria.errors]}", file=sys.stderr)
         raise ErroMostravel("O desenho saiu com erro e não foi gravado. Avise o suporte.")
+    # O ezdxf registraria as classes na ordem de um conjunto, que muda a cada processo.
+    for tipo in sorted(p.doc.entitydb.dxf_types_in_use()):
+        p.doc.classes.add_class(tipo)
     with _abrindo(caminho):
         p.doc.saveas(caminho)
 

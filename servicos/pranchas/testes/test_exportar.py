@@ -199,13 +199,22 @@ exportar.svg(p, pasta / "f.svg")
 print(*(hashlib.sha256((pasta / f"f.{e}").read_bytes()).hexdigest() for e in ("dxf", "pdf", "svg")))
 """
     saidas = []
-    for semente in "123":
+    for semente in "12347":  # a 4 e a 7 caem em outra ordem
         r = subprocess.run([sys.executable, "-c", programa, str(tmp_path)], cwd=RAIZ / "servicos" / "pranchas",
                            env={**os.environ, "PYTHONHASHSEED": semente}, capture_output=True, text=True, timeout=120)
         assert r.returncode == 0, r.stderr
         saidas.append(r.stdout.split())
     assert len(saidas[0]) == 3
-    assert saidas[0] == saidas[1] == saidas[2]
+    assert all(s == saidas[0] for s in saidas)
+
+
+def test_exportar_a_mesma_prancha_duas_vezes_da_o_mesmo_dxf(tmp_path):
+    p = prancha_de_teste()
+    for nome in ("a.dxf", "b.dxf"):
+        exportar.dxf(p, tmp_path / nome)
+    assert (tmp_path / "a.dxf").read_bytes() == (tmp_path / "b.dxf").read_bytes()
+    [vista] = ezdxf.readfile(tmp_path / "a.dxf").viewports.get_config("*Active")
+    assert (vista.dxf.center, vista.dxf.height) == ((250, 200), 1800)  # abre na primeira janela
 
 
 def test_dxf_abre_sem_erros(tmp_path):
