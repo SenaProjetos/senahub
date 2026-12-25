@@ -254,3 +254,75 @@ def test_padrao_versionado_so_tem_o_carimbo_e_vem_vazio():
         "ESCALA", "UNIDADE", "IDIOMA", "FORMATO (mm)", "RESPONSÁVEL TÉCNICO", "VALIDADO", "DESENHADO",
         "CÓDIGO DO DOCUMENTO", "REVISÃO:", "FOLHA", "QR-SENAHUB",
     }
+
+
+# --- texto do usuário
+
+DIFICEIS = ["fck 300 kgf/cm^2 e 50%%", "50%%c", "^2", "a^ b", "%%%", "100% e 5%%%%", "%%u%%^J"]
+
+
+@pytest.mark.parametrize("t", DIFICEIS)
+def test_circunflexo_e_porcento_nao_viram_codigo(t):
+    p = Prancha("A1", carimbo(projeto=t), PADRAO)
+    p.texto("t", t, (100, 300), 3, "L", papel=True)
+    [entidade] = [e for e in _folha(p).query("TEXT") if e.dxf.insert.x == 100]
+    assert entidade.plain_text() == t
+    assert _atributos(p)["PROJETO"].plain_text() == t
+    [item] = [i for i in p.itens if i.id == "t"]
+    assert item.caixa == pytest.approx(_caixa_real(entidade), abs=0.05)  # mede o original, não o código
+
+
+def test_codigos_do_autocad_como_eles_sao_gravados():
+    # `%%%` é o jeito do AutoCAD de escrever um `%`; `^` seguido de espaço, o de escrever `^`.
+    p = Prancha("A1", carimbo(projeto="cm^2 50%%"), PADRAO)
+    assert _textos(p)["PROJETO"] == "cm^ 2 50%%%%%%"
+
+
+@pytest.mark.parametrize("t", [*DIFICEIS, r"a\P{b}\\c"])
+def test_cota_com_texto_proprio(t):
+    p = Prancha("A1", carimbo(), PADRAO)
+    p.janela((100, 100, 300, 300), (0, 0), 25)
+    p.cota("c", (0, 0), (200, 0), 15, 25, texto=t)
+    [d] = p.doc.modelspace().query("DIMENSION")
+    [m] = [e for e in d.virtual_entities() if e.dxftype() == "MTEXT"]
+    assert m.plain_text(fast=False) == t
+    [item] = [i for i in p.itens if i.id == "c"]
+    _, x0, _, x1, _ = papel._medida(t)
+    assert item.caixa[2] - item.caixa[0] == pytest.approx((x1 - x0) * 1.8, abs=0.01)
+
+
+def test_circunflexo_no_fim_da_frase():
+    # O ezdxf o apagaria no PDF e na prévia, calado; no DWG ele ficaria.
+    with pytest.raises(ErroMostravel, match="termina em"):
+        Prancha("A1", carimbo(projeto="kgf/cm^"), PADRAO)
+
+
+def test_caractere_que_a_fonte_nao_tem():
+    with pytest.raises(ErroMostravel, match="漢"):
+        Prancha("A1", carimbo(cliente="Cliente 漢"), PADRAO)
+    p = Prancha("A1", carimbo(), PADRAO)
+    with pytest.raises(ErroMostravel, match="漢"):
+        p.texto("t", "nota 漢", (100, 300), 3, "L", papel=True)
+    with pytest.raises(ErroMostravel, match="漢"):
+        p.cota("c", (0, 0), (200, 0), 15, 25, texto="漢")
+    with pytest.raises(ErroMostravel, match=r"U\+000A"):
+        p.texto("t", "duas\nlinhas", (100, 300), 3, "L", papel=True)
+
+
+# --- campos que faltam e avisos
+
+@pytest.mark.parametrize("mudanca, nome", [
+    ({"revisoes": []}, "revisões"), ({"revisoes": None}, "revisões"), ({"cliente": None}, "cliente"),
+    ({"assunto": None}, "assunto"), ({"rt": None}, "responsável técnico"), ({"desenhado": ("Fulano", None)}, "desenhado por"),
+    ({"revisoes": [Revisao(0, None, "ABC", "25/12/2026")]}, "descrição"),
+    ({"revisoes": [Revisao(0, "EMISSÃO INICIAL", "ABC", "25/12/2026"), Revisao(1, "Muda a V1", None, "26/12/2026")]}, "autor"),
+])
+def test_campo_vazio_no_carimbo_da_o_nome(mudanca, nome):
+    with pytest.raises(ErroMostravel, match=nome):
+        Prancha("A1", carimbo(**mudanca), PADRAO)
+
+
+def test_letra_pequena_no_carimbo_vira_aviso():
+    assert Prancha("A1", carimbo(), PADRAO).avisos == []  # os números do quadro têm 1,5 mm no padrão, sem encolher
+    [aviso] = Prancha("A1", carimbo(rt=("Nome Muito Comprido " * 4, "CREA 0")), PADRAO).avisos
+    assert "responsável técnico" in aviso

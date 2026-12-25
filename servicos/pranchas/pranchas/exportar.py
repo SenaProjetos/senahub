@@ -5,6 +5,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from contextlib import contextmanager
 from pathlib import Path
 from xml.etree import ElementTree
 
@@ -33,6 +34,25 @@ CONFIG = Configuration(
     background_policy=BackgroundPolicy.WHITE, color_policy=ColorPolicy.COLOR, lineweight_policy=LineweightPolicy.ABSOLUTE)
 
 
+@contextmanager
+def _abrindo(caminho: Path):
+    """Transforma a falha ao ler ou gravar `caminho` em frase."""
+    caminho = Path(caminho)
+    try:
+        yield
+    except OSError as erro:
+        print(f"{caminho}: {erro!r}", file=sys.stderr)
+        if not caminho.parent.is_dir():
+            frase = f"A pasta {caminho.parent} não existe."
+        elif isinstance(erro, PermissionError):
+            frase = f"Não foi possível usar {caminho.name}: ele está aberto em outro programa ou protegido. Feche-o e tente de novo."
+        elif isinstance(erro, FileNotFoundError):
+            frase = f"O arquivo {caminho.name} não existe."
+        else:
+            frase = f"Não foi possível abrir ou gravar {caminho.name}. Confira o espaço em disco e tente de novo."
+        raise ErroMostravel(frase) from erro
+
+
 def dxf(p: Prancha, caminho: Path) -> None:
     if p.janelas:
         j = p.janelas[0]
@@ -41,7 +61,8 @@ def dxf(p: Prancha, caminho: Path) -> None:
     if auditoria.errors:
         print(f"{caminho}: {[e.message for e in auditoria.errors]}", file=sys.stderr)
         raise ErroMostravel("O desenho saiu com erro e não foi gravado. Avise o suporte.")
-    p.doc.saveas(caminho)
+    with _abrindo(caminho):
+        p.doc.saveas(caminho)
 
 
 def _desenhar(p: Prancha, doc, tubo: RenderPipeline2d) -> None:
@@ -69,7 +90,8 @@ def converter(entrada: Path, saida: Path, oda: Path) -> None:
         de, para = Path(pasta, "de"), Path(pasta, "para")
         de.mkdir()
         para.mkdir()
-        shutil.copyfile(entrada, de / f"folha{entrada.suffix.lower()}")
+        with _abrindo(entrada):
+            shutil.copyfile(entrada, de / f"folha{entrada.suffix.lower()}")
         escondido = subprocess.STARTUPINFO(dwFlags=subprocess.STARTF_USESHOWWINDOW, wShowWindow=subprocess.SW_HIDE)
         try:
             subprocess.run([str(oda), str(de), str(para), VERSAO_ODA, formato, "0", "1"],
@@ -82,7 +104,8 @@ def converter(entrada: Path, saida: Path, oda: Path) -> None:
         if erros or not pronto.is_file():
             print(f"ODA: {erros or 'nenhum arquivo gerado'}", file=sys.stderr)
             raise ErroMostravel(f"O ODA File Converter não conseguiu gerar o {formato} desta prancha.")
-        shutil.copyfile(pronto, saida)
+        with _abrindo(saida):
+            shutil.copyfile(pronto, saida)
 
 
 # --- PDF
@@ -90,7 +113,8 @@ def converter(entrada: Path, saida: Path, oda: Path) -> None:
 def pdf(p: Prancha, dxf: Path, saida: Path) -> None:
     """Uma página do tamanho da folha: as letras vão como contorno, e por cima o mesmo texto, invisível."""
     larg, alt = FOLHAS[p.folha]
-    doc = ezdxf.readfile(dxf)
+    with _abrindo(dxf):
+        doc = ezdxf.readfile(dxf)
     if "Arial" not in pdfmetrics.getRegisteredFontNames():
         pdfmetrics.registerFont(TTFont("Arial", str(papel.ARIAL)))
     # invariant: sem data nem identificador aleatório no arquivo
@@ -111,7 +135,8 @@ def pdf(p: Prancha, dxf: Path, saida: Path) -> None:
         t.setTextTransform(a, b, c, d, e, f)
         t.textOut(texto)
         canvas.drawText(t)
-    canvas.save()
+    with _abrindo(saida):
+        canvas.save()
 
 
 def _corpo() -> float:
@@ -237,4 +262,5 @@ def svg(p: Prancha, saida: Path) -> None:
     for item in p.itens:
         pontos = " ".join(f"{x * k:.0f},{(alt - y) * k:.0f}" for x, y in item.contorno)
         ElementTree.SubElement(grupo, "polygon", {"data-id": item.id, "data-tipo": item.tipo, "points": pontos})
-    Path(saida).write_text(ElementTree.tostring(raiz, encoding="unicode"), encoding="utf-8")
+    with _abrindo(saida):
+        Path(saida).write_text(ElementTree.tostring(raiz, encoding="unicode"), encoding="utf-8")

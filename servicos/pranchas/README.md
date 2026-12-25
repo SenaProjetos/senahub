@@ -250,6 +250,9 @@ o mesmo arquivo.
 
 - **Mesmos dados, mesmo arquivo:** datas e identificadores do DXF e do PDF são fixos, então duas gerações iguais dão arquivos iguais
   byte a byte. O DWG fica de fora: quem o escreve é o ODA. Compare os DXF.
+- **Texto do usuário:** sai como foi escrito. No DXF, `^` é gravado como `^ ` e `%%` como `%%%%%%`, porque lá os dois começam códigos;
+  o PDF leva o original. Caractere que a Arial não tem para a geração. Texto do carimbo que encolheu abaixo de 1,8 mm vira frase em
+  `Prancha.avisos` e não impede a entrega.
 - **Quadro de revisão:** a linha 01 é a `EMISSÃO INICIAL` (R00), como nas folhas entregues. Se a R00 tiver outra descrição, o número
   impresso passa a ser o da revisão (00, 01…), que é como `quadro-revisao.ts` lê sem essa linha. Com mais de cinco revisões ficam a
   emissão inicial e as quatro últimas.

@@ -3,6 +3,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 from collections import Counter
 from pathlib import Path
 from xml.etree import ElementTree
@@ -65,6 +66,37 @@ def test_pdf_tem_texto_do_papel_das_janelas_e_das_cotas(tmp_path):
     for t in ("PLANTA DE FORMAS - BLOCO A-1 - TÉRREO", "V1 20/50", "V2 Ø10 ção", "500", "300", "20/50", "QR-SENAHUB"):
         assert t in texto, t
     assert texto.count("V1 20/50") == 2  # uma por janela
+
+
+DIFICIL = "fck 300 kgf/cm^2 e 50%%"
+
+
+def _gerar_dificil(pasta: Path) -> Path:
+    """O texto difícil no carimbo, no papel, no modelo e numa cota."""
+    p = prancha_de_teste(projeto=DIFICIL, revisoes=[Revisao(0, "EMISSÃO INICIAL", "ABC", "25/12/2026"),
+                                                    Revisao(1, DIFICIL, "ABC", "26/12/2026")])
+    p.texto("nota:1", DIFICIL, (45, 100), 2.5, "L", papel=True)
+    p.texto("nota:2", DIFICIL, (250, 150), 9, "C")
+    p.cota("cota:1", (0, 350), (400, 350), 20, 50, texto="12 kgf/cm^2 50%%")
+    dxf = pasta / "folha.dxf"
+    exportar.dxf(p, dxf)
+    exportar.pdf(p, dxf, pasta / "folha.pdf")
+    exportar.svg(p, pasta / "folha.svg")
+    return dxf
+
+
+def test_pdf_leva_o_texto_original(tmp_path):
+    _gerar_dificil(tmp_path)
+    texto = PdfReader(tmp_path / "folha.pdf").pages[0].extract_text()
+    assert texto.count(DIFICIL) == 5  # projeto, revisão, papel e uma por janela
+    assert "%%%" not in texto and "^ 2" not in texto
+    assert len(re.findall(r"12\s*kgf/cm\^2\s*50%%", texto)) == 2
+
+
+def test_senahub_le_o_texto_original(tmp_path):
+    _gerar_dificil(tmp_path)
+    saida, lido = _verificar(tmp_path / "folha.pdf", 2)
+    assert (saida, lido["descricao"]) == (0, DIFICIL)
 
 
 def test_pdf_nome_de_120_caracteres_inteiro(tmp_path):
@@ -153,6 +185,29 @@ def test_duas_geracoes_iguais_dao_os_mesmos_arquivos(tmp_path):
     assert pdf_a.read_bytes() == pdf_b.read_bytes()
 
 
+def test_arquivos_iguais_em_processos_diferentes(tmp_path):
+    # O Python sorteia a ordem dos conjuntos a cada processo.
+    programa = """
+import hashlib, sys
+from pathlib import Path
+from pranchas import exportar
+from testes.fabrica_prancha import prancha_de_teste
+pasta, p = Path(sys.argv[1]), prancha_de_teste()
+exportar.dxf(p, pasta / "f.dxf")
+exportar.pdf(p, pasta / "f.dxf", pasta / "f.pdf")
+exportar.svg(p, pasta / "f.svg")
+print(*(hashlib.sha256((pasta / f"f.{e}").read_bytes()).hexdigest() for e in ("dxf", "pdf", "svg")))
+"""
+    saidas = []
+    for semente in "123":
+        r = subprocess.run([sys.executable, "-c", programa, str(tmp_path)], cwd=RAIZ / "servicos" / "pranchas",
+                           env={**os.environ, "PYTHONHASHSEED": semente}, capture_output=True, text=True, timeout=120)
+        assert r.returncode == 0, r.stderr
+        saidas.append(r.stdout.split())
+    assert len(saidas[0]) == 3
+    assert saidas[0] == saidas[1] == saidas[2]
+
+
 def test_dxf_abre_sem_erros(tmp_path):
     dxf, _ = _gerar(tmp_path)
     auditoria = ezdxf.readfile(dxf).audit()
@@ -202,6 +257,51 @@ def test_dwg_ida_e_volta(tmp_path, oda, folha):
     antes, depois = _resumo(dxf), _resumo(volta)
     for chave, valor in antes.items():
         assert depois[chave] == valor, chave
+
+
+def test_dwg_guarda_o_texto_original(tmp_path, oda):
+    dxf = _gerar_dificil(tmp_path)
+    exportar.dwg(dxf, tmp_path / "folha.dwg", oda)
+    exportar.converter(tmp_path / "folha.dwg", tmp_path / "volta.dxf", oda)
+    assert _resumo(tmp_path / "volta.dxf") == _resumo(dxf)
+    doc = ezdxf.readfile(tmp_path / "volta.dxf")
+    papel_, modelo = doc.paperspace("A1"), doc.modelspace()
+    for espaco in (papel_, modelo):
+        assert DIFICIL in [e.plain_text() for e in espaco.query("TEXT")]
+    [ref] = papel_.query("INSERT")
+    assert {a.dxf.tag: a.plain_text() for a in ref.attribs}["PROJETO"] == DIFICIL
+    textos = [e.plain_text(fast=False) for d in modelo.query("DIMENSION") for e in d.virtual_entities() if e.dxftype() == "MTEXT"]
+    assert "12 kgf/cm^2 50%%" in textos
+
+
+# --- arquivos que não abrem
+
+def test_arquivo_de_entrada_que_nao_existe(tmp_path, oda):
+    p = prancha_de_teste()
+    with pytest.raises(ErroMostravel, match="nao-existe.dxf"):
+        exportar.pdf(p, tmp_path / "nao-existe.dxf", tmp_path / "folha.pdf")
+    with pytest.raises(ErroMostravel, match="nao-existe.dxf"):
+        exportar.dwg(tmp_path / "nao-existe.dxf", tmp_path / "folha.dwg", oda)
+
+
+@pytest.mark.parametrize("problema, frase", [("pasta", "pasta"), ("aberto", "aberto em outro programa")])
+def test_destino_que_nao_grava(tmp_path, oda, problema, frase):
+    p, dxf = prancha_de_teste(), tmp_path / "boa.dxf"
+    exportar.dxf(p, dxf)
+
+    def destino(nome):
+        if problema == "pasta":
+            return tmp_path / "nao-existe" / nome
+        caminho = tmp_path / nome
+        caminho.touch()
+        caminho.chmod(0o444)  # o mesmo PermissionError de um arquivo aberto no AutoCAD
+        return caminho
+
+    for nome, gravar in (("f.dxf", lambda s: exportar.dxf(p, s)), ("f.pdf", lambda s: exportar.pdf(p, dxf, s)),
+                         ("f.svg", lambda s: exportar.svg(p, s)), ("f.dwg", lambda s: exportar.dwg(dxf, s, oda))):
+        with pytest.raises(ErroMostravel, match=frase) as erro:
+            gravar(destino(nome))
+        assert nome in str(erro.value) or problema == "pasta"
 
 
 # --- SVG

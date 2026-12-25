@@ -5,7 +5,8 @@ O papel é medido em mm e o modelo em cm. Posições e alturas de texto vão na 
 """
 
 import os
-from dataclasses import dataclass
+import re
+from dataclasses import dataclass, fields
 from functools import lru_cache
 from pathlib import Path
 
@@ -15,6 +16,7 @@ from ezdxf.colors import float2transparency
 from ezdxf.enums import TextEntityAlignment
 from ezdxf.fonts import fonts
 from ezdxf.math import Vec2
+from fontTools.ttLib import TTFont
 from shapely import MultiPoint, Polygon, box
 
 from pranchas.geometria import poligonos
@@ -50,6 +52,13 @@ LARGURAS = {
 }
 FATOR_MINIMO = 0.7  # até aqui a letra só fica mais estreita; daí em diante ela também diminui
 ALTURA_MINIMA = 1.0  # mm no papel: abaixo disto ninguém lê
+ALTURA_DE_AVISO = 1.8  # abaixo disto sai, com aviso
+# Como o campo aparece nas mensagens, pelos pedaços do nome dele; o que não está aqui sai igual.
+NOMES = {
+    "AREA": "área", "CODIGO": "código", "ENDERECO": "endereço", "REVISAO": "revisão", "REVISOES": "revisões",
+    "RT": "responsável técnico", "VAL": "validado por", "VALIDADO": "validado por", "DES": "desenhado por",
+    "DESENHADO": "desenhado por", "REV": "linha de revisão", "REG": "registro", "NUMERO": "número", "DESCRICAO": "descrição",
+}
 
 
 @dataclass
@@ -105,6 +114,7 @@ class Prancha:
             raise ErroMostravel(f"A folha {folha} não existe. Use {', '.join(FOLHAS)}.")
         exigir_fonte()
         self.folha, self.carimbo, self.padrao = folha, carimbo, Path(padrao)
+        self.avisos: list[str] = []  # frases para quem gerou a folha; nenhuma impede a entrega
         self.janelas: list[Janela] = []
         self._registros: list[tuple[str, str, list[Ponto], bool]] = []
         self.doc = _documento(self.padrao)
@@ -133,7 +143,7 @@ class Prancha:
 
     def texto(self, id, t, p, h, al, giro=0, layer="GER-TEXTO", papel=False, fator=1.0):
         self._espaco(layer, papel).add_text(
-            t, height=h, rotation=giro, dxfattribs={"layer": layer, "style": ESTILO, "width": fator},
+            para_text(t), height=h, rotation=giro, dxfattribs={"layer": layer, "style": ESTILO, "width": fator},
         ).set_placement(p, align=ALINHAMENTOS[al])
         self._registrar(id, "texto", _retangulo_do_texto(t, p, h, al, giro, fator), papel)
 
@@ -168,7 +178,8 @@ class Prancha:
             raise ValueError(f"não há estilo de cota para 1:{escala}")
         self._espaco("GER-COTA", False)
         cota = self._modelo.add_aligned_dim(
-            p1=a, p2=b, distance=afastamento, text=texto or "<>", dimstyle=f"SENA-{escala}", dxfattribs={"layer": "GER-COTA"})
+            p1=a, p2=b, distance=afastamento, text=para_mtext(texto) if texto else "<>", dimstyle=f"SENA-{escala}",
+            dxfattribs={"layer": "GER-COTA"})
         cota.render()
         for t in cota.dimension.virtual_entities():
             if t.dxftype() == "MTEXT":
@@ -246,12 +257,17 @@ class Prancha:
     def _carimbo(self):
         # No layer 0 (cor 7) as linhas do bloco saem com a pena fina; no da moldura sairiam com 0,8 mm.
         ref = self._papel.add_blockref(CARIMBO, (FOLHAS[self.folha][0] - MARGEM, MARGEM), dxfattribs={"layer": "0"})
-        ref.add_auto_attribs(_campos(self.carimbo, self.folha))
+        campos = _campos(self.carimbo, self.folha)
+        ref.add_auto_attribs({tag: para_text(t) for tag, t in campos.items()})
         for a in ref.attribs:
-            altura, fator = encolher(a.dxf.text, LARGURAS[a.dxf.tag], a.dxf.height)
+            t = campos.get(a.dxf.tag, "")
+            altura, fator = encolher(t, LARGURAS[a.dxf.tag], a.dxf.height)
             if altura < ALTURA_MINIMA:
-                nome = a.dxf.tag.lower().replace("_", " ")
-                raise ErroMostravel(f"O texto do campo {nome} é longo demais para o carimbo. Encurte: “{a.dxf.text[:60]}…”.")
+                raise ErroMostravel(f"O texto do campo {_nome(a.dxf.tag)} é longo demais para o carimbo. Encurte: “{t[:60]}…”.")
+            if altura < min(ALTURA_DE_AVISO, a.dxf.height):
+                medida = f"{altura:.1f}".replace(".", ",")
+                self.avisos.append(f"O texto do campo {_nome(a.dxf.tag)} saiu com {medida} mm no carimbo, difícil de ler. "
+                                   f"Se puder, encurte: “{t[:60]}…”.")
             a.dxf.height, a.dxf.width = altura, fator
         contorno = self.doc.blocks.get(CARIMBO).query('LWPOLYLINE[layer=="CARIMBO-LOGO"]').first
         x, y, _ = ref.dxf.insert
@@ -274,6 +290,8 @@ def _documento(padrao: Path):
     imp.import_tables(["linetypes", "layers"])
     imp.finalize()
     imp = Importer(carimbo, doc)
+    # Sem isto o `finalize` traz os layers do bloco na ordem de um conjunto, que muda a cada processo.
+    imp.import_tables(["linetypes", "styles", "layers"])
     imp.import_block(CARIMBO, rename=False)
     imp.finalize()
     for escala in ESCALAS_DE_COTA:
@@ -298,6 +316,32 @@ def exigir_fonte():
         raise ErroMostravel("A fonte Arial não está instalada nesta máquina. Instale-a para gerar as pranchas.")
     if not fonts.font_manager.has_font(FONTE):
         fonts.build_system_font_cache()
+
+
+@lru_cache(maxsize=None)
+def _letras_da_fonte() -> frozenset[int]:
+    with TTFont(ARIAL) as fonte:
+        return frozenset(fonte.getBestCmap())
+
+
+def _exigir_letras(t: str):
+    for c in t:
+        if ord(c) < 32 or ord(c) not in _letras_da_fonte():
+            visivel = f"“{c}” (U+{ord(c):04X})" if c.isprintable() else f"U+{ord(c):04X}"
+            raise ErroMostravel(f"A fonte Arial não tem o caractere {visivel}. Troque-o no texto “{t[:60].strip()}”.")
+
+
+def para_text(t: str) -> str:
+    """O texto como se grava em TEXT e ATTRIB: lá `%%` e `^` começam códigos (`%%c` é Ø). Medir sempre o original."""
+    _exigir_letras(t)
+    if t.endswith("^"):  # o ezdxf o apagaria no PDF e na prévia
+        raise ErroMostravel(f"O texto “{t[-60:]}” termina em “^”. Complete-o ou tire o “^”.")
+    return t.replace("^", "^ ").replace("%%", "%%%" * 2)
+
+
+def para_mtext(t: str) -> str:
+    """O mesmo para MTEXT, que ainda usa `\\`, `{` e `}`."""
+    return re.sub(r"[\\{}]", r"\\\g<0>", para_text(t))
 
 
 @lru_cache(maxsize=None)
@@ -342,7 +386,24 @@ def _item(id_: str, tipo: str, forma, cortado: bool) -> Item:
 
 # --- carimbo
 
+def _nome(campo: str) -> str:
+    return " ".join(NOMES.get(p, p.lower()) for p in re.findall(r"[A-Z]+|\d+", campo.upper()))
+
+
+def _exigir_preenchido(c: Carimbo):
+    for campo in fields(c):
+        valor = getattr(c, campo.name)
+        if valor is None or (isinstance(valor, tuple) and None in valor) or (campo.name == "revisoes" and not valor):
+            raise ErroMostravel(f"Falta preencher o campo {_nome(campo.name)} do carimbo.")
+    for r in c.revisoes:
+        for campo in fields(r):
+            if getattr(r, campo.name) is None:
+                qual = "" if r.numero is None else f" R{r.numero:02d}"
+                raise ErroMostravel(f"Falta preencher o campo {_nome(campo.name)} da revisão{qual} do carimbo.")
+
+
 def _campos(c: Carimbo, folha: str) -> dict[str, str]:
+    _exigir_preenchido(c)
     larg, alt = FOLHAS[folha]
     campos = {
         "CODIGO": c.codigo, "ESCALA": c.escala, "PROJETO": c.projeto, "CLIENTE": c.cliente, "ENDERECO": c.endereco,
