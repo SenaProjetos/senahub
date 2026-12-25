@@ -68,6 +68,9 @@ remota ou pendrive).
 
 ### 2. No servidor: instalar o TQS
 
+**Faça os passos 2 e 3 fora do expediente:** as instalações podem pedir para reiniciar o servidor, o que tira o
+SENAHub do ar.
+
 Instale o TQS com a mesma versão dos projetistas e a licença, como numa estação. Abra o TQS uma vez,
 veja se abre sem reclamar da licença e **anote a versão** que ele mostra.
 
@@ -76,8 +79,16 @@ veja se abre sem reclamar da licença e **anote a versão** que ele mostra.
 Abra o PowerShell **como Administrador**. O TQS já traz o instalador do Python e o pacote. A instalação
 tem de ser **para todos os usuários**: a conta do serviço não enxerga um Python instalado só para você.
 
+Veja antes se já existe um Python para todos os usuários:
+
 ```powershell
-Start-Process "C:\TQSW\EXEC\X64\python-3.13.3-amd64.exe" -ArgumentList "/passive InstallAllUsers=1 Include_launcher=1" -Wait
+Test-Path "C:\Program Files\Python313\python.exe"
+```
+
+Se mostrar `True`, ele já existe: **pule a primeira linha** (`Start-Process`) do bloco abaixo.
+
+```powershell
+Start-Process "C:\TQSW\EXEC\X64\python-3.13.3-amd64.exe" -ArgumentList "/passive /norestart InstallAllUsers=1 Include_launcher=1" -Wait
 $py = "C:\Program Files\Python313\python.exe"
 & $py -m pip install (Get-ChildItem C:\TQSW\EXEC\PYTHON\tqs-*.whl).FullName
 & $py -c "from TQS import TQSM3d; print('TQS ok')"
@@ -97,48 +108,118 @@ O esperado é `LocalSystem` (é como o `scripts/instalar-servico.ps1` instala).
 
 ### 5. No servidor: rodar a sonda por essa conta
 
-No mesmo PowerShell como Administrador. Cria uma tarefa agendada de uso único, roda, espera e mostra o
-que saiu:
+No mesmo PowerShell como Administrador, cole **um** dos dois blocos abaixo, inteiro. Ele cria uma tarefa
+agendada de uso único, roda, espera (no máximo 30 minutos), mostra o que saiu e apaga a tarefa, mesmo quando
+algo falha. Pode ser colado de novo quantas vezes precisar.
+
+**5A. Se o passo 4 mostrou `LocalSystem`:**
 
 ```powershell
-$py = "C:\Program Files\Python313\python.exe"
-$d = "C:\sonda-pranchas"
-$tarefa = "SenaHub - Sonda pranchas"
-$linha = "/c `"`"$py`" `"$d\leitor\sondar.py`" `"$d\modelos`" `"$d\resultado.json`" > `"$d\sonda.log`" 2>&1`""
-$acao = New-ScheduledTaskAction -Execute "cmd.exe" -Argument $linha -WorkingDirectory $d
-$conta = New-ScheduledTaskPrincipal -UserId "SYSTEM" -LogonType ServiceAccount -RunLevel Highest
-Register-ScheduledTask -TaskName $tarefa -Action $acao -Principal $conta | Out-Null
-Start-ScheduledTask -TaskName $tarefa
-do { Start-Sleep 10; Write-Host "rodando..." } while ((Get-ScheduledTask -TaskName $tarefa).State -eq "Running")
-"Código de saída da tarefa: " + (Get-ScheduledTaskInfo -TaskName $tarefa).LastTaskResult
-Get-Content "$d\sonda.log" -Encoding utf8
+& {
+  $ErrorActionPreference = "Stop"
+  $py = "C:\Program Files\Python313\python.exe"
+  $d = "C:\sonda-pranchas"
+  $tarefa = "SenaHub - Sonda pranchas"
+  $minutos = 30
+  # sobras de uma rodada anterior
+  Stop-ScheduledTask -TaskName $tarefa -ErrorAction SilentlyContinue
+  Unregister-ScheduledTask -TaskName $tarefa -Confirm:$false -ErrorAction SilentlyContinue
+  foreach ($velho in "$d\sonda.log", "$d\resultado.json") { if (Test-Path $velho) { Remove-Item $velho } }
+
+  $linha = "/c `"`"$py`" `"$d\leitor\sondar.py`" `"$d\modelos`" `"$d\resultado.json`" > `"$d\sonda.log`" 2>&1`""
+  $acao = New-ScheduledTaskAction -Execute "cmd.exe" -Argument $linha -WorkingDirectory $d
+  try {
+    $conta = New-ScheduledTaskPrincipal -UserId "SYSTEM" -LogonType ServiceAccount -RunLevel Highest
+    Register-ScheduledTask -TaskName $tarefa -Action $acao -Principal $conta | Out-Null
+    Start-ScheduledTask -TaskName $tarefa
+    $fim = (Get-Date).AddMinutes($minutos)
+    do {
+      Start-Sleep 10
+      Write-Host "rodando..."
+      $rodando = (Get-ScheduledTask -TaskName $tarefa).State -in "Running", "Queued"
+    } while ($rodando -and (Get-Date) -lt $fim)
+    if ($rodando) { Write-Warning "A sonda passou de $minutos minutos e foi interrompida. Mande o que aparece abaixo e avise que estourou o tempo." }
+    else { "Código de saída da tarefa: " + (Get-ScheduledTaskInfo -TaskName $tarefa).LastTaskResult }
+    if (Test-Path "$d\sonda.log") { Get-Content "$d\sonda.log" -Encoding utf8 }
+    else { Write-Warning "Não há sonda.log: a sonda nem começou. Mande o que apareceu nesta tela." }
+  }
+  finally {
+    Stop-ScheduledTask -TaskName $tarefa -ErrorAction SilentlyContinue
+    Unregister-ScheduledTask -TaskName $tarefa -Confirm:$false -ErrorAction SilentlyContinue
+  }
+}
 ```
 
-Se o passo 4 mostrou **outra conta**, troque as duas linhas `$conta = ...` e `Register-ScheduledTask ...`
-por estas (o Windows pede a senha da conta):
+**5B. Se o passo 4 mostrou outra conta** (o Windows pede a senha dela):
 
 ```powershell
-$login = Get-Credential -UserName (Get-CimInstance Win32_Service -Filter "Name='SenaHub'").StartName -Message "Senha da conta do serviço"
-Register-ScheduledTask -TaskName $tarefa -Action $acao -User $login.UserName -Password $login.GetNetworkCredential().Password -RunLevel Highest | Out-Null
+& {
+  $ErrorActionPreference = "Stop"
+  $py = "C:\Program Files\Python313\python.exe"
+  $d = "C:\sonda-pranchas"
+  $tarefa = "SenaHub - Sonda pranchas"
+  $minutos = 30
+  $usuario = (Get-CimInstance Win32_Service -Filter "Name='SenaHub'").StartName
+  if ($usuario -like ".\*") { $usuario = "$env:COMPUTERNAME\" + $usuario.Substring(2) }
+  $login = Get-Credential -UserName $usuario -Message "Senha da conta do serviço"
+  # sobras de uma rodada anterior
+  Stop-ScheduledTask -TaskName $tarefa -ErrorAction SilentlyContinue
+  Unregister-ScheduledTask -TaskName $tarefa -Confirm:$false -ErrorAction SilentlyContinue
+  foreach ($velho in "$d\sonda.log", "$d\resultado.json") { if (Test-Path $velho) { Remove-Item $velho } }
+
+  $linha = "/c `"`"$py`" `"$d\leitor\sondar.py`" `"$d\modelos`" `"$d\resultado.json`" > `"$d\sonda.log`" 2>&1`""
+  $acao = New-ScheduledTaskAction -Execute "cmd.exe" -Argument $linha -WorkingDirectory $d
+  try {
+    Register-ScheduledTask -TaskName $tarefa -Action $acao -User $login.UserName -Password $login.GetNetworkCredential().Password -RunLevel Highest | Out-Null
+    Start-ScheduledTask -TaskName $tarefa
+    $fim = (Get-Date).AddMinutes($minutos)
+    do {
+      Start-Sleep 10
+      Write-Host "rodando..."
+      $rodando = (Get-ScheduledTask -TaskName $tarefa).State -in "Running", "Queued"
+    } while ($rodando -and (Get-Date) -lt $fim)
+    if ($rodando) { Write-Warning "A sonda passou de $minutos minutos e foi interrompida. Mande o que aparece abaixo e avise que estourou o tempo." }
+    else { "Código de saída da tarefa: " + (Get-ScheduledTaskInfo -TaskName $tarefa).LastTaskResult }
+    if (Test-Path "$d\sonda.log") { Get-Content "$d\sonda.log" -Encoding utf8 }
+    else { Write-Warning "Não há sonda.log: a sonda nem começou. Mande o que apareceu nesta tela." }
+  }
+  finally {
+    Stop-ScheduledTask -TaskName $tarefa -ErrorAction SilentlyContinue
+    Unregister-ScheduledTask -TaskName $tarefa -Confirm:$false -ErrorAction SilentlyContinue
+  }
+}
 ```
 
-Leva alguns minutos. Na tela deve aparecer a conta (`nt authority\system`, ou em português), uma linha
-`OK` para `2501`, `2579`, `418`, `joao-aldeia`, `lote39` e `418.rar`, linhas `extra` (só informação) e,
-no fim, **`PASSOU`**. `NÃO PASSOU`, `FALHOU` ou uma tela vazia também são resultado: mande assim mesmo.
+Leva alguns minutos. Na tela deve aparecer o **código de saída**, a conta (`nt authority\system`, ou em
+português), uma linha `OK` para `2501`, `2579`, `418`, `joao-aldeia`, `lote39` e `418.rar` e, no fim,
+**`PASSOU`**.
+
+O código de saída quer dizer: `0`, passou; `1`, não passou (se não existir `resultado.json`, a sonda nem
+rodou, e o `sonda.log` diz por quê); **qualquer outro número**, a sonda nem rodou. Um erro em vermelho antes
+disso também significa que ela não rodou. Seja qual for o resultado, mande o que apareceu.
 
 ### 6. O que devolver, e a limpeza
 
 Devolva:
 
-- `C:\sonda-pranchas\resultado.json` e `C:\sonda-pranchas\sonda.log`;
+- `C:\sonda-pranchas\resultado.json` e `C:\sonda-pranchas\sonda.log` (os que existirem);
+- o código de saída mostrado na tela;
 - a versão do TQS anotada no passo 2.
 
-Depois apague a tarefa e a pasta (ela tem modelos de clientes):
+Depois apague os modelos, que são de clientes. No servidor:
 
 ```powershell
-Unregister-ScheduledTask -TaskName "SenaHub - Sonda pranchas" -Confirm:$false
 Remove-Item -Recurse -Force C:\sonda-pranchas
 ```
+
+Na máquina de onde a pasta saiu:
+
+```powershell
+Remove-Item -Recurse -Force C:\SENA_ADM\sonda-pranchas
+```
+
+Se usou pendrive (ou outra pasta de passagem), apague a cópia que ficou nele. O TQS e o Python **ficam
+instalados** no servidor.
 
 ## Modelo neutro
 
