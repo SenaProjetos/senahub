@@ -17,9 +17,10 @@ from dataclasses import dataclass
 from shapely import Polygon, make_valid, set_precision, unary_union
 from shapely.geometry.base import BaseGeometry
 
-from pranchas.geometria import limpar, poligonos
+from pranchas.geometria import FOLGA, limpar, poligonos
 from pranchas.listagens import Listagens
 from pranchas.modelo import FORMATO, Elemento, ErroMostravel, Material, Modelo, Pavimento, Secao, Solido
+from pranchas.secoes import numerados
 
 TIPOS = {
     "TIPOPILAR": "pilar", "TIPOVIGA": "viga", "TIPOLAJE": "laje", "TIPOEST": "estaca", "TIPOESCADA": "escada",
@@ -27,7 +28,6 @@ TIPOS = {
     "VIGAMATNP": "viga", "PILARMATNP": "pilar",  # de perfil metálico: no LDF estão entre as vigas e os pilares
 }
 ORDEM_DOS_TIPOS = ("pilar", "viga", "laje", "sapata", "bloco", "estaca", "escada", "rampa", "outro")
-FOLGA = 0.7  # o que `limpar` fecha
 
 
 @dataclass
@@ -59,6 +59,13 @@ def montar(cru: dict, listagens: Listagens, edificio: str) -> Modelo:
             if ids[elemento.id] > 1:
                 elemento.id += f"#{ids[elemento.id]}"
             elementos.append(elemento)
+    for nome, pasta in pastas.items():
+        pilares = [e for e in elementos if e.pavimento == nome and e.tipo == "pilar"]
+        ldf = listagens.ldf[pasta]
+        pares = numerados(pilares, ldf.pilares, ldf.nao_lidos)
+        for e in pilares:
+            if pares.get(e.nome) in ldf.pilares:
+                e.secoes = [ldf.pilares[pares[e.nome]]]
 
     return Modelo(
         formato=FORMATO, edificio=edificio, versao_tqs=cru["versao_tqs"], processado_em=listagens.processado_em or "",

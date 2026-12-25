@@ -7,6 +7,7 @@ from shapely import LineString, MultiPolygon, Polygon, unary_union
 from pranchas.modelo import Modelo
 
 NO_CONTORNO = ("laje", "viga", "pilar", "rampa")
+FOLGA = 0.7  # o que `limpar` fecha
 
 
 def limpar(g, b: float = 0.35):

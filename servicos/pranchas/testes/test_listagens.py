@@ -195,7 +195,7 @@ def test_ldf_marcas():
 
 def test_fundacoes():
     # O bloco (B3) não é sapata. O pilar do dimensionamento pode ser antigo: px e py ficam vazios.
-    assert ler_fundacoes(LDF) == ({"S1": Sapata(110.0, 120.0, 40.0, 20.0, topo_a=40.0, topo_b=25.0)}, set())
+    assert ler_fundacoes(LDF) == ({"S1": Sapata(110.0, 120.0, 40.0, 20.0, topo_a=40.0, topo_b=25.0)}, set(), {"B3"})
 
 
 @pytest.mark.parametrize(
@@ -213,7 +213,7 @@ def test_fundacoes():
 def test_sapata_do_ldf_fora_do_formato(certo, errado):
     assert LDF.count(certo) == 1
     texto = LDF.replace(certo, errado)
-    assert ler_fundacoes(texto) == ({}, {"S1"})
+    assert ler_fundacoes(texto)[:2] == ({}, {"S1"})
     assert "S1" not in ler_ldf(texto).pilares
 
 
@@ -598,3 +598,11 @@ def test_cotas_dos_pisos():
         assert ler_cotas(PISOS.replace("5.8", ruim, 1)) == {}
     assert ler_cotas(PISOS.replace(" 4     2o", " 3     2o")) == {}
     assert ler_cotas("") == {}
+
+
+def test_rebaixos_larguras_e_blocos():
+    ldf = ler_ldf(LDF.replace("DFS -20.00 VOL", "DFS -20.00 PAX 1 VOL"))
+    assert ldf.plano_auxiliar == ["V4"]
+    assert ldf.rebaixos["V1"] == [53.0] and ldf.rebaixos["V2"] == [35.0, 75.0, 315.0] and ldf.rebaixos["V4"] == [-20.0]
+    assert ldf.rebaixos["L1"] == [83.0]
+    assert ldf.larguras == {"E2": 125.05}

@@ -5,6 +5,7 @@ from dataclasses import replace
 from pathlib import Path
 
 import pytest
+from shapely import Polygon, unary_union
 
 from pranchas.listagens import LdfPavimento, Listagens, Sapata, ler_listagens
 from pranchas.modelo import DadosLaje, Elemento, Material, Pavimento, Secao, Solido
@@ -34,6 +35,8 @@ def listagens_do(m, **mudancas) -> Listagens:
         sem_cobrimento=[], processado_em="2026-01-01T10:00:00", e3d_em="2026-01-01T09:50:00",
     )
     lidas = Listagens(**{**campos, **mudancas})
+    if "blocos" not in mudancas:
+        lidas.blocos = [e.nome for e in m.elementos if e.tipo == "bloco"]
     for e in m.elementos:
         if e.tipo == "pilar" and e.z1 > e.z0 and e.pavimento in lidas.areas and len(e.nome) <= 4:
             lidas.areas[e.pavimento].setdefault(e.nome, 0.08)
@@ -170,7 +173,9 @@ def test_pilar_de_titulo_longo_sai_como_numero_na_listagem(m):
     sem_quadro = frozenset({"fundacao_sem_quadro"})
     assert resumo(validar(m, lidas, ignorar=sem_quadro)) == [("backup_misturado", "erro", "Cobertura")]
     pilares["0001"] = Secao("R", (20, 40))
-    assert resumo(validar(m, lidas, ignorar=sem_quadro)) == [("medida_nao_lida", "aviso", "pilar:Cobertura:PAR. 1")]
+    m.elementos[-2].secoes = [Secao("R", (20, 40))]  # `montar` acha pelo número
+    assert validar(m, lidas, ignorar=sem_quadro) == []
+    m.elementos[-2].secoes = []
     pilares["0001"] = Secao("R", (20, 45))  # não é ele
     assert resumo(validar(m, lidas, ignorar=sem_quadro)) == [("backup_misturado", "erro", "Cobertura")]
     del pilares["0001"]
@@ -200,6 +205,17 @@ def test_area_sem_o_que_o_tqs_nao_conta(m):
     assert resumo(validar(m, listagens_do(m))) == [("area_diferente", "erro", "Cobertura")]
 
 
+def test_furo_ocupado_por_outro_elemento_nao_e_furo(m):
+    """A laje recortada em volta de um pilar: a listagem desconta o pilar da área dela, por menor que seja."""
+    m.elementos.append(caixa("pilar", "P9", 100, 100, 160, 160, 0, 300, secoes=[Secao("R", (60, 60))]))
+    m.elementos.append(caixa("sapata", "S9", 100, 100, 160, 160, -40, 0, "Térreo", secoes=[Secao("R", (60, 60))]))
+    achar(m, "L1").vazios = [[(100, 100), (160, 100), (160, 160), (100, 160)]]
+    areas = {"Térreo": {"Total": 0.0}, "Cobertura": {"Total": 23.02, "L1": 19.64}}
+    assert validar(m, listagens_do(m, areas=areas)) == []
+    areas["Cobertura"]["L1"] = 20.0
+    assert resumo(validar(m, listagens_do(m, areas=areas))) == [("area_diferente", "erro", "laje:Cobertura:L1")]
+
+
 def test_area_do_pilar_segue_a_listagem(m):
     """Ela conta ou não o pilar sem seguir a altura do lance no 3D."""
     m.elementos.append(caixa("pilar", "P9", 0, 0, 20, 40, 0, 0, "Térreo", secoes=[Secao("R", (20, 40))]))
@@ -226,12 +242,14 @@ def test_area_entre_a_planta_e_a_soma(m, total, passa):
 
 def test_area_desconta_a_escada_dos_dois_lados(m):
     m.elementos.append(escada(degrau(1000, 1030, 100)))
-    lidas = listagens_do(m, areas={"Térreo": {"Total": 0.0}, "Cobertura": {"Total": 24.02, "E1": 1.0}})
+    lidas = listagens_do(m, areas={"Térreo": {"Total": 0.0}, "Cobertura": {"Total": 23.30, "E1": 0.28}})
+    lidas.ldf["Cobertura"].larguras["E1"] = 100.0
     lidas.ldf["Cobertura"].lajes["E1"] = DadosLaje(10, False, None, None)
     lidas.ldf["Cobertura"].marcas["E1"] = "escada"
     assert validar(m, lidas) == []
     # Sem a área da escada na listagem, a conta é com ela dos dois lados: 23,32 no 3D.
     del lidas.areas["Cobertura"]["E1"]
+    lidas.areas["Cobertura"]["Total"] = 24.02
     assert resumo(validar(m, lidas)) == [("area_diferente", "erro", "Cobertura")]
     lidas.areas["Cobertura"]["Total"] = 23.32
     assert validar(m, lidas) == []
@@ -298,6 +316,7 @@ def test_peca_de_encontro_com_a_viga_da_rampa_que_chega(m):
                   for x0, x1, z in ((0, 200, 250), (200, 215, 230), (215, 500, 250))]
     m.elementos.append(caixa("viga", "VR1", 200, -200, 215, -15, 230, 300, "Térreo", secoes=[Secao("R", (15, 70))]))
     lidas = listagens_do(m, areas={"Térreo": {"Total": 0.28}, "Cobertura": {"Total": 23.02}})
+    lidas.ldf["Térreo"].rebaixos["VR1"] = [-300.0]
     assert resumo(validar(m, lidas)) == [("secao_diferente", "erro", v1.id)]
     lidas.ldf["Cobertura"].vigas["VR1"] = [Secao("R", (15, 70))]
     lidas.ldf["Cobertura"].marcas["VR1"] = "rampa_de_baixo"
@@ -306,11 +325,42 @@ def test_peca_de_encontro_com_a_viga_da_rampa_que_chega(m):
 
 def test_viga_que_corre_por_dentro_de_outra(m):
     """V8 fica toda dentro de V9: só sobra uma peça com as medidas de V9, e nada de V8 para comparar."""
+    v9 = caixa("viga", "V9", 1000, 0, 1300, 15, 230, 300, secoes=[Secao("R", (15, 70))])
     m.elementos += [
-        caixa("viga", "V9", 1000, 0, 1300, 15, 230, 300, secoes=[Secao("R", (15, 70))]),
+        v9, replace(deepcopy(v9), id=v9.id + "#2"),
         caixa("viga", "V8", 1300, 0, 1390, 15, 230, 300, secoes=[Secao("R", (12, 40))]),
     ]
-    assert validar(m, listagens_do(m, areas={"Térreo": {"Total": 0.0}, "Cobertura": {"Total": 23.61}})) == []
+    outro = m.elementos[-2]
+    outro.contorno = [(x + 390, y) for x, y in outro.contorno]
+    outro.solidos[0].faces = [[(x + 390, y, z) for x, y, z in f] for f in outro.solidos[0].faces]
+    lidas = listagens_do(m, areas={"Térreo": {"Total": 0.0}, "Cobertura": {"Total": 24.06}})
+    alerta, = validar(m, lidas)
+    assert (alerta.regra, alerta.nivel, alerta.alvo) == ("secao_nao_conferida", "aviso", "viga:Cobertura:V8")
+    assert "12 x 40" in alerta.frase and "V9" in alerta.frase
+    # Só encostada na ponta de V9, V8 é uma viga curta com a seção trocada.
+    m.elementos.remove(outro)
+    lidas.areas["Cobertura"]["Total"] = 23.61
+    assert resumo(validar(m, lidas)) == [("secao_diferente", "erro", "viga:Cobertura:V8")]
+
+
+def test_viga_comprida_por_dentro_de_outra_tem_a_secao_conferida(m):
+    m.elementos += [
+        caixa("viga", "V9", 1000, 0, 1300, 15, 230, 300, secoes=[Secao("R", (15, 70))]),
+        replace(caixa("viga", "V9", 1550, 0, 1850, 15, 230, 300, secoes=[Secao("R", (15, 70))]), id="viga:Cobertura:V9#2"),
+        caixa("viga", "V8", 1300, 0, 1550, 15, 230, 300, secoes=[Secao("R", (15, 40))]),
+    ]
+    assert ("secao_diferente", "erro", "viga:Cobertura:V8") in resumo(validar(m, listagens_do(m)))
+
+
+@pytest.mark.parametrize("altura", [40, 60, 70])
+def test_viga_curta_com_a_secao_trocada(m, altura):
+    """Curta como uma peça de encontro, e entre vigas que têm o topo e o fundo dela."""
+    m.elementos += [
+        caixa("viga", "V8", 1000, 0, 1060, 15, 250, 300, secoes=[Secao("R", (15, altura))]),
+        caixa("viga", "V9", 1060, -100, 1075, 100, 250, 300, secoes=[Secao("R", (15, 50))]),
+    ]
+    lidas = listagens_do(m, areas={"Térreo": {"Total": 0.0}, "Cobertura": {"Total": 23.41}})
+    assert resumo(validar(m, lidas)) == [("secao_diferente", "erro", "viga:Cobertura:V8")]
 
 
 def test_trecho_longo_nao_e_encontro(m):
@@ -343,6 +393,106 @@ def test_viga_em_dois_trechos_e_um_alerta_so(m):
         if e.nome == "V1":
             e.secoes = [Secao("R", (15, 60))]
     assert resumo(validar(m, listagens_do(m))) == [("secao_diferente", "erro", v1.id)]
+
+
+@pytest.mark.parametrize("total, passa", [(20.0, True), (20.2, True), (20.25, False), (19.75, False)])
+def test_area_da_laje(m, total, passa):
+    """A borda movida some no total do pavimento, mas não na área da laje."""
+    lidas = listagens_do(m)
+    lidas.areas["Cobertura"]["L1"] = total
+    assert resumo(validar(m, lidas)) == ([] if passa else [("area_diferente", "erro", "laje:Cobertura:L1")])
+
+
+def test_area_da_rampa_e_a_da_face_de_cima(m):
+    """O 3D faz a rampa perpendicular à inclinação: em planta a face de baixo aparece para fora."""
+    cima = [(1000, 0, 300), (1400, 0, 300), (1400, 300, 0), (1000, 300, 0)]
+    baixo = [(x, y - 12, z - 12) for x, y, z in cima]
+    lados = [[cima[k - 1], cima[k], baixo[k], baixo[k - 1]] for k in range(4)]
+    r = caixa("rampa", "R1", 1000, -12, 1400, 300, -12, 300)
+    m.elementos.append(replace(r, solidos=[Solido([cima, baixo, *lados], None)]))
+    lidas = listagens_do(m, areas={"Térreo": {"Total": 0.0}, "Cobertura": {"Total": 35.02, "R1": 12.0}})
+    lidas.ldf["Cobertura"].lajes["R1"] = DadosLaje(12, False, None, None)
+    assert validar(m, lidas) == []
+
+
+def test_laje_que_passa_sobre_viga_metalica(m):
+    """O 3D estende a laje sobre o perfil, e a listagem não conta essa faixa."""
+    m.elementos.append(caixa("viga", "V9", 0, 0, 500, 20, 250, 288))
+    lidas = listagens_do(m, areas={"Térreo": {"Total": 0.0}, "Cobertura": {"Total": 22.02, "L1": 19.0}})
+    del lidas.ldf["Cobertura"].vigas["V9"]
+    lidas.ldf["Cobertura"].nao_lidos = ["V9"]
+    assert resumo(validar(m, lidas)) == [("medida_nao_lida", "aviso", "viga:Cobertura:V9")]
+
+
+@pytest.mark.parametrize("no_3d, na_listagem", [("S9", "S1"), ("S1", "S9")])
+def test_sapata_de_outro_nome(m, no_3d, na_listagem):
+    lidas = listagens_do(m)
+    lidas.sapatas[na_listagem] = lidas.sapatas.pop("S1")
+    lidas.sapatas_dimensionadas = {}
+    s = achar(m, "S1", "Térreo")
+    s.nome, s.tipo, s.secoes = no_3d, "bloco", []  # `montar` chama de bloco a que não está nas listagens
+    alerta = validar(m, lidas)[0]
+    assert (alerta.regra, alerta.nivel, alerta.alvo) == ("backup_misturado", "erro", "fundacao")
+    assert no_3d in alerta.frase and na_listagem in alerta.frase
+
+
+def test_sapata_so_na_listagem_e_a_nao_lida(m):
+    lidas = listagens_do(m, sapatas_nao_lidas=["S9"])
+    assert ("backup_misturado", "erro", "fundacao") in resumo(validar(m, lidas))
+
+
+def test_fundacao_de_titulo_longo_sai_como_numero(m):
+    s = achar(m, "S1", "Térreo")
+    s.nome, s.tipo, s.secoes = "RESERV. 1", "bloco", []
+    lidas = listagens_do(m, blocos=[])
+    lidas.sapatas.pop("S1", None)
+    lidas.sapatas["0001"] = Sapata(120.0, 120.0, 40.0, 20.0)
+    assert "backup_misturado" not in {a.regra for a in validar(m, lidas)}
+    lidas.sapatas["0001"].A = 130.0
+    assert "backup_misturado" in {a.regra for a in validar(m, lidas)}
+
+
+def test_nivel_diferente(m):
+    m.pavimentos[1].nivel = 350
+    alerta, = validar(m, listagens_do(m))
+    assert (alerta.regra, alerta.nivel, alerta.alvo) == ("nivel_diferente", "erro", "Cobertura")
+    assert "300" in alerta.frase and "350" in alerta.frase
+
+
+def test_nivel_com_rebaixo_declarado(m):
+    """Num pavimento quase todo rebaixado o topo comum não é o nível: é o nível menos o rebaixo do LDF."""
+    m.pavimentos[1].nivel = 350
+    lidas = listagens_do(m)
+    for nome in ("V1", "V2", "V3"):
+        lidas.ldf["Cobertura"].rebaixos[nome] = [0.0, 50.0]
+    assert validar(m, lidas) == []
+
+
+def test_nivel_sem_o_que_esta_em_plano_auxiliar(m):
+    """O LDF diz que o elemento está num plano auxiliar, mas não a altura do plano."""
+    m.pavimentos[1].nivel = 350
+    lidas = listagens_do(m)
+    lidas.ldf["Cobertura"].plano_auxiliar = [e.nome for e in m.elementos if e.tipo in ("viga", "laje")]
+    assert validar(m, lidas) == []
+
+
+def com_escada(m, degraus, largura=100, area=1.5):
+    m.elementos.append(escada(*(degrau(1000 + 30 * k, 1030 + 30 * k, 17 * k, 0, largura) for k in range(degraus))))
+    lidas = listagens_do(m, areas={"Térreo": {"Total": 0.0}, "Cobertura": {"Total": 23.02 + area, "E1": area}})
+    lidas.ldf["Cobertura"].lajes["E1"] = DadosLaje(10, False, None, None)
+    lidas.ldf["Cobertura"].marcas["E1"] = "escada"
+    lidas.ldf["Cobertura"].larguras["E1"] = 100.0
+    return validar(m, lidas)
+
+
+@pytest.mark.parametrize("degraus, largura, area, passa", [
+    (5, 100, 1.5, True), (6, 100, 1.5, True),  # o 3D pode ter mais o degrau de chegada, embutido na laje
+    (4, 100, 1.5, False), (7, 100, 1.5, False), (5, 120, 1.5, False), (5, 90, 1.5, False), (5, 100, 1.57, True),
+    (5, 100, 1.69, True), (5, 100, 1.72, False), (5, 100.55, 1.5, True), (5, 100.7, 1.5, False),
+])
+def test_escada_diferente(m, degraus, largura, area, passa):
+    alertas = com_escada(m, degraus, largura, area)
+    assert resumo(alertas) == ([] if passa else [("escada_diferente", "erro", "escada:Cobertura")])
 
 
 # 9.3 e as regras do controlador ---------------------------------------------------------------------
@@ -422,12 +572,18 @@ def test_laje_com_altura_diferente(m):
     assert "L3" in alerta.frase and "15 cm" in alerta.frase and "12 cm" in alerta.frase and "L4" not in alerta.frase
 
 
+def area_da_escada(m):
+    e = next(e for e in m.elementos if e.tipo == "escada")
+    return Polygon(e.contorno).area / 1e4
+
+
 def validar_escada(m, *solidos):
     m.elementos.append(escada(*solidos))
     lidas = listagens_do(m)
     lidas.ldf["Cobertura"].lajes["E1"] = DadosLaje(10, False, None, None)
     lidas.ldf["Cobertura"].marcas["E1"] = "escada"
-    lidas.areas["Cobertura"]["E1"] = 0.0
+    # Sem a área da escada lida, só os espelhos são conferidos.
+    lidas.areas["Cobertura"]["Total"] += area_da_escada(m)
     return validar(m, lidas)
 
 
@@ -487,8 +643,29 @@ def test_assinatura_muda_com_o_valor_e_so_com_ele(m):
     assert assinatura(30.0) == assinatura(30.0) != assinatura(31.0)
 
 
+@pytest.mark.parametrize("tipo, regra", [
+    ("viga", "medida_nao_lida"), ("bloco", "fundacao_sem_quadro"), ("outro", "elemento_desconhecido")])
+def test_assinatura_muda_com_as_medidas(m, tipo, regra):
+    e = caixa(tipo, "X1", 1000, 0, 1100, 20, 250, 300, "Cobertura", tipo_tqs="TIPOCAP" if tipo == "outro" else None)
+    m.elementos.append(e)
+    lidas = listagens_do(m)
+    if tipo == "viga":
+        del lidas.ldf["Cobertura"].vigas["X1"]
+        lidas.ldf["Cobertura"].nao_lidos = ["X1"]
+
+    def assinatura():
+        return next(a.assinatura for a in validar(m, lidas) if a.regra == regra)
+
+    antes = assinatura()
+    e.contorno = [(x, y * 2) for x, y in e.contorno]
+    largo = assinatura()
+    e.z0 -= 10
+    assert len({antes, largo, assinatura()}) == 3
+
+
 def test_ordem_e_ignorar(m):
-    lidas = listagens_do(m, ausentes=["Falta A"], sapatas_nao_lidas=["S9"], e3d_em="2025-01-01T00:00:00")
+    m.elementos.append(caixa("sapata", "S9", 0, 0, 120, 120, -40, 0, "Térreo"))
+    lidas = listagens_do(m, sapatas=listagens_do(modelo_minimo()).sapatas, ausentes=["Falta A"], sapatas_nao_lidas=["S9"], e3d_em="2025-01-01T00:00:00")
     assert [a.nivel for a in validar(m, lidas)] == ["erro", "erro_prancha", "aviso"]
     m.elementos.reverse()
     assert [a.nivel for a in validar(m, lidas)] == ["erro", "erro_prancha", "aviso"]
@@ -503,7 +680,7 @@ DO_ENGENHEIRO = frozenset({"fck_nao_informado", "cobrimento_nao_informado"})
 
 
 @pytest.fixture(scope="module")
-def alertas_reais(tmp_path_factory):
+def reais(tmp_path_factory):
     prontos = {}
 
     def de(apelido):
@@ -511,11 +688,73 @@ def alertas_reais(tmp_path_factory):
             pasta = Path(os.environ["PRANCHAS_MODELOS"], apelido)
             e3d = e3d_do_edificio(pasta)
             lidas = ler_listagens(pasta, e3d)
-            cru = ler(e3d, tmp_path_factory.mktemp(apelido) / "s.json")
-            prontos[apelido] = validar(montar(cru, lidas, apelido), lidas)
+            prontos[apelido] = montar(ler(e3d, tmp_path_factory.mktemp(apelido) / "s.json"), lidas, apelido), lidas
         return prontos[apelido]
 
     return de
+
+
+@pytest.fixture(scope="module")
+def alertas_reais(reais):
+    return lambda apelido: validar(*reais(apelido))
+
+
+def _renomear(e):
+    e.nome = "Z99"
+
+
+def _borda(e):
+    direita = max(x for x, _ in e.contorno)
+    e.contorno = [(x + 50 if x == direita else x, y) for x, y in e.contorno]
+
+
+def _secao_trocada(e):
+    b, h = e.secoes[0].medidas
+    e.secoes = [Secao("R", (b, h - 10))]
+
+
+def _viga_curta(m):
+    """A mais curta que encosta noutra: era a que passava por peça de encontro."""
+    vezes = Counter((e.pavimento, e.nome) for e in m.elementos if e.tipo == "viga")
+    return min(
+        (e for e in m.elementos if e.tipo == "viga" and len(e.secoes) == len(e.solidos) == 1
+         and e.solidos[0].extrusao == e.secoes[0].medidas[1] and vezes[e.pavimento, e.nome] == 1),
+        key=lambda e: (Polygon(e.contorno).length, e.id),
+    )
+
+
+def _primeiro(tipo):
+    return lambda m: next(e for e in m.elementos if e.tipo == tipo)
+
+
+def _meia_escada(e):
+    e.solidos = e.solidos[:len(e.solidos) // 2]
+    e.contorno = list(unary_union([
+        Polygon([p[:2] for p in f]) for s in e.solidos for f in s.faces if len({p[2] for p in f}) == 1
+    ]).convex_hull.exterior.coords)[:-1]
+
+
+@pytest.mark.real
+@pytest.mark.parametrize("escolher, mudar, regra", [
+    (_primeiro("pilar"), _renomear, "backup_misturado"), (_primeiro("viga"), _renomear, "backup_misturado"),
+    (_primeiro("laje"), _renomear, "backup_misturado"), (_primeiro("sapata"), _renomear, "backup_misturado"),
+    (_viga_curta, _secao_trocada, "secao_diferente"), (_primeiro("laje"), _borda, "area_diferente"),
+    (_primeiro("escada"), _meia_escada, "escada_diferente"),
+])
+def test_modelo_real_alterado(escolher, mudar, regra, reais):
+    m, lidas = reais("lote39")
+    m = deepcopy(m)
+    mudar(escolher(m))
+    assert regra in {a.regra for a in validar(m, lidas) if a.nivel == "erro"}
+
+
+@pytest.mark.real
+@pytest.mark.parametrize("apelido", APELIDOS)
+def test_nivel_real_alterado(apelido, reais):
+    m, lidas = reais(apelido)
+    m = deepcopy(m)
+    m.pavimentos[-1].nivel += 50
+    assert ("nivel_diferente", "erro", m.pavimentos[-1].nome) in resumo(validar(m, lidas))
 
 
 @pytest.mark.real
@@ -533,6 +772,8 @@ def test_avisos_reais(alertas_reais):
     contagem = {a: Counter(x.regra for x in alertas_reais(a) if x.nivel == "aviso") for a in APELIDOS}
     assert contagem["418"]["datas_distantes"] == contagem["2501"]["datas_distantes"] == 1
     assert not any(contagem[a]["datas_distantes"] for a in ("2579", "lote39", "joao-aldeia"))
+    # O CONT. 1, 2 e 3 do 2501 têm a medida: a listagem os traz com número. Sobram as cinco vigas metálicas.
+    assert contagem["2501"]["medida_nao_lida"] == 5
     assert contagem["2579"]["sapata_dimensionada_diferente"] == 76
     # A escada do Lote 39 chega ao primeiro degrau com 18 e 21 cm; os outros têm 17,5 e 17.
     assert contagem["lote39"]["espelhos_diferentes"] == 1

@@ -50,6 +50,11 @@ class LdfPavimento:
     marcas: dict[str, str] = field(default_factory=dict)
     # tabela ("vigas", "pilares" ou "lajes") → nome → quantos elementos têm esse nome, quando mais de um
     repetidos: dict[str, dict[str, int]] = field(default_factory=dict)
+    # DFS de vigas e lajes, na ordem dos valores: quanto o topo fica abaixo do nível do pavimento
+    rebaixos: dict[str, list[float]] = field(default_factory=dict)
+    # PAX de vigas e lajes: estão num plano auxiliar, fora do nível do pavimento, e o LDF não traz a altura do plano
+    plano_auxiliar: list[str] = field(default_factory=list)
+    larguras: dict[str, float] = field(default_factory=dict)  # dos lances de escada
 
 
 @dataclass
@@ -81,6 +86,7 @@ class Listagens:
     cotas: dict[str, dict[str, float]] = field(default_factory=dict)
     # data-hora local de gravação do .E3D. O formato não guarda a data: é a do arquivo, que o tar preserva.
     e3d_em: str | None = None
+    blocos: list[str] = field(default_factory=list)  # blocos sobre estacas do LDF, que não têm as medidas lidas
 
 
 def ler_listagens(pasta: Path, e3d: Path | None = None) -> Listagens:
@@ -99,7 +105,8 @@ def ler_listagens(pasta: Path, e3d: Path | None = None) -> Listagens:
             r.ausentes.append(f"Incompleto: {nome}/{nome}.LDF")
         else:
             r.ldf[nome] = ler_ldf(texto)
-            sapatas, nao_lidas = ler_fundacoes(texto)
+            sapatas, nao_lidas, blocos = ler_fundacoes(texto)
+            r.blocos = sorted({*r.blocos, *blocos})
             if _registros(texto, "Dimensões de vigas") and not _cobrimentos_vigas(_estrib(pavimento)):
                 r.sem_cobrimento.append(nome)
             for sapata in nao_lidas:
@@ -188,6 +195,19 @@ def ler_ldf(texto: str) -> LdfPavimento:
         if mais_de_um := {nome: n for nome, n in contagem.items() if n > 1}:
             r.repetidos[tabela] = mais_de_um
 
+    for geometria, linhas in ((geo_vigas, vigas), (geo_lajes, lajes)):
+        titulos = _titulos(geometria)
+        r.plano_auxiliar += [titulos.get(nome, nome) for nome, resto in linhas if re.search(rf" PAX {_N}(?= |$)", resto)]
+        for nome, resto in [*geometria, *linhas]:
+            for valor in re.findall(rf" DFS ({_N})(?= |$)", re.sub(r"'[^']*'", "", resto)):
+                r.rebaixos.setdefault(titulos.get(nome, nome), []).append(float(valor))
+    r.rebaixos = {nome: sorted(set(valores)) for nome, valores in r.rebaixos.items()}
+    titulos = _titulos(geo_lajes)
+    for nome, resto in geo_lajes:
+        # INC de um lance: comprimento, largura e as alturas do pé e da chegada.
+        if lance := re.search(rf" LANCE .*? INC {_N} ({_N}) ", resto):
+            r.larguras[titulos.get(nome, nome)] = float(lance[1])
+
     repetidas = set()
     geo_pilares = [(nome, resto) for nome, resto in geo_pilares if nome not in fundacoes]
     for geometria, marcas in ((geo_vigas, MARCAS_VIGA), (geo_pilares, MARCAS_PILAR), (geo_lajes, MARCAS_LAJE)):
@@ -209,18 +229,20 @@ def _fundacoes(geometria: list[tuple[str, str]], dimensoes: list[tuple[str, str]
     return [nome for nome in nomes if nome not in ficticios]
 
 
-def ler_fundacoes(texto: str) -> tuple[dict[str, Sapata], set[str]]:
-    """Sapatas do LDF e as fundações cuja medida não foi reconhecida. Bloco não é sapata: fica de fora."""
+def ler_fundacoes(texto: str) -> tuple[dict[str, Sapata], set[str], set[str]]:
+    """Sapatas do LDF, as fundações cuja medida não foi reconhecida e os blocos, só pelo nome."""
     geometria, dimensoes = (_registros(texto, f"{t} de pilares") for t in ("Geometria", "Dimensões"))
     titulos, linhas = _titulos(geometria), {}
     for nome, resto in dimensoes:
         linhas.setdefault(nome, []).append(resto)
-    sapatas, ruins = {}, set()
+    sapatas, ruins, blocos = {}, set(), set()
     for nome in _fundacoes(geometria, dimensoes):
         for resto in linhas.get(nome, [""]):
-            if not LINHA_BLOCO.fullmatch(resto):
+            if LINHA_BLOCO.fullmatch(resto):
+                blocos.add(titulos.get(nome, nome))
+            else:
                 _guardar(sapatas, titulos.get(nome, nome), _medidas_da_sapata(resto), ruins)
-    return sapatas, ruins
+    return sapatas, ruins, blocos
 
 
 def _medidas_da_sapata(resto: str) -> Sapata | None:

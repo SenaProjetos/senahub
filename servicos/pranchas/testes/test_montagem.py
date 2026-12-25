@@ -324,3 +324,12 @@ def test_niveis_reais(montado):
     assert list(niveis["lote39"].items()) == [
         ("Fundacao", 0), ("TÉRREO", 250), ("PAV-SUPERIOR", 565), ("COBERTA", 865), ("ÁTICO", 975)]
     assert niveis["418"]["1PAV"] == 402 and niveis["418"]["PatRampa2"] == -28
+
+
+def test_pilar_de_titulo_longo_tem_a_secao_do_numero():
+    """O LDF troca o título longo por 0001: acha-se pela seção."""
+    lidas = listagens()
+    lidas.ldf["Térreo"].pilares = {"0001": Secao("R", (14, 200)), "0002": Secao("R", (14, 300))}
+    m = montar(cru(solido("TIPOPILAR", "PAR. 1", ret(0, 0, 14, 300)), solido("TIPOPILAR", "PAR. 2", ret(50, 0, 64, 200)),
+                   solido("TIPOPILAR", "PAR. 3", ret(90, 0, 104, 250))), lidas, "E")
+    assert [e.secoes for e in m.elementos] == [[Secao("R", (14, 300))], [Secao("R", (14, 200))], []]
