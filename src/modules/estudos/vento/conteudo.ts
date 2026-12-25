@@ -100,7 +100,7 @@ export const confirmacaoSchema = z.object({
   assinatura: z.string().max(200_000),
   por: texto(200),
   em: texto(40),
-  justificativa: z.string().max(2000).optional(),
+  justificativa: z.string().max(2000, "A justificativa aceita até 2000 caracteres.").optional(),
 });
 
 const caManualSchema = z.object({

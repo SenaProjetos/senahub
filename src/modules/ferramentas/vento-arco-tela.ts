@@ -12,6 +12,7 @@ import { calcularArco, type ResultadoArco } from "./calc/vento/estruturas/arco/c
 import type { CasoParaBaixo, EntradaArco } from "./calc/vento/estruturas/arco/entrada";
 import { geometriaArco } from "./calc/vento/estruturas/arco/geometria";
 import { problemasDoArco } from "./calc/vento/estruturas/arco/regras";
+import { ROTULO_CASO_PARA_BAIXO } from "./calc/vento/estruturas/arco/rotulos";
 import { novaAprovacaoLeituras, type AprovacaoLeituras, type Leitura } from "./calc/vento/estruturas/leituras";
 import type { ParametrosS1 } from "./calc/vento/s1";
 import { DIRECOES, type Categoria, type Classe, type Direcao, type GrupoS3 } from "./calc/vento/tipos";
@@ -68,11 +69,7 @@ export type EstadoArco = {
 export const CONDICOES_ARCO: readonly CondicaoArco[] = ["fechado", "aberto"];
 export const ROTULO_CONDICAO_TELA: Record<CondicaoArco, string> = { fechado: "Fechado (com paredes)", aberto: "Aberto (sem paredes)" };
 export const CASOS_PARA_BAIXO: readonly TipoCasoParaBaixo[] = ["tab25", "informado", "nenhum"];
-export const ROTULO_CASO_PARA_BAIXO: Record<TipoCasoParaBaixo, string> = {
-  tab25: "Tab. 25 equivalente",
-  informado: "Coeficientes informados",
-  nenhum: "Sem caso para baixo",
-};
+export { ROTULO_CASO_PARA_BAIXO };
 
 const CTS: readonly Ct[] = ["0.01", "0.02", "0.04"];
 

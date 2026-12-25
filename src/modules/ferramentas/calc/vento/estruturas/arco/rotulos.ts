@@ -49,6 +49,13 @@ export const sentidoFh = (fh: number) => (Math.abs(fh) < EPS ? "" : fh > 0 ? "pa
 /** Componente vertical (positivo = para baixo) em palavras. */
 export const sentidoFv = (fv: number) => (Math.abs(fv) < EPS ? "" : fv > 0 ? "para baixo" : "para cima");
 
+/** O nome curto de cada opção do caso para baixo: o seletor da tela e o título do caso no DXF. */
+export const ROTULO_CASO_PARA_BAIXO: Record<CasoParaBaixo["tipo"], string> = {
+  tab25: "Tab. 25 equivalente",
+  informado: "Coeficientes informados",
+  nenhum: "Sem caso para baixo",
+};
+
 /** O caso para baixo escolhido, para a tabela da entrada. */
 export function descricaoCasoParaBaixo(c: CasoParaBaixo): string {
   switch (c.tipo) {

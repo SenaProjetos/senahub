@@ -347,7 +347,7 @@ function leiturasCalha(g: GeometriaGalpao): Leitura[] {
         chave: "tab9.locais",
         tabela: "Tab. 9",
         tipo: "extrapolacao",
-        grandeza: "cpe médio das ações locais (decisão 9)",
+        grandeza: "cpe médio das ações locais",
         entrada: `a/b = ${f2(g.ab)}`,
         base: "figuras de a/b = 1 e 2",
         resultado: "figura de a/b = 2",

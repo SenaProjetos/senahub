@@ -162,6 +162,14 @@ describe("calcularArco — fechado (memorial vento2)", () => {
     expect(pendenciasDasColunas(["0|0"], ["0|0"])).toEqual([]);
   });
 
+  it("a pendência nomeia o caso em palavras, nunca pelo id interno", () => {
+    expect(pendenciaSemColunas("90|-0.3").mensagem).toContain("“Vento a 90°, cpi −0,3”");
+    expect(pendenciaSemColunas("0|0.2").mensagem).toContain("“Vento a 0°, cpi +0,2”");
+    expect(pendenciaSemColunas("180|0").mensagem).toContain("“Vento a 180°, cpi 0”");
+    expect(pendenciaSemColunas("90|-0.3").mensagem).not.toContain("|");
+    expect(pendenciaSemColunas("90|-0.3").mensagem).toMatch(/avise o suporte\.$/);
+  });
+
   it("a < b: os pórticos têm colunas", () => {
     const curto = calcularArco(arcoDeReferencia({ a: 20 }));
     expect(curto.pendencias).toEqual([]);

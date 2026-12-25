@@ -181,7 +181,7 @@ function secaoEntrada(e: EntradaArco, r: ResultadoArco, ctx: ContextoMemoriaVent
       { simbolo: "f/b", descricao: "Relação flecha / vão", valor: fx(g.fb, 3) },
       { simbolo: "h/b", descricao: "Relação altura do arranque / vão", valor: fx(g.hb, 3) },
       { simbolo: "a/b", descricao: "Relação comprimento / vão (campo dos ensaios: 0,5 < a/b < 3)", valor: fx(g.ab, 3) },
-      ...(fechado
+      ...(fechado || e.casoParaBaixo.tipo !== "tab25" || !temCasoParaBaixo(r)
         ? []
         : [
             {

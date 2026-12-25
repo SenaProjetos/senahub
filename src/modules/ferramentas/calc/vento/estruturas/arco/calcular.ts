@@ -23,6 +23,7 @@ import { envoltoriaDasBarras, posicoesDosPorticos, type CargaBarra, type Posicao
 import { juntarLeituras, type Leitura } from "../leituras";
 import { qEstrutura, qVedacao } from "../q";
 import type { FaixaQ } from "../tipos";
+import { fmtSinal } from "../unidades";
 import { casosDaCobertura, type CasoArco } from "./casos";
 import { atritoDoAberto, telhasDoArco, type TelhasArco } from "./complementos";
 import type { EntradaArco } from "./entrada";
@@ -54,9 +55,19 @@ export const pendenciaSemColunas = (id: string): Pendencia => ({
   codigo: "entrada_incompleta",
   alvo: "cpi",
   mensagem:
-    `O caso ${id} da cobertura não tem o caso das paredes com a mesma pressão interna: o pórtico ficaria sem as colunas. ` +
-    "Confira a condição de permeabilidade.",
+    `A cobertura no caso “${casoEmPalavras(id)}” não tem o caso das paredes com a mesma pressão interna: o pórtico ficaria ` +
+    "sem as colunas. Confira a condição de permeabilidade; se a condição estiver certa, avise o suporte.",
 });
+
+/** O id `${direção}|${cpi}` do caso (ex.: "90|-0.3") em palavras, como no título do caso: "Vento a 90°, cpi −0,3". */
+function casoEmPalavras(id: string): string {
+  const [direcao, cpiTexto] = id.split("|");
+  const cpi = Number(cpiTexto);
+  if (!direcao || cpiTexto === undefined || !Number.isFinite(cpi)) return id;
+  const casas = Number.isInteger(Math.round(cpi * 1000) / 100) ? 1 : 2;
+  const valor = Math.abs(cpi) < 1e-9 ? "0" : `${cpi > 0 ? "+" : ""}${fmtSinal(cpi, casas)}`;
+  return `Vento a ${direcao}°, cpi ${valor}`;
+}
 
 /** Fechado: uma pendência por caso da cobertura sem o caso de paredes de mesmo id. */
 export function pendenciasDasColunas(idsCobertura: string[], idsParedes: string[]): Pendencia[] {

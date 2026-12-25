@@ -119,7 +119,7 @@ export function avisosDoCarregamento2(cMais08: Cpe6, tg: number): string[] {
     const cp2 = i < 3 ? t.cpb : t.cps;
     if (cp2 < -EPS && c > cp2 + EPS) {
       avisos.push(
-        `Tab. 25, carregamento 2 (não considerado, D4): na parte ${i + 1}, contada a partir do barlavento, o caso cpi +0,8 (c = ${fmtSinal(c, 2)}) não ` +
+        `Tab. 25, carregamento 2 (não considerado): na parte ${i + 1}, contada a partir do barlavento, o caso cpi +0,8 (c = ${fmtSinal(c, 2)}) não ` +
           `envolve a sucção do carregamento 2 (${fmtSinal(cp2, 2)}).`,
       );
     }

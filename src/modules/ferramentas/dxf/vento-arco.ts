@@ -14,7 +14,7 @@ import { AlinhamentoH, AlinhamentoV, DxfDocumento } from "@/lib/dxf";
 import type { ResultadoArco } from "../calc/vento/estruturas/arco/calcular";
 import type { CasoArco } from "../calc/vento/estruturas/arco/casos";
 import type { EntradaArco } from "../calc/vento/estruturas/arco/entrada";
-import { sentidoNoArco } from "../calc/vento/estruturas/arco/rotulos";
+import { ROTULO_CASO_PARA_BAIXO, sentidoNoArco } from "../calc/vento/estruturas/arco/rotulos";
 import { kNParaTf } from "../calc/vento/estruturas/unidades";
 import { nomeCamadaDoCaso } from "./vento-galpao";
 
@@ -67,9 +67,10 @@ function sentidoAscii(c: number, tipo: CasoArco["tipo"]): string {
   return ascii(s);
 }
 
-function tituloDoCaso(caso: CasoArco, i: number): string {
+function tituloDoCaso(caso: CasoArco, i: number, opcaoParaBaixo: EntradaArco["casoParaBaixo"]["tipo"]): string {
   const vento = `CASO ${i + 1} - vento a ${caso.direcao} graus (${SENTIDO_DO_VENTO[caso.direcao] ?? ""})`;
-  if (caso.tipo === "para_baixo") return ascii(`${vento} - para baixo - ${caso.rotulo.split(" — ").slice(1).join(" — ")}`);
+  // O sufixo é o nome da opção escolhida (o mesmo do seletor), nunca um pedaço do rótulo do caso.
+  if (caso.tipo === "para_baixo") return ascii(`${vento} - para baixo - ${ROTULO_CASO_PARA_BAIXO[opcaoParaBaixo]}`);
   return `${vento} - cpi = ${numero(Number((caso.cpi ?? 0).toFixed(3)), 3).replace(/,?0+$/, "")}`;
 }
 
@@ -136,7 +137,7 @@ export function desenharArco(e: EntradaArco, r: ResultadoArco): DxfDocumento {
     doc.cotaLinear(c0, { x: c1.x, y: c0.y }, -(2 * altTexto + 1500), { camada: "COTAS", altura: altTexto, texto: `a = ${numero(e.a, 2)} m` });
     doc.cotaLinear(c0, { x: c0.x, y: c1.y }, 2 * altTexto + 1500, { camada: "COTAS", altura: altTexto, texto: `b = ${numero(e.b, 2)} m` });
 
-    doc.texto({ x: c0.x, y: c1.y + 4.5 * altTexto }, altTexto * 1.4, tituloDoCaso(caso, i), { camada: "TEXTO" });
+    doc.texto({ x: c0.x, y: c1.y + 4.5 * altTexto }, altTexto * 1.4, tituloDoCaso(caso, i, e.casoParaBaixo.tipo), { camada: "TEXTO" });
     doc.texto({ x: c0.x, y: c1.y + 2.2 * altTexto }, altTexto, convencao(caso, fechado), { camada: "TEXTO" });
 
     cursor = c1.y + FOLGA_ENTRE_PLANTAS;

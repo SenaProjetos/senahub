@@ -38,7 +38,8 @@ export const TIPO_ESTUDO_DESCRICAO: Record<TipoDeEstudo, string> = {
     "Pressões por zona, cargas nos pórticos, terças e atrito de um galpão (duas águas, uma água ou calha central), com a localização e o terreno do projeto.",
   [TIPO_ESTUDO_VENTO_COBERTURA_ISOLADA]: 
     "Panos, cargas nos pórticos, terças, atrito, abas e vedações de uma cobertura isolada (uma ou duas águas), pelas Tabelas 24/25 ou como edificação fechada, com a localização e o terreno do projeto.",
-  [TIPO_ESTUDO_VENTO_ARCO]: "Abóbada cilíndrica (6.2.3), fechada ou aberta (7.2)",
+  [TIPO_ESTUDO_VENTO_ARCO]:
+    "Coeficientes por parte, cargas nos pórticos, terças, telhas e atrito de uma cobertura em arco (abóbada cilíndrica, 6.2.3), fechada ou aberta (7.2), com a localização e o terreno do projeto.",
 };
 
 /** Tipo gravado → tipo conhecido. Qualquer outra coisa (linha antiga, nula) cai no legado. */

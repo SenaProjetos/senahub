@@ -18,7 +18,7 @@ describe("documento do estudo de vento em cobertura em arco", () => {
     expect(tipoVento("vento_arco")).toBe(true);
     expect(tipoDaLinha("vento_arco")).toBe("vento_arco");
     expect(TIPO_ESTUDO_ROTULO.vento_arco).toBe("Vento — cobertura em arco");
-    expect(TIPO_ESTUDO_DESCRICAO.vento_arco).toBe("Abóbada cilíndrica (6.2.3), fechada ou aberta (7.2)");
+    expect(TIPO_ESTUDO_DESCRICAO.vento_arco).toMatch(/^Coeficientes por parte, .*cobertura em arco .*, com a localização e o terreno do projeto\.$/);
   });
 
   it("a validação do motor é a da calculadora do arco no registro", () => {

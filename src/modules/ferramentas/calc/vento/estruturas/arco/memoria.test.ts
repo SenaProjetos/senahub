@@ -184,6 +184,14 @@ describe("memoriaArco — aberto", () => {
     expect(com).toContain(FRASE_BASE_BAIXO);
   });
 
+  it("o tgθeq da geometria só com o caso para baixo da Tabela 25", () => {
+    expect(tudo(gerar(ARCO_ABERTO_DE_TESTE))).toContain("tgθeq = 2f/b");
+    expect(tudo(gerar(arcoDeReferencia({ condicao: "aberto", casoParaBaixo: { tipo: "nenhum" } })))).not.toContain("tgθeq = 2f/b");
+    const informado = arcoDeReferencia({ condicao: "aberto", casoParaBaixo: { tipo: "informado", partes1a3: 0.5, partes4a6: 0.2 } });
+    expect(tudo(gerar(informado))).not.toContain("tgθeq = 2f/b");
+    expect(tudo(gerar(ARCO_DE_TESTE))).not.toContain("tgθeq = 2f/b");
+  });
+
   it("com `tab25` fora de tgθeq (sem caso para baixo, com pendência), nenhuma das duas frases", () => {
     const e = arcoDeReferencia({ condicao: "aberto", f: 0.9 });
     const r = calcularArco(e);

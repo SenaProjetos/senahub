@@ -82,7 +82,7 @@ export function EstudosView({ projetoId, estudos, podeEditar, emValidacao, tipos
         <div className="min-w-0">
           <h2 className="text-xl font-bold tracking-tight">Estudos</h2>
           <p className="text-sm text-muted-foreground">
-            Estudos de engenharia do projeto: cargas elétricas (por ambiente ou demanda pelo método da concessionária), forças de vento nas torres e vento em galpão.
+            Estudos de engenharia do projeto: cargas elétricas (por ambiente ou demanda pelo método da concessionária), forças de vento nas torres e vento em galpão, cobertura isolada e cobertura em arco.
           </p>
         </div>
         {podeEditar && (
@@ -107,7 +107,7 @@ export function EstudosView({ projetoId, estudos, podeEditar, emValidacao, tipos
         <EmptyState
           icon={Ruler}
           title="Nenhum estudo neste projeto"
-          description={podeEditar ? "Crie o primeiro: cargas elétricas, vento nas torres ou vento em galpão." : MOTIVO_SEM_EDICAO}
+          description={podeEditar ? "Crie o primeiro: cargas elétricas, vento nas torres ou vento em galpão, cobertura isolada ou cobertura em arco." : MOTIVO_SEM_EDICAO}
           action={
             podeEditar ? (
               <Button type="button" size="sm" onClick={() => setNovoAberto(true)}>
