@@ -99,3 +99,27 @@ def test_le_os_cinco(apelido, tmp_path):
             sem_listagem.add(e["titulo"])
     # No 2501 o 3D e as listagens são de processamentos diferentes.
     assert sem_listagem == ({"CONT. 1", "CONT.2", "CONT.3"} if apelido == "2501" else set())
+
+
+@pytest.mark.real
+@pytest.mark.parametrize("apelido, quantas", [("2579", 88), ("418", 119), ("lote39", 27), ("joao-aldeia", 21)])
+def test_sapatas_do_ldf_conferem_com_o_3d(apelido, quantas, tmp_path):
+    pasta = Path(os.environ["PRANCHAS_MODELOS"], apelido)
+    solidos = {}
+    for e in ler(e3d_do_edificio(pasta), tmp_path / "s.json")["elementos"]:
+        if e["tipo"] == "TIPOFUND":
+            solidos.setdefault(e["titulo"], {})[e["hz"] is None] = e
+    sapatas = ler_listagens(pasta).sapatas
+    assert set(sapatas) == set(solidos) and len(sapatas) == quantas
+    for nome, s in sapatas.items():
+        base, tronco = solidos[nome][False], solidos[nome][True]
+        nivel_topo = max(p[2] for f in tronco["faces"] for p in f)
+        topo = next(f for f in tronco["faces"] if all(p[2] == nivel_topo for p in f))
+        assert lados(base["faces"][0]) == pytest.approx(sorted((s.A, s.B)), abs=0.01), nome
+        assert lados(topo) == pytest.approx(sorted((s.topo_a, s.topo_b)), abs=0.01), nome
+        assert -base["hz"] == s.h0, nome
+        assert nivel_topo - base["faces"][0][0][2] - base["hz"] == pytest.approx(s.H), nome
+
+
+def lados(face) -> list[float]:
+    return sorted(math.dist(face[k][:2], face[k + 1][:2]) for k in (0, 1))

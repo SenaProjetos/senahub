@@ -1,5 +1,6 @@
 import json
 import os
+from datetime import datetime
 from pathlib import Path
 
 import pytest
@@ -10,6 +11,7 @@ from pranchas.listagens import (
     ler_areas,
     ler_cobrimentos,
     ler_fck,
+    ler_fundacoes,
     ler_ldf,
     ler_listagens,
     ler_sapatas,
@@ -30,11 +32,17 @@ $
         N         15AV219  
   V9     'VT1 [B26 - B22]' EIXO    46P8026     47P8022 
   V1004  'V4' EIXO    44P13       94RV1033  
+  V2     EIXO FIC 2 11     84 PF 0 0 15.00 15.00 0 DFS 315.00
+  V8002  'VR2' EIXO PINF    76P8003 DFS 0.00
 $
 $     Geometria de pilares
 $
   P5     16 CON
+  P28    12 NAS
+  P29    'CONT. 1' 13 MOR
+  P99    60 FUNDACAO SVENTO NDETALHAR FICTICIO
   P8001  'S1' 18 FUNDACAO RP1 SVENTO
+  P8003  'B3' 76 FUNDACAO RP3 SVENTO
 $
 $     Geometria de lajes
 $
@@ -43,6 +51,10 @@ $
   L2      GRE AREA 55255.97     5 LIV    25    61    60    59    58 LIV -
             57    56    55    54    53    52    51    50     4 ANG -35.000
   L3      GRE AREA 208315.57    31    32 LIV    63    62    61    25    65 
+  L104    GRE PATAMAR AREA 30004.26    89 LIV    90 ANG 305.000 IDENTESC 'Escada-1'
+  L8002  'E2' GRE LANCE 25.50 17.50 10 AREA 25630.54 -
+         INC 205.00 125.05 157.00 315.00 2 0 305.00    92 DFS 315.00 ANG 305.000
+  L8003  'R1' GRE AREA 46038.06 INC 10.00 0.00 5.00 ANG 0.000
 $
 $     Formas de nervuras
 $
@@ -71,7 +83,11 @@ $
   PSU 17  -2536.893612,860.968422; -2524.606331,869.572068; -
          -2541.813624,894.146630; -2554.100905,885.542983; -
          -2536.893612,860.968422;
-  P8001  R 110.000/110.000  BASE 55.000000,55.000000
+  P8001  R 40.000/25.000  BASE 20.000000,12.500000 EMCONTSOL -
+         FUNDACAO 0 0 0.0 0.0 1 110.00 120.00 40.00 25.00 -0.00 0.00 40.00 20.00 -
+         20.00 0.000 0.880 0.353
+  P8003  R 70.000/70.000  ANG 358.399 BASE 35.000022,41.026315 DFS 60.000 -
+         FUNDACAO 1 0 0.0 0.0 1 70.00 70.00 70.00 1 0 40.00 20.00 0.00 0.00 35.00 400.00 358.399 1.960 0.343
 $
 $     Dimensões de lajes
 $
@@ -100,7 +116,7 @@ def test_ldf_usa_o_titulo_que_aparece_no_3d():
 
 
 def test_ldf_pilares():
-    # O PSU não troca a seção e a fundação (P8001, título S1) não é pilar.
+    # O PSU não troca a seção e a fundação (S1, B3) não é pilar.
     assert ler_ldf(LDF).pilares == {
         "P5": Secao("R", (15.0, 30.0)),
         "P7": Secao("C", (40.0,)),
@@ -131,6 +147,10 @@ def test_ldf_perfil_metalico_nao_vira_retangulo():
         ("S1 15.0/45.0 DFS", "S1 15.0/45.015.0/45.0 DFS", "vigas", "V1"),
         ("S1 15.0/45.0 DFS", "S1 0.0/45.0 DFS", "vigas", "V1"),
         ("S1 15.0/45.0 DFS", "S1 ****/45.0 DFS", "vigas", "V1"),
+        ("DFS 53.00 TOR 6.67", "SEC W150 TOR 6.67", "vigas", "V1"),
+        ("DFS 53.00 TOR 6.67", "MIS 60.0 TOR 6.67", "vigas", "V1"),
+        ("DFS 53.00 TOR 6.67", "T 60.0 10.0 TOR 6.67", "vigas", "V1"),
+        ("ANG 35.000 BASE 7.499133", "MIS 60.0 BASE 7.499133", "pilares", "P5"),
         ("S2 15.0/75.0", "S3 15.0/75.0", "vigas", "V2"),
         ("S6 -\n         20.0/40.0", "S6 -\n         ", "vigas", "V3"),
         ("S6 -\n         20.0/40.0 VOL 51332.00 2053280.00", "S6 20.0/40.0 -", "vigas", "V3"),
@@ -144,7 +164,7 @@ def test_ldf_perfil_metalico_nao_vira_retangulo():
     ],
 )
 def test_ldf_fora_do_formato_fica_nao_lido(certo, errado, tabela, nome):
-    assert LDF.count(certo) == 1
+    assert LDF.count(certo) == 1, certo
     antes, depois = ler_ldf(LDF), ler_ldf(LDF.replace(certo, errado))
     esperado = getattr(antes, tabela)
     del esperado[nome]
@@ -155,6 +175,37 @@ def test_ldf_fora_do_formato_fica_nao_lido(certo, errado, tabela, nome):
 def test_ldf_nome_repetido_com_medidas_diferentes_fica_nao_lido():
     ldf = ler_ldf(LDF.replace("  V3     S1", "  V1     S1"))
     assert "V1" not in ldf.vigas and "V1" in ldf.nao_lidos
+
+
+def test_ldf_marcas():
+    assert ler_ldf(LDF).marcas == {
+        "V2": "ficticia", "VR2": "rampa_de_baixo", "P28": "nasce", "CONT. 1": "morre", "P99": "ficticia",
+        "L104": "escada", "E2": "escada", "R1": "rampa",
+    }
+
+
+def test_fundacoes():
+    # O bloco (B3) não é sapata. O pilar do dimensionamento pode ser antigo: px e py ficam vazios.
+    assert ler_fundacoes(LDF) == ({"S1": Sapata(110.0, 120.0, 40.0, 20.0, topo_a=40.0, topo_b=25.0)}, set())
+
+
+@pytest.mark.parametrize(
+    "certo, errado",
+    [
+        ("110.00 120.00 40.00", "110.00120.00 40.00"),
+        ("110.00 120.00 40.00", "110.00 0.00 40.00"),
+        ("20.00 -\n         20.00 0.000", "20.00 -\n         25.00 0.000"),
+        ("EMCONTSOL -", "MIS 60.0 -"),
+        ("FUNDACAO 0 0", "FUNDACAO 7 0"),
+        ("EMCONTSOL -\n         FUNDACAO 0 0 0.0 0.0 1 110.00 120.00 40.00 25.00 -0.00 0.00 40.00 20.00 -\n"
+         "         20.00 0.000 0.880 0.353", "EMCONTSOL"),  # a geometria diz que é fundação; a medida não veio
+    ],
+)
+def test_sapata_do_ldf_fora_do_formato(certo, errado):
+    assert LDF.count(certo) == 1
+    texto = LDF.replace(certo, errado)
+    assert ler_fundacoes(texto) == ({}, {"S1"})
+    assert "S1" not in ler_ldf(texto).pilares
 
 
 def test_ldf_sem_secoes():
@@ -181,6 +232,8 @@ def test_fck():
     "texto",
     [
         "",
+        "\n".join(GREFOR.splitlines()[3:]),  # só uma das duas leituras
+        "\n".join(GREFOR.splitlines()[:3]),
         GREFOR.replace("30 MPa", "35 MPa"),  # os dois não concordam
         GREFOR.replace("30         ( FCK", "3013900.00( FCK"),
         GREFOR.replace("30 MPa", "300 kgf/cm2"),
@@ -204,6 +257,7 @@ PILAR:P1                                                                        
 Lance  Título         Seção         Área   NFer  Bitola PDD      As   Taxa  Estr   C/  PP  fck   Cobr    T  Lbd    Ni  2OrdM
                        [cm]         [cm2]         [mm]  x y    [cm2]   [%]  [mm]  [cm]    (MPa)  (cm)
    9  Patamar2        15.x  35.     525.0    0    12.5  S S      4.9  0.93   6.3          35.0    2.5                               
+   2   1o Andar       15.x  35.     525.0    8    10.0  N N      6.3  0.45   5.0  12.0 N  35.0    2.5  19.9  51. 0.0930 ----        
    8  Patamar1        15.x  35.     525.0    4    12.5  S S      4.9  0.93   6.3  15.0 N  35.0    2.5   9.5  74. 0.0381 ----        
 -----------------------------------------------------------------------------------------------------------------------------------
 """
@@ -237,6 +291,11 @@ def test_cobrimentos_diferentes_aparecem_todos(tmp_path):
     assert ler_cobrimentos(tmp_path) == {"viga": {2.5, 3.0}}
 
 
+def test_cobrimento_de_andar_que_comeca_com_numero(tmp_path):
+    texto = SELEC.replace("2.5  19.9", "3.0  19.9")
+    assert ler_cobrimentos(gravar(tmp_path, selec=texto)) == {"pilar": {2.5, 3.0}}
+
+
 @pytest.mark.parametrize(
     "arquivo, texto",
     [
@@ -245,6 +304,7 @@ def test_cobrimentos_diferentes_aparecem_todos(tmp_path):
         ("selec", SELEC.replace("35.0    2.5   9.5", "35.02.5   9.5")),
         ("selec", SELEC.replace("35.0    2.5   9.5", "35.0          9.5")),
         ("selec", SELEC.replace("2.5   9.5", "0.0   9.5")),
+        ("selec", SELEC.replace("   8  Patamar1", "****  Patamar1")),
         ("dimsap", DIMSAP.replace("3.0", "****")),
     ],
 )
@@ -263,6 +323,7 @@ Elemento     Área        Área de    Volume de     Comprimento     Comprimento
    V1           .55         3.49          .25           3.675           3.675
    V9          2.10        10.26         1.05          10.684           5.342
    VT1 [B       .68         3.42          .27           3.416           3.416
+   CONT.        .27        13.50          .88          .16
    VESC10       .68         3.42          .27           3.416           3.416
    V12         1.2910       6.10
           ---------    ---------    ---------   -------------   -------------
@@ -353,14 +414,41 @@ def test_listagens_ida_e_volta(tmp_path):
     assert list(lidas.ldf) == ["Térreo"]  # o prédio de dentro não entra
     assert lidas.fck == {"Térreo": 30.0}
     assert lidas.ausentes == []
+    assert lidas.sapatas == {"S1": Sapata(110.0, 120.0, 40.0, 20.0, topo_a=40.0, topo_b=25.0)}
+    assert lidas.sapatas_dimensionadas == ler_sapatas(S0001)
+    assert lidas.sapatas_nao_lidas == []
     cru = listagens_para_json(lidas)
     assert cru["cobrimentos"]["viga"] == [2.5, 3.0]
     assert listagens_de_json(json.loads(json.dumps(cru))) == lidas
 
 
+def test_sapata_nao_lida_e_a_mesma_com_medidas_diferentes(tmp_path):
+    gravar(tmp_path, ldf=LDF.replace("110.00 120.00 40.00", "110.00120.00 40.00"), grefor=GREFOR)
+    lidas = ler_listagens(tmp_path)
+    assert (lidas.sapatas, lidas.sapatas_nao_lidas) == ({}, ["S1"])
+    gravar(tmp_path, ldf=LDF)
+    outro = tmp_path / "Baixo" / "Baixo.LDF"
+    outro.parent.mkdir()
+    outro.write_bytes(LDF.replace("110.00 120.00 40.00", "130.00 120.00 40.00").encode("cp1252"))
+    lidas = ler_listagens(tmp_path)
+    assert (lidas.sapatas, lidas.sapatas_nao_lidas) == ({}, ["S1"])
+
+
+def test_processado_em_e_do_ldf_mais_novo(tmp_path):
+    gravar(tmp_path, ldf=LDF, grefor=GREFOR)
+    velho = tmp_path / "Baixo" / "Baixo.LDF"
+    velho.parent.mkdir()
+    velho.write_bytes(LDF.encode("cp1252"))
+    quando = datetime(2026, 12, 23, 14, 9, 0)
+    os.utime(tmp_path / "Térreo" / "Térreo.LDF", (quando.timestamp(),) * 2)
+    os.utime(velho, (quando.timestamp() - 60,) * 2)
+    assert ler_listagens(tmp_path).processado_em == "2026-12-23T14:09:00"
+
+
 def test_ausentes(tmp_path):
     lidas = ler_listagens(gravar(tmp_path, grefor=GREFOR))
-    assert lidas.ausentes == ["Falta Térreo/Térreo.LDF", "Falta FUNDAC/S0001.DAT"]
+    assert lidas.ausentes == ["Falta Térreo/Térreo.LDF"]  # o S0001.DAT não é obrigatório
+    assert lidas.processado_em is None and lidas.sapatas_dimensionadas == {}
     lidas = ler_listagens(gravar(tmp_path / "b", ldf=LDF.replace("FIM\n", ""), s0001=S0001))
     assert lidas.ausentes == ["Incompleto: Térreo/Térreo.LDF", "Falta Térreo/GREFOR.LST"]
     assert lidas.fck == {"Térreo": None} and lidas.ldf == {} and lidas.xml is None
@@ -368,24 +456,44 @@ def test_ausentes(tmp_path):
 
 @pytest.mark.real
 @pytest.mark.parametrize(
-    "apelido, pavimentos, fck, cobrimento, sapatas",
+    "apelido, pavimentos, fck, cobrimento, sapatas, dimensionadas",
     [
-        ("2501", 8, 30.0, 3.0, 45), ("2579", 4, 30.0, 3.0, 88), ("418", 13, 35.0, 2.5, 0),
-        ("lote39", 5, 30.0, 2.5, 27), ("joao-aldeia", 6, 30.0, 3.0, 21),
+        ("2501", 8, 30.0, 3.0, 0, 45), ("2579", 4, 30.0, 3.0, 88, 88), ("418", 13, 35.0, 2.5, 119, 0),
+        ("lote39", 5, 30.0, 2.5, 27, 27), ("joao-aldeia", 6, 30.0, 3.0, 21, 21),
     ],
 )
-def test_listagens_reais(apelido, pavimentos, fck, cobrimento, sapatas):
+def test_listagens_reais(apelido, pavimentos, fck, cobrimento, sapatas, dimensionadas):
     lidas = ler_listagens(Path(os.environ["PRANCHAS_MODELOS"], apelido))
     assert len(lidas.ldf) == pavimentos
     assert lidas.fck == dict.fromkeys(lidas.ldf, fck)
     # Vale para todo pavimento com LDF: os três tipos cobrem o que cada um tem.
     assert lidas.cobrimentos == {t: {cobrimento} for t in ("viga", "pilar", "sapata")}
-    assert len(lidas.sapatas) == sapatas
-    assert lidas.ausentes == ([] if sapatas else ["Falta FUNDAC/S0001.DAT"])
-    assert all(areas["Total"] >= 0 for areas in lidas.areas.values())
+    assert (len(lidas.sapatas), len(lidas.sapatas_dimensionadas)) == (sapatas, dimensionadas)
+    assert lidas.sapatas_nao_lidas == [] and lidas.ausentes == []
+    assert datetime.fromisoformat(lidas.processado_em)
     perfis = {"1o Pavimento": ["V15", "V22", "V23", "V90", "V91"]} if apelido == "2501" else {}
     assert {nome: p.nao_lidos for nome, p in lidas.ldf.items() if p.nao_lidos} == perfis
     assert listagens_de_json(json.loads(json.dumps(listagens_para_json(lidas)))) == lidas
+
+
+@pytest.mark.real
+def test_medidas_reais():
+    """Conferidas à mão nas listagens."""
+    pasta = Path(os.environ["PRANCHAS_MODELOS"])
+    lote39, m418, m2579, m2501 = (ler_listagens(pasta / nome) for nome in ("lote39", "418", "2579", "2501"))
+    terreo = lote39.ldf["TÉRREO"]
+    assert terreo.vigas["V10"] == [Secao("R", (15.0, 115.0)), Secao("R", (15.0, 75.0))]
+    assert terreo.pilares["P7"] == Secao("C", (40.0,))
+    assert terreo.pilares["P17"] == Secao("R", (15.0, 40.0))
+    assert terreo.lajes["L2"] == DadosLaje(12.0, True, 4.0, 35.0)
+    assert terreo.lajes["L5"] == DadosLaje(15.0, False, None, 90.0)
+    assert lote39.areas["TÉRREO"]["Total"] == 272.92 and lote39.areas["TÉRREO"]["V9"] == 2.1
+    assert lote39.sapatas["S17"] == Sapata(200.0, 200.0, 60.0, 25.0, topo_a=25.0, topo_b=50.0)
+    assert lote39.ldf["PAV-SUPERIOR"].marcas["V124"] == "ficticia"
+    assert m418.ldf["FUNDACAO3"].marcas["VR3"] == "rampa_de_baixo"
+    assert m2579.sapatas["S7"] == Sapata(115.0, 135.0, 40.0, 20.0, topo_a=30.0, topo_b=55.0)
+    assert m2579.sapatas_dimensionadas["S7"] == Sapata(150.0, 200.0, 40.0, 20.0, 20.0, 45.0)
+    assert not [nome for nome in m2501.areas["1o Pavimento"] if nome.startswith("CONT")]
 
 
 @pytest.mark.real
