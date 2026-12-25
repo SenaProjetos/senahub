@@ -10,7 +10,7 @@ import { problemasDoGalpao, type ProblemaDaEntrada } from "./regras";
 
 export const numero = (rotulo: string) => z.number({ error: `${rotulo}: informe um número.` });
 
-const condicaoCpiSchema = z.discriminatedUnion(
+export const condicaoCpiSchema = z.discriminatedUnion(
   "tipo",
   [
     z.object({
