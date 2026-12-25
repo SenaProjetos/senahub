@@ -1,6 +1,7 @@
 import json
 import os
-from datetime import datetime
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -23,6 +24,12 @@ from pranchas.modelo import DadosLaje, Material, Secao
 
 # Trechos copiados das listagens dos modelos de teste.
 LDF = """\
+$------------------------------------------------------------------------------
+$     CAD/TQS - Modelador Estrutural
+$
+$     23/12/2026 - 14:09:00
+$     Pavimento Térreo      Projeto 3
+$------------------------------------------------------------------------------
 GEOMETRIA
 $
 $     Geometria de vigas
@@ -324,6 +331,7 @@ Elemento     Área        Área de    Volume de     Comprimento     Comprimento
    V9          2.10        10.26         1.05          10.684           5.342
    VT1 [B       .68         3.42          .27           3.416           3.416
    CONT.        .27        13.50          .88          .16
+   VR 2         1.55         3.42          .27           3.416           3.416
    VESC10       .68         3.42          .27           3.416           3.416
    V12         1.2910       6.10
           ---------    ---------    ---------   -------------   -------------
@@ -434,15 +442,58 @@ def test_sapata_nao_lida_e_a_mesma_com_medidas_diferentes(tmp_path):
     assert (lidas.sapatas, lidas.sapatas_nao_lidas) == ({}, ["S1"])
 
 
-def test_processado_em_e_do_ldf_mais_novo(tmp_path):
+@pytest.mark.parametrize(
+    "outra, esperado",
+    [
+        ("22/12/2026 - 23:59:59", "2026-12-23T14:09:00"),
+        ("02/01/2027 - 08:00:00", "2027-01-02T08:00:00"),
+        ("31/02/2027 - 08:00:00", None),  # sem uma das datas não dá para dizer qual é a mais nova
+        ("2027-01-02 08:00", None),
+    ],
+)
+def test_processado_em_vem_do_cabecalho_do_ldf_mais_novo(outra, esperado, tmp_path):
     gravar(tmp_path, ldf=LDF, grefor=GREFOR)
-    velho = tmp_path / "Baixo" / "Baixo.LDF"
-    velho.parent.mkdir()
-    velho.write_bytes(LDF.encode("cp1252"))
-    quando = datetime(2026, 12, 23, 14, 9, 0)
-    os.utime(tmp_path / "Térreo" / "Térreo.LDF", (quando.timestamp(),) * 2)
-    os.utime(velho, (quando.timestamp() - 60,) * 2)
-    assert ler_listagens(tmp_path).processado_em == "2026-12-23T14:09:00"
+    outro = tmp_path / "Baixo" / "Baixo.LDF"
+    outro.parent.mkdir()
+    outro.write_bytes(LDF.replace("23/12/2026 - 14:09:00", outra).encode("cp1252"))
+    assert ler_listagens(tmp_path).processado_em == esperado
+
+
+def test_mesma_saida_em_qualquer_processo(tmp_path):
+    """A ordem de um set de textos muda de um processo para outro."""
+    linhas = LDF.splitlines(keepends=True)
+    geometria = next(x for x in linhas if x.startswith("  P8001  'S1'"))
+    k = next(i for i, x in enumerate(linhas) if x.startswith("  P8001  R "))
+    dimensoes = "".join(linhas[k:k + 3])
+    ldf = LDF
+    for original, copia in ((geometria, "P81{:02} 'S{}'"), (dimensoes, "P81{:02}")):
+        novas = "".join(
+            original.replace("P8001  'S1'", copia.format(n, n)).replace("P8001", copia.format(n, n))
+            for n in range(20, 2, -1)
+        )
+        ldf = ldf.replace(original, original + novas)
+    gravar(tmp_path, ldf=ldf, grefor=GREFOR, estrib=ESTRIB, s0001=S0001)
+    codigo = (
+        "import json, sys; from pranchas.listagens import ler_listagens, listagens_para_json;"
+        "print(json.dumps(listagens_para_json(ler_listagens(sys.argv[1]))))"
+    )
+    saidas = [
+        subprocess.run(
+            [sys.executable, "-c", codigo, str(tmp_path)], cwd=Path(__file__).parents[1], check=True,
+            capture_output=True, env={**os.environ, "PYTHONHASHSEED": semente},
+        ).stdout
+        for semente in ("1", "2")
+    ]
+    assert saidas[0] == saidas[1]
+    assert list(json.loads(saidas[0])["sapatas"]) == ["S1", *(f"S{n}" for n in range(20, 2, -1))]
+
+
+def test_pavimento_com_viga_e_sem_cobrimento_lido(tmp_path):
+    assert ler_listagens(gravar(tmp_path, ldf=LDF)).sem_cobrimento == ["Térreo"]
+    assert ler_listagens(gravar(tmp_path, estrib=ESTRIB)).sem_cobrimento == []
+    (tmp_path / "Térreo" / "VIGAS" / "ESTRIB.LST").unlink()
+    sem_vigas = LDF.replace("Dimensões de vigas", "Outra seção")
+    assert ler_listagens(gravar(tmp_path, ldf=sem_vigas)).sem_cobrimento == []
 
 
 def test_ausentes(tmp_path):
@@ -456,21 +507,24 @@ def test_ausentes(tmp_path):
 
 @pytest.mark.real
 @pytest.mark.parametrize(
-    "apelido, pavimentos, fck, cobrimento, sapatas, dimensionadas",
+    "apelido, pavimentos, fck, cobrimento, sapatas, dimensionadas, processado",
     [
-        ("2501", 8, 30.0, 3.0, 0, 45), ("2579", 4, 30.0, 3.0, 88, 88), ("418", 13, 35.0, 2.5, 119, 0),
-        ("lote39", 5, 30.0, 2.5, 27, 27), ("joao-aldeia", 6, 30.0, 3.0, 21, 21),
+        ("2501", 8, 30.0, 3.0, 0, 45, "2025-11-13T00:22:56"),
+        ("2579", 4, 30.0, 3.0, 88, 88, "2025-12-03T09:03:20"),
+        ("418", 13, 35.0, 2.5, 119, 0, "2026-03-18T17:28:32"),
+        ("lote39", 5, 30.0, 2.5, 27, 27, "2026-12-23T14:09:14"),
+        ("joao-aldeia", 6, 30.0, 3.0, 21, 21, "2025-12-05T10:24:38"),
     ],
 )
-def test_listagens_reais(apelido, pavimentos, fck, cobrimento, sapatas, dimensionadas):
+def test_listagens_reais(apelido, pavimentos, fck, cobrimento, sapatas, dimensionadas, processado):
     lidas = ler_listagens(Path(os.environ["PRANCHAS_MODELOS"], apelido))
     assert len(lidas.ldf) == pavimentos
     assert lidas.fck == dict.fromkeys(lidas.ldf, fck)
-    # Vale para todo pavimento com LDF: os três tipos cobrem o que cada um tem.
     assert lidas.cobrimentos == {t: {cobrimento} for t in ("viga", "pilar", "sapata")}
     assert (len(lidas.sapatas), len(lidas.sapatas_dimensionadas)) == (sapatas, dimensionadas)
     assert lidas.sapatas_nao_lidas == [] and lidas.ausentes == []
-    assert datetime.fromisoformat(lidas.processado_em)
+    assert lidas.processado_em == processado
+    assert lidas.sem_cobrimento == (["Escada 1", "Escada 2"] if apelido == "2501" else [])
     perfis = {"1o Pavimento": ["V15", "V22", "V23", "V90", "V91"]} if apelido == "2501" else {}
     assert {nome: p.nao_lidos for nome, p in lidas.ldf.items() if p.nao_lidos} == perfis
     assert listagens_de_json(json.loads(json.dumps(listagens_para_json(lidas)))) == lidas

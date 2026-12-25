@@ -73,19 +73,19 @@ class Listagens:
     sapatas_dimensionadas: dict[str, Sapata]  # do S0001.DAT: pode ser de um dimensionamento antigo
     xml: dict[str, Material] | None
     ausentes: list[str]
-    processado_em: str | None  # data-hora local do LDF mais novo
+    sem_cobrimento: list[str]  # pavimentos com viga no LDF e nenhum cobrimento de viga no ESTRIB.LST
+    processado_em: str | None  # data-hora local do LDF mais novo, pelo cabeçalho
 
 
 def ler_listagens(pasta: Path) -> Listagens:
     pasta = Path(pasta)
-    r = Listagens({}, {}, ler_cobrimentos(pasta), {}, {}, [], {}, None, [], None)
+    r = Listagens({}, {}, ler_cobrimentos(pasta), {}, {}, [], {}, None, [], [], None)
     sapatas_ruins, datas = set(), []
     for pavimento in _pavimentos(pasta):
         nome = pavimento.name
-        ldf = pavimento / f"{nome}.LDF"
-        texto = _texto(ldf)
+        texto = _texto(pavimento / f"{nome}.LDF")
         if texto is not None:
-            datas.append(ldf.stat().st_mtime)
+            datas.append(_data_do_ldf(texto))
         if texto is None:
             r.ausentes.append(f"Falta {nome}/{nome}.LDF")
         elif not _completo(texto):
@@ -93,6 +93,8 @@ def ler_listagens(pasta: Path) -> Listagens:
         else:
             r.ldf[nome] = ler_ldf(texto)
             sapatas, nao_lidas = ler_fundacoes(texto)
+            if _registros(texto, "Dimensões de vigas") and not _cobrimentos_vigas(_estrib(pavimento)):
+                r.sem_cobrimento.append(nome)
             for sapata in nao_lidas:
                 _guardar(r.sapatas, sapata, None, sapatas_ruins)
             for sapata, medidas in sapatas.items():
@@ -104,8 +106,8 @@ def ler_listagens(pasta: Path) -> Listagens:
         r.areas[nome] = ler_areas(_texto(pavimento / f"{nome}.LST") or "")
     r.sapatas_nao_lidas = sorted(sapatas_ruins)
     r.sapatas_dimensionadas = ler_sapatas(_texto(pasta / "FUNDAC" / "S0001.DAT") or "")
-    if datas:
-        r.processado_em = datetime.fromtimestamp(max(datas)).isoformat(timespec="seconds")
+    if datas and all(datas):  # sem uma das datas não se sabe qual é a mais nova
+        r.processado_em = max(datas).isoformat()
     caminho = pasta / "ESTRUTURAL.XML"
     if caminho.is_file():
         try:
@@ -138,6 +140,10 @@ def _texto(caminho: Path) -> str | None:
     if not caminho.is_file():
         return None
     return caminho.read_bytes().decode("cp1252", "replace").replace("\r\n", "\n")
+
+
+def _estrib(pavimento: Path) -> str:
+    return _texto(pavimento / "VIGAS" / "ESTRIB.LST") or ""
 
 
 # LDF ------------------------------------------------------------------------------------------------
@@ -177,10 +183,13 @@ def ler_ldf(texto: str) -> LdfPavimento:
     return r
 
 
-def _fundacoes(geometria: list[tuple[str, str]], dimensoes: list[tuple[str, str]]) -> set[str]:
-    """Sapata e bloco entram na listagem como pilar com FUNDACAO; pilar fictício apoiado no solo, não é."""
+def _fundacoes(geometria: list[tuple[str, str]], dimensoes: list[tuple[str, str]]) -> list[str]:
+    """Sapata e bloco entram na listagem como pilar com FUNDACAO; pilar fictício apoiado no solo, não é.
+
+    Na ordem do arquivo: a de um set muda de um processo para outro."""
     ficticios = {nome for nome, resto in geometria if "FICTICIO" in resto.split()}
-    return {nome for nome, resto in geometria + dimensoes if "FUNDACAO" in resto.split()} - ficticios
+    nomes = dict.fromkeys(nome for nome, resto in geometria + dimensoes if "FUNDACAO" in resto.split())
+    return [nome for nome in nomes if nome not in ficticios]
 
 
 def ler_fundacoes(texto: str) -> tuple[dict[str, Sapata], set[str]]:
@@ -210,6 +219,14 @@ def _medidas_da_sapata(resto: str) -> Sapata | None:
 def _titulos(geometria: list[tuple[str, str]]) -> dict[str, str]:
     achados = ((nome, re.match(r"'([^']+)'(?: |$)", resto)) for nome, resto in geometria)
     return {nome: achado[1].strip() for nome, achado in achados if achado}
+
+
+def _data_do_ldf(texto: str) -> datetime | None:
+    achado = re.match(r"(?:\$.*\n)*?\$ +(\d\d/\d\d/\d{4} - \d\d:\d\d:\d\d)[ \t]*\n", texto)
+    try:
+        return datetime.strptime(achado[1], "%d/%m/%Y - %H:%M:%S") if achado else None
+    except ValueError:
+        return None
 
 
 def _completo(texto: str) -> bool:
@@ -302,7 +319,7 @@ def ler_cobrimentos(pasta: Path) -> dict[str, set[float]]:
     outros pareceriam unânimes. As listagens não trazem o cobrimento das lajes."""
     pasta = Path(pasta)
     lidos = {
-        "viga": [c for p in _pavimentos(pasta) for c in _cobrimentos_vigas(_texto(p / "VIGAS" / "ESTRIB.LST") or "")],
+        "viga": [c for p in _pavimentos(pasta) for c in _cobrimentos_vigas(_estrib(p))],
         # PILAR/<número>/ guarda processamentos antigos; o resumo é do último.
         "pilar": _cobrimentos_pilares(_texto(pasta / "PILAR" / "SELEC.LST") or ""),
         "sapata": _cobrimentos_sapatas(_texto(pasta / "FUNDAC" / "DIMSAP.LST") or ""),
@@ -380,9 +397,9 @@ def ler_areas(lst: str) -> dict[str, float]:
         return {}
     numero = r"(?:\d+\.\d*|\.\d+|\d+)"
     # O nome tem 6 colunas e pode estar cortado: "VT1 [B26 - B22]" sai "VT1 [B" e "CONT. 1" sai "CONT.".
-    # Só é certo que está inteiro quando sobram as duas últimas em branco.
+    # Só é certo que está inteiro sem espaço no meio e com as duas últimas em branco. A área vem depois delas.
     linhas = re.findall(
-        rf"^(?: {{3}}(?=.{{4}}  )(\S{{1,4}})|(Total)) +({numero})(?: +{numero}){{2}}(?=\s)", quadro[1], re.M
+        rf"^(?: {{3}}(\S{{1,4}}) {{2,}}(?<=^.{{9}})|(Total)) *({numero})(?: +{numero}){{2}}(?=\s)", quadro[1], re.M
     )
     nomes = Counter(nome or total for nome, total, _ in linhas)
     return {nome or total: float(area) for nome, total, area in linhas if nomes[nome or total] == 1}
