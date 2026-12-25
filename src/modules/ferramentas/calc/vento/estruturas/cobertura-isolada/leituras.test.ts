@@ -19,6 +19,19 @@ describe("leiturasDaCobertura", () => {
     expect(l).toMatchObject({ tipo: "extensao", tabela: "Tab. 25", entrada: "tgθ = 0,050", texto: metodoDaCobertura(e).motivo });
   });
 
+  it("duas águas com tgθ = 0,7 (> 0,6) e h = 20: extensão cob.tg.acima", () => {
+    const e = coberturaDeReferencia({ h: 20, inclinacao: { modo: "porcento", valor: 70 } });
+    expect(metodoDaCobertura(e).tipo).toBe("galpao");
+    const ls = leiturasDaCobertura(e);
+    expect(ls.find((x) => x.chave === "cob.tg.acima")).toMatchObject({
+      tipo: "extensao",
+      tabela: "Tab. 25",
+      entrada: "tgθ = 0,700",
+      texto: metodoDaCobertura(e).motivo,
+    });
+    expect(ls.some((x) => x.chave === "cob.tg007")).toBe(false);
+  });
+
   it("método 1: lista vazia (Tab. 24/25 são fórmula)", () => {
     const e = coberturaDeReferencia({ h: 16 });
     expect(metodoDaCobertura(e).tipo).toBe("tabelas");

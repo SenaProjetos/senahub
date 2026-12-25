@@ -261,7 +261,7 @@ function CartaoComplementos({ r }: { r: ResultadoCobertura }) {
                 fx(a.q / 1000, 3),
                 fmtKnTf(a.ft / 1000, 2, "kN"),
                 g.rotulo,
-                g.porticos.map((k) => `${k + 1} (${fx(a.porPortico[k]?.x, 2)} m)`).join("; "),
+                g.porticos.map((k) => `${k + 1} (${fx(a.porPortico[k]!.x, 2)} m)`).join("; "),
                 fx(g.largura, 2),
                 fmtKnTf(g.ft / 1000, 2, "kN"),
               ]),

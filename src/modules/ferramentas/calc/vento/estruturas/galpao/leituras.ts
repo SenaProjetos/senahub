@@ -292,6 +292,10 @@ const CE_TAB9: Coluna<CeCalha>[] = [
 
 function leiturasCalha(g: GeometriaGalpao): Leitura[] {
   if (Math.abs(g.hb - 0.5) > FOLGA_HB_CALHA + EPS) return [];
+  const hpSobreH = (g.hp ?? 0) / g.h;
+  const ce = ceCalhaCentral(g.ab, hpSobreH);
+  // Fora da Tab. 9 (a/b ou h'p/h) é pendência do motor: nada foi lido, nem a folga de h/b.
+  if (!ce) return [];
   const saida: Leitura[] = [];
   if (Math.abs(g.hb - 0.5) > EPS) {
     saida.push({
@@ -305,19 +309,23 @@ function leiturasCalha(g: GeometriaGalpao): Leitura[] {
       texto: avisoTab9Hb(g),
     });
   }
-  const hpSobreH = (g.hp ?? 0) / g.h;
-  const ce = ceCalhaCentral(g.ab, hpSobreH);
-  if (!ce) return saida;
   if (hpSobreH > 0.05 && hpSobreH < 0.1) {
-    saida.push({
-      chave: "tab9.hp",
-      tabela: "Tab. 9",
-      tipo: "entre_linhas",
-      grandeza: "Ce da cobertura",
-      entrada: `h'p/h = ${f2(hpSobreH)}`,
-      base: "h'p/h até 0,05 e de 0,1 a 0,2",
-      resultado: "linha de 0,1 a 0,2",
-    });
+    // Entre as linhas "até 0,05" e "0,1 a 0,2" vale a de cima (`ceCalhaCentral`); saem as colunas que diferem.
+    const resultado = entreLinhas(CE_TAB9, ce, ceCalhaCentral(g.ab, 0.05)!, ceCalhaCentral(g.ab, 0.1)!);
+    if (resultado) {
+      saida.push({
+        chave: "tab9.hp",
+        tabela: "Tab. 9",
+        tipo: "entre_linhas",
+        grandeza: "Ce da cobertura",
+        entrada: `h'p/h = ${f2(hpSobreH)}`,
+        base: "h'p/h até 0,05 e de 0,1 a 0,2",
+        resultado,
+        texto:
+          `Tabela 9: h'p/h = ${f2(hpSobreH)} fica entre as linhas "até 0,05" e "0,1 a 0,2", e vale a linha ` +
+          `"0,1 a 0,2" (a de cima).`,
+      });
+    }
   }
   if (naNotaDeAb(g.ab)) {
     const resultado = interpoladas(CE_TAB9, ce, ceCalhaCentral(1, hpSobreH)!, ceCalhaCentral(2, hpSobreH)!);
@@ -385,7 +393,7 @@ export function leiturasCpi(c: CondicaoCpi): Leitura[] {
   ];
 }
 
-function leiturasDaCobertura(g: GeometriaGalpao, cobertura: Cobertura): Leitura[] {
+function leiturasDoTelhado(g: GeometriaGalpao, cobertura: Cobertura): Leitura[] {
   switch (cobertura) {
     case "duas_aguas":
       return leiturasTab7(g);
@@ -405,7 +413,7 @@ export function leiturasDoGalpao(e: EntradaGalpao, opcoes: { semParedes?: boolea
   const g = geometriaGalpao(e);
   return juntarLeituras(
     opcoes.semParedes ? [] : leiturasTab6(g.hb, g.ab),
-    leiturasDaCobertura(g, e.cobertura),
+    leiturasDoTelhado(g, e.cobertura),
     leiturasCpi(e.cpi),
   );
 }

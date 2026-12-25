@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import type { Leitura } from "../leituras";
 import { GALPAO_DE_TESTE, galpaoDeReferencia } from "./galpao-de-teste";
 import { avisosSemLeituras, leiturasCpi, leiturasDoGalpao, leiturasTab6 } from "./leituras";
-import { avisoTab9LocaisAb } from "./locais";
+import { calcularGalpao } from "./calcular";
+import type { EntradaGalpao } from "./entrada";
+import { avisoTab9LocaisAb, avisoTab9LocaisTheta } from "./locais";
 import { geometriaGalpao } from "./geometria";
 import { AVISO_TAB6_AB_ACIMA_DE_4, AVISO_TAB8_ABAIXO_DE_5, avisoTab9Hb } from "./zonas";
 
@@ -114,6 +116,35 @@ describe("leiturasDoGalpao — casos", () => {
     expect(achar(leiturasDoGalpao(e), "tab9.hb")).toMatchObject({ tipo: "extrapolacao", texto: avisoTab9Hb(geometriaGalpao(e)) });
   });
 
+  it("calha central com h'p/h = 0,07: entre as linhas da Tab. 9, com os valores lidos e a frase", () => {
+    const e = galpaoDeReferencia({
+      cobertura: "calha_central",
+      a: 40,
+      b: 20,
+      h: 10,
+      platibanda: 0.7,
+      inclinacao: { modo: "graus", valor: 10 },
+    });
+    const l = achar(leiturasDoGalpao(e), "tab9.hp");
+    // a/b = 2: GH −0,3 → −0,5 e EG −0,4 → −0,5 mudam entre as linhas; EF e FH são iguais nas duas.
+    expect(l).toMatchObject({ tipo: "entre_linhas", entrada: "h'p/h = 0,07", resultado: "GH −0,50; EG −0,50" });
+    expect(l!.texto).toContain("h'p/h = 0,07");
+  });
+
+  it("calha central com θ = −12°: ações locais pela figura de −10° (a mais próxima)", () => {
+    const e = galpaoDeReferencia({ cobertura: "calha_central", a: 40, b: 20, h: 10, inclinacao: { modo: "graus", valor: 12 } });
+    expect(achar(leiturasDoGalpao(e), "tab9.locais.theta")).toMatchObject({
+      tipo: "entre_linhas",
+      resultado: "figura de θ = −10°",
+      texto: avisoTab9LocaisTheta(geometriaGalpao(e)),
+    });
+  });
+
+  it("calha central fora da Tab. 9 (a/b > 2): pendência do motor, nem a folga de h/b vira leitura", () => {
+    const e = galpaoDeReferencia({ cobertura: "calha_central", a: 50, b: 20, h: 10.4, inclinacao: { modo: "graus", valor: 10 } });
+    expect(chaves(leiturasDoGalpao(e)).filter((c) => c.startsWith("tab9."))).toEqual([]);
+  });
+
   it("entrada com problema: lista vazia", () => {
     expect(leiturasDoGalpao(galpaoDeReferencia({ a: 20, b: 30 }))).toEqual([]);
   });
@@ -141,6 +172,43 @@ describe("leiturasCpi", () => {
     expect(leiturasCpi({ tipo: "barlavento", proporcao: 3 })).toEqual([]);
     expect(leiturasCpi({ tipo: "barlavento", proporcao: 8 })).toEqual([]);
     expect(leiturasCpi({ tipo: "quatro_faces" })).toEqual([]);
+  });
+});
+
+describe("paridade com os avisos do motor", () => {
+  const casos: [string, EntradaGalpao][] = [
+    ["GALPAO_DE_TESTE", GALPAO_DE_TESTE],
+    ["a/b 5", galpaoDeReferencia({ a: 150, b: 30 })],
+    ["uma água θ 3°", galpaoDeReferencia({ cobertura: "uma_agua", inclinacao: { modo: "graus", valor: 3 } })],
+    ["calha h/b 0,53", galpaoDeReferencia({ cobertura: "calha_central", a: 30, b: 20, h: 10.6, inclinacao: { modo: "graus", valor: 10 } })],
+    ["calha θ −12°", galpaoDeReferencia({ cobertura: "calha_central", a: 30, b: 20, h: 10, inclinacao: { modo: "graus", valor: 12 } })],
+  ];
+
+  it.each(casos)("%s: todo aviso que é leitura tem a leitura, e sai da lista de quem mostra", (_nome, e) => {
+    const g = geometriaGalpao(e);
+    const viramLeitura = [
+      AVISO_TAB6_AB_ACIMA_DE_4,
+      AVISO_TAB8_ABAIXO_DE_5,
+      avisoTab9Hb(g),
+      avisoTab9LocaisAb(g),
+      avisoTab9LocaisTheta(g),
+    ];
+    const avisos = calcularGalpao(e).avisos;
+    const ls = leiturasDoGalpao(e);
+    const restantes = avisosSemLeituras(avisos, ls);
+    for (const texto of viramLeitura) {
+      expect(restantes).not.toContain(texto);
+      if (avisos.includes(texto)) expect(ls.some((l) => l.texto === texto), texto).toBe(true);
+    }
+  });
+
+  it("os casos exercitam os avisos (a lista de avisos do motor não é vazia de leituras)", () => {
+    const presentes = casos.flatMap(([, e]) => {
+      const g = geometriaGalpao(e);
+      const textos = [AVISO_TAB6_AB_ACIMA_DE_4, AVISO_TAB8_ABAIXO_DE_5, avisoTab9Hb(g), avisoTab9LocaisAb(g), avisoTab9LocaisTheta(g)];
+      return calcularGalpao(e).avisos.filter((a) => textos.includes(a));
+    });
+    expect(presentes.length).toBeGreaterThanOrEqual(5);
   });
 });
 
