@@ -165,6 +165,16 @@ describe("leituras de tabela na tela do galpão", () => {
     expect(entradasSalvasGalpao(digitado())).not.toHaveProperty("aprovacaoLeituras");
   });
 
+  it("cálculo aberto ou arquivo importado: a aprovação só fica para quem aprovou", () => {
+    const st = aprovarLeiturasGalpao(digitado(), "Fulano", EM, "");
+    const salvo = JSON.parse(JSON.stringify(entradasSalvasGalpao(st))) as Record<string, unknown>;
+    expect(estadoDeEntradasGalpao(salvo, "Fulano").aprovacaoLeituras).toEqual(st.aprovacaoLeituras);
+    const deOutro = estadoDeEntradasGalpao(salvo, "Beltrano");
+    expect(deOutro.aprovacaoLeituras).toBeNull();
+    expect(calcularGalpaoDaTela(deOutro).pendencias.map((p) => p.texto)).toContain(PENDENCIA_LEITURAS);
+    expect(entradasSalvasGalpao(deOutro)).not.toHaveProperty("aprovacaoLeituras");
+  });
+
   it("aprovação de forma errada no arquivo é ignorada", () => {
     const salvo = { ...(JSON.parse(JSON.stringify(entradaGalpaoDaTela(digitado()))) as object), aprovacaoLeituras: { por: 3 } };
     expect(estadoDeEntradasGalpao(salvo).aprovacaoLeituras).toBeNull();

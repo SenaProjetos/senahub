@@ -134,8 +134,11 @@ function cpiDaEntrada(v: unknown): CpiTela {
   };
 }
 
-/** Estado da tela a partir das entradas salvas (cálculo aberto ou arquivo importado). Leitura tolerante. */
-export function estadoDeEntradasGalpao(e?: Record<string, unknown>): EstadoGalpao {
+/**
+ * Estado da tela a partir das entradas salvas (cálculo aberto ou arquivo importado). Leitura tolerante. Com `quem` (o nome
+ * do usuário da sessão), a aprovação das leituras só fica se foi ele quem aprovou (`aprovacaoDaEntrada`).
+ */
+export function estadoDeEntradasGalpao(e?: Record<string, unknown>, quem?: string): EstadoGalpao {
   const base = estadoInicialGalpao();
   if (!e) return base;
   const s1 = ehObjeto(e.s1) ? e.s1 : {};
@@ -162,13 +165,18 @@ export function estadoDeEntradasGalpao(e?: Record<string, unknown>): EstadoGalpa
     cortes: Array.isArray(e.cortes) ? e.cortes.map(texto).join("; ") : "",
     ct: umDe<Ct>(texto(e.ct).replace(",", "."), ["0.01", "0.02", "0.04"], base.ct),
     altaTurbulencia: e.altaTurbulencia === true,
-    aprovacaoLeituras: aprovacaoDaEntrada(e.aprovacaoLeituras),
+    aprovacaoLeituras: aprovacaoDaEntrada(e.aprovacaoLeituras, quem),
   };
 }
 
-/** A aprovação lida das entradas salvas (sem Zod: o guarda puro); forma errada = nenhuma. */
-export function aprovacaoDaEntrada(v: unknown): AprovacaoLeituras | null {
+/**
+ * A aprovação lida das entradas salvas (sem Zod: o guarda puro); forma errada = nenhuma. Com `quem`, a aprovação de outra
+ * pessoa (arquivo importado, cálculo aberto de outro autor) também cai: a memória nunca diz "aprovado por X" num cálculo
+ * que X não aprovou; quem abre aprova de novo.
+ */
+export function aprovacaoDaEntrada(v: unknown, quem?: string): AprovacaoLeituras | null {
   if (!ehAprovacaoLeituras(v)) return null;
+  if (quem !== undefined && v.por !== quem) return null;
   const { assinatura, por, em, justificativa } = v;
   return { assinatura, por, em, ...(justificativa !== undefined ? { justificativa } : {}) };
 }

@@ -171,7 +171,7 @@ export function CampoEscolha<T extends string>({
 export function GalpaoVentoForm({ initialEntradas, onSalvo, recentes, onAbrir, exportaveis, usuarioNome }: Props) {
   const meta = getFerramenta(FERRAMENTA);
   const guia = getGuia(FERRAMENTA);
-  const [st, setSt] = useState<EstadoGalpao>(() => estadoDeEntradasGalpao(initialEntradas));
+  const [st, setSt] = useState<EstadoGalpao>(() => estadoDeEntradasGalpao(initialEntradas, usuarioNome));
   const [casoId, setCasoId] = useState<string | null>(null);
   const [salvo, setSalvo] = useState<{ id: string; json: string } | null>(null);
   const [salvarOpen, setSalvarOpen] = useState(false);
@@ -188,7 +188,7 @@ export function GalpaoVentoForm({ initialEntradas, onSalvo, recentes, onAbrir, e
     versaoCalc: versaoCalcDe(FERRAMENTA),
     titulo,
     entradas,
-    onImport: (n) => setSt(estadoDeEntradasGalpao(n)),
+    onImport: (n) => setSt(estadoDeEntradasGalpao(n, usuarioNome)),
   });
 
   const set = <K extends keyof EstadoGalpao>(k: K, v: EstadoGalpao[K]) => setSt((a) => ({ ...a, [k]: v }));

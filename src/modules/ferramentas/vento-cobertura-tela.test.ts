@@ -113,3 +113,14 @@ describe("leituras de tabela na tela da cobertura isolada", () => {
     expect(entradasSalvasCobertura(digitado())).not.toHaveProperty("aprovacaoLeituras");
   });
 });
+
+describe("aprovação das leituras ao abrir ou importar a cobertura", () => {
+  it("só fica para quem aprovou; de outra pessoa cai e volta a pendência", () => {
+    const st = aprovarLeiturasCobertura(digitado(), "Fulano", "2026-12-25T14:30:00.000Z", "");
+    const salvo = JSON.parse(JSON.stringify(entradasSalvasCobertura(st))) as Record<string, unknown>;
+    expect(estadoDeEntradasCobertura(salvo, "Fulano").aprovacaoLeituras).toEqual(st.aprovacaoLeituras);
+    const deOutro = estadoDeEntradasCobertura(salvo, "Beltrano");
+    expect(deOutro.aprovacaoLeituras).toBeNull();
+    expect(calcularCoberturaDaTela(deOutro).pendencias.map((p) => p.texto)).toContain(PENDENCIA_LEITURAS);
+  });
+});

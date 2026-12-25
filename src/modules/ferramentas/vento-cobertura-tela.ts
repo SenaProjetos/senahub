@@ -84,8 +84,11 @@ const ehObjeto = (v: unknown): v is Record<string, unknown> => typeof v === "obj
 const umDe = <T extends string>(v: unknown, opcoes: readonly T[], padrao: T): T =>
   opcoes.includes(v as T) ? (v as T) : padrao;
 
-/** Estado da tela a partir das entradas salvas (cálculo aberto ou arquivo importado). Leitura tolerante. */
-export function estadoDeEntradasCobertura(e?: Record<string, unknown>): EstadoCobertura {
+/**
+ * Estado da tela a partir das entradas salvas (cálculo aberto ou arquivo importado). Leitura tolerante. Com `quem` (o nome
+ * do usuário da sessão), a aprovação das leituras só fica se foi ele quem aprovou (`aprovacaoDaEntrada`).
+ */
+export function estadoDeEntradasCobertura(e?: Record<string, unknown>, quem?: string): EstadoCobertura {
   const base = estadoInicialCobertura();
   if (!e) return base;
   const s1 = ehObjeto(e.s1) ? e.s1 : {};
@@ -110,7 +113,7 @@ export function estadoDeEntradasCobertura(e?: Record<string, unknown>): EstadoCo
     obstrucao: e.obstrucao === true,
     abaLongitudinal: aba(abas.longitudinal, base.abaLongitudinal),
     abaTransversal: aba(abas.transversal, base.abaTransversal),
-    aprovacaoLeituras: aprovacaoDaEntrada(e.aprovacaoLeituras),
+    aprovacaoLeituras: aprovacaoDaEntrada(e.aprovacaoLeituras, quem),
   };
 }
 

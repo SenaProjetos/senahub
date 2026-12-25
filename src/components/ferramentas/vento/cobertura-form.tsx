@@ -92,7 +92,7 @@ type Props = {
 export function CoberturaVentoForm({ initialEntradas, onSalvo, recentes, onAbrir, exportaveis, usuarioNome }: Props) {
   const meta = getFerramenta(FERRAMENTA);
   const guia = getGuia(FERRAMENTA);
-  const [st, setSt] = useState<EstadoCobertura>(() => estadoDeEntradasCobertura(initialEntradas));
+  const [st, setSt] = useState<EstadoCobertura>(() => estadoDeEntradasCobertura(initialEntradas, usuarioNome));
   const [salvo, setSalvo] = useState<{ id: string; json: string } | null>(null);
   const [salvarOpen, setSalvarOpen] = useState(false);
   const [guiaAberto, setGuiaAberto] = useState(false);
@@ -108,7 +108,7 @@ export function CoberturaVentoForm({ initialEntradas, onSalvo, recentes, onAbrir
     versaoCalc: versaoCalcDe(FERRAMENTA),
     titulo,
     entradas,
-    onImport: (n) => setSt(estadoDeEntradasCobertura(n)),
+    onImport: (n) => setSt(estadoDeEntradasCobertura(n, usuarioNome)),
   });
 
   const set = <K extends keyof EstadoCobertura>(k: K, v: EstadoCobertura[K]) => setSt((a) => ({ ...a, [k]: v }));
