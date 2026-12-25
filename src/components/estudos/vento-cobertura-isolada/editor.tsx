@@ -19,6 +19,7 @@ import { CabecalhoCartao, Leitura } from "@/components/ferramentas/cartao-calcul
 import { Segmentado } from "@/components/ferramentas/segmentado";
 import { CATEGORIA_CURTA, fx, GRUPO_S3_CURTO, OPCOES_INCLINACAO, ROTULO_CLASSE } from "@/components/ferramentas/vento/galpao-resultado";
 import { CoberturaDetalhe, CoberturaResumo } from "@/components/ferramentas/vento/cobertura-resultado";
+import { CartaoLeituras, FaixaLeiturasPreliminares } from "@/components/ferramentas/vento/cartao-leituras";
 import { focarCampo } from "@/components/ferramentas/vento/lista-pendencias";
 import { CampoNumero } from "@/components/estudos/cargas-demanda/campos";
 import { chamarAcao } from "@/components/estudos/vento/chamar-acao";
@@ -31,6 +32,7 @@ import { TIPO_ESTUDO_VENTO_COBERTURA_ISOLADA } from "@/modules/estudos/vento-cob
 import { salvarMemoriaVentoCoberturaNosArquivosAction } from "@/modules/estudos/vento-cobertura-isolada/acoes";
 import {
   alturaParaOTerreno,
+  aprovarLeituras,
   calculoDoEstudo,
   confirmarItem,
   contornoDaCobertura,
@@ -566,6 +568,9 @@ function EtapaEscolhas(p: PropsCobertura) {
 }
 
 function EtapaResultado({
+  doc,
+  atualizar,
+  quem,
   podeEditar,
   estudoId,
   calc,
@@ -586,8 +591,19 @@ function EtapaResultado({
     });
   }
 
+  /** O RT aprova a lista atual: a mesma regra do servidor; a recusa (justificativa que falta) vira aviso. */
+  function aprovar(justificativa: string) {
+    try {
+      const novo = aprovarLeituras(doc, quem, new Date().toISOString(), justificativa);
+      atualizar(() => novo);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Não foi possível aprovar as leituras.");
+    }
+  }
+
   return (
     <div className="space-y-4">
+      <FaixaLeiturasPreliminares leituras={calc.leituras} aprovacao={doc.confirmacoes.leituras_tabela} />
       <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <div className="min-w-0 space-y-4">
           <CoberturaResumo
@@ -596,6 +612,13 @@ function EtapaResultado({
             pendencias={pendencias}
             avisos={calc.avisos}
             onIrPara={onIrPara}
+          />
+          <CartaoLeituras
+            id={idDoAlvo("leituras_tabela")}
+            leituras={calc.leituras}
+            aprovacao={doc.confirmacoes.leituras_tabela}
+            podeEditar={podeEditar}
+            onAprovar={aprovar}
           />
           {!resultado?.q && (
             <p className="rounded-md border p-4 text-sm text-muted-foreground">O resultado aparece quando as pendências que impedem a conta estiverem resolvidas.</p>

@@ -4,17 +4,21 @@ import { calcularGalpao } from "@/modules/ferramentas/calc/vento/estruturas/galp
 import { entradaGalpaoSchema } from "@/modules/ferramentas/calc/vento/estruturas/galpao/entrada-schema";
 import { geometriaGalpao, alturaDeReferencia as alturaDoQ } from "@/modules/ferramentas/calc/vento/estruturas/galpao/geometria";
 import { galpaoDeReferencia } from "@/modules/ferramentas/calc/vento/estruturas/galpao/galpao-de-teste";
+import { leiturasDoGalpao } from "@/modules/ferramentas/calc/vento/estruturas/galpao/leituras";
+import { assinaturaDasLeituras, PENDENCIA_LEITURAS } from "@/modules/ferramentas/calc/vento/estruturas/leituras";
 
 import { aplicarTerreno, lugarDaLeitura, MOTIVO_PENDENCIAS_NA_MEMORIA as MOTIVO_EDIFICIO } from "../vento/entrada-do-estudo";
 import { conteudoVazio, type ConteudoGalpao } from "./conteudo";
 import {
   alturaParaOTerreno,
+  aprovarLeituras,
   calculoDoEstudo,
   confirmacoesValidas,
   confirmarItem,
   contornoDoGalpao,
   entradaDoEstudo,
   etapaDoAlvo,
+  leiturasDoEstudo,
   MOTIVO_PENDENCIAS_NA_MEMORIA,
   PENDENCIA_CLASSE,
   valoresConfirmaveis,
@@ -51,7 +55,7 @@ function tudoConfirmado(c: ConteudoGalpao): ConteudoGalpao {
   for (const item of Object.keys(valoresConfirmaveis(doc)) as (keyof ReturnType<typeof valoresConfirmaveis>)[]) {
     doc = confirmarItem(doc, item, "Engenheira", EM);
   }
-  return doc;
+  return aprovarLeituras(doc, "Engenheira", EM, "");
 }
 
 describe("entradaDoEstudo (galpão)", () => {
@@ -67,7 +71,7 @@ describe("entradaDoEstudo (galpão)", () => {
 
   it("sem confirmar: V0, S1 das quatro direções, escolhas e cpi, com os rótulos do galpão", () => {
     const { pendencias } = entradaDoEstudo(preenchido());
-    expect(pendencias.map((p) => p.alvo)).toEqual(["v0", "s1_0", "s1_90", "s1_180", "s1_270", "escolhas", "cpi"]);
+    expect(pendencias.map((p) => p.alvo)).toEqual(["v0", "s1_0", "s1_90", "s1_180", "s1_270", "escolhas", "cpi", "leituras_tabela"]);
     expect(pendencias.find((p) => p.alvo === "escolhas")?.mensagem).toBe(
       "Confirme: Escolhas (categoria, classe, S3 e demais parâmetros do cálculo).",
     );
@@ -77,7 +81,7 @@ describe("entradaDoEstudo (galpão)", () => {
   it("tudo confirmado → zero pendências; a memória lista os confirmados", () => {
     const doc = tudoConfirmado(preenchido());
     expect(calculoDoEstudo(doc).pendencias).toEqual([]);
-    expect(confirmacoesValidas(doc).map((c) => c.item)).toEqual(["v0", "s1_0", "s1_90", "s1_180", "s1_270", "escolhas", "cpi"]);
+    expect(confirmacoesValidas(doc).map((c) => c.item)).toEqual(["v0", "s1_0", "s1_90", "s1_180", "s1_270", "escolhas", "cpi", "leituras_tabela"]);
   });
 
   it("vazio: o que falta é pendência de entrada e não há entrada", () => {
@@ -146,6 +150,107 @@ describe("entradaDoEstudo (galpão)", () => {
     expect(entradaDoEstudo({ ...base, modoQ: "faixas", cortes: [3] }).entrada?.cortes).toEqual([3]);
   });
 });
+
+const JUSTIFICATIVA = "Galpão longo: a linha de a/b de 2 a 4 vale a favor da segurança.";
+
+/** O documento com a geometria trocada (a, b e θ em graus). */
+function comGeometria(a: number, b: number, theta: number): ConteudoGalpao {
+  const base = preenchido();
+  return { ...base, geometria: { ...base.geometria, a, b, inclinacao: { modo: "graus", valor: theta } } };
+}
+
+describe("leituras de tabela (galpão)", () => {
+  it("as leituras do estudo são as do motor; com problema de entrada, nenhuma", () => {
+    expect(leiturasDoEstudo(preenchido())).toEqual(leiturasDoGalpao(REF));
+    expect(leiturasDoEstudo(preenchido()).length).toBeGreaterThan(0);
+    expect(leiturasDoEstudo(conteudoVazio())).toEqual([]);
+    expect(leiturasDoEstudo({ ...preenchido(), classe: null })).toEqual([]);
+  });
+
+  it("documento completo sem aprovação → pendência nao_confirmado com a frase das leituras", () => {
+    const semAprovacao = tudoConfirmadoSemLeituras(preenchido());
+    expect(entradaDoEstudo(semAprovacao).pendencias).toEqual([
+      { codigo: "nao_confirmado", alvo: "leituras_tabela", mensagem: PENDENCIA_LEITURAS },
+    ]);
+    expect(etapaDoAlvo("leituras_tabela")).toBe("resultado");
+  });
+
+  it("aprovar com extrapolação e justificativa curta lança a frase da regra", () => {
+    const doc = comGeometria(150, 30, 8);
+    expect(leiturasDoEstudo(doc).some((l) => l.tipo === "extrapolacao")).toBe(true);
+    expect(() => aprovarLeituras(doc, "Engenheira", EM, "curta")).toThrow(/justificativa/);
+    expect(() => aprovarLeituras(doc, "Engenheira", EM, JUSTIFICATIVA)).not.toThrow();
+  });
+
+  it("aprovado → a pendência sai e confirmacoesValidas traz leituras_tabela, com quem e quando", () => {
+    const longo = tudoConfirmadoSemLeituras(comGeometria(150, 30, 8));
+    const aprovado = aprovarLeituras(longo, "Fulano", EM, `  ${JUSTIFICATIVA}  `);
+    expect(entradaDoEstudo(aprovado).pendencias).toEqual([]);
+    expect(aprovado.confirmacoes.leituras_tabela).toEqual({
+      assinatura: assinaturaDasLeituras(leiturasDoEstudo(longo)),
+      por: "Fulano",
+      em: EM,
+      justificativa: JUSTIFICATIVA,
+    });
+    expect(confirmacoesValidas(aprovado).at(-1)).toEqual({ item: "leituras_tabela", por: "Fulano", em: EM });
+  });
+
+  it("mudar a depois de aprovar → a pendência volta", () => {
+    const doc = tudoConfirmado(preenchido());
+    const mudado: ConteudoGalpao = { ...doc, geometria: { ...doc.geometria, a: 50 } };
+    expect(entradaDoEstudo(mudado).pendencias.map((p) => p.alvo)).toEqual(["leituras_tabela"]);
+    expect(confirmacoesValidas(mudado).map((c) => c.item)).not.toContain("leituras_tabela");
+  });
+
+  it("gravar de novo a mesma lista só com outra justificativa segue aprovado", () => {
+    const doc = aprovarLeituras(tudoConfirmadoSemLeituras(comGeometria(150, 30, 8)), "Fulano", EM, JUSTIFICATIVA);
+    const outra = aprovarLeituras(doc, "Fulano", EM, `${JUSTIFICATIVA} Revisto.`);
+    expect(outra.confirmacoes.leituras_tabela?.assinatura).toBe(doc.confirmacoes.leituras_tabela?.assinatura);
+    expect(outra.confirmacoes.leituras_tabela?.justificativa).toBe(`${JUSTIFICATIVA} Revisto.`);
+    expect(entradaDoEstudo(outra).pendencias).toEqual([]);
+  });
+
+  it("assinatura certa e justificativa vazia com extrapolação (documento adulterado) → a pendência segue", () => {
+    const doc = tudoConfirmadoSemLeituras(comGeometria(150, 30, 8));
+    const adulterado: ConteudoGalpao = {
+      ...doc,
+      confirmacoes: {
+        ...doc.confirmacoes,
+        leituras_tabela: { assinatura: assinaturaDasLeituras(leiturasDoEstudo(doc)), por: "Fulano", em: EM, justificativa: "" },
+      },
+    };
+    expect(entradaDoEstudo(adulterado).pendencias.map((p) => p.alvo)).toEqual(["leituras_tabela"]);
+    expect(confirmacoesValidas(adulterado).map((c) => c.item)).not.toContain("leituras_tabela");
+  });
+
+  it("galpão sem leituras (a/b 2, θ 10°) → nenhuma pendência de leituras", () => {
+    const doc = tudoConfirmadoSemLeituras(comGeometria(60, 30, 10));
+    expect(leiturasDoEstudo(doc)).toEqual([]);
+    expect(entradaDoEstudo(doc).pendencias).toEqual([]);
+    expect(confirmacoesValidas(doc).map((c) => c.item)).not.toContain("leituras_tabela");
+    // Sem leituras, aprovar não grava nada.
+    expect(aprovarLeituras(doc, "Fulano", EM, "")).toBe(doc);
+  });
+
+  it("o aviso que virou leitura não aparece de novo nos avisos do estudo", () => {
+    const doc = comGeometria(150, 30, 8);
+    const texto = leiturasDoEstudo(doc).find((l) => l.tipo === "extrapolacao")?.texto;
+    expect(texto).toBeDefined();
+    const calc = calculoDoEstudo(doc);
+    expect(calc.resultado?.avisos).toContain(texto);
+    expect(calc.avisos).not.toContain(texto);
+    expect(calc.leituras).toEqual(leiturasDoEstudo(doc));
+  });
+});
+
+/** Confirma os itens sem aprovar as leituras. */
+function tudoConfirmadoSemLeituras(c: ConteudoGalpao): ConteudoGalpao {
+  let doc = c;
+  for (const item of Object.keys(valoresConfirmaveis(doc)) as (keyof ReturnType<typeof valoresConfirmaveis>)[]) {
+    doc = confirmarItem(doc, item, "Engenheira", EM);
+  }
+  return doc;
+}
 
 describe("terreno e local do galpão", () => {
   it("a altura para a leitura do terreno é H (o ponto mais alto), não a altura do q do motor", () => {

@@ -6,6 +6,7 @@ import type { MemoriaDoc } from "@/modules/ferramentas/memoria/types";
 import { diaDeSaoPaulo } from "@/lib/data";
 
 import { entradaEdificioSchema } from "@/modules/ferramentas/calc/vento/entrada";
+import type { Leitura } from "@/modules/ferramentas/calc/vento/estruturas/leituras";
 import type { ContextoMemoriaVento } from "@/modules/ferramentas/calc/vento/memoria";
 import { memoriaEdificio } from "@/modules/ferramentas/calc/vento/memoria";
 import type { EntradaEdificio, ResultadoEdificio } from "@/modules/ferramentas/calc/vento/edificio";
@@ -93,6 +94,15 @@ function origemDoLocal(doc: DocLocal): Record<string, string> {
     origem.s1 = desvio ? `Perfil do terreno (ANADEM), conferido. ${desvio}` : "Perfil do terreno (ANADEM), conferido";
   }
   return origem;
+}
+
+/**
+ * Leituras de tabela do galpão ou da cobertura e a aprovação do RT para a memória. A memória só sai sem pendência, então a
+ * aprovação gravada é a da lista atual (`situacaoDasLeituras` = aprovado).
+ */
+function leiturasNaMemoria(lista: Leitura[], doc: DocLocal): NonNullable<ContextoMemoriaVento["leituras"]> {
+  const ap = doc.confirmacoes.leituras_tabela;
+  return { lista, aprovacao: ap ? { por: ap.por, em: ap.em, justificativa: ap.justificativa } : null };
 }
 
 /** Arquivos que o estudo leu, pelo id gravado: nome, versão e data da leitura, mesmo se já houver versão nova. */
@@ -226,7 +236,7 @@ export async function memoriaDoEstudoVentoGalpao(user: SessionUser, estudoId: st
   const memoria = memoriaGalpao(
     calc.entrada,
     calc.resultado,
-    { origem: origemDoLocal(doc), confirmacoes: confirmacoesValidasGalpao(doc) },
+    { origem: origemDoLocal(doc), confirmacoes: confirmacoesValidasGalpao(doc), leituras: leiturasNaMemoria(calc.leituras, doc) },
     {
       ferramenta: FERRAMENTA_POR_TIPO[TIPO_ESTUDO_VENTO_GALPAO],
       titulo: estudo.nome,
@@ -286,7 +296,7 @@ export async function memoriaDoEstudoVentoCobertura(user: SessionUser, estudoId:
   const memoria = memoriaCoberturaIsolada(
     calc.entrada,
     calc.resultado,
-    { origem: origemDoLocal(doc), confirmacoes: confirmacoesValidasCobertura(doc) },
+    { origem: origemDoLocal(doc), confirmacoes: confirmacoesValidasCobertura(doc), leituras: leiturasNaMemoria(calc.leituras, doc) },
     {
       ferramenta: FERRAMENTA_POR_TIPO[TIPO_ESTUDO_VENTO_COBERTURA_ISOLADA],
       titulo: estudo.nome,

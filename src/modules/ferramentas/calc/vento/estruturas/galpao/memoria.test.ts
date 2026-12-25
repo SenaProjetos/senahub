@@ -4,6 +4,8 @@ import type { BaseMemoriaVento, ContextoMemoriaVento } from "../../memoria";
 import { calcularGalpao } from "./calcular";
 import { GALPAO_DE_TESTE, galpaoDeReferencia } from "./galpao-de-teste";
 import { memoriaGalpao } from "./memoria";
+import { leiturasDoGalpao } from "./leituras";
+import { AVISO_TAB6_AB_ACIMA_DE_4 } from "./zonas";
 
 const BASE: BaseMemoriaVento = {
   ferramenta: "vento-galpao-nbr6123-2023",
@@ -242,5 +244,32 @@ describe("memoriaGalpao — altura de referência e atrito", () => {
     const t = texto(s5);
     expect(t).not.toContain("ℓ2/h > 4");
     expect(t).not.toContain("ℓ2/ℓ1 > 4");
+  });
+});
+
+describe("memoriaGalpao — leituras de tabela", () => {
+  const APROVACAO = { por: "Fulano", em: "2026-12-25T14:30:00.000Z", justificativa: "Galpão longo: a linha de 2 a 4 vale." };
+
+  it("com leituras aprovadas: a seção sai logo depois dos dados de entrada, com a aprovação do RT", () => {
+    const e = galpaoDeReferencia({ a: 150, b: 30 });
+    const r = calcularGalpao(e);
+    const doc = memoriaGalpao(e, r, { ...CTX, leituras: { lista: leiturasDoGalpao(e), aprovacao: APROVACAO } }, BASE);
+    expect(doc.secoes).toHaveLength(8);
+    expect(doc.secoes[3]!.titulo).toBe("4. Interpolações, extrapolações e extensões");
+    expect(doc.secoes[4]!.titulo).toBe("5. Vk e q");
+    const t = texto(doc.secoes[3]!);
+    expect(t).toContain("Ciente e aprovado pelo responsável técnico: Fulano, em");
+    expect(t).toContain(APROVACAO.justificativa);
+    // O aviso que virou leitura sai na seção das leituras e não de novo nos limites.
+    expect(r.avisos).toContain(AVISO_TAB6_AB_ACIMA_DE_4);
+    expect(t).toContain(AVISO_TAB6_AB_ACIMA_DE_4);
+    expect(texto(secao(doc, "Limites de validade"))).not.toContain(AVISO_TAB6_AB_ACIMA_DE_4);
+  });
+
+  it("sem leituras: a seção não sai", () => {
+    const e = galpaoDeReferencia({ a: 60, b: 30, inclinacao: { modo: "graus", valor: 10 } });
+    const doc = memoriaGalpao(e, calcularGalpao(e), { ...CTX, leituras: { lista: leiturasDoGalpao(e), aprovacao: null } }, BASE);
+    expect(doc.secoes).toHaveLength(7);
+    expect(doc.secoes.map(texto).join("\n")).not.toContain("Interpolações, extrapolações");
   });
 });

@@ -95,7 +95,13 @@ const faixaSchema = z.object({
   larguraV: numero("A largura V da faixa"),
 });
 
-const confirmacaoSchema = z.object({ assinatura: z.string().max(200_000), por: texto(200), em: texto(40) });
+/** Confirmação de um item; a justificativa só em `leituras_tabela` (obrigatória, na regra pura, com extrapolação ou extensão). */
+export const confirmacaoSchema = z.object({
+  assinatura: z.string().max(200_000),
+  por: texto(200),
+  em: texto(40),
+  justificativa: z.string().max(2000).optional(),
+});
 
 const caManualSchema = z.object({
   valor: z.number().min(0),

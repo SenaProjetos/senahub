@@ -8,6 +8,14 @@ import type { Pendencia } from "../pendencias";
 
 export type TipoLeitura = "interpolacao" | "entre_linhas" | "extrapolacao" | "extensao";
 
+/** Rótulo do tipo na tela e na memória. */
+export const ROTULO_TIPO_LEITURA: Record<TipoLeitura, string> = {
+  interpolacao: "Interpolação",
+  entre_linhas: "Entre linhas (o pior dos vizinhos)",
+  extrapolacao: "Extrapolação",
+  extensao: "Extensão de norma",
+};
+
 export type Leitura = {
   /** Estável (`tab7.ce.H`, `tab15.p3`): serve para tirar repetidas. */
   chave: string;

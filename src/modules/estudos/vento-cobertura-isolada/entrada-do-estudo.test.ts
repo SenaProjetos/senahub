@@ -6,6 +6,9 @@ import { coberturaDeReferencia } from "@/modules/ferramentas/calc/vento/estrutur
 import { entradaCoberturaSchema } from "@/modules/ferramentas/calc/vento/estruturas/cobertura-isolada/entrada-schema";
 import { geometriaGalpao } from "@/modules/ferramentas/calc/vento/estruturas/galpao/geometria";
 import { paraGalpao } from "@/modules/ferramentas/calc/vento/estruturas/cobertura-isolada/para-galpao";
+import { leiturasDaCobertura } from "@/modules/ferramentas/calc/vento/estruturas/cobertura-isolada/leituras";
+import { metodoDaCobertura } from "@/modules/ferramentas/calc/vento/estruturas/cobertura-isolada/metodo";
+import { assinaturaDasLeituras, PENDENCIA_LEITURAS } from "@/modules/ferramentas/calc/vento/estruturas/leituras";
 
 import { MOTIVO_PENDENCIAS_NA_MEMORIA as MOTIVO_EDIFICIO } from "../vento/entrada-do-estudo";
 import { valoresConfirmaveis as valoresDoGalpao } from "../vento-galpao/entrada-do-estudo";
@@ -13,12 +16,14 @@ import { conteudoVazio as vazioDoGalpao } from "../vento-galpao/conteudo";
 import { conteudoVazio, type ConteudoCobertura } from "./conteudo";
 import {
   alturaParaOTerreno,
+  aprovarLeituras,
   calculoDoEstudo,
   confirmacoesValidas,
   confirmarItem,
   contornoDaCobertura,
   entradaDoEstudo,
   etapaDoAlvo,
+  leiturasDoEstudo,
   MOTIVO_PENDENCIAS_NA_MEMORIA,
   PENDENCIA_CLASSE,
   valoresConfirmaveis,
@@ -50,12 +55,17 @@ function preenchido(): ConteudoCobertura {
   };
 }
 
-function tudoConfirmado(c: ConteudoCobertura): ConteudoCobertura {
+/** Confirma os itens sem aprovar as leituras. */
+function tudoConfirmadoSemLeituras(c: ConteudoCobertura): ConteudoCobertura {
   let doc = c;
   for (const item of Object.keys(valoresConfirmaveis(doc)) as (keyof ReturnType<typeof valoresConfirmaveis>)[]) {
     doc = confirmarItem(doc, item, "Engenheira", EM);
   }
   return doc;
+}
+
+function tudoConfirmado(c: ConteudoCobertura): ConteudoCobertura {
+  return aprovarLeituras(tudoConfirmadoSemLeituras(c), "Engenheira", EM, "");
 }
 
 describe("entradaDoEstudo (cobertura isolada)", () => {
@@ -70,7 +80,7 @@ describe("entradaDoEstudo (cobertura isolada)", () => {
 
   it("sem confirmar: V0, S1 das quatro direções, escolhas e obstrução (sem cpi), com os rótulos da cobertura", () => {
     const { pendencias } = entradaDoEstudo(preenchido());
-    expect(pendencias.map((p) => p.alvo)).toEqual(["v0", "s1_0", "s1_90", "s1_180", "s1_270", "escolhas", "obstrucao"]);
+    expect(pendencias.map((p) => p.alvo)).toEqual(["v0", "s1_0", "s1_90", "s1_180", "s1_270", "escolhas", "obstrucao", "leituras_tabela"]);
     expect(pendencias.find((p) => p.alvo === "obstrucao")?.mensagem).toBe("Confirme: Obstrução sob ou junto à cobertura (decide o método).");
     expect(pendencias.find((p) => p.alvo === "escolhas")?.mensagem).toBe(
       "Confirme: Escolhas (categoria, classe, S3 e demais parâmetros do cálculo).",
@@ -81,7 +91,7 @@ describe("entradaDoEstudo (cobertura isolada)", () => {
   it("tudo confirmado → zero pendências; a memória lista os confirmados na ordem fixa", () => {
     const doc = tudoConfirmado(preenchido());
     expect(calculoDoEstudo(doc).pendencias).toEqual([]);
-    expect(confirmacoesValidas(doc).map((c) => c.item)).toEqual(["v0", "s1_0", "s1_90", "s1_180", "s1_270", "escolhas", "obstrucao"]);
+    expect(confirmacoesValidas(doc).map((c) => c.item)).toEqual(["v0", "s1_0", "s1_90", "s1_180", "s1_270", "escolhas", "obstrucao", "leituras_tabela"]);
   });
 
   it("mudar a obstrução depois de confirmar → obstrucao volta a pendente (e o método muda)", () => {
@@ -177,5 +187,91 @@ describe("terreno, local e confirmações da cobertura isolada", () => {
     expect(etapaDoAlvo("escolhas")).toBe("escolhas");
     expect(etapaDoAlvo(undefined)).toBe("resultado");
     expect(etapaDoAlvo("outra")).toBe("resultado");
+  });
+});
+
+const JUSTIFICATIVA = "Duas águas quase plana: tratada como edificação fechada, a favor da segurança.";
+
+/** O documento com h e a inclinação trocados (i em %). */
+function comAlturaEInclinacao(h: number, porcento: number): ConteudoCobertura {
+  const base = preenchido();
+  return { ...base, geometria: { ...base.geometria, h, inclinacao: { modo: "porcento", valor: porcento } } };
+}
+
+describe("leituras de tabela (cobertura isolada)", () => {
+  it("as leituras do estudo são as do motor; com problema de entrada, nenhuma", () => {
+    expect(leiturasDoEstudo(preenchido())).toEqual(leiturasDaCobertura(REF));
+    expect(leiturasDoEstudo(preenchido()).length).toBeGreaterThan(0);
+    expect(leiturasDoEstudo(conteudoVazio())).toEqual([]);
+    expect(leiturasDoEstudo({ ...preenchido(), classe: null })).toEqual([]);
+  });
+
+  it("documento completo sem aprovação → pendência nao_confirmado com a frase das leituras", () => {
+    expect(entradaDoEstudo(tudoConfirmadoSemLeituras(preenchido())).pendencias).toEqual([
+      { codigo: "nao_confirmado", alvo: "leituras_tabela", mensagem: PENDENCIA_LEITURAS },
+    ]);
+    expect(etapaDoAlvo("leituras_tabela")).toBe("resultado");
+  });
+
+  it("aprovar com extensão de norma e justificativa curta lança a frase da regra", () => {
+    const doc = comAlturaEInclinacao(20, 5);
+    expect(leiturasDoEstudo(doc).some((l) => l.tipo === "extensao")).toBe(true);
+    expect(() => aprovarLeituras(doc, "Engenheira", EM, "curta")).toThrow(/justificativa/);
+    expect(() => aprovarLeituras(doc, "Engenheira", EM, JUSTIFICATIVA)).not.toThrow();
+  });
+
+  it("aprovado → a pendência sai e confirmacoesValidas traz leituras_tabela", () => {
+    const doc = tudoConfirmadoSemLeituras(comAlturaEInclinacao(20, 5));
+    const aprovado = aprovarLeituras(doc, "Fulano", EM, JUSTIFICATIVA);
+    expect(entradaDoEstudo(aprovado).pendencias).toEqual([]);
+    expect(aprovado.confirmacoes.leituras_tabela).toEqual({
+      assinatura: assinaturaDasLeituras(leiturasDoEstudo(doc)),
+      por: "Fulano",
+      em: EM,
+      justificativa: JUSTIFICATIVA,
+    });
+    expect(confirmacoesValidas(aprovado).at(-1)).toEqual({ item: "leituras_tabela", por: "Fulano", em: EM });
+  });
+
+  it("mudar a depois de aprovar → a pendência volta", () => {
+    const doc = tudoConfirmado(preenchido());
+    const mudado: ConteudoCobertura = { ...doc, geometria: { ...doc.geometria, a: 50 } };
+    expect(entradaDoEstudo(mudado).pendencias.map((p) => p.alvo)).toEqual(["leituras_tabela"]);
+  });
+
+  it("gravar de novo a mesma lista só com outra justificativa segue aprovado", () => {
+    const doc = aprovarLeituras(tudoConfirmadoSemLeituras(comAlturaEInclinacao(20, 5)), "Fulano", EM, JUSTIFICATIVA);
+    const outra = aprovarLeituras(doc, "Fulano", EM, `${JUSTIFICATIVA} Revisto.`);
+    expect(outra.confirmacoes.leituras_tabela?.assinatura).toBe(doc.confirmacoes.leituras_tabela?.assinatura);
+    expect(entradaDoEstudo(outra).pendencias).toEqual([]);
+  });
+
+  it("assinatura certa e justificativa vazia com extensão (documento adulterado) → a pendência segue", () => {
+    const doc = tudoConfirmadoSemLeituras(comAlturaEInclinacao(20, 5));
+    const adulterado: ConteudoCobertura = {
+      ...doc,
+      confirmacoes: {
+        ...doc.confirmacoes,
+        leituras_tabela: { assinatura: assinaturaDasLeituras(leiturasDoEstudo(doc)), por: "Fulano", em: EM, justificativa: "" },
+      },
+    };
+    expect(entradaDoEstudo(adulterado).pendencias.map((p) => p.alvo)).toEqual(["leituras_tabela"]);
+  });
+
+  it("método 1 (Tabelas 24/25) → nenhuma leitura, nenhuma pendência de leituras", () => {
+    const doc = tudoConfirmadoSemLeituras({ ...preenchido(), geometria: { ...preenchido().geometria, h: 16 } });
+    expect(metodoDaCobertura(entradaDoEstudo(doc).entrada!).tipo).toBe("tabelas");
+    expect(leiturasDoEstudo(doc)).toEqual([]);
+    expect(entradaDoEstudo(doc).pendencias).toEqual([]);
+  });
+
+  it("o aviso que virou leitura (a extensão do método) não aparece de novo nos avisos do estudo", () => {
+    const doc = comAlturaEInclinacao(20, 5);
+    const texto = leiturasDoEstudo(doc).find((l) => l.tipo === "extensao")?.texto;
+    expect(texto).toBeDefined();
+    const calc = calculoDoEstudo(doc);
+    expect(calc.resultado?.avisos).toContain(texto);
+    expect(calc.avisos).not.toContain(texto);
+    expect(calc.leituras).toEqual(leiturasDoEstudo(doc));
   });
 });

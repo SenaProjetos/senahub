@@ -31,6 +31,7 @@ import {
   ROTULO_FACES,
   ROTULO_TIPO_CPI,
 } from "@/components/ferramentas/vento/galpao-resultado";
+import { CartaoLeituras, FaixaLeiturasPreliminares } from "@/components/ferramentas/vento/cartao-leituras";
 import { focarCampo, ListaPendencias } from "@/components/ferramentas/vento/lista-pendencias";
 import { CampoNumero } from "@/components/estudos/cargas-demanda/campos";
 import { chamarAcao } from "@/components/estudos/vento/chamar-acao";
@@ -43,6 +44,7 @@ import { TIPO_ESTUDO_VENTO_GALPAO } from "@/modules/estudos/vento-galpao/constan
 import { salvarMemoriaVentoGalpaoNosArquivosAction } from "@/modules/estudos/vento-galpao/acoes";
 import {
   alturaParaOTerreno,
+  aprovarLeituras,
   calculoDoEstudo,
   confirmarItem,
   contornoDoGalpao,
@@ -720,6 +722,9 @@ function EtapaEscolhas(p: PropsGalpao) {
 }
 
 function EtapaResultado({
+  doc,
+  atualizar,
+  quem,
   podeEditar,
   estudoId,
   calc,
@@ -742,11 +747,29 @@ function EtapaResultado({
     });
   }
 
+  /** O RT aprova a lista atual: a mesma regra do servidor; a recusa (justificativa que falta) vira aviso. */
+  function aprovar(justificativa: string) {
+    try {
+      const novo = aprovarLeituras(doc, quem, new Date().toISOString(), justificativa);
+      atualizar(() => novo);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Não foi possível aprovar as leituras.");
+    }
+  }
+
   return (
     <div className="space-y-4">
+      <FaixaLeiturasPreliminares leituras={calc.leituras} aprovacao={doc.confirmacoes.leituras_tabela} />
       <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <div className="min-w-0 space-y-4">
           <ListaPendencias pendencias={pendencias} avisos={calc.avisos} onIrPara={onIrPara} />
+          <CartaoLeituras
+            id={idDoAlvo("leituras_tabela")}
+            leituras={calc.leituras}
+            aprovacao={doc.confirmacoes.leituras_tabela}
+            podeEditar={podeEditar}
+            onAprovar={aprovar}
+          />
           <Card className="gap-0 py-0">
             <CabecalhoCartao titulo="Memória de cálculo" />
             <div className="space-y-2 p-4">

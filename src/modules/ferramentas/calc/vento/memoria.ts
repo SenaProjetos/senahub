@@ -34,6 +34,7 @@ import {
   type ResultadoEdificio,
 } from "./edificio";
 import { esforcosAcumulados } from "./esforcos";
+import type { Leitura } from "./estruturas/leituras";
 import { periodoFundamental, pressaoDinamica, s2, vk } from "./fatores";
 import {
   alturaDaFaixa,
@@ -67,6 +68,11 @@ export type ContextoMemoriaVento = {
   planta?: { contorno: Ponto2[]; anguloGraus: number; norteGraus: number };
   /** Local da obra, para o mapa das isopletas. */
   local?: { lat: number; lon: number };
+  /**
+   * Leituras de tabela (galpão, cobertura isolada) e a aprovação do RT: lista não vazia = a seção das leituras sai, e os
+   * avisos que viraram leitura não se repetem nos limites. Ausente = nenhuma.
+   */
+  leituras?: { lista: Leitura[]; aprovacao: { por: string; em: string; justificativa?: string } | null };
 };
 
 export type BaseMemoriaVento = Pick<
@@ -85,7 +91,8 @@ const ROTULO_TURBULENCIA: Record<Turbulencia, string> = { baixa: "Baixa turbulê
 /** Número com casas fixas e vírgula; não finito vira "—". */
 const fx = (n: number, casas: number) => (Number.isFinite(n) ? fmtFixo(n, casas) : "—");
 
-const dataHoraBR = (iso: string) => {
+/** Data e hora de São Paulo de um ISO (a das confirmações e da aprovação das leituras); ilegível volta como veio. */
+export const dataHoraBR = (iso: string) => {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
   return d.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" });

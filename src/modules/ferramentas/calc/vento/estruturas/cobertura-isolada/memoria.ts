@@ -34,6 +34,9 @@ import { fmtKnTf, fmtSinal } from "../unidades";
 import { secaoEsforcosGalpao, secaoVkQGalpao } from "../galpao/memoria";
 import { posicoesDosPorticos } from "../galpao/porticos";
 import { rotuloBarra } from "../galpao/rotulos";
+import { avisosSemLeituras } from "../galpao/leituras";
+import type { Leitura } from "../leituras";
+import { secoesDasLeituras } from "../memoria-leituras";
 import type { ResultadoCobertura } from "./calcular";
 import { gruposDoAtrito } from "./complementos";
 import type { CoberturaIsolada, EntradaCobertura } from "./entrada";
@@ -427,7 +430,7 @@ function secaoEsforcos(e: EntradaCobertura, r: ResultadoCobertura): MemoriaSecao
 // ---------------------------------------------------------------------------------------------------------------
 // 6 e 7: limites e notas
 
-function secaoLimites(r: ResultadoCobertura): MemoriaSecao {
+function secaoLimites(r: ResultadoCobertura, leituras: Leitura[]): MemoriaSecao {
   return {
     titulo: "Limites de validade",
     paragrafos: [
@@ -442,7 +445,8 @@ function secaoLimites(r: ResultadoCobertura): MemoriaSecao {
     notas: [
       "Cada caso de carga é um caso independente: a envoltória se faz nos esforços (pórtico e terças), nunca nos " +
         "coeficientes.",
-      ...r.avisos.map((a) => `Aviso: ${a}`),
+      // O aviso que virou leitura já está, por extenso, na seção das leituras.
+      ...avisosSemLeituras(r.avisos, leituras).map((a) => `Aviso: ${a}`),
       ...r.pendencias.map((p) => `Pendência: ${p.mensagem}`),
     ],
   };
@@ -489,9 +493,11 @@ export function memoriaCoberturaIsolada(
     secaoObjetivo(e),
     secaoBase(e, r),
     secaoEntrada(e, r, ctx),
+    // Antes dos resultados, só com alguma leitura (spec da fase 3 §3.5).
+    ...secoesDasLeituras(ctx.leituras),
     secaoVkQ(e, r),
     secaoEsforcos(e, r),
-    secaoLimites(r),
+    secaoLimites(r, ctx.leituras?.lista ?? []),
     secaoNotas(r),
   ];
   return montarMemoriaBase({

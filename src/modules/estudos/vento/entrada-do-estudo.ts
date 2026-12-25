@@ -24,6 +24,7 @@ import {
   type PavimentoGeo,
   type Ponto2,
 } from "@/modules/ferramentas/calc/vento/geometria";
+import { assinaturaDasLeituras, motivoParaAprovarLeituras, type Leitura } from "@/modules/ferramentas/calc/vento/estruturas/leituras";
 import type { Pendencia } from "@/modules/ferramentas/calc/vento/pendencias";
 import { problemasDaEntrada, problemasDosFatores, type ProblemaDaEntrada } from "@/modules/ferramentas/calc/vento/regras-entrada";
 import { NOTA_TERRENO_GRADE, type ParametrosS1, type ParametrosS1Feicao } from "@/modules/ferramentas/calc/vento/s1";
@@ -858,6 +859,20 @@ export function valoresConfirmaveis(doc: ConteudoVento, geo: GeometriaDoDocument
 export function confirmarComValor<D extends DocLocal>(doc: D, item: ItemConfirmavel, valor: unknown, por: string, em: string): D {
   if (valor === undefined) return doc;
   return { ...doc, confirmacoes: { ...doc.confirmacoes, [item]: { assinatura: assinaturaDoItem(item, valor), por, em } } };
+}
+
+/**
+ * Aprova a lista de leituras de tabela ATUAL do galpão ou da cobertura (`por` = quem aprova, `em` = ISO): grava em
+ * `leituras_tabela` a assinatura da lista, quem, quando e a justificativa (sem os espaços das pontas). Sem a justificativa
+ * que a regra exige, lança a frase de `motivoParaAprovarLeituras` (a mesma da tela). Lista vazia: nada muda.
+ */
+export function aprovarLeiturasNoDoc<D extends DocLocal>(doc: D, leituras: Leitura[], por: string, em: string, justificativa: string): D {
+  const motivo = motivoParaAprovarLeituras(leituras, justificativa);
+  if (motivo) throw new Error(motivo);
+  if (leituras.length === 0) return doc;
+  const j = justificativa.trim();
+  const aprovacao = { assinatura: assinaturaDasLeituras(leituras), por, em, ...(j ? { justificativa: j } : {}) };
+  return { ...doc, confirmacoes: { ...doc.confirmacoes, leituras_tabela: aprovacao } };
 }
 
 /**

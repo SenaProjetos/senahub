@@ -34,6 +34,9 @@ import { alturaDeReferencia } from "./geometria";
 import { posicoesDosPorticos, type CargaBarra } from "./porticos";
 import type { ResultadoGalpao } from "./calcular";
 import { ROTULO_SUPERFICIE, rotuloBarra, rotuloSuperficie, textoDoRet, tituloEnvoltoria } from "./rotulos";
+import type { Leitura } from "../leituras";
+import { secoesDasLeituras } from "../memoria-leituras";
+import { avisosSemLeituras } from "./leituras";
 
 const NORMA = "ABNT NBR 6123:2023";
 const DIGITADO = "Digitado";
@@ -507,7 +510,7 @@ export function secaoEsforcosGalpao(e: EntradaGalpao, r: ResultadoGalpao): Memor
 // ---------------------------------------------------------------------------------------------------------------
 // 6 e 7: limites e notas
 
-function secaoLimites(r: ResultadoGalpao): MemoriaSecao {
+function secaoLimites(r: ResultadoGalpao, leituras: Leitura[]): MemoriaSecao {
   return {
     titulo: "Limites de validade",
     paragrafos: [
@@ -517,7 +520,11 @@ function secaoLimites(r: ResultadoGalpao): MemoriaSecao {
       "Não cobre: cobertura em shed, torres reticuladas, cpi pelo método detalhado (6.3.3, cobertura ou forro " +
         "permeáveis), calha central de cobertura isolada nem análise dinâmica.",
     ],
-    notas: [...r.avisos.map((a) => `Aviso: ${a}`), ...r.pendencias.map((p) => `Pendência: ${p.mensagem}`)],
+    // O aviso que virou leitura já está, por extenso, na seção das leituras.
+    notas: [
+      ...avisosSemLeituras(r.avisos, leituras).map((a) => `Aviso: ${a}`),
+      ...r.pendencias.map((p) => `Pendência: ${p.mensagem}`),
+    ],
   };
 }
 
@@ -549,9 +556,11 @@ export function memoriaGalpao(
     secaoObjetivo(e),
     secaoBase(e),
     secaoEntrada(e, r, ctx),
+    // Antes dos resultados, só com alguma leitura (spec da fase 3 §3.5).
+    ...secoesDasLeituras(ctx.leituras),
     secaoVkQGalpao(e, r),
     secaoEsforcosGalpao(e, r),
-    secaoLimites(r),
+    secaoLimites(r, ctx.leituras?.lista ?? []),
     secaoNotas(e, r),
   ];
   return montarMemoriaBase({

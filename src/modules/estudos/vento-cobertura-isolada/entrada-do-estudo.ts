@@ -17,13 +17,17 @@ import {
 import { calcularCoberturaIsolada, type ResultadoCobertura } from "@/modules/ferramentas/calc/vento/estruturas/cobertura-isolada/calcular";
 import type { EntradaCobertura } from "@/modules/ferramentas/calc/vento/estruturas/cobertura-isolada/entrada";
 import { paraGalpao } from "@/modules/ferramentas/calc/vento/estruturas/cobertura-isolada/para-galpao";
+import { leiturasDaCobertura } from "@/modules/ferramentas/calc/vento/estruturas/cobertura-isolada/leituras";
 import { problemasDaCobertura } from "@/modules/ferramentas/calc/vento/estruturas/cobertura-isolada/regras";
+import { avisosSemLeituras } from "@/modules/ferramentas/calc/vento/estruturas/galpao/leituras";
+import { pendenciaDasLeituras, situacaoDasLeituras, type Leitura } from "@/modules/ferramentas/calc/vento/estruturas/leituras";
 import { geometriaGalpao } from "@/modules/ferramentas/calc/vento/estruturas/galpao/geometria";
 import type { Ponto2 } from "@/modules/ferramentas/calc/vento/geometria";
 import type { Pendencia } from "@/modules/ferramentas/calc/vento/pendencias";
 import type { Categoria, Classe } from "@/modules/ferramentas/calc/vento/tipos";
 
 import {
+  aprovarLeiturasNoDoc,
   avisosDoLocal,
   confirmarComValor,
   MOTIVO_PENDENCIAS_NA_MEMORIA,
@@ -132,14 +136,38 @@ export function confirmarItem(doc: ConteudoCobertura, item: ItemConfirmavel, por
   return confirmarComValor(doc, item, valoresConfirmaveis(doc)[item], por, em);
 }
 
-/** Itens confirmáveis na ordem da memória, com quem confirmou (só os confirmados com o valor atual). */
+/**
+ * Itens confirmáveis na ordem da memória, com quem confirmou (só os confirmados com o valor atual). As leituras de tabela
+ * (`leituras_tabela`, regra própria: `situacaoDasLeituras`) entram no fim quando aprovadas para a lista atual.
+ */
 export function confirmacoesValidas(doc: ConteudoCobertura): { item: ItemConfirmavel; por: string; em: string }[] {
   const valores = valoresConfirmaveis(doc);
-  return ITENS_CONFIRMAVEIS.filter((i) => situacaoDaConfirmacao(doc, i, valores) === "confirmado").map((i) => ({
+  const validas = ITENS_CONFIRMAVEIS.filter((i) => situacaoDaConfirmacao(doc, i, valores) === "confirmado").map((i) => ({
     item: i,
     por: doc.confirmacoes[i]!.por,
     em: doc.confirmacoes[i]!.em,
   }));
+  const ap = doc.confirmacoes.leituras_tabela;
+  if (ap && situacaoDasLeituras(leiturasDoEstudo(doc), ap) === "aprovado") validas.push({ item: "leituras_tabela", por: ap.por, em: ap.em });
+  return validas;
+}
+
+// ─── Leituras de tabela (aprovação do RT) ────────────────────────────────────────────────────────────────────────
+
+/**
+ * Leituras de tabela do estudo: as do motor (`leiturasDaCobertura`; no método 1 nenhuma) para a entrada atual; nenhuma
+ * enquanto a entrada tem problema (o motor nem calcula).
+ */
+export function leiturasDoEstudo(doc: ConteudoCobertura): Leitura[] {
+  return pendenciasDeEntrada(doc).length > 0 ? [] : leiturasDaCobertura(montarEntrada(doc));
+}
+
+/**
+ * O RT aprova a lista ATUAL (`por` = nome, `em` = ISO) com a justificativa. Lança `Error` com a frase de
+ * `motivoParaAprovarLeituras` quando ela é exigida e falta (extrapolação ou extensão). Sem leituras: nada muda.
+ */
+export function aprovarLeituras(doc: ConteudoCobertura, por: string, em: string, justificativa: string): ConteudoCobertura {
+  return aprovarLeiturasNoDoc(doc, leiturasDoEstudo(doc), por, em, justificativa);
 }
 
 // ─── Pendências e entrada do motor ───────────────────────────────────────────────────────────────────────────────
@@ -158,10 +186,27 @@ function alvoDoCaminho(caminho: readonly (string | number)[]): string {
 
 /**
  * Entrada do motor e as pendências do estudo: o que falta ou não fecha (`entrada_incompleta`, com as frases das regras
- * do motor) e os itens não confirmados (`nao_confirmado`, que não impedem a conta). A entrada é `null` enquanto houver
- * problema de entrada. As pendências do MOTOR vêm de `calcularCoberturaIsolada` — ver `calculoDoEstudo`.
+ * do motor) e os itens não confirmados (`nao_confirmado`, que não impedem a conta), por último as leituras de tabela sem
+ * a aprovação do RT. A entrada é `null` enquanto houver problema de entrada. As pendências do MOTOR vêm de
+ * `calcularCoberturaIsolada` — ver `calculoDoEstudo`.
  */
 export function entradaDoEstudo(doc: ConteudoCobertura): { entrada: EntradaCobertura | null; pendencias: Pendencia[] } {
+  const entrada = montarEntrada(doc);
+  const pendencias = pendenciasDeEntrada(doc);
+  const bloqueia = pendencias.length > 0;
+
+  for (const item of pendentesDeConfirmacao(valoresConfirmaveis(doc), doc.confirmacoes)) {
+    pendencias.push({ codigo: "nao_confirmado", mensagem: `Confirme: ${ROTULO_ITEM_CONFIRMAVEL_COBERTURA[item]}.`, alvo: item });
+  }
+  // Regra própria (não está em `valoresConfirmaveis`): a lista das leituras e a justificativa quando exigida.
+  const leituras = bloqueia ? [] : leiturasDaCobertura(entrada);
+  const dasLeituras = pendenciaDasLeituras(leituras, doc.confirmacoes.leituras_tabela);
+  if (dasLeituras) pendencias.push(dasLeituras);
+  return { entrada: bloqueia ? null : entrada, pendencias };
+}
+
+/** O que falta ou não fecha na entrada (`entrada_incompleta`), com as frases das regras do motor e o alvo do campo. */
+function pendenciasDeEntrada(doc: ConteudoCobertura): Pendencia[] {
   const entrada = montarEntrada(doc);
   const pendencias: Pendencia[] = [];
   const vistas = new Set<string>();
@@ -177,12 +222,7 @@ export function entradaDoEstudo(doc: ConteudoCobertura): { entrada: EntradaCober
     if (alvo === "categoria" && !doc.classe) falta(PENDENCIA_CLASSE, "classe");
   }
   if (!doc.classe) falta(PENDENCIA_CLASSE, "classe");
-  const bloqueia = pendencias.length > 0;
-
-  for (const item of pendentesDeConfirmacao(valoresConfirmaveis(doc), doc.confirmacoes)) {
-    pendencias.push({ codigo: "nao_confirmado", mensagem: `Confirme: ${ROTULO_ITEM_CONFIRMAVEL_COBERTURA[item]}.`, alvo: item });
-  }
-  return { entrada: bloqueia ? null : entrada, pendencias };
+  return pendencias;
 }
 
 export type CalculoDoEstudoCobertura = {
@@ -190,19 +230,24 @@ export type CalculoDoEstudoCobertura = {
   resultado: ResultadoCobertura | null;
   /** As do estudo e as do motor: zero = a memória pode sair. */
   pendencias: Pendencia[];
-  /** Não bloqueiam: os do terreno e os do motor. */
+  /** Não bloqueiam: os do terreno e os do motor (sem os que viraram leitura de tabela). */
   avisos: string[];
+  /** As leituras de tabela da entrada atual (`leiturasDoEstudo`), para o cartão de aprovação do RT. */
+  leituras: Leitura[];
 };
 
-/** O estudo inteiro: entrada, resultado do motor, todas as pendências e os avisos. */
+/** O estudo inteiro: entrada, resultado do motor, todas as pendências, os avisos e as leituras de tabela. */
 export function calculoDoEstudo(doc: ConteudoCobertura): CalculoDoEstudoCobertura {
   const { entrada, pendencias } = entradaDoEstudo(doc);
   const resultado = entrada ? calcularCoberturaIsolada(entrada) : null;
   const doMotor = (resultado?.pendencias ?? []).map((p) => (p.alvo ? { ...p, alvo: alvoDoCaminho([p.alvo]) } : p));
+  const leituras = entrada ? leiturasDaCobertura(entrada) : [];
   return {
     entrada,
     resultado,
     pendencias: [...pendencias, ...doMotor],
-    avisos: [...avisosDoLocal(doc), ...(resultado?.avisos ?? [])],
+    // O aviso que virou leitura aparece no cartão das leituras: não se repete aqui.
+    avisos: [...avisosDoLocal(doc), ...avisosSemLeituras(resultado?.avisos ?? [], leituras)],
+    leituras,
   };
 }

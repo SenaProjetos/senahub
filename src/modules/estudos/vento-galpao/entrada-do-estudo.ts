@@ -15,13 +15,16 @@ import { pendentesDeConfirmacao, ROTULO_ITEM_CONFIRMAVEL_GALPAO, ITENS_CONFIRMAV
 import { calcularGalpao, type ResultadoGalpao } from "@/modules/ferramentas/calc/vento/estruturas/galpao/calcular";
 import type { EntradaGalpao } from "@/modules/ferramentas/calc/vento/estruturas/galpao/entrada";
 import { geometriaGalpao } from "@/modules/ferramentas/calc/vento/estruturas/galpao/geometria";
+import { avisosSemLeituras, leiturasDoGalpao } from "@/modules/ferramentas/calc/vento/estruturas/galpao/leituras";
 import { problemasDoGalpao } from "@/modules/ferramentas/calc/vento/estruturas/galpao/regras";
+import { pendenciaDasLeituras, situacaoDasLeituras, type Leitura } from "@/modules/ferramentas/calc/vento/estruturas/leituras";
 import type { CondicaoCpi } from "@/modules/ferramentas/calc/vento/estruturas/tipos";
 import type { Ponto2 } from "@/modules/ferramentas/calc/vento/geometria";
 import type { Pendencia } from "@/modules/ferramentas/calc/vento/pendencias";
 import type { Categoria, Classe } from "@/modules/ferramentas/calc/vento/tipos";
 
 import {
+  aprovarLeiturasNoDoc,
   avisosDoLocal,
   confirmarComValor,
   MOTIVO_PENDENCIAS_NA_MEMORIA,
@@ -163,14 +166,38 @@ export function confirmarItem(doc: ConteudoGalpao, item: ItemConfirmavel, por: s
   return confirmarComValor(doc, item, valoresConfirmaveis(doc)[item], por, em);
 }
 
-/** Itens confirmáveis na ordem da memória, com quem confirmou (só os confirmados com o valor atual). */
+/**
+ * Itens confirmáveis na ordem da memória, com quem confirmou (só os confirmados com o valor atual). As leituras de tabela
+ * (`leituras_tabela`, regra própria: `situacaoDasLeituras`) entram no fim quando aprovadas para a lista atual.
+ */
 export function confirmacoesValidas(doc: ConteudoGalpao): { item: ItemConfirmavel; por: string; em: string }[] {
   const valores = valoresConfirmaveis(doc);
-  return ITENS_CONFIRMAVEIS.filter((i) => situacaoDaConfirmacao(doc, i, valores) === "confirmado").map((i) => ({
+  const validas = ITENS_CONFIRMAVEIS.filter((i) => situacaoDaConfirmacao(doc, i, valores) === "confirmado").map((i) => ({
     item: i,
     por: doc.confirmacoes[i]!.por,
     em: doc.confirmacoes[i]!.em,
   }));
+  const ap = doc.confirmacoes.leituras_tabela;
+  if (ap && situacaoDasLeituras(leiturasDoEstudo(doc), ap) === "aprovado") validas.push({ item: "leituras_tabela", por: ap.por, em: ap.em });
+  return validas;
+}
+
+// ─── Leituras de tabela (aprovação do RT) ────────────────────────────────────────────────────────────────────────
+
+/**
+ * Leituras de tabela do estudo (interpolações, extrapolações e extensões das Tabelas 6 a 9 e do cpi): as do motor
+ * (`leiturasDoGalpao`) para a entrada atual; nenhuma enquanto a entrada tem problema (o motor nem calcula).
+ */
+export function leiturasDoEstudo(doc: ConteudoGalpao): Leitura[] {
+  return pendenciasDeEntrada(doc).length > 0 ? [] : leiturasDoGalpao(montarEntrada(doc));
+}
+
+/**
+ * O RT aprova a lista ATUAL (`por` = nome, `em` = ISO) com a justificativa. Lança `Error` com a frase de
+ * `motivoParaAprovarLeituras` quando ela é exigida e falta (extrapolação ou extensão). Sem leituras: nada muda.
+ */
+export function aprovarLeituras(doc: ConteudoGalpao, por: string, em: string, justificativa: string): ConteudoGalpao {
+  return aprovarLeiturasNoDoc(doc, leiturasDoEstudo(doc), por, em, justificativa);
 }
 
 // ─── Pendências e entrada do motor ───────────────────────────────────────────────────────────────────────────────
@@ -185,11 +212,28 @@ function alvoDoCaminho(caminho: readonly (string | number)[]): string {
 
 /**
  * Entrada do motor e as pendências do estudo: o que falta ou não fecha (`entrada_incompleta`, com as frases das regras
- * do motor) e os itens não confirmados (`nao_confirmado`, que não impedem a conta). A entrada é `null` enquanto houver
+ * do motor) e os itens não confirmados (`nao_confirmado`, que não impedem a conta), por último as leituras de tabela sem
+ * a aprovação do RT. A entrada é `null` enquanto houver
  * problema de entrada. As pendências do MOTOR (fora das tabelas da norma…) vêm de `calcularGalpao` — ver
  * `calculoDoEstudo`.
  */
 export function entradaDoEstudo(doc: ConteudoGalpao): { entrada: EntradaGalpao | null; pendencias: Pendencia[] } {
+  const entrada = montarEntrada(doc);
+  const pendencias = pendenciasDeEntrada(doc);
+  const bloqueia = pendencias.length > 0;
+
+  for (const item of pendentesDeConfirmacao(valoresConfirmaveis(doc), doc.confirmacoes)) {
+    pendencias.push({ codigo: "nao_confirmado", mensagem: `Confirme: ${ROTULO_ITEM_CONFIRMAVEL_GALPAO[item]}.`, alvo: item });
+  }
+  // Regra própria (não está em `valoresConfirmaveis`): a lista das leituras e a justificativa quando exigida.
+  const leituras = bloqueia ? [] : leiturasDoGalpao(entrada);
+  const dasLeituras = pendenciaDasLeituras(leituras, doc.confirmacoes.leituras_tabela);
+  if (dasLeituras) pendencias.push(dasLeituras);
+  return { entrada: bloqueia ? null : entrada, pendencias };
+}
+
+/** O que falta ou não fecha na entrada (`entrada_incompleta`), com as frases das regras do motor e o alvo do campo. */
+function pendenciasDeEntrada(doc: ConteudoGalpao): Pendencia[] {
   const entrada = montarEntrada(doc);
   const pendencias: Pendencia[] = [];
   const vistas = new Set<string>();
@@ -205,12 +249,7 @@ export function entradaDoEstudo(doc: ConteudoGalpao): { entrada: EntradaGalpao |
     if (alvo === "categoria" && !doc.classe) falta(PENDENCIA_CLASSE, "classe");
   }
   if (!doc.classe) falta(PENDENCIA_CLASSE, "classe");
-  const bloqueia = pendencias.length > 0;
-
-  for (const item of pendentesDeConfirmacao(valoresConfirmaveis(doc), doc.confirmacoes)) {
-    pendencias.push({ codigo: "nao_confirmado", mensagem: `Confirme: ${ROTULO_ITEM_CONFIRMAVEL_GALPAO[item]}.`, alvo: item });
-  }
-  return { entrada: bloqueia ? null : entrada, pendencias };
+  return pendencias;
 }
 
 export type CalculoDoEstudoGalpao = {
@@ -218,19 +257,24 @@ export type CalculoDoEstudoGalpao = {
   resultado: ResultadoGalpao | null;
   /** As do estudo e as do motor: zero = a memória pode sair. */
   pendencias: Pendencia[];
-  /** Não bloqueiam: os do terreno e os do motor. */
+  /** Não bloqueiam: os do terreno e os do motor (sem os que viraram leitura de tabela). */
   avisos: string[];
+  /** As leituras de tabela da entrada atual (`leiturasDoEstudo`), para o cartão de aprovação do RT. */
+  leituras: Leitura[];
 };
 
-/** O estudo inteiro: entrada, resultado do motor, todas as pendências e os avisos. */
+/** O estudo inteiro: entrada, resultado do motor, todas as pendências, os avisos e as leituras de tabela. */
 export function calculoDoEstudo(doc: ConteudoGalpao): CalculoDoEstudoGalpao {
   const { entrada, pendencias } = entradaDoEstudo(doc);
   const resultado = entrada ? calcularGalpao(entrada) : null;
+  const leituras = entrada ? leiturasDoGalpao(entrada) : [];
   return {
     entrada,
     resultado,
     pendencias: [...pendencias, ...(resultado?.pendencias ?? [])],
-    avisos: [...avisosDoLocal(doc), ...(resultado?.avisos ?? [])],
+    // O aviso que virou leitura aparece no cartão das leituras: não se repete aqui.
+    avisos: [...avisosDoLocal(doc), ...avisosSemLeituras(resultado?.avisos ?? [], leituras)],
+    leituras,
   };
 }
 

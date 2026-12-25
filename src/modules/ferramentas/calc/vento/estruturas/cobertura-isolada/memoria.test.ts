@@ -5,6 +5,8 @@ import { AVISO_COLUNAS, AVISO_PLACAS_RETICULADOS, calcularCoberturaIsolada } fro
 import { COBERTURA_DE_TESTE, coberturaDeReferencia } from "./cobertura-de-teste";
 import type { EntradaCobertura } from "./entrada";
 import { memoriaCoberturaIsolada } from "./memoria";
+import { leiturasDaCobertura } from "./leituras";
+import { metodoDaCobertura } from "./metodo";
 
 const BASE: BaseMemoriaVento = {
   ferramenta: "vento-cobertura-isolada-nbr6123-2023",
@@ -159,5 +161,31 @@ describe("memoriaCoberturaIsolada — entrada com pendência", () => {
     expect(doc.secoes).toHaveLength(7);
     expect(texto(secao(doc, "Coeficientes, pressões e esforços"))).toContain("pendências");
     expect(secao(doc, "Limites de validade").notas!.some((n) => n.startsWith("Pendência:"))).toBe(true);
+  });
+});
+
+describe("memoriaCoberturaIsolada — leituras de tabela", () => {
+  const APROVACAO = { por: "Fulano", em: "2026-12-25T14:30:00.000Z", justificativa: "Quase plana: como edificação fechada." };
+
+  it("extensão aprovada: a seção sai depois dos dados de entrada, com o motivo por extenso e a aprovação do RT", () => {
+    const e = coberturaDeReferencia({ h: 20, inclinacao: { modo: "porcento", valor: 5 } });
+    const r = calcularCoberturaIsolada(e);
+    const ctx = { ...CTX, leituras: { lista: leiturasDaCobertura(e), aprovacao: APROVACAO } };
+    const doc = memoriaCoberturaIsolada(e, r, ctx, BASE);
+    expect(doc.secoes).toHaveLength(8);
+    expect(doc.secoes[3]!.titulo).toBe("4. Interpolações, extrapolações e extensões");
+    const t = texto(doc.secoes[3]!);
+    expect(t).toContain("Ciente e aprovado pelo responsável técnico: Fulano, em");
+    const motivo = metodoDaCobertura(e).motivo;
+    expect(t).toContain(motivo);
+    expect(r.avisos).toContain(motivo);
+    expect(secao(doc, "Limites de validade").notas).not.toContain(`Aviso: ${motivo}`);
+  });
+
+  it("método 1 (sem leituras): a seção não sai", () => {
+    const e = coberturaDeReferencia({ h: 16 });
+    const doc = memoriaCoberturaIsolada(e, calcularCoberturaIsolada(e), { ...CTX, leituras: { lista: leiturasDaCobertura(e), aprovacao: null } }, BASE);
+    expect(doc.secoes).toHaveLength(7);
+    expect(tudo(doc)).not.toContain("Interpolações, extrapolações");
   });
 });
