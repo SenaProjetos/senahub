@@ -187,8 +187,13 @@ O que gera leitura na cobertura isolada:
 | Chave | Tipo | Quando | Conferido |
 |---|---|---|---|
 | — | — | método 1 (Tabelas 24/25): nenhuma, as tabelas são fórmula contínua | ☐ |
-| `tab7.*`, `tab8.*`, `tab9.*`, `cpi.barlavento` | as do galpão | método 2: as leituras do galpão sem a Tabela 6 (não há paredes) | ☐ |
+| `tab7.ce`, `tab7.ij` / `tab7.cpe` | interpolação / entre linhas | método 2, duas águas: as leituras da Tab. 7 do galpão | ☐ |
+| `tab8.ce`, `tab8.ij` / `tab8.cpe` | interpolação / entre linhas | método 2, uma água com θ ≥ 5°: as leituras da Tab. 8 do galpão | ☐ |
+| `tab8.nota2` | extensão | método 2, uma água com θ < 5°: pela Tab. 7 (Nota 2), mais as leituras `tab7.*` acima | ☐ |
 | `cob.tg007` / `cob.tg.acima` | extensão | método 2 escolhido porque tgθ está abaixo / acima do campo da Tab. 24/25 com h dentro do campo (D3; antes só aviso), com o motivo por extenso | ☐ |
+
+A Tab. 6 (paredes), a Tab. 9 (a cobertura isolada não tem calha central) e `cpi.barlavento` (o cpi do método 2 é sempre o de
+obstrução, +0,8 e −0,3, informado por `paraGalpao`) nunca aparecem.
 
 No `vento1` (§4, método 2 por h < 0,5·ℓ2) a lista é a da Tab. 7: `tab7.ce` (EFI −1,08; FH −0,52, θ = 8°), `tab7.ij` (−0,41) e
 `tab7.cpe` (canto do beiral −1,40; beiral −1,20; cumeeira −1,20), sem extensão: a aprovação não pede justificativa. A duas águas

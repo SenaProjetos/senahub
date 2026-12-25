@@ -84,9 +84,10 @@ leitura entre linhas, extrapolação ou extensão da norma aparece no cartão **
 técnico precisa dar ciência e aprovar.
 
 - Pelas **Tabelas 24/25** não há leitura: as tabelas são uma fórmula contínua.
-- Como **edificação fechada**, aparecem as leituras do galpão (Tabelas 7 a 9, sem a Tabela 6, porque não há paredes). Quando a
-  edificação fechada vale só porque a inclinação está fora do campo das Tabelas 24/25 (com a altura dentro dele), isso é uma
-  **extensão** e pede justificativa.
+- Como **edificação fechada**, aparecem as leituras do galpão nas Tabelas 7 e 8 (a Tabela 6 fica de fora, porque não há
+  paredes). Na uma água com inclinação abaixo de 5°, o cálculo pela Tabela 7 é uma **extensão** e pede justificativa.
+- Quando a edificação fechada vale só porque a inclinação está fora do campo das Tabelas 24/25 (com a altura dentro dele), isso
+  também é uma **extensão** e pede justificativa.
 - Marque **Ciente e aprovo como responsável técnico** e clique em **Aprovar leituras**. Com extrapolação ou extensão, a
   **justificativa** é obrigatória (pelo menos 20 caracteres).
 - Sem aprovação, o resultado mostra a faixa "Resultados preliminares: falta a aprovação do RT para as leituras de tabela", e a

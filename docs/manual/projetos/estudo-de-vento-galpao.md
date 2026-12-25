@@ -86,9 +86,10 @@ responsável técnico precisa dar ciência e aprovar.
 
 - As **pendências** aparecem acima do resultado, com **Ir para o campo**. Enquanto houver alguma, a memória e o DXF não saem. A
   falta da aprovação das leituras é uma delas.
-- Fora do campo de uma tabela da norma (h/b, θ ou a/b sem valor) é pendência. Dois casos saem pela linha mais próxima e viram
-  leitura para aprovar com justificativa: a/b acima de 4 nas paredes (usa a linha 2 a 4) e uma água com θ abaixo de 5°
-  (calculada pela Tabela 7).
+- Fora do campo de uma tabela da norma (h/b, θ ou a/b sem valor) é pendência. Alguns casos saem pela linha mais próxima ou por
+  uma extensão da norma e viram leitura para aprovar com justificativa, por exemplo: a/b acima de 4 nas paredes (usa a linha 2 a
+  4), uma água com θ abaixo de 5° (calculada pela Tabela 7), calha central com h/b perto de 0,5 e as ações locais da calha com a/b
+  entre 1 e 2 (usa a figura de a/b = 2). A lista completa sai no cartão **Leituras de tabela**.
 - No estudo, o V0, o S1 de cada direção, as **escolhas** e a **pressão interna** precisam ser **confirmados**. Mudou um deles
   depois de confirmar? A confirmação perde a validade e a memória volta a ficar bloqueada até confirmar de novo.
 - **Memória** em PDF, Word ou Excel; no estudo, **Salvar nos arquivos do projeto** grava o PDF no Geral do projeto, categoria
@@ -101,7 +102,8 @@ responsável técnico precisa dar ciência e aprovar.
 - **Planta retangular** com a ≥ b. Se digitar a largura maior que o comprimento, a pendência pede para trocar os valores.
 - **Platibanda** da calha central: entra na leitura da Tabela 9, mas não é calculada como elemento (aviso para calculá-la à parte,
   7.1).
-- **Calha central:** a Tabela 9 vale para h/b = 0,5; até 0,05 de diferença é aceito, com aviso.
+- **Calha central:** a Tabela 9 vale para h/b = 0,5; até 0,05 de diferença o cálculo usa a tabela de 0,5, como extrapolação. A
+  memória e o DXF só saem depois que o responsável técnico aprovar essa leitura, com justificativa. Além de 0,05 é pendência.
 - Algumas escolhas foram feitas **a favor da segurança** e estão na ficha de validação para o engenheiro aceitar ou corrigir:
   ações locais da calha nas duas pontas, terça com a pior faixa local que ela atravessa, faixa de cumeeira na uma água com θ < 5°.
 
