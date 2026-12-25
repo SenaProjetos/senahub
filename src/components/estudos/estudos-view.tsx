@@ -130,7 +130,7 @@ export function EstudosView({ projetoId, estudos, podeEditar, emValidacao, tipos
 }
 
 function resumoDoEstudo(e: EstudoResumo): string {
-  const geometrico = e.galpao ?? e.cobertura;
+  const geometrico = e.galpao ?? e.cobertura ?? e.arco;
   if (geometrico) {
     if (!geometrico.legivel) return "Conteúdo ilegível — abra para ver";
     return geometrico.resumo ?? "Geometria ainda não informada";

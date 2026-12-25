@@ -4,6 +4,7 @@ import {
   TIPO_ESTUDO_VENTO,
   TIPO_ESTUDO_VENTO_GALPAO,
   TIPO_ESTUDO_VENTO_COBERTURA_ISOLADA,
+  TIPO_ESTUDO_VENTO_ARCO,
   TIPOS_DE_ESTUDO,
   type TipoDeEstudo,
 } from "./acesso";
@@ -28,6 +29,7 @@ export const ABA_DO_TIPO: Record<TipoDeEstudo, { aba: NomeDaAba; assunto?: strin
   [TIPO_ESTUDO_VENTO]: { aba: "Estrutural", assunto: ASSUNTO_VENTO, rotuloNoGrupo: "Edifício (torre)" },
   [TIPO_ESTUDO_VENTO_GALPAO]: { aba: "Estrutural", assunto: ASSUNTO_VENTO, rotuloNoGrupo: "Galpão" },
   [TIPO_ESTUDO_VENTO_COBERTURA_ISOLADA]: { aba: "Estrutural", assunto: ASSUNTO_VENTO, rotuloNoGrupo: "Cobertura isolada" },
+  [TIPO_ESTUDO_VENTO_ARCO]: { aba: "Estrutural", assunto: ASSUNTO_VENTO, rotuloNoGrupo: "Cobertura em arco" },
 };
 
 /** Siglas do catálogo de disciplinas (`DisciplinaCatalogo.codigo`) que pertencem a cada aba; a ordem é a das abas. */

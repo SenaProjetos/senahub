@@ -33,7 +33,7 @@ describe("documento do estudo de vento em cobertura isolada", () => {
     expect(ABA_DO_TIPO.vento_cobertura_isolada).toEqual({ aba: "Estrutural", assunto: ASSUNTO_VENTO, rotuloNoGrupo: "Cobertura isolada" });
     const r = abasDoNovoEstudo([...TIPOS_DE_ESTUDO], []);
     const estrutural = r.abas.find((a) => a.nome === "Estrutural");
-    expect(estrutural?.grupos).toEqual([{ assunto: ASSUNTO_VENTO, tipos: ["vento", "vento_galpao", "vento_cobertura_isolada"] }]);
+    expect(estrutural?.grupos).toEqual([{ assunto: ASSUNTO_VENTO, tipos: ["vento", "vento_galpao", "vento_cobertura_isolada", "vento_arco"] }]);
     expect(abasDoNovoEstudo(["vento_cobertura_isolada"], ["ELE"], "vento_cobertura_isolada").abaInicial).toBe("Estrutural");
   });
 

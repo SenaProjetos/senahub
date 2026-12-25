@@ -14,10 +14,12 @@ import { EstudoCargasDemandaEditor } from "@/components/estudos/cargas-demanda/e
 import { EstudoVentoEditor } from "@/components/estudos/vento/editor";
 import { EstudoVentoGalpaoEditor } from "@/components/estudos/vento-galpao/editor";
 import { EstudoVentoCoberturaEditor } from "@/components/estudos/vento-cobertura-isolada/editor";
+import { EstudoVentoArcoEditor } from "@/components/estudos/vento-arco/editor";
 import { enderecoDoProjeto, localizacaoDoProjeto } from "@/modules/coordenacao/queries";
 import { conteudoVazio as conteudoVazioVento } from "@/modules/estudos/vento/conteudo";
 import { conteudoVazio as conteudoVazioGalpao } from "@/modules/estudos/vento-galpao/conteudo";
 import { conteudoVazio as conteudoVazioCobertura } from "@/modules/estudos/vento-cobertura-isolada/conteudo";
+import { conteudoVazio as conteudoVazioArco } from "@/modules/estudos/vento-arco/conteudo";
 import { modelos3dDoEstudo, modelosParaVento, vigentesDosModelos } from "@/modules/estudos/vento/leitura";
 
 export const metadata: Metadata = { title: "Estudo — projeto" };
@@ -96,6 +98,26 @@ export default async function EstudoPage({ params }: { params: Promise<{ id: str
         estudo={resumo}
         conteudoInicial={estudo.conteudo}
         vazio={conteudoVazioCobertura()}
+        podeEditar={podeEditar}
+        emValidacao={liberacao.emValidacao}
+        totalEstudos={totalEstudos}
+        alteracoes={alteracoes}
+        quem={user.name}
+        localizacaoProjeto={localizacao}
+        enderecoProjeto={enderecoProjeto}
+      />
+    );
+  }
+
+  if (estudo.tipo === "vento_arco") {
+    // Como o galpão: etapas Local e Terreno do edifício, geometria digitada.
+    const [localizacao, enderecoProjeto] = await Promise.all([localizacaoDoProjeto(id), enderecoDoProjeto(id)]);
+    return (
+      <EstudoVentoArcoEditor
+        projetoId={id}
+        estudo={resumo}
+        conteudoInicial={estudo.conteudo}
+        vazio={conteudoVazioArco()}
         podeEditar={podeEditar}
         emValidacao={liberacao.emValidacao}
         totalEstudos={totalEstudos}

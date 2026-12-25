@@ -24,6 +24,9 @@ const PUROS = [
   // O estudo da cobertura isolada: o editor importa estes no navegador.
   "../vento-cobertura-isolada/entrada-do-estudo.ts",
   "../vento-cobertura-isolada/constantes.ts",
+  // O estudo do arco: o editor importa estes no navegador.
+  "../vento-arco/entrada-do-estudo.ts",
+  "../vento-arco/constantes.ts",
 ];
 const PROIBIDO =
   /from\s+["'](@\/lib\/prisma|server-only|zod|next\/[^"']*|@\/generated\/prisma[^"']*|@\/lib\/session|@\/lib\/with-action|node:[^"']*)["']|import\s+["']server-only["']/;

@@ -80,7 +80,8 @@ export function etapaDoAlvo(alvo: string | undefined): EtapaGalpao {
 /** Número do documento para o motor: em branco vira NaN e as regras dizem o que falta. */
 const n = (v: number | null): number => (v === null ? Number.NaN : v);
 
-function cpiDoDocumento(c: ConteudoGalpao["cpi"]): CondicaoCpi {
+/** A condição de cpi do documento para o motor (também a do arco fechado): proporção em branco vira NaN. */
+export function cpiDoDocumento(c: ConteudoGalpao["cpi"]): CondicaoCpi {
   return c.tipo === "barlavento" ? { tipo: "barlavento", proporcao: n(c.proporcao) } : c;
 }
 

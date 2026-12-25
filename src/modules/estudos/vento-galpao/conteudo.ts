@@ -41,7 +41,8 @@ const geometriaSchema = z.object({
   tercasFechamento: medida("O espaçamento das terças de fechamento"),
 });
 
-const cpiSchema = z.discriminatedUnion(
+/** Pressão interna por 6.3.2: a mesma do arco fechado (`vento-arco/conteudo.ts`). */
+export const cpiSchema = z.discriminatedUnion(
   "tipo",
   [
     z.object({ tipo: z.literal("duas_faces"), facesPermeaveis: z.enum(["empenas", "laterais"], { error: "Escolha as faces permeáveis." }) }),

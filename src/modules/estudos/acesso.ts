@@ -5,8 +5,16 @@ import { TIPO_ESTUDO_CARGAS } from "./conteudo";
 import { TIPO_ESTUDO_VENTO } from "./vento/conteudo";
 import { TIPO_ESTUDO_VENTO_GALPAO } from "./vento-galpao/constantes";
 import { TIPO_ESTUDO_VENTO_COBERTURA_ISOLADA } from "./vento-cobertura-isolada/constantes";
+import { TIPO_ESTUDO_VENTO_ARCO } from "./vento-arco/constantes";
 
-export { TIPO_ESTUDO_CARGAS, TIPO_ESTUDO_CARGAS_DEMANDA, TIPO_ESTUDO_VENTO, TIPO_ESTUDO_VENTO_GALPAO, TIPO_ESTUDO_VENTO_COBERTURA_ISOLADA };
+export {
+  TIPO_ESTUDO_CARGAS,
+  TIPO_ESTUDO_CARGAS_DEMANDA,
+  TIPO_ESTUDO_VENTO,
+  TIPO_ESTUDO_VENTO_GALPAO,
+  TIPO_ESTUDO_VENTO_COBERTURA_ISOLADA,
+  TIPO_ESTUDO_VENTO_ARCO,
+};
 
 /**
  * Regras de acesso PURAS do Estudos (Lote 5d) — sem I/O, testáveis. Leitura, escrita e a trava de
@@ -20,11 +28,12 @@ export const TIPOS_DE_ESTUDO = [
   TIPO_ESTUDO_VENTO,
   TIPO_ESTUDO_VENTO_GALPAO,
   TIPO_ESTUDO_VENTO_COBERTURA_ISOLADA,
+  TIPO_ESTUDO_VENTO_ARCO,
 ] as const;
 export type TipoDeEstudo = (typeof TIPOS_DE_ESTUDO)[number];
 
 /** A família vento: os tipos que têm as etapas Local e Terreno (e leem o terreno do projeto). */
-export const TIPOS_VENTO = [TIPO_ESTUDO_VENTO, TIPO_ESTUDO_VENTO_GALPAO, TIPO_ESTUDO_VENTO_COBERTURA_ISOLADA] as const;
+export const TIPOS_VENTO = [TIPO_ESTUDO_VENTO, TIPO_ESTUDO_VENTO_GALPAO, TIPO_ESTUDO_VENTO_COBERTURA_ISOLADA, TIPO_ESTUDO_VENTO_ARCO] as const;
 export type TipoVento = (typeof TIPOS_VENTO)[number];
 
 export function tipoVento(tipo: unknown): tipo is TipoVento {
@@ -45,6 +54,7 @@ export const FERRAMENTA_POR_TIPO: Record<TipoDeEstudo, string> = {
   [TIPO_ESTUDO_VENTO]: "vento-nbr6123-2023",
   [TIPO_ESTUDO_VENTO_GALPAO]: "vento-galpao-nbr6123-2023",
   [TIPO_ESTUDO_VENTO_COBERTURA_ISOLADA]: "vento-cobertura-isolada-nbr6123-2023",
+  [TIPO_ESTUDO_VENTO_ARCO]: "vento-arco-nbr6123-2023",
 };
 
 export const MOTIVO_SEM_EDICAO =

@@ -28,17 +28,16 @@ import {
   OPCOES_INCLINACAO,
   OPCOES_MODO_Q,
   ROTULO_CLASSE,
-  ROTULO_FACES,
-  ROTULO_TIPO_CPI,
 } from "@/components/ferramentas/vento/galpao-resultado";
 import { CartaoLeituras, FaixaLeiturasPreliminares } from "@/components/ferramentas/vento/cartao-leituras";
 import { focarCampo, ListaPendencias } from "@/components/ferramentas/vento/lista-pendencias";
 import { CampoNumero } from "@/components/estudos/cargas-demanda/campos";
 import { chamarAcao } from "@/components/estudos/vento/chamar-acao";
 import { BotaoConfirmar, CampoEscolha, idDoAlvo, type PropsEtapa } from "@/components/estudos/vento/comum";
+import { CampoLista, CartaoCpiDoEstudo, Medida } from "@/components/estudos/vento/campos-estudo";
 import { EtapaLocal } from "@/components/estudos/vento/etapa-local";
 import { EtapaTerreno } from "@/components/estudos/vento/etapa-terreno";
-import { cn, formatarDataHora } from "@/lib/utils";
+import { formatarDataHora } from "@/lib/utils";
 import type { ConteudoGalpao } from "@/modules/estudos/vento-galpao/conteudo";
 import { TIPO_ESTUDO_VENTO_GALPAO } from "@/modules/estudos/vento-galpao/constantes";
 import { salvarMemoriaVentoGalpaoNosArquivosAction } from "@/modules/estudos/vento-galpao/acoes";
@@ -55,7 +54,6 @@ import {
   type CalculoDoEstudoGalpao,
   type EtapaGalpao,
 } from "@/modules/estudos/vento-galpao/entrada-do-estudo";
-import { lerLista, textoDaLista } from "@/modules/estudos/vento-galpao/lista";
 import { AVISO_EM_VALIDACAO, MOTIVO_ALTERADO_POR_OUTRA_PESSOA, MOTIVO_SEM_EDICAO } from "@/modules/estudos/acesso";
 import { ACAO_ESTUDO_DUPLICAR, ACAO_ESTUDO_EXCLUIR, hrefDoEstudo, itensDeEstudo } from "@/modules/estudos/acoes";
 import { duplicarEstudoAction, excluirEstudoAction, salvarEstudoAction } from "@/modules/estudos/actions";
@@ -63,7 +61,6 @@ import { importarDoProjeto, type LocalizacaoDoProjeto } from "@/modules/estudos/
 import type { Cobertura, ModoInclinacao } from "@/modules/ferramentas/calc/vento/estruturas/galpao/entrada";
 import { geometriaGalpao } from "@/modules/ferramentas/calc/vento/estruturas/galpao/geometria";
 import { ROTULO_CATEGORIA, ROTULO_CT, ROTULO_GRUPO_S3 } from "@/modules/ferramentas/calc/vento/tabelas";
-import type { TipoCpi } from "@/modules/ferramentas/vento-galpao-tela";
 
 // Sem Zod aqui nem no que este arquivo importa em tempo de execução: o documento é conferido pelas regras puras
 // (`entrada-do-estudo.ts`) e o esquema (`conteudo.ts`) fica no servidor, que o confere ao salvar.
@@ -377,89 +374,6 @@ export function EstudoVentoGalpaoEditor(props: Props) {
 
 type PropsGalpao = PropsEtapa<ConteudoGalpao>;
 
-/** Número do documento com o rótulo em cima e o id do alvo da pendência. Em branco grava `null` (vira pendência). */
-function Medida({
-  alvo,
-  rotulo,
-  valor,
-  onChange,
-  podeEditar,
-  casas = 2,
-  className,
-}: {
-  alvo: string;
-  rotulo: string;
-  valor: number | null;
-  onChange: (v: number | null) => void;
-  podeEditar: boolean;
-  casas?: number;
-  className?: string;
-}) {
-  return (
-    <div className={cn("min-w-0 space-y-1", className)}>
-      <Label htmlFor={idDoAlvo(alvo)} className="text-xs text-muted-foreground">
-        {rotulo}
-      </Label>
-      <CampoNumero id={idDoAlvo(alvo)} rotulo={rotulo} valor={valor} onChange={onChange} casas={casas} desabilitado={!podeEditar} placeholder="digite" />
-    </div>
-  );
-}
-
-/**
- * Lista de números numa linha (alturas de corte, cpi informados): guarda o texto enquanto a pessoa digita e só grava
- * quando todos os pedaços são números; refaz-se do documento quando ele muda por fora.
- */
-function CampoLista({
-  alvo,
-  rotulo,
-  valor,
-  onChange,
-  podeEditar,
-  dica,
-}: {
-  alvo: string;
-  rotulo: string;
-  valor: readonly number[];
-  onChange: (v: number[]) => void;
-  podeEditar: boolean;
-  dica: string;
-}) {
-  const atual = JSON.stringify(valor);
-  const [sinc, setSinc] = useState(atual);
-  const [texto, setTexto] = useState(() => textoDaLista(valor));
-  if (atual !== sinc) {
-    setSinc(atual);
-    if (atual !== JSON.stringify(lerLista(texto))) setTexto(textoDaLista(valor));
-  }
-  const invalido = lerLista(texto) === null;
-  return (
-    <div className="min-w-0 space-y-1">
-      <Label htmlFor={idDoAlvo(alvo)} className="text-xs text-muted-foreground">
-        {rotulo}
-      </Label>
-      <Input
-        id={idDoAlvo(alvo)}
-        value={texto}
-        disabled={!podeEditar}
-        aria-invalid={invalido || undefined}
-        aria-describedby={`${idDoAlvo(alvo)}-dica`}
-        onChange={(e) => {
-          setTexto(e.target.value);
-          const lidos = lerLista(e.target.value);
-          if (lidos !== null) {
-            setSinc(JSON.stringify(lidos));
-            onChange(lidos);
-          }
-        }}
-        className="h-8 rounded-sm font-mono tabular-nums"
-      />
-      <p id={`${idDoAlvo(alvo)}-dica`} className={cn("text-xs", invalido ? "text-destructive" : "text-muted-foreground")}>
-        {invalido ? "Há um valor que não é número: corrija para gravar a lista." : dica}
-      </p>
-    </div>
-  );
-}
-
 function EtapaGeometria({ doc, atualizar, podeEditar }: PropsGalpao) {
   const g = doc.geometria;
   const setG = (parte: Partial<ConteudoGalpao["geometria"]>) => atualizar((d) => ({ ...d, geometria: { ...d.geometria, ...parte } }));
@@ -542,24 +456,9 @@ function EtapaGeometria({ doc, atualizar, podeEditar }: PropsGalpao) {
   );
 }
 
-/** A condição de cpi nova ao trocar o tipo: os campos do tipo começam como na calculadora. */
-function cpiDoTipo(tipo: TipoCpi): ConteudoGalpao["cpi"] {
-  switch (tipo) {
-    case "duas_faces":
-      return { tipo, facesPermeaveis: "empenas" };
-    case "barlavento":
-      return { tipo, proporcao: null };
-    case "informado":
-      return { tipo, valores: [], justificativa: "" };
-    default:
-      return { tipo };
-  }
-}
-
 function EtapaEscolhas(p: PropsGalpao) {
   const { doc, atualizar, podeEditar } = p;
   const set = <K extends keyof ConteudoGalpao>(k: K, v: ConteudoGalpao[K]) => atualizar((d) => ({ ...d, [k]: v }));
-  const c = doc.cpi;
   return (
     <div className="grid items-start gap-4 xl:grid-cols-2">
       <Card id={idDoAlvo("escolhas")} tabIndex={-1} className="min-w-0 gap-0 py-0 outline-none">
@@ -637,67 +536,7 @@ function EtapaEscolhas(p: PropsGalpao) {
       </Card>
 
       <div className="min-w-0 space-y-4">
-        <Card id={idDoAlvo("cpi")} tabIndex={-1} className="min-w-0 gap-0 py-0 outline-none">
-          <CabecalhoCartao n={2} titulo="Pressão interna (cpi)" />
-          <fieldset disabled={!podeEditar} className="min-w-0 space-y-3 p-4">
-            <CampoEscolha<TipoCpi>
-              id={idDoAlvo("cpi:tipo")}
-              rotulo="Permeabilidade (6.3.2)"
-              valor={c.tipo}
-              opcoes={ROTULO_TIPO_CPI}
-              onChange={(v) => v !== c.tipo && set("cpi", cpiDoTipo(v))}
-              desabilitado={!podeEditar}
-            />
-            {c.tipo === "duas_faces" && (
-              <CampoEscolha
-                id={idDoAlvo("cpi:facesPermeaveis")}
-                rotulo="Faces permeáveis"
-                valor={c.facesPermeaveis}
-                opcoes={ROTULO_FACES}
-                onChange={(v) => set("cpi", { ...c, facesPermeaveis: v })}
-                desabilitado={!podeEditar}
-              />
-            )}
-            {c.tipo === "barlavento" && (
-              <Medida
-                alvo="cpi:proporcao"
-                rotulo="Proporção das áreas (abertura a barlavento ÷ demais)"
-                valor={c.proporcao}
-                onChange={(v) => set("cpi", { ...c, proporcao: v })}
-                podeEditar={podeEditar}
-                className="max-w-xs"
-              />
-            )}
-            {c.tipo === "informado" && (
-              <>
-                <CampoLista
-                  alvo="cpi:valores"
-                  rotulo="Valores do cpi"
-                  valor={c.valores}
-                  onChange={(v) => set("cpi", { ...c, valores: v })}
-                  podeEditar={podeEditar}
-                  dica="Separe com ponto e vírgula, por exemplo −0,5; +0,2."
-                />
-                <div className="min-w-0 space-y-1">
-                  <Label htmlFor={idDoAlvo("cpi:justificativa")} className="text-xs text-muted-foreground">
-                    Justificativa (sai na memória)
-                  </Label>
-                  <Input
-                    id={idDoAlvo("cpi:justificativa")}
-                    value={c.justificativa}
-                    maxLength={500}
-                    onChange={(e) => set("cpi", { ...c, justificativa: e.target.value })}
-                    className="h-8 rounded-sm"
-                  />
-                </div>
-              </>
-            )}
-            <p className="text-xs text-muted-foreground">Cada valor de cpi é um caso de carga independente, em cada direção.</p>
-          </fieldset>
-          <div className="border-t px-4 py-3">
-            <BotaoConfirmar {...p} item="cpi" />
-          </div>
-        </Card>
+        <CartaoCpiDoEstudo {...p} n={2} />
 
         <Card className="min-w-0 gap-0 py-0">
           <CabecalhoCartao n={3} titulo="Observações" />
