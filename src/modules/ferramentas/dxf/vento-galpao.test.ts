@@ -3,6 +3,9 @@ import { calcularGalpao } from "../calc/vento/estruturas/galpao/calcular";
 import { entradaGalpaoSchema } from "../calc/vento/estruturas/galpao/entrada-schema";
 import { GALPAO_DE_TESTE, galpaoDeReferencia } from "../calc/vento/estruturas/galpao/galpao-de-teste";
 import type { CasoCarga } from "../calc/vento/estruturas/galpao/casos";
+import type { EntradaGalpao } from "../calc/vento/estruturas/galpao/entrada";
+import { leiturasDoGalpao } from "../calc/vento/estruturas/galpao/leituras";
+import { assinaturaDasLeituras, PENDENCIA_LEITURAS } from "../calc/vento/estruturas/leituras";
 import { MOTIVO_EXPORTAR_COM_PENDENCIAS } from "../calc/vento/pendencias";
 import { MemoriaBloqueadaError } from "../export-util";
 import { desenharDxf, documentoDxf } from "./index";
@@ -19,6 +22,13 @@ const NOMES_DO_MEMORIAL = [
   "CASO_270_CPI-0_3",
   "CASO_270_CPI0",
 ];
+
+/** A aprovação do RT para as leituras da geometria `e`. */
+const aprovacaoDe = (e: EntradaGalpao) => ({
+  assinatura: assinaturaDasLeituras(leiturasDoGalpao(e)),
+  por: "Fulano",
+  em: "2026-12-25T14:30:00.000Z",
+});
 
 const gerar = (e = GALPAO_DE_TESTE) => desenharGalpaoVento(e, calcularGalpao(e));
 const camadasDeCaso = (doc: ReturnType<typeof gerar>) => [...doc.getCamadas().keys()].filter((n) => n.startsWith("CASO_"));
@@ -115,8 +125,8 @@ describe("DXF do galpão — conteúdo", () => {
 });
 
 describe("DXF do galpão — despachante", () => {
-  it("a chave nova gera o DXF a partir das entradas validadas", () => {
-    const entradas = entradaGalpaoSchema.parse(GALPAO_DE_TESTE);
+  it("a chave nova gera o DXF a partir das entradas validadas (com as leituras aprovadas)", () => {
+    const entradas = { ...entradaGalpaoSchema.parse(GALPAO_DE_TESTE), aprovacaoLeituras: aprovacaoDe(GALPAO_DE_TESTE) };
     const dxf = desenharDxf(CHAVE, entradas);
     expect(dxf).not.toBeNull();
     expect(dxf!.startsWith("0\nSECTION")).toBe(true);
@@ -132,5 +142,16 @@ describe("DXF do galpão — despachante", () => {
     expect(() => desenharDxf(CHAVE, entradas)).toThrow(
       `${MOTIVO_EXPORTAR_COM_PENDENCIAS} ${pendencias.map((p) => p.mensagem).join(" ")}`,
     );
+  });
+
+  it("leituras sem aprovação (ou aprovadas para outra geometria) não saem: a pendência das leituras", () => {
+    const longo = galpaoDeReferencia({ a: 54, b: 30 });
+    expect(leiturasDoGalpao(longo).length).toBeGreaterThan(0);
+    const frase = `${MOTIVO_EXPORTAR_COM_PENDENCIAS} ${PENDENCIA_LEITURAS}`;
+    expect(() => documentoDxf(CHAVE, longo)).toThrow(MemoriaBloqueadaError);
+    expect(() => documentoDxf(CHAVE, longo)).toThrow(frase);
+    const deOutra = { ...longo, aprovacaoLeituras: aprovacaoDe(galpaoDeReferencia({ a: 51, b: 30 })) };
+    expect(() => documentoDxf(CHAVE, deOutra)).toThrow(frase);
+    expect(documentoDxf(CHAVE, { ...longo, aprovacaoLeituras: aprovacaoDe(longo) })).not.toBeNull();
   });
 });

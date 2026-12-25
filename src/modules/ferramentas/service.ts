@@ -68,15 +68,17 @@ import { calcularCoberturaIsolada } from "./calc/vento/estruturas/cobertura-isol
 import { entradaCoberturaSchema } from "./calc/vento/estruturas/cobertura-isolada/entrada-schema";
 import { memoriaCoberturaIsolada } from "./calc/vento/estruturas/cobertura-isolada/memoria";
 import { TABELA_METODO_1 } from "./calc/vento/estruturas/cobertura-isolada/rotulos";
+import { leiturasDaCobertura } from "./calc/vento/estruturas/cobertura-isolada/leituras";
 import { calcularGalpao } from "./calc/vento/estruturas/galpao/calcular";
 import { entradaGalpaoSchema } from "./calc/vento/estruturas/galpao/entrada-schema";
+import { leiturasDoGalpao } from "./calc/vento/estruturas/galpao/leituras";
 import { memoriaGalpao } from "./calc/vento/estruturas/galpao/memoria";
 import { qEstruturaDoCaso } from "./vento-galpao-tela";
 import { memoriaEdificio, memoriaPressao } from "./calc/vento/memoria";
 import { MOTIVO_EXPORTAR_COM_PENDENCIAS } from "./calc/vento/pendencias";
 import { calcularPressao, type EntradaPressao } from "./calc/vento/pressao";
 import { DIRECOES } from "./calc/vento/tipos";
-import { MemoriaBloqueadaError } from "./export-util";
+import { exigirLeiturasAprovadas, MemoriaBloqueadaError } from "./export-util";
 import { getFerramenta, situacaoValidacao } from "./registry";
 
 /** Largura da alma (bw) usada no cisalhamento: b (retangular) ou bw (T). */
@@ -520,14 +522,12 @@ function resultadoVentoGalpao(entradas: Record<string, unknown>): ResultadoBase 
   };
 }
 
-/** Memória do galpão. Com pendência não sai, com a mesma frase do DXF (`dxf/index.ts`). */
+/** Memória do galpão. Com pendência (também a das leituras) não sai, com a mesma frase do DXF (`dxf/index.ts`). */
 function memoriaVentoGalpao(entradas: Record<string, unknown>, base: BaseArgs, aviso: string): MemoriaDoc {
   const e = entradaGalpaoSchema.parse(entradas);
   const r = calcularGalpao(e);
-  if (r.pendencias.length > 0) {
-    throw new MemoriaBloqueadaError(`${MOTIVO_EXPORTAR_COM_PENDENCIAS} ${r.pendencias.map((p) => p.mensagem).join(" ")}`);
-  }
-  const doc = memoriaGalpao(e, r, { origem: {}, confirmacoes: [] }, {
+  const leituras = exigirLeiturasAprovadas(entradas, r.pendencias, leiturasDoGalpao(e));
+  const doc = memoriaGalpao(e, r, { origem: {}, confirmacoes: [], leituras }, {
     ferramenta: base.ferramenta,
     titulo: base.titulo,
     geradoEm: base.geradoEm ?? new Date().toISOString(),
@@ -563,14 +563,12 @@ function resultadoVentoCobertura(entradas: Record<string, unknown>): ResultadoBa
   };
 }
 
-/** Memória da cobertura isolada. Com pendência não sai, com a mesma frase do DXF (`dxf/index.ts`). */
+/** Memória da cobertura isolada. Com pendência (também a das leituras) não sai, com a mesma frase do DXF (`dxf/index.ts`). */
 function memoriaVentoCobertura(entradas: Record<string, unknown>, base: BaseArgs, aviso: string): MemoriaDoc {
   const e = entradaCoberturaSchema.parse(entradas);
   const r = calcularCoberturaIsolada(e);
-  if (r.pendencias.length > 0) {
-    throw new MemoriaBloqueadaError(`${MOTIVO_EXPORTAR_COM_PENDENCIAS} ${r.pendencias.map((p) => p.mensagem).join(" ")}`);
-  }
-  const doc = memoriaCoberturaIsolada(e, r, { origem: {}, confirmacoes: [] }, {
+  const leituras = exigirLeiturasAprovadas(entradas, r.pendencias, leiturasDaCobertura(e));
+  const doc = memoriaCoberturaIsolada(e, r, { origem: {}, confirmacoes: [], leituras }, {
     ferramenta: base.ferramenta,
     titulo: base.titulo,
     geradoEm: base.geradoEm ?? new Date().toISOString(),

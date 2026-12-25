@@ -1,9 +1,32 @@
 import { ZodError } from "zod";
+import { pendenciaDasLeituras, type Leitura } from "./calc/vento/estruturas/leituras";
+import { aprovacaoDasEntradas } from "./calc/vento/estruturas/leituras-schema";
+import type { AprovacaoNaMemoria } from "./calc/vento/estruturas/memoria-leituras";
+import { MOTIVO_EXPORTAR_COM_PENDENCIAS, type Pendencia } from "./calc/vento/pendencias";
 
 /** Utilidades compartilhadas pelas rotas de export. */
 
 /** O cálculo salvo não pode virar memória ainda (ex.: vento com pendências); a mensagem é para a pessoa. */
 export class MemoriaBloqueadaError extends Error {}
+
+/**
+ * Memória e DXF do galpão e da cobertura na calculadora: as pendências do motor e, por último, a das leituras de tabela sem
+ * a aprovação do RT para a lista atual (`entradas.aprovacaoLeituras`, lida à parte: o esquema da entrada a descarta; forma
+ * errada conta como ausente). Com alguma, recusa com a mesma frase nos dois. Devolve o que a seção da memória mostra.
+ */
+export function exigirLeiturasAprovadas(
+  entradas: unknown,
+  pendencias: Pendencia[],
+  leituras: Leitura[],
+): { lista: Leitura[]; aprovacao: AprovacaoNaMemoria | null } {
+  const ap = aprovacaoDasEntradas(entradas);
+  const dasLeituras = pendenciaDasLeituras(leituras, ap);
+  const todas = dasLeituras ? [...pendencias, dasLeituras] : pendencias;
+  if (todas.length > 0) {
+    throw new MemoriaBloqueadaError(`${MOTIVO_EXPORTAR_COM_PENDENCIAS} ${todas.map((p) => p.mensagem).join(" ")}`);
+  }
+  return { lista: leituras, aprovacao: ap ? { por: ap.por, em: ap.em, justificativa: ap.justificativa } : null };
+}
 
 /**
  * Resposta para uma exceção numa rota de exportação: entrada gravada que o motor não aceita mais, ou memória

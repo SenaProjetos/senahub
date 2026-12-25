@@ -44,6 +44,8 @@ type Props = {
   /** Chave da ferramenta (string serializável); o `meta` é resolvido aqui no cliente. */
   ferramentaKey: string;
   recentes: RecenteSerializado[];
+  /** Nome do usuário da sessão: quem aprova as leituras de tabela nas calculadoras de vento em estrutura. */
+  usuarioNome: string;
 };
 
 function renderForm(key: string, initialEntradas: Record<string, unknown> | undefined, onSalvo: (id: string) => void) {
@@ -93,7 +95,7 @@ function renderForm(key: string, initialEntradas: Record<string, unknown> | unde
   }
 }
 
-export function FerramentaView({ ferramentaKey, recentes }: Props) {
+export function FerramentaView({ ferramentaKey, recentes, usuarioNome }: Props) {
   const router = useRouter();
   const [initialEntradas, setInitialEntradas] = useState<Record<string, unknown> | undefined>();
   // Incrementado a cada recente aberto → força re-mount do form, reinicializando os campos.
@@ -160,6 +162,7 @@ export function FerramentaView({ ferramentaKey, recentes }: Props) {
         recentes={recentes}
         onAbrir={handleAbrir}
         exportaveis={meta.exportaveis}
+        usuarioNome={usuarioNome}
       />
     );
   }
@@ -173,6 +176,7 @@ export function FerramentaView({ ferramentaKey, recentes }: Props) {
         recentes={recentes}
         onAbrir={handleAbrir}
         exportaveis={meta.exportaveis}
+        usuarioNome={usuarioNome}
       />
     );
   }

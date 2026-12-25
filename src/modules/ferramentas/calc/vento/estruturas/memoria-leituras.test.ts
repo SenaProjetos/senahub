@@ -48,9 +48,15 @@ describe("secaoLeituras", () => {
     expect(s.tabelas![0]!.linhas.some((l) => l[1] === "Extrapolação")).toBe(true);
   });
 
-  it("sem aprovação registrada, diz que falta", () => {
-    expect(secaoLeituras([INTERPOLACAO], null).paragrafos!.join("\n")).toContain(
-      "Aprovação do responsável técnico: pendente.",
+  it("sem aprovação registrada, diz que falta e não diz que foi conferido", () => {
+    const p = secaoLeituras([INTERPOLACAO], null).paragrafos!.join("\n");
+    expect(p).toContain("Aprovação do responsável técnico: pendente.");
+    expect(p).not.toContain("conferido pelo responsável técnico");
+  });
+
+  it("com aprovação, diz que cada leitura foi conferida pelo responsável técnico", () => {
+    expect(secaoLeituras([INTERPOLACAO], APROVACAO).paragrafos!.join("\n")).toContain(
+      "Cada um foi conferido pelo responsável técnico.",
     );
   });
 });

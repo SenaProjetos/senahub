@@ -81,3 +81,26 @@ export function pendenciaDasLeituras(ls: Leitura[], ap: AprovacaoLeituras | unde
   if (situacao === "sem_leituras" || situacao === "aprovado") return null;
   return { codigo: "nao_confirmado", alvo: "leituras_tabela", mensagem: PENDENCIA_LEITURAS };
 }
+
+/**
+ * A aprovação do RT para a lista atual, como a calculadora a grava (justificativa aparada; vazia não é gravada). Lança com a
+ * frase de `motivoParaAprovarLeituras` quando a justificativa é exigida e falta.
+ */
+export function novaAprovacaoLeituras(ls: Leitura[], por: string, em: string, justificativa: string): AprovacaoLeituras {
+  const motivo = motivoParaAprovarLeituras(ls, justificativa);
+  if (motivo) throw new Error(motivo);
+  const j = justificativa.trim();
+  return { assinatura: assinaturaDasLeituras(ls), por, em, ...(j ? { justificativa: j } : {}) };
+}
+
+/** Guarda do navegador (sem Zod) para a aprovação lida de um cálculo salvo ou de um arquivo importado. */
+export function ehAprovacaoLeituras(v: unknown): v is AprovacaoLeituras {
+  if (typeof v !== "object" || v === null || Array.isArray(v)) return false;
+  const o = v as Record<string, unknown>;
+  return (
+    typeof o.assinatura === "string" &&
+    typeof o.por === "string" &&
+    typeof o.em === "string" &&
+    (o.justificativa === undefined || typeof o.justificativa === "string")
+  );
+}

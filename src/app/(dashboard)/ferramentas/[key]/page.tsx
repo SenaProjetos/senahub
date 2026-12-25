@@ -51,6 +51,7 @@ export default async function FerramentaPage({ params, searchParams }: Props) {
   return (
     <FerramentaView
       ferramentaKey={meta.key}
+      usuarioNome={user.name}
       recentes={recentes.map((r) => ({
         id: r.id,
         titulo: r.titulo,

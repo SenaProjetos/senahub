@@ -1,16 +1,20 @@
 import { describe, expect, it } from "vitest";
 import { COBERTURA_DE_TESTE } from "./calc/vento/estruturas/cobertura-isolada/cobertura-de-teste";
 import { entradaCoberturaSchema } from "./calc/vento/estruturas/cobertura-isolada/entrada-schema";
+import { leiturasDaCobertura } from "./calc/vento/estruturas/cobertura-isolada/leituras";
+import { assinaturaDasLeituras, PENDENCIA_LEITURAS } from "./calc/vento/estruturas/leituras";
 import {
+  aprovarLeiturasCobertura,
   calcularCoberturaDaTela,
   entradaCoberturaDaTela,
+  entradasSalvasCobertura,
   estadoDeEntradasCobertura,
   estadoInicialCobertura,
   inclinacaoLigadaCobertura,
   tituloSugeridoCobertura,
   type EstadoCobertura,
 } from "./vento-cobertura-tela";
-import { MENSAGEM_SEM_CLASSE } from "./vento-galpao-tela";
+import { ID_CARTAO_LEITURAS, MENSAGEM_SEM_CLASSE } from "./vento-galpao-tela";
 import { idCampo } from "./vento-tela";
 
 /** O memorial vento1 digitado na tela. */
@@ -80,5 +84,32 @@ describe("tela da cobertura isolada", () => {
     expect(l.theta).toBeCloseTo(8, 6);
     expect(l.c).toBeCloseTo(15 * Math.tan((8 * Math.PI) / 180), 6);
     expect(tituloSugeridoCobertura(digitado())).toBe("Vento — cobertura isolada duas águas 40 × 30 m");
+  });
+});
+
+describe("leituras de tabela na tela da cobertura isolada", () => {
+  const EM = "2026-12-25T14:30:00.000Z";
+
+  it("método 2: as leituras do motor viram uma pendência que leva ao cartão; aprovar tira", () => {
+    const t = calcularCoberturaDaTela(digitado());
+    expect(t.leituras).toEqual(leiturasDaCobertura(COBERTURA_DE_TESTE));
+    expect(t.pendencias).toEqual([{ texto: PENDENCIA_LEITURAS, campo: ID_CARTAO_LEITURAS }]);
+    const st = aprovarLeiturasCobertura(digitado(), "Fulano", EM, "");
+    expect(st.aprovacaoLeituras?.assinatura).toBe(assinaturaDasLeituras(t.leituras));
+    expect(calcularCoberturaDaTela(st).pendencias).toEqual([]);
+  });
+
+  it("método 1: sem leituras e sem pendência", () => {
+    const t = calcularCoberturaDaTela(digitado({ h: "16" }));
+    expect(t.leituras).toEqual([]);
+    expect(t.pendencias).toEqual([]);
+  });
+
+  it("a aprovação entra no JSON salvo e volta à tela; o esquema do servidor a descarta da entrada", () => {
+    const st = aprovarLeiturasCobertura(digitado(), "Fulano", EM, "");
+    const salvo = JSON.parse(JSON.stringify(entradasSalvasCobertura(st))) as Record<string, unknown>;
+    expect(estadoDeEntradasCobertura(salvo)).toEqual(st);
+    expect(entradaCoberturaSchema.parse(salvo)).toEqual(COBERTURA_DE_TESTE);
+    expect(entradasSalvasCobertura(digitado())).not.toHaveProperty("aprovacaoLeituras");
   });
 });

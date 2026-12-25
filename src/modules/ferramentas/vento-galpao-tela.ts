@@ -11,6 +11,14 @@ import { calcularGalpao, type ResultadoGalpao } from "./calc/vento/estruturas/ga
 import type { CasoCarga } from "./calc/vento/estruturas/galpao/casos";
 import type { Cobertura, EntradaGalpao, ModoInclinacao } from "./calc/vento/estruturas/galpao/entrada";
 import { geometriaGalpao } from "./calc/vento/estruturas/galpao/geometria";
+import { avisosSemLeituras, leiturasDoGalpao } from "./calc/vento/estruturas/galpao/leituras";
+import {
+  ehAprovacaoLeituras,
+  novaAprovacaoLeituras,
+  pendenciaDasLeituras,
+  type AprovacaoLeituras,
+  type Leitura,
+} from "./calc/vento/estruturas/leituras";
 import { problemasDoGalpao } from "./calc/vento/estruturas/galpao/regras";
 import type { CondicaoCpi } from "./calc/vento/estruturas/tipos";
 import type { ParametrosS1 } from "./calc/vento/s1";
@@ -55,6 +63,8 @@ export type EstadoGalpao = {
   cortes: string;
   ct: Ct;
   altaTurbulencia: boolean;
+  /** A aprovação do RT para as leituras de tabela (vai no JSON salvo); nula até aprovar. */
+  aprovacaoLeituras: AprovacaoLeituras | null;
 };
 
 export const COBERTURAS: readonly Cobertura[] = ["duas_aguas", "uma_agua", "calha_central"];
@@ -64,6 +74,8 @@ export const ROTULO_COBERTURA: Record<Cobertura, string> = {
   calha_central: "Calha central",
 };
 export const MENSAGEM_SEM_CLASSE = "Escolha a classe da edificação.";
+/** Destino do "Ir para o campo" da pendência das leituras: o cartão "Leituras de tabela". */
+export const ID_CARTAO_LEITURAS = idCampo.geral("leituras_tabela");
 
 const TIPOS_CPI: readonly TipoCpi[] = ["duas_faces", "quatro_faces", "estanque", "barlavento", "informado"];
 const MODOS_INCLINACAO: readonly ModoInclinacao[] = ["graus", "porcento", "altura"];
@@ -91,6 +103,7 @@ export function estadoInicialGalpao(): EstadoGalpao {
     cortes: "",
     ct: "0.01",
     altaTurbulencia: false,
+    aprovacaoLeituras: null,
   };
 }
 
@@ -149,7 +162,21 @@ export function estadoDeEntradasGalpao(e?: Record<string, unknown>): EstadoGalpa
     cortes: Array.isArray(e.cortes) ? e.cortes.map(texto).join("; ") : "",
     ct: umDe<Ct>(texto(e.ct).replace(",", "."), ["0.01", "0.02", "0.04"], base.ct),
     altaTurbulencia: e.altaTurbulencia === true,
+    aprovacaoLeituras: aprovacaoDaEntrada(e.aprovacaoLeituras),
   };
+}
+
+/** A aprovação lida das entradas salvas (sem Zod: o guarda puro); forma errada = nenhuma. */
+export function aprovacaoDaEntrada(v: unknown): AprovacaoLeituras | null {
+  if (!ehAprovacaoLeituras(v)) return null;
+  const { assinatura, por, em, justificativa } = v;
+  return { assinatura, por, em, ...(justificativa !== undefined ? { justificativa } : {}) };
+}
+
+/** O que se salva (cálculo e arquivo): a entrada do motor e, se houver, a aprovação das leituras. */
+export function entradasSalvasGalpao(st: EstadoGalpao): Record<string, unknown> {
+  const e = entradaGalpaoDaTela(st) as unknown as Record<string, unknown>;
+  return st.aprovacaoLeituras ? { ...e, aprovacaoLeituras: st.aprovacaoLeituras } : e;
 }
 
 function cpiParaEntrada(c: CpiTela): CondicaoCpi {
@@ -222,6 +249,10 @@ export type CalculoGalpaoTela = {
   entrada: EntradaGalpao | null;
   resultado: ResultadoGalpao | null;
   pendencias: PendenciaTela[];
+  /** As leituras de tabela da entrada conferida (vazia sem cálculo), para o cartão de aprovação do RT. */
+  leituras: Leitura[];
+  /** Os avisos do motor sem os que viraram leitura (esses aparecem no cartão das leituras). */
+  avisos: string[];
 };
 
 /**
@@ -243,14 +274,36 @@ export function calcularGalpaoDaTela(st: EstadoGalpao): CalculoGalpaoTela {
   if (problemas.length > 0) {
     const vistas = new Set<string>();
     const unicas = problemas.filter((p) => !vistas.has(p.texto) && vistas.add(p.texto));
-    return { entrada: null, resultado: null, pendencias: unicas };
+    return { entrada: null, resultado: null, pendencias: unicas, leituras: [], avisos: [] };
   }
   const resultado = calcularGalpao(entrada);
+  const leituras = leiturasDoGalpao(entrada);
   return {
     entrada,
     resultado,
-    pendencias: resultado.pendencias.map((p) => ({ texto: p.mensagem, campo: p.alvo ? campoDoCaminhoGalpao([p.alvo]) : undefined })),
+    pendencias: [
+      ...resultado.pendencias.map((p) => ({ texto: p.mensagem, campo: p.alvo ? campoDoCaminhoGalpao([p.alvo]) : undefined })),
+      ...pendenciaDasLeiturasNaTela(leituras, st.aprovacaoLeituras),
+    ],
+    leituras,
+    avisos: avisosSemLeituras(resultado.avisos, leituras),
   };
+}
+
+/** A pendência das leituras (a mesma regra da memória e do DXF), que leva ao cartão; nenhuma quando aprovadas. */
+export function pendenciaDasLeiturasNaTela(leituras: Leitura[], ap: AprovacaoLeituras | null): PendenciaTela[] {
+  const p = pendenciaDasLeituras(leituras, ap ?? undefined);
+  return p ? [{ texto: p.mensagem, campo: ID_CARTAO_LEITURAS }] : [];
+}
+
+/**
+ * O RT aprova as leituras da entrada ATUAL da tela (`por` = nome da sessão, `em` = ISO). Lança com a frase quando falta a
+ * justificativa exigida; sem cálculo ou sem leituras, nada muda.
+ */
+export function aprovarLeiturasGalpao(st: EstadoGalpao, por: string, em: string, justificativa: string): EstadoGalpao {
+  const { leituras } = calcularGalpaoDaTela(st);
+  if (leituras.length === 0) return st;
+  return { ...st, aprovacaoLeituras: novaAprovacaoLeituras(leituras, por, em, justificativa) };
 }
 
 /** θ (graus), i (%) e c (m) da inclinação, os três a partir do que foi digitado; NaN onde falta dado. */

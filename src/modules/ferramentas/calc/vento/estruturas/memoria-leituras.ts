@@ -16,7 +16,7 @@ export function secaoLeituras(lista: Leitura[], aprovacao: AprovacaoNaMemoria | 
   const paragrafos = [
     "Valores lidos fora das linhas tabeladas da norma: interpolação linear entre linhas ou colunas, leitura entre " +
       "linhas pelo pior dos vizinhos, extrapolação (linha extrema ou faixa vizinha) e extensão do método além do que a " +
-      "norma prevê. Cada um foi conferido pelo responsável técnico.",
+      `norma prevê.${aprovacao ? " Cada um foi conferido pelo responsável técnico." : ""}`,
     ...lista.filter((l) => l.texto).map((l) => `${l.tabela} — ${l.grandeza}: ${l.texto}`),
   ];
   if (aprovacao) {

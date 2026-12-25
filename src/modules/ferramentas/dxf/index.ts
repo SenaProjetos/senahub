@@ -8,10 +8,11 @@
 import type { DxfDocumento } from "@/lib/dxf";
 import { calcularCoberturaIsolada } from "../calc/vento/estruturas/cobertura-isolada/calcular";
 import { entradaCoberturaSchema } from "../calc/vento/estruturas/cobertura-isolada/entrada-schema";
+import { leiturasDaCobertura } from "../calc/vento/estruturas/cobertura-isolada/leituras";
 import { calcularGalpao } from "../calc/vento/estruturas/galpao/calcular";
 import { entradaGalpaoSchema } from "../calc/vento/estruturas/galpao/entrada-schema";
-import { MOTIVO_EXPORTAR_COM_PENDENCIAS } from "../calc/vento/pendencias";
-import { MemoriaBloqueadaError } from "../export-util";
+import { leiturasDoGalpao } from "../calc/vento/estruturas/galpao/leituras";
+import { exigirLeiturasAprovadas } from "../export-util";
 import { documentoDxfDaTela } from "./preview";
 import { desenharCoberturaIsolada } from "./vento-cobertura-isolada";
 import { desenharGalpaoVento } from "./vento-galpao";
@@ -21,18 +22,14 @@ export function documentoDxf(ferramenta: string, entradas: unknown): DxfDocument
   if (ferramenta === "vento-galpao-nbr6123-2023") {
     const e = entradaGalpaoSchema.parse(entradas);
     const r = calcularGalpao(e);
-    // Mesma regra e mesma frase da memória: com pendência não sai desenho.
-    if (r.pendencias.length > 0) {
-      throw new MemoriaBloqueadaError(`${MOTIVO_EXPORTAR_COM_PENDENCIAS} ${r.pendencias.map((p) => p.mensagem).join(" ")}`);
-    }
+    // Mesma regra e mesma frase da memória: com pendência (também a das leituras sem aprovação) não sai desenho.
+    exigirLeiturasAprovadas(entradas, r.pendencias, leiturasDoGalpao(e));
     return desenharGalpaoVento(e, r);
   }
   if (ferramenta === "vento-cobertura-isolada-nbr6123-2023") {
     const e = entradaCoberturaSchema.parse(entradas);
     const r = calcularCoberturaIsolada(e);
-    if (r.pendencias.length > 0) {
-      throw new MemoriaBloqueadaError(`${MOTIVO_EXPORTAR_COM_PENDENCIAS} ${r.pendencias.map((p) => p.mensagem).join(" ")}`);
-    }
+    exigirLeiturasAprovadas(entradas, r.pendencias, leiturasDaCobertura(e));
     return desenharCoberturaIsolada(e, r);
   }
   return documentoDxfDaTela(ferramenta, entradas);

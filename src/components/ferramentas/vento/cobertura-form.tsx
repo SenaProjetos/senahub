@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { BookOpen, ChevronDown, Download, FileDown, Save, Upload } from "lucide-react";
+import { toast } from "sonner";
 
 import { CabecalhoPagina } from "@/components/shell/cabecalho-pagina";
 import { Badge } from "@/components/ui/badge";
@@ -28,15 +29,17 @@ import { getGuia } from "@/modules/ferramentas/guia-meta";
 import { getFerramenta, situacaoValidacao, versaoCalcDe } from "@/modules/ferramentas/registry";
 import type { FormatoExport, RecenteCalculo } from "@/modules/ferramentas/types";
 import {
+  aprovarLeiturasCobertura,
   calcularCoberturaDaTela,
   COBERTURAS_ISOLADAS,
-  entradaCoberturaDaTela,
+  entradasSalvasCobertura,
   estadoDeEntradasCobertura,
   inclinacaoLigadaCobertura,
   ROTULO_COBERTURA_TELA,
   tituloSugeridoCobertura,
   type EstadoCobertura,
 } from "@/modules/ferramentas/vento-cobertura-tela";
+import { ID_CARTAO_LEITURAS } from "@/modules/ferramentas/vento-galpao-tela";
 import { idCampo } from "@/modules/ferramentas/vento-tela";
 import { AvisoValidacao } from "../aviso-validacao";
 import { CabecalhoCartao, Leitura } from "../cartao-calculadora";
@@ -46,6 +49,7 @@ import { SalvarDialog } from "../salvar-dialog";
 import { useSavefile } from "../savefile-buttons";
 import { Segmentado } from "../segmentado";
 import { CamposS1 } from "./campos-s1";
+import { CartaoLeituras, FaixaLeiturasPreliminares } from "./cartao-leituras";
 import { CoberturaDetalhe, CoberturaResumo } from "./cobertura-resultado";
 import { CampoEscolha, CampoNumero } from "./galpao-form";
 import { CATEGORIA_CURTA, fx, GRUPO_S3_CURTO, OPCOES_INCLINACAO, ROTULO_CLASSE, ROTULO_DIRECAO } from "./galpao-resultado";
@@ -75,6 +79,8 @@ type Props = {
   recentes: RecenteSerializado[];
   onAbrir: (id: string) => void;
   exportaveis: FormatoExport[];
+  /** Nome do usuário da sessão: é quem aprova as leituras de tabela. */
+  usuarioNome: string;
 };
 
 /**
@@ -83,7 +89,7 @@ type Props = {
  * abas e vedações embaixo. O método (Tabelas 24/25 ou edificação fechada com cpi de obstrução) sai do motor. Memória e
  * DXF só exportam salvos e sem pendências.
  */
-export function CoberturaVentoForm({ initialEntradas, onSalvo, recentes, onAbrir, exportaveis }: Props) {
+export function CoberturaVentoForm({ initialEntradas, onSalvo, recentes, onAbrir, exportaveis, usuarioNome }: Props) {
   const meta = getFerramenta(FERRAMENTA);
   const guia = getGuia(FERRAMENTA);
   const [st, setSt] = useState<EstadoCobertura>(() => estadoDeEntradasCobertura(initialEntradas));
@@ -91,8 +97,9 @@ export function CoberturaVentoForm({ initialEntradas, onSalvo, recentes, onAbrir
   const [salvarOpen, setSalvarOpen] = useState(false);
   const [guiaAberto, setGuiaAberto] = useState(false);
 
-  const { entrada, resultado, pendencias } = useMemo(() => calcularCoberturaDaTela(st), [st]);
-  const entradas = useMemo(() => entradaCoberturaDaTela(st) as unknown as Record<string, unknown>, [st]);
+  const { entrada, resultado, pendencias, leituras, avisos } = useMemo(() => calcularCoberturaDaTela(st), [st]);
+  // A aprovação das leituras vai junto no JSON: aprovar deixa o cálculo "não salvo" até salvar de novo.
+  const entradas = useMemo(() => entradasSalvasCobertura(st), [st]);
   const json = useMemo(() => JSON.stringify(entradas), [entradas]);
   const titulo = tituloSugeridoCobertura(st);
 
@@ -105,6 +112,15 @@ export function CoberturaVentoForm({ initialEntradas, onSalvo, recentes, onAbrir
   });
 
   const set = <K extends keyof EstadoCobertura>(k: K, v: EstadoCobertura[K]) => setSt((a) => ({ ...a, [k]: v }));
+
+  /** O RT aprova a lista atual: a mesma regra do servidor; a recusa (justificativa que falta) vira aviso. */
+  function aprovarLeituras(justificativa: string) {
+    try {
+      setSt(aprovarLeiturasCobertura(st, usuarioNome, new Date().toISOString(), justificativa));
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Não foi possível aprovar as leituras.");
+    }
+  }
 
   if (!meta || !guia) return null;
   const emValidacao = situacaoValidacao(meta) === "em_validacao";
@@ -197,7 +213,22 @@ export function CoberturaVentoForm({ initialEntradas, onSalvo, recentes, onAbrir
           <CartaoAbas st={st} set={set} />
         </div>
         <div className="min-w-0 space-y-4">
-          <CoberturaResumo r={resultado} cobertura={st.cobertura} pendencias={pendencias} />
+          <FaixaLeiturasPreliminares leituras={leituras} aprovacao={st.aprovacaoLeituras ?? undefined} />
+          <CoberturaResumo
+            r={resultado}
+            cobertura={st.cobertura}
+            pendencias={pendencias}
+            avisos={avisos}
+            depoisDasPendencias={
+              <CartaoLeituras
+                id={ID_CARTAO_LEITURAS}
+                leituras={leituras}
+                aprovacao={st.aprovacaoLeituras ?? undefined}
+                podeEditar
+                onAprovar={aprovarLeituras}
+              />
+            }
+          />
         </div>
       </div>
 

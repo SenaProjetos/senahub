@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useId, useState, type ReactNode } from "react";
 
 import { Card } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
@@ -61,6 +61,7 @@ export function CoberturaResumo({
   pendencias,
   avisos,
   onIrPara,
+  depoisDasPendencias,
 }: {
   r: ResultadoCobertura | null;
   cobertura: CoberturaIsolada;
@@ -69,10 +70,13 @@ export function CoberturaResumo({
   avisos?: string[];
   /** "Ir para" de uma pendência (padrão: foca o campo pelo id; o estudo troca de etapa antes). */
   onIrPara?: (campo: string) => void;
+  /** Logo abaixo das pendências (a calculadora põe ali o cartão das leituras de tabela). */
+  depoisDasPendencias?: ReactNode;
 }) {
   return (
     <>
       <ListaPendencias pendencias={pendencias} avisos={avisos ?? r?.avisos ?? []} onIrPara={onIrPara} />
+      {depoisDasPendencias}
       {r?.q && <CartaoMetodo cobertura={cobertura} r={r} />}
       {r?.q && r.galpao && r.galpao.casos.length > 0 && <CartaoGeral r={r.galpao} cobertura={cobertura} />}
       {r?.q && r.tabelas && <CartaoGeralTabelas r={r} cobertura={cobertura} />}

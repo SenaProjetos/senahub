@@ -183,7 +183,7 @@ function secaoEntrada(e: EntradaGalpao, r: ResultadoGalpao, ctx: ContextoMemoria
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// 4: Vk e q
+// 4 (5 com a seção das leituras, que entra antes): Vk e q
 
 const linhaDeFaixa = (rotulo: string, f: FaixaQ): (string | number)[] => [
   rotulo,
@@ -272,7 +272,7 @@ export function secaoVkQGalpao(
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// 5: coeficientes, pressões e esforços
+// 5 (6 com a seção das leituras): coeficientes, pressões e esforços
 
 /** Grupo de pórticos mais carregado do caso (maior |kN/m| em qualquer trecho): é o desenhado no corte. */
 function grupoMaisCarregado(grupos: { porticos: number[]; cargas: CargaBarra[] }[]): number {
@@ -508,7 +508,7 @@ export function secaoEsforcosGalpao(e: EntradaGalpao, r: ResultadoGalpao): Memor
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// 6 e 7: limites e notas
+// 6 e 7 (7 e 8 com a seção das leituras): limites e notas
 
 function secaoLimites(r: ResultadoGalpao, leituras: Leitura[]): MemoriaSecao {
   return {

@@ -163,7 +163,8 @@ function secaoEntrada(e: EntradaCobertura, r: ResultadoCobertura, ctx: ContextoM
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// 4: Vk e q — a seção do galpão, que lê só a geometria e o q da vedação (o mesmo `r.q` do motor nos dois métodos).
+// 4 (5 com a seção das leituras, que entra antes): Vk e q — a seção do galpão, que lê só a geometria e o q da
+// vedação (o mesmo `r.q` do motor nos dois métodos).
 
 function secaoVkQ(e: EntradaCobertura, r: ResultadoCobertura): MemoriaSecao {
   const qVedacao = r.q
@@ -173,7 +174,7 @@ function secaoVkQ(e: EntradaCobertura, r: ResultadoCobertura): MemoriaSecao {
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// 5: cartão Método, esforços do método, atrito, abas e vedações
+// 5 (6 com a seção das leituras): cartão Método, esforços do método, atrito, abas e vedações
 
 /** O cartão "Método" é o mesmo da tela (`rotulos.ts`). */
 function cartaoMetodo(e: EntradaCobertura, r: ResultadoCobertura): string[] {
@@ -428,7 +429,7 @@ function secaoEsforcos(e: EntradaCobertura, r: ResultadoCobertura): MemoriaSecao
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// 6 e 7: limites e notas
+// 6 e 7 (7 e 8 com a seção das leituras): limites e notas
 
 function secaoLimites(r: ResultadoCobertura, leituras: Leitura[]): MemoriaSecao {
   return {

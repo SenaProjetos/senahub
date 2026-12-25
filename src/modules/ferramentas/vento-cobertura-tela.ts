@@ -11,12 +11,15 @@ import { calcularCoberturaIsolada, type ResultadoCobertura } from "./calc/vento/
 import type { CoberturaIsolada, EntradaCobertura } from "./calc/vento/estruturas/cobertura-isolada/entrada";
 import type { CasoTabela } from "./calc/vento/estruturas/cobertura-isolada/metodo-tabelas";
 import { paraGalpao } from "./calc/vento/estruturas/cobertura-isolada/para-galpao";
+import { leiturasDaCobertura } from "./calc/vento/estruturas/cobertura-isolada/leituras";
 import { problemasDaCobertura } from "./calc/vento/estruturas/cobertura-isolada/regras";
+import { avisosSemLeituras } from "./calc/vento/estruturas/galpao/leituras";
+import { novaAprovacaoLeituras, type AprovacaoLeituras, type Leitura } from "./calc/vento/estruturas/leituras";
 import type { ModoInclinacao } from "./calc/vento/estruturas/galpao/entrada";
 import { geometriaGalpao } from "./calc/vento/estruturas/galpao/geometria";
 import type { ParametrosS1 } from "./calc/vento/s1";
 import { DIRECOES, type Categoria, type Classe, type Direcao, type GrupoS3 } from "./calc/vento/tipos";
-import { campoDoCaminhoGalpao, MENSAGEM_SEM_CLASSE } from "./vento-galpao-tela";
+import { aprovacaoDaEntrada, campoDoCaminhoGalpao, MENSAGEM_SEM_CLASSE, pendenciaDasLeiturasNaTela } from "./vento-galpao-tela";
 import { idCampo, num, s1DaEntrada, s1ParaEntrada, type EstadoS1, type PendenciaTela } from "./vento-tela";
 
 export type EstadoCobertura = {
@@ -41,6 +44,8 @@ export type EstadoCobertura = {
   abaLongitudinal: string;
   /** Altura da aba nas bordas ao longo de b (x = 0 e x = a); "0" = sem aba. */
   abaTransversal: string;
+  /** A aprovação do RT para as leituras de tabela (vai no JSON salvo); nula até aprovar. */
+  aprovacaoLeituras: AprovacaoLeituras | null;
 };
 
 export const COBERTURAS_ISOLADAS: readonly CoberturaIsolada[] = ["duas_aguas", "uma_agua"];
@@ -67,6 +72,7 @@ export function estadoInicialCobertura(): EstadoCobertura {
     obstrucao: false,
     abaLongitudinal: "0",
     abaTransversal: "0",
+    aprovacaoLeituras: null,
   };
 }
 
@@ -104,7 +110,14 @@ export function estadoDeEntradasCobertura(e?: Record<string, unknown>): EstadoCo
     obstrucao: e.obstrucao === true,
     abaLongitudinal: aba(abas.longitudinal, base.abaLongitudinal),
     abaTransversal: aba(abas.transversal, base.abaTransversal),
+    aprovacaoLeituras: aprovacaoDaEntrada(e.aprovacaoLeituras),
   };
+}
+
+/** O que se salva (cálculo e arquivo): a entrada do motor e, se houver, a aprovação das leituras. */
+export function entradasSalvasCobertura(st: EstadoCobertura): Record<string, unknown> {
+  const e = entradaCoberturaDaTela(st) as unknown as Record<string, unknown>;
+  return st.aprovacaoLeituras ? { ...e, aprovacaoLeituras: st.aprovacaoLeituras } : e;
 }
 
 /**
@@ -149,6 +162,10 @@ export type CalculoCoberturaTela = {
   entrada: EntradaCobertura | null;
   resultado: ResultadoCobertura | null;
   pendencias: PendenciaTela[];
+  /** As leituras de tabela da entrada conferida (vazia sem cálculo e no método 1), para o cartão de aprovação do RT. */
+  leituras: Leitura[];
+  /** Os avisos do motor sem os que viraram leitura (esses aparecem no cartão das leituras). */
+  avisos: string[];
 };
 
 /**
@@ -170,17 +187,33 @@ export function calcularCoberturaDaTela(st: EstadoCobertura): CalculoCoberturaTe
   if (problemas.length > 0) {
     const vistas = new Set<string>();
     const unicas = problemas.filter((p) => !vistas.has(p.texto) && vistas.add(p.texto));
-    return { entrada: null, resultado: null, pendencias: unicas };
+    return { entrada: null, resultado: null, pendencias: unicas, leituras: [], avisos: [] };
   }
   const resultado = calcularCoberturaIsolada(entrada);
+  const leituras = leiturasDaCobertura(entrada);
   return {
     entrada,
     resultado,
-    pendencias: resultado.pendencias.map((p) => ({
-      texto: p.mensagem,
-      campo: p.alvo ? campoDoCaminhoCobertura([p.alvo]) : undefined,
-    })),
+    pendencias: [
+      ...resultado.pendencias.map((p) => ({
+        texto: p.mensagem,
+        campo: p.alvo ? campoDoCaminhoCobertura([p.alvo]) : undefined,
+      })),
+      ...pendenciaDasLeiturasNaTela(leituras, st.aprovacaoLeituras),
+    ],
+    leituras,
+    avisos: avisosSemLeituras(resultado.avisos, leituras),
   };
+}
+
+/**
+ * O RT aprova as leituras da entrada ATUAL da tela (`por` = nome da sessão, `em` = ISO). Lança com a frase quando falta a
+ * justificativa exigida; sem cálculo ou sem leituras (método 1), nada muda.
+ */
+export function aprovarLeiturasCobertura(st: EstadoCobertura, por: string, em: string, justificativa: string): EstadoCobertura {
+  const { leituras } = calcularCoberturaDaTela(st);
+  if (leituras.length === 0) return st;
+  return { ...st, aprovacaoLeituras: novaAprovacaoLeituras(leituras, por, em, justificativa) };
 }
 
 /** θ (graus), i (%) e c (m) da inclinação, os três a partir do que foi digitado; NaN onde falta dado. */

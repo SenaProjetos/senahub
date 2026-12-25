@@ -55,24 +55,12 @@ export function CartaoLeituras({
   /** Destino do "Ir para" da pendência das leituras. */
   id?: string;
 }) {
-  const base = useId();
-  const [ciente, setCiente] = useState(false);
-  const [justificativa, setJustificativa] = useState(aprovacao?.justificativa ?? "");
+  // "Revisar aprovação": reabre a caixa e a justificativa sobre uma aprovação que ainda vale.
+  const [revisando, setRevisando] = useState(false);
   if (leituras.length === 0) return null;
 
   const situacao = situacaoDasLeituras(leituras, aprovacao);
-  const exige = exigeJustificativa(leituras);
-  const motivo = motivoParaAprovarLeituras(leituras, justificativa);
-  const motivoBotao = !podeEditar
-    ? "Somente leitura."
-    : (motivo ?? (!ciente ? "Marque “Ciente e aprovo como responsável técnico” para aprovar." : undefined));
-  const idMotivo = `${base}-motivo`;
-
-  function aprovar() {
-    if (motivoBotao) return;
-    onAprovar(justificativa);
-    setCiente(false);
-  }
+  const aprovado = situacao === "aprovado" && aprovacao !== undefined;
 
   return (
     <Card id={id} tabIndex={id ? -1 : undefined} className="gap-0 py-0 outline-none">
@@ -107,15 +95,21 @@ export function CartaoLeituras({
       </ul>
 
       <div className="space-y-3 border-t px-4 py-3">
-        {situacao === "aprovado" && aprovacao ? (
+        {aprovado && (
           <div className="space-y-1">
             <p className="flex items-start gap-1.5 text-sm text-success-text">
               <CircleCheck aria-hidden className="mt-0.5 size-4 shrink-0" />
               Ciente e aprovado pelo responsável técnico: {aprovacao.por}, em {formatarDataHora(aprovacao.em)}.
             </p>
             {aprovacao.justificativa && <p className="text-xs text-muted-foreground">Justificativa: {aprovacao.justificativa}</p>}
+            {podeEditar && !revisando && (
+              <Button type="button" size="sm" variant="outline" className="mt-1" onClick={() => setRevisando(true)}>
+                Revisar aprovação
+              </Button>
+            )}
           </div>
-        ) : (
+        )}
+        {(!aprovado || revisando) && (
           <>
             {situacao === "mudou" && (
               <p className="flex items-start gap-1.5 text-xs text-warning-text">
@@ -129,41 +123,96 @@ export function CartaoLeituras({
                 A aprovação gravada não tem a justificativa exigida: aprove de novo.
               </p>
             )}
-            <div className="space-y-1">
-              <Label htmlFor={`${base}-justificativa`} className="text-xs text-muted-foreground">
-                Justificativa {exige ? "(obrigatória: há extrapolação ou extensão de norma)" : "(opcional)"}
-              </Label>
-              <textarea
-                id={`${base}-justificativa`}
-                rows={3}
-                maxLength={LIMITE_JUSTIFICATIVA}
-                disabled={!podeEditar}
-                value={justificativa}
-                onChange={(e) => setJustificativa(e.target.value)}
-                aria-describedby={motivo ? idMotivo : undefined}
-                className="w-full resize-y rounded-lg border border-input bg-background px-2.5 py-1.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-60"
-              />
-              <p className="text-right text-xs text-muted-foreground">
-                {justificativa.length}/{LIMITE_JUSTIFICATIVA}
-              </p>
-            </div>
-            <label className="flex items-start gap-2 text-sm">
-              <Checkbox checked={ciente} disabled={!podeEditar} onCheckedChange={(v) => setCiente(v === true)} className="mt-0.5" />
-              Ciente e aprovo como responsável técnico
-            </label>
-            <div className="flex flex-wrap items-center gap-2">
-              <Button type="button" size="sm" disabled={!!motivoBotao} title={motivoBotao} aria-describedby={motivoBotao ? idMotivo : undefined} onClick={aprovar}>
-                Aprovar leituras
-              </Button>
-              {motivoBotao && (
-                <p id={idMotivo} className="text-xs text-muted-foreground">
-                  {motivoBotao}
-                </p>
-              )}
-            </div>
+            {/* A chave renova o rascunho a cada aprovação nova: a justificativa local nunca fica velha. */}
+            <FormularioAprovacao
+              key={`${aprovacao?.assinatura ?? ""}|${aprovacao?.em ?? ""}`}
+              leituras={leituras}
+              aprovacao={aprovacao}
+              podeEditar={podeEditar}
+              onAprovar={(j) => {
+                onAprovar(j);
+                setRevisando(false);
+              }}
+              onCancelar={aprovado ? () => setRevisando(false) : undefined}
+            />
           </>
         )}
       </div>
     </Card>
+  );
+}
+
+/** Justificativa, a caixa de ciência e o botão. Começa com a justificativa gravada (se houver). */
+function FormularioAprovacao({
+  leituras,
+  aprovacao,
+  podeEditar,
+  onAprovar,
+  onCancelar,
+}: {
+  leituras: Leitura[];
+  aprovacao?: AprovacaoLeituras;
+  podeEditar: boolean;
+  onAprovar: (justificativa: string) => void;
+  /** Só ao revisar uma aprovação que ainda vale. */
+  onCancelar?: () => void;
+}) {
+  const base = useId();
+  const [ciente, setCiente] = useState(false);
+  const [justificativa, setJustificativa] = useState(aprovacao?.justificativa ?? "");
+
+  const exige = exigeJustificativa(leituras);
+  const motivo = motivoParaAprovarLeituras(leituras, justificativa);
+  const motivoBotao = !podeEditar
+    ? "Somente leitura."
+    : (motivo ?? (!ciente ? "Marque “Ciente e aprovo como responsável técnico” para aprovar." : undefined));
+  const idMotivo = `${base}-motivo`;
+
+  function aprovar() {
+    if (motivoBotao) return;
+    onAprovar(justificativa);
+    setCiente(false);
+  }
+
+  return (
+    <>
+      <div className="space-y-1">
+        <Label htmlFor={`${base}-justificativa`} className="text-xs text-muted-foreground">
+          Justificativa {exige ? "(obrigatória: há extrapolação ou extensão de norma)" : "(opcional)"}
+        </Label>
+        <textarea
+          id={`${base}-justificativa`}
+          rows={3}
+          maxLength={LIMITE_JUSTIFICATIVA}
+          disabled={!podeEditar}
+          value={justificativa}
+          onChange={(e) => setJustificativa(e.target.value)}
+          aria-describedby={motivo ? idMotivo : undefined}
+          className="w-full resize-y rounded-lg border border-input bg-background px-2.5 py-1.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-60"
+        />
+        <p className="text-right text-xs text-muted-foreground">
+          {justificativa.length}/{LIMITE_JUSTIFICATIVA}
+        </p>
+      </div>
+      <label className="flex items-start gap-2 text-sm">
+        <Checkbox checked={ciente} disabled={!podeEditar} onCheckedChange={(v) => setCiente(v === true)} className="mt-0.5" />
+        Ciente e aprovo como responsável técnico
+      </label>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button type="button" size="sm" disabled={!!motivoBotao} title={motivoBotao} aria-describedby={motivoBotao ? idMotivo : undefined} onClick={aprovar}>
+          Aprovar leituras
+        </Button>
+        {onCancelar && (
+          <Button type="button" size="sm" variant="ghost" onClick={onCancelar}>
+            Cancelar
+          </Button>
+        )}
+        {motivoBotao && (
+          <p id={idMotivo} className="text-xs text-muted-foreground">
+            {motivoBotao}
+          </p>
+        )}
+      </div>
+    </>
   );
 }

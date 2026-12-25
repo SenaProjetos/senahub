@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { assinaturaDoItem, ITENS_CONFIRMAVEIS, ROTULO_ITEM_CONFIRMAVEL } from "../confirmacoes";
 import {
   assinaturaDasLeituras,
+  ehAprovacaoLeituras,
   exigeJustificativa,
   juntarLeituras,
   motivoParaAprovarLeituras,
@@ -13,7 +14,7 @@ import {
   type AprovacaoLeituras,
   type Leitura,
 } from "./leituras";
-import { aprovacaoLeiturasSchema } from "./leituras-schema";
+import { aprovacaoDasEntradas, aprovacaoLeiturasSchema } from "./leituras-schema";
 
 const leitura = (extra: Partial<Leitura> = {}): Leitura => ({
   chave: "tab15.p1",
@@ -157,5 +158,27 @@ describe("aprovacaoLeiturasSchema", () => {
     expect(aprovacaoLeiturasSchema.safeParse(base).success).toBe(true);
     expect(aprovacaoLeiturasSchema.safeParse({ ...base, justificativa: "a".repeat(2000) }).success).toBe(true);
     expect(aprovacaoLeiturasSchema.safeParse({ ...base, justificativa: "a".repeat(2001) }).success).toBe(false);
+  });
+});
+
+describe("aprovação gravada nas entradas da calculadora", () => {
+  const ap: AprovacaoLeituras = { assinatura: "abc", por: "Fulano", em: "2026-12-25T14:30:00.000Z" };
+
+  it("o guarda do navegador aceita a forma certa (com e sem justificativa) e recusa o resto", () => {
+    expect(ehAprovacaoLeituras(ap)).toBe(true);
+    expect(ehAprovacaoLeituras({ ...ap, justificativa: "texto" })).toBe(true);
+    expect(ehAprovacaoLeituras(null)).toBe(false);
+    expect(ehAprovacaoLeituras("abc")).toBe(false);
+    expect(ehAprovacaoLeituras({ ...ap, por: 3 })).toBe(false);
+    expect(ehAprovacaoLeituras({ ...ap, justificativa: 3 })).toBe(false);
+    expect(ehAprovacaoLeituras({ por: "Fulano", em: ap.em })).toBe(false);
+  });
+
+  it("no servidor, ausente ou de forma errada conta como sem aprovação (nunca um erro)", () => {
+    expect(aprovacaoDasEntradas({ aprovacaoLeituras: ap })).toEqual(ap);
+    expect(aprovacaoDasEntradas({})).toBeUndefined();
+    expect(aprovacaoDasEntradas({ aprovacaoLeituras: { ...ap, por: 3 } })).toBeUndefined();
+    expect(aprovacaoDasEntradas({ aprovacaoLeituras: "sim" })).toBeUndefined();
+    expect(aprovacaoDasEntradas(null)).toBeUndefined();
   });
 });

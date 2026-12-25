@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { calcularCoberturaIsolada } from "../calc/vento/estruturas/cobertura-isolada/calcular";
 import { COBERTURA_DE_TESTE, coberturaDeReferencia } from "../calc/vento/estruturas/cobertura-isolada/cobertura-de-teste";
+import { leiturasDaCobertura } from "../calc/vento/estruturas/cobertura-isolada/leituras";
+import { assinaturaDasLeituras, PENDENCIA_LEITURAS } from "../calc/vento/estruturas/leituras";
 import { MemoriaBloqueadaError } from "../export-util";
 import { desenharDxf } from "./index";
 import { desenharCoberturaIsolada } from "./vento-cobertura-isolada";
@@ -52,7 +54,13 @@ describe("DXF da cobertura isolada", () => {
 
   it("o despachante gera o DXF dos dois métodos", () => {
     expect(desenharDxf(CHAVE, METODO_1)).toContain("CASO_90_C1");
-    expect(desenharDxf(CHAVE, COBERTURA_DE_TESTE)).toContain("CASO_0_CPI");
+    const aprovacaoLeituras = { assinatura: assinaturaDasLeituras(leiturasDaCobertura(COBERTURA_DE_TESTE)), por: "Fulano", em: "2026-12-25T14:30:00.000Z" };
+    expect(desenharDxf(CHAVE, { ...COBERTURA_DE_TESTE, aprovacaoLeituras })).toContain("CASO_0_CPI");
+  });
+
+  it("método 2 sem a aprovação das leituras o despachante bloqueia, com a pendência delas", () => {
+    expect(() => desenharDxf(CHAVE, COBERTURA_DE_TESTE)).toThrow(MemoriaBloqueadaError);
+    expect(() => desenharDxf(CHAVE, COBERTURA_DE_TESTE)).toThrow(PENDENCIA_LEITURAS);
   });
 
   it("com pendência o despachante bloqueia", () => {

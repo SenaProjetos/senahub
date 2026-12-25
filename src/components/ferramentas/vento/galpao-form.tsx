@@ -2,6 +2,7 @@
 
 import { useMemo, useState, type ReactNode } from "react";
 import { BookOpen, ChevronDown, Download, FileDown, Save, Upload } from "lucide-react";
+import { toast } from "sonner";
 
 import { CabecalhoPagina } from "@/components/shell/cabecalho-pagina";
 import { Badge } from "@/components/ui/badge";
@@ -31,9 +32,11 @@ import { getGuia } from "@/modules/ferramentas/guia-meta";
 import { getFerramenta, situacaoValidacao, versaoCalcDe } from "@/modules/ferramentas/registry";
 import type { FormatoExport, RecenteCalculo } from "@/modules/ferramentas/types";
 import {
+  aprovarLeiturasGalpao,
   calcularGalpaoDaTela,
-  entradaGalpaoDaTela,
+  entradasSalvasGalpao,
   estadoDeEntradasGalpao,
+  ID_CARTAO_LEITURAS,
   inclinacaoLigada,
   tituloSugeridoGalpao,
   type EstadoGalpao,
@@ -48,6 +51,7 @@ import { SalvarDialog } from "../salvar-dialog";
 import { useSavefile } from "../savefile-buttons";
 import { Segmentado } from "../segmentado";
 import { CamposS1 } from "./campos-s1";
+import { CartaoLeituras, FaixaLeiturasPreliminares } from "./cartao-leituras";
 import {
   CartaoCaso,
   CartaoGeral,
@@ -89,6 +93,8 @@ type Props = {
   recentes: RecenteSerializado[];
   onAbrir: (id: string) => void;
   exportaveis: FormatoExport[];
+  /** Nome do usuário da sessão: é quem aprova as leituras de tabela. */
+  usuarioNome: string;
 };
 
 export function CampoNumero({
@@ -162,7 +168,7 @@ export function CampoEscolha<T extends string>({
  * estrutura e cpi), pendências à direita, e o resultado por caso de carga (direção × cpi) embaixo, com a planta das
  * zonas, as tabelas e os grupos de pórticos. Memória e DXF só exportam salvos e sem pendências.
  */
-export function GalpaoVentoForm({ initialEntradas, onSalvo, recentes, onAbrir, exportaveis }: Props) {
+export function GalpaoVentoForm({ initialEntradas, onSalvo, recentes, onAbrir, exportaveis, usuarioNome }: Props) {
   const meta = getFerramenta(FERRAMENTA);
   const guia = getGuia(FERRAMENTA);
   const [st, setSt] = useState<EstadoGalpao>(() => estadoDeEntradasGalpao(initialEntradas));
@@ -171,8 +177,9 @@ export function GalpaoVentoForm({ initialEntradas, onSalvo, recentes, onAbrir, e
   const [salvarOpen, setSalvarOpen] = useState(false);
   const [guiaAberto, setGuiaAberto] = useState(false);
 
-  const { entrada, resultado, pendencias } = useMemo(() => calcularGalpaoDaTela(st), [st]);
-  const entradas = useMemo(() => entradaGalpaoDaTela(st) as unknown as Record<string, unknown>, [st]);
+  const { entrada, resultado, pendencias, leituras, avisos } = useMemo(() => calcularGalpaoDaTela(st), [st]);
+  // A aprovação das leituras vai junto no JSON: aprovar deixa o cálculo "não salvo" até salvar de novo.
+  const entradas = useMemo(() => entradasSalvasGalpao(st), [st]);
   const json = useMemo(() => JSON.stringify(entradas), [entradas]);
   const titulo = tituloSugeridoGalpao(st);
 
@@ -186,6 +193,15 @@ export function GalpaoVentoForm({ initialEntradas, onSalvo, recentes, onAbrir, e
 
   const set = <K extends keyof EstadoGalpao>(k: K, v: EstadoGalpao[K]) => setSt((a) => ({ ...a, [k]: v }));
   const setCpi = (parte: Partial<EstadoGalpao["cpi"]>) => setSt((a) => ({ ...a, cpi: { ...a.cpi, ...parte } }));
+
+  /** O RT aprova a lista atual: a mesma regra do servidor; a recusa (justificativa que falta) vira aviso. */
+  function aprovarLeituras(justificativa: string) {
+    try {
+      setSt(aprovarLeiturasGalpao(st, usuarioNome, new Date().toISOString(), justificativa));
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Não foi possível aprovar as leituras.");
+    }
+  }
 
   if (!meta || !guia) return null;
   const emValidacao = situacaoValidacao(meta) === "em_validacao";
@@ -279,7 +295,15 @@ export function GalpaoVentoForm({ initialEntradas, onSalvo, recentes, onAbrir, e
           <CartaoCpi st={st} setCpi={setCpi} />
         </div>
         <div className="min-w-0 space-y-4">
-          <ListaPendencias pendencias={pendencias} avisos={resultado?.avisos ?? []} />
+          <FaixaLeiturasPreliminares leituras={leituras} aprovacao={st.aprovacaoLeituras ?? undefined} />
+          <ListaPendencias pendencias={pendencias} avisos={avisos} />
+          <CartaoLeituras
+            id={ID_CARTAO_LEITURAS}
+            leituras={leituras}
+            aprovacao={st.aprovacaoLeituras ?? undefined}
+            podeEditar
+            onAprovar={aprovarLeituras}
+          />
           {resultado && entrada && resultado.casos.length > 0 && <CartaoGeral r={resultado} cobertura={entrada.cobertura} />}
         </div>
       </div>
