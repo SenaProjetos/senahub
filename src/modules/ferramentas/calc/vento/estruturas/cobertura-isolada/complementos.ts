@@ -102,7 +102,7 @@ const LADOS: Record<Direcao, { barlavento: BordaAba; sotavento: BordaAba }> = {
  * Abas (7.2.5): perpendicular ao vento, 1,3·q a barlavento e 0,8·q a sotavento; paralela, 0,05·q. Só as bordas com aba de
  * altura > 0 aparecem, nas quatro direções, cada uma com o q da estrutura da sua direção (`qPorDirecao`, N/m²).
  */
-export function abas(e: EntradaCobertura, qPorDirecao: Record<Direcao, number>): AbaDaDirecao[] {
+export function abas(e: Pick<EntradaCobertura, "abas">, qPorDirecao: Record<Direcao, number>): AbaDaDirecao[] {
   const alturas: Record<BordaAba, number> = {
     y0: e.abas.longitudinal,
     yb: e.abas.longitudinal,

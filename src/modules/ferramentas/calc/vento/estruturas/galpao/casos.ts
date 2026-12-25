@@ -67,6 +67,11 @@ export function casosDeCarga(
   g: GeometriaGalpao,
   /** Sem paredes (cobertura isolada): só as zonas e as ações locais das águas; a Tabela 6 nem é lida. */
   semParedes = false,
+  /**
+   * Só paredes (arco fechado, que calcula a cobertura pelas Tabelas 15 a 17): só as zonas e as ações locais de parede e
+   * empena; as Tabelas 7, 8 e 9 nem são lidas. O contrário de `semParedes`.
+   */
+  soParedes = false,
 ): { casos: CasoCarga[]; pendencias: Pendencia[]; avisos: string[] } {
   const casos: CasoCarga[] = [];
   const pendencias: Pendencia[] = [];
@@ -80,8 +85,8 @@ export function casosDeCarga(
   const { cobertura: hq, paredes: hParedes } = alturaDeReferencia(g, e.cobertura);
 
   for (const d of DIRECOES) {
-    const z = zonasDaDirecao(g, e.cobertura, d, e.altaTurbulencia, semParedes);
-    const l = acoesLocais(g, e.cobertura, d, semParedes);
+    const z = zonasDaDirecao(g, e.cobertura, d, e.altaTurbulencia, semParedes, soParedes);
+    const l = acoesLocais(g, e.cobertura, d, semParedes, soParedes);
     juntar(z.pendencias, z.avisos);
     juntar(l.pendencias, l.avisos);
 

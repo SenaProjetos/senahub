@@ -263,11 +263,19 @@ function calha(c: Coletor, g: GeometriaGalpao) {
 /**
  * Ações locais (cpe médio) do galpão para uma direção do vento. Faixa com cpe nulo na tabela não sai. A lista da cobertura
  * é a mesma nas quatro direções; só as paredes mudam com a direção. `semParedes` (cobertura isolada): sem as faixas das
- * paredes, e a Tabela 6 nem é lida.
+ * paredes, e a Tabela 6 nem é lida. `soParedes` (arco fechado) é o contrário: só as faixas das paredes e empenas, e as
+ * Tabelas 7, 8 e 9 nem são lidas.
  */
-export function acoesLocais(g: GeometriaGalpao, cobertura: Cobertura, d: Direcao, semParedes = false): AcoesLocais {
+export function acoesLocais(
+  g: GeometriaGalpao,
+  cobertura: Cobertura,
+  d: Direcao,
+  semParedes = false,
+  soParedes = false,
+): AcoesLocais {
   const c = coletor();
   if (!semParedes) paredes(c, g, cobertura, d);
+  if (soParedes) return c.saida();
   switch (cobertura) {
     case "duas_aguas":
       duasAguas(c, g);

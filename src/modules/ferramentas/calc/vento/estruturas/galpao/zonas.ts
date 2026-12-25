@@ -339,9 +339,12 @@ export function zonasDaDirecao(
   altaTurbulencia: boolean,
   /** Sem paredes (cobertura isolada): a Tabela 6 nem é lida, sem zona, pendência nem aviso de parede. */
   semParedes = false,
+  /** Só paredes (arco fechado, que tem a cobertura própria): as Tabelas 7, 8 e 9 nem são lidas. */
+  soParedes = false,
 ): ZonasDaDirecao {
   const c = coletor(g, cobertura);
   if (!semParedes) zonasDasParedes(c, g, cobertura, d, altaTurbulencia);
+  if (soParedes) return c.saida();
   switch (cobertura) {
     case "duas_aguas":
       zonasDuasAguas(c, g, d);
