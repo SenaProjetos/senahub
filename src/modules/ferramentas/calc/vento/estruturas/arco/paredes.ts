@@ -74,9 +74,17 @@ export function paraGalpaoDasParedes(e: EntradaArco): { entrada: EntradaGalpao; 
   return { entrada: comoGalpao(e, trocouEixos), trocouEixos };
 }
 
+/**
+ * A mesma entrada de galpão nos eixos do ARCO (sem troca): a das colunas e a do q da memória (`secaoVkQGalpao`), para as
+ * duas lerem o mesmo galpão das paredes.
+ */
+export function galpaoNosEixosDoArco(e: EntradaArco): EntradaGalpao {
+  return comoGalpao(e, false);
+}
+
 /** Geometria de galpão nos eixos do ARCO (a e b do arco): a das colunas, das terças de fechamento e das envoltórias. */
 export function geometriaDasColunas(e: EntradaArco): GeometriaGalpao {
-  return geometriaGalpao(comoGalpao(e, false));
+  return geometriaGalpao(galpaoNosEixosDoArco(e));
 }
 
 type Lado = "parede_y0" | "parede_yb" | "empena_x0" | "empena_xa";

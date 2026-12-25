@@ -34,7 +34,6 @@ import { DIRECOES, type Direcao } from "../../tipos";
 import { ROTULO_BORDA_ABA, ROTULO_TIPO_ABA } from "../cobertura-isolada/rotulos";
 import { gruposDoAtrito } from "../cobertura-isolada/complementos";
 import { avisosSemLeituras } from "../galpao/leituras";
-import type { EntradaGalpao } from "../galpao/entrada";
 import { descricaoCpi, secaoVkQGalpao } from "../galpao/memoria";
 import { posicoesDosPorticos } from "../galpao/porticos";
 import { ROTULO_SUPERFICIE, rotuloBarra, rotuloSuperficie, textoDoRet } from "../galpao/rotulos";
@@ -46,7 +45,7 @@ import { fmtKnTf, fmtSinal } from "../unidades";
 import type { ResultadoArco } from "./calcular";
 import type { CasoArco, PanoArco } from "./casos";
 import type { EntradaArco } from "./entrada";
-import { geometriaDasColunas, paraGalpaoDasParedes } from "./paredes";
+import { galpaoNosEixosDoArco, geometriaDasColunas, paraGalpaoDasParedes } from "./paredes";
 import type { CargaArco } from "./porticos";
 import {
   descricaoCasoParaBaixo,
@@ -75,6 +74,9 @@ const comPalavras = (valor: string, palavras: string) => (palavras ? `${valor} $
 /** Nada que sai da geometria é escrito com pendência (ou sem q). */
 const calculado = (r: ResultadoArco) => r.q !== null && r.pendencias.length === 0;
 
+/** Há caso para baixo (a mesma regra do motor para o aviso dos casos independentes): `tab25` fora de tgθeq e `nenhum` não têm. */
+const temCasoParaBaixo = (r: ResultadoArco) => r.casos.some((c) => c.tipo === "para_baixo");
+
 function numerar(secoes: MemoriaSecao[]): MemoriaSecao[] {
   return secoes.map((s, i) => ({ ...s, titulo: `${i + 1}. ${s.titulo}` }));
 }
@@ -97,7 +99,7 @@ function secaoObjetivo(e: EntradaArco): MemoriaSecao {
   };
 }
 
-function secaoBase(e: EntradaArco): MemoriaSecao {
+function secaoBase(e: EntradaArco, r: ResultadoArco): MemoriaSecao {
   const fechado = e.condicao === "fechado";
   return {
     titulo: "Base normativa e convenção de sinais",
@@ -110,7 +112,7 @@ function secaoBase(e: EntradaArco): MemoriaSecao {
             "telhas (7.2.6)."),
       "Coeficiente de cada parte: c = cpe − cpi; pressão p = c·q. Positivo = sobrepressão, empurra a superfície; negativo = " +
         "sucção, puxa (4.2.4)." +
-        (fechado ? "" : " No caso para baixo (sem cpi) positivo = ↓ comprime a cobertura e negativo = ↑ levanta."),
+        (temCasoParaBaixo(r) ? " No caso para baixo (sem cpi) positivo = ↓ comprime a cobertura e negativo = ↑ levanta." : ""),
       "Eixos: X ao longo de a (geratriz), Y ao longo de b = ℓ2 (vão), origem num canto, z a partir do chão. Direção 0° = " +
         "vento no sentido +X (paralelo à geratriz); 90° = +Y (perpendicular); 180° e 270° os opostos. As seis partes iguais " +
         "em ângulo são numeradas a partir de y = 0; a Tabela 15 conta a partir do barlavento, então a 270° a parte p leva o " +
@@ -214,37 +216,12 @@ function secaoEntrada(e: EntradaArco, r: ResultadoArco, ctx: ContextoMemoriaVent
 
 // ---------------------------------------------------------------------------------------------------------------
 // 4 (5 com a seção das leituras): Vk e q — a seção do galpão sobre o galpão de duas águas de mesmo a, b, h e flecha como
-// cumeeira (q no topo, z = h + f, D8); no aberto sem as faixas das paredes.
-
-function entradaDoQ(e: EntradaArco): EntradaGalpao {
-  return {
-    v0: e.v0,
-    s1: e.s1,
-    categoria: e.categoria,
-    classe: e.classe,
-    grupoS3: e.grupoS3,
-    reduzirS3Vedacao: e.reduzirS3Vedacao,
-    cobertura: "duas_aguas",
-    a: e.a,
-    b: e.b,
-    h: e.h,
-    platibanda: 0,
-    inclinacao: { modo: "altura", valor: e.f },
-    espacamentoPorticos: e.espacamentoPorticos,
-    tercasCobertura: e.tercasCobertura,
-    tercasFechamento: e.tercasFechamento,
-    cpi: e.cpi,
-    modoQ: "topo",
-    cortes: [],
-    ct: e.ct,
-    altaTurbulencia: false,
-  };
-}
+// cumeeira (q no topo, z = h + f, D8), a mesma entrada das paredes nos eixos do arco; no aberto sem as faixas das paredes.
 
 function secaoVkQ(e: EntradaArco, r: ResultadoArco): MemoriaSecao {
   if (!calculado(r)) return { titulo: "Vk e q", paragrafos: [`Sem Vk e q: ${SEM_CALCULO}`] };
   const qVedacao = Object.fromEntries(DIRECOES.map((d) => [d, r.q![d].vedacao])) as Record<Direcao, FaixaQ>;
-  return secaoVkQGalpao(entradaDoQ(e), {
+  return secaoVkQGalpao(galpaoNosEixosDoArco(e), {
     geometria: geometriaDasColunas(e),
     qVedacao,
     semParedes: e.condicao === "aberto",
@@ -685,7 +662,7 @@ function complementos(e: EntradaArco, r: ResultadoArco): Omit<MemoriaSecao, "tit
 }
 
 function secaoEsforcos(e: EntradaArco, r: ResultadoArco): MemoriaSecao {
-  const metodo = linhasDoMetodoArco(e.condicao);
+  const metodo = linhasDoMetodoArco(e.condicao, temCasoParaBaixo(r));
   if (!calculado(r)) {
     return { titulo: "Coeficientes, pressões e esforços", paragrafos: [...metodo, `Nenhum caso de carga: ${SEM_CALCULO}`] };
   }
@@ -756,7 +733,7 @@ export function memoriaArco(
 ): MemoriaDoc {
   const secoes: MemoriaSecao[] = [
     secaoObjetivo(e),
-    secaoBase(e),
+    secaoBase(e, r),
     secaoEntrada(e, r, ctx),
     // Antes dos resultados, só com alguma leitura (spec da fase 3 §3.5).
     ...secoesDasLeituras(ctx.leituras),

@@ -55,8 +55,11 @@ export function descricaoCasoParaBaixo(c: CasoParaBaixo): string {
   }
 }
 
-/** As linhas do cartão "Método" (spec do arco §6): a condição, no aberto a extensão por extenso, e os casos. */
-export function linhasDoMetodoArco(condicao: EntradaArco["condicao"]): string[] {
+/**
+ * As linhas do cartão "Método" (spec do arco §6): a condição, no aberto a extensão por extenso, e os casos. `comCasoParaBaixo`
+ * = o resultado tem caso para baixo (a regra do motor): `nenhum` e `tab25` fora de tgθeq não citam o caso.
+ */
+export function linhasDoMetodoArco(condicao: EntradaArco["condicao"], comCasoParaBaixo: boolean): string[] {
   if (condicao === "fechado") {
     return [
       "Método: cobertura em arco fechada — abóbada de 6.2.3 (Tabelas 15 a 17), paredes pela Tabela 6 e cpi por 6.3.2.",
@@ -68,6 +71,6 @@ export function linhasDoMetodoArco(condicao: EntradaArco["condicao"]): string[] 
     "Método: cobertura em arco aberta (sem fechamento lateral).",
     TEXTO_EXTENSAO_ABERTO,
     "Casos: 90°/270° (Tabela 15) e 0°/180° (Tabela 16) × cpi +0,8 (obstrução na borda de sotavento) e −0,3 (obstrução na " +
-      "borda de barlavento), e o caso para baixo em 90°/270° pela opção do RT, todos independentes.",
+      `borda de barlavento)${comCasoParaBaixo ? ", e o caso para baixo em 90°/270° pela opção do RT" : ""}, todos independentes.`,
   ];
 }

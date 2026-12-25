@@ -50,6 +50,9 @@ const secao = (doc: MemoriaDoc, trecho: string): MemoriaSecao => {
   return s;
 };
 
+const FRASE_METODO_BAIXO = "e o caso para baixo em 90°/270° pela opção do RT";
+const FRASE_BASE_BAIXO = "No caso para baixo (sem cpi)";
+
 const ORDEM = [
   "Objetivo",
   "Base normativa e convenção de sinais",
@@ -171,6 +174,25 @@ describe("memoriaArco — aberto", () => {
     const sem = tudo(gerar(e));
     expect(sem).not.toContain("Para baixo —");
     expect(sem).toContain("Extensão interpretativa do item 7.2");
+    expect(sem).not.toContain(FRASE_METODO_BAIXO);
+    expect(sem).not.toContain(FRASE_BASE_BAIXO);
+  });
+
+  it("com `tab25`, o cartão Método e a base citam o caso para baixo", () => {
+    const com = tudo(gerar(ARCO_ABERTO_DE_TESTE));
+    expect(com).toContain(FRASE_METODO_BAIXO);
+    expect(com).toContain(FRASE_BASE_BAIXO);
+  });
+
+  it("com `tab25` fora de tgθeq (sem caso para baixo, com pendência), nenhuma das duas frases", () => {
+    const e = arcoDeReferencia({ condicao: "aberto", f: 0.9 });
+    const r = calcularArco(e);
+    expect(r.casos.some((c) => c.tipo === "para_baixo")).toBe(false);
+    expect(r.pendencias.length).toBeGreaterThan(0);
+    const sem = tudo(memoriaArco(e, r, { origem: {}, confirmacoes: [] }, BASE));
+    expect(sem).toContain("Método: cobertura em arco aberta");
+    expect(sem).not.toContain(FRASE_METODO_BAIXO);
+    expect(sem).not.toContain(FRASE_BASE_BAIXO);
   });
 
   it("com `informado`, o rótulo dos coeficientes informados", () => {
