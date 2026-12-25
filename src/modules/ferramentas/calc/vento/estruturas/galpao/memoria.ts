@@ -61,7 +61,8 @@ const tituloDoCaso = (c: CasoCarga) => `Vento a ${c.direcao}°, ${c.rotuloCpi}`;
 
 const kNm2 = (nPorM2: number, casas = 2) => fmtKnTf(nPorM2 / 1000, casas, "kN/m²");
 
-function descricaoCpi(c: CondicaoCpi): string {
+/** A condição de cpi em palavras (também a do arco fechado). */
+export function descricaoCpi(c: CondicaoCpi): string {
   switch (c.tipo) {
     case "duas_faces":
       return `duas faces opostas permeáveis (${c.facesPermeaveis === "empenas" ? "empenas x = 0 e x = a" : "laterais y = 0 e y = b"})`;
