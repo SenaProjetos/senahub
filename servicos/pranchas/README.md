@@ -32,6 +32,13 @@ npm run pranchas:test
 A pasta tem `2501`, `2579`, `418`, `lote39`, `joao-aldeia`, `418.rar` e `418.TQS`. São sempre
 cópias: os originais em `C:\TQS` e `D:\TQS` só são lidos.
 
+## Leitor do TQS
+
+`leitor/ler_e3d.py <arquivo.E3D> <saida.json>` roda no Python em que o pacote `TQS` está instalado, não
+no `.venv`, e só usa a biblioteca padrão e o TQS. `PRANCHAS_PYTHON_TQS` guarda o caminho desse
+`python.exe`; sem ela vale `py -3.13`. Sem o pacote, os testes do leitor são pulados com o motivo.
+O TQS deixa um `NE3DMODEL.DAT` na pasta da saída: use uma pasta temporária, uma por leitura.
+
 ## Modelo neutro
 
 `pranchas/modelo.py`: comprimentos em cm. `gravar` devolve o SHA-256 do JSON; o mesmo modelo gera

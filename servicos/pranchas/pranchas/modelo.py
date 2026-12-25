@@ -90,25 +90,27 @@ def abrir(caminho: Path) -> Modelo:
         cru = json.loads(Path(caminho).read_bytes())
         if cru["formato"] != FORMATO:
             raise ErroMostravel("O modelo foi gravado em um formato que esta versão não lê. Processe o backup de novo.")
-        return _montar(Modelo, cru)
+        return refazer(Modelo, cru)
     except (OSError, ValueError, KeyError, TypeError, AttributeError) as erro:
         print(f"{caminho}: {erro!r}", file=sys.stderr)
         raise ErroMostravel("Não foi possível ler o modelo. Processe o backup de novo.") from erro
 
 
-def _montar(tipo, valor):
-    """Refaz dataclasses e tuplas, que o JSON devolve como objetos e listas."""
+def refazer(tipo, valor):
+    """Refaz dataclasses, tuplas e conjuntos, que o JSON devolve como objetos e listas."""
     if is_dataclass(tipo):
         tipos = get_type_hints(tipo)
-        return tipo(**{f.name: _montar(tipos[f.name], valor[f.name]) for f in fields(tipo)})
+        return tipo(**{f.name: refazer(tipos[f.name], valor[f.name]) for f in fields(tipo)})
     origem, args = get_origin(tipo), get_args(tipo)
     if origem is list:
-        return [_montar(args[0], v) for v in valor]
+        return [refazer(args[0], v) for v in valor]
+    if origem is set:
+        return {refazer(args[0], v) for v in valor}
     if origem is tuple:
         itens = args[:1] * len(valor) if args[-1] is Ellipsis else args
-        return tuple(_montar(t, v) for t, v in zip(itens, valor, strict=True))
+        return tuple(refazer(t, v) for t, v in zip(itens, valor, strict=True))
     if origem is dict:
-        return {k: _montar(args[1], v) for k, v in valor.items()}
+        return {k: refazer(args[1], v) for k, v in valor.items()}
     if NoneType in args:
-        return None if valor is None else _montar(args[0], valor)
+        return None if valor is None else refazer(args[0], valor)
     return valor

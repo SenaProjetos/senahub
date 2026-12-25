@@ -1,0 +1,401 @@
+import json
+import os
+from pathlib import Path
+
+import pytest
+
+from pranchas.listagens import (
+    LdfPavimento,
+    Sapata,
+    ler_areas,
+    ler_cobrimentos,
+    ler_fck,
+    ler_ldf,
+    ler_listagens,
+    ler_sapatas,
+    ler_xml,
+    listagens_de_json,
+    listagens_para_json,
+)
+from pranchas.modelo import DadosLaje, Material, Secao
+
+# Trechos copiados das listagens dos modelos de teste.
+LDF = """\
+GEOMETRIA
+$
+$     Geometria de vigas
+$
+  V1     EIXO     2RV216      64N         65N         66N         67N      -
+            68N         69N         70N         71N         72N         73 -
+        N         15AV219  
+  V9     'VT1 [B26 - B22]' EIXO    46P8026     47P8022 
+  V1004  'V4' EIXO    44P13       94RV1033  
+$
+$     Geometria de pilares
+$
+  P5     16 CON
+  P8001  'S1' 18 FUNDACAO RP1 SVENTO
+$
+$     Geometria de lajes
+$
+  L1      GRE AREA 37033.42    38    43    42    41    35    36    37 -
+         ANG 90.000
+  L2      GRE AREA 55255.97     5 LIV    25    61    60    59    58 LIV -
+            57    56    55    54    53    52    51    50     4 ANG -35.000
+  L3      GRE AREA 208315.57    31    32 LIV    63    62    61    25    65 
+$
+$     Formas de nervuras
+$
+VNERV-3678.439453,  990.000001 ANG  90.00000 ESX120.0000 ESY 40.0000 NVD 208
+
+DIMENSOES
+$
+$     Dimensões de vigas
+$
+  V1     S1 15.0/45.0 DFS 53.00 S2 15.0/45.0 DFS 53.00 TOR 6.67 -
+         VOL 5510.92 247991.62
+  V2     S1 15.0/115.0 DFS 35.00 INE 0.0 6.67 0.00 1 1 S2 15.0/75.0 -
+         DFS 75.00 INE 0.0 6.67 0.00 1 1 S3 15.0/115.0 DFS 35.00 -
+         INE 0.0 6.67 0.00 1 1 TOR 6.67 VOL 3900.00 343500.00
+  V3     S1 20.0/40.0 S2 20.0/40.0 S3 20.0/40.0 S4 20.0/40.0 S5 20.0/40.0 S6 -
+         20.0/40.0 VOL 51332.00 2053280.00
+  V9     S1 14.0/40.0 VOL 4458.74 178349.65
+  V22    S1 10.0/14.8 SEC 'W 150 x 13,0' MAT 'ASTM A36 250MPa' NDETALHAR
+  V1004  S1 15.0/60.0 DFS -20.00 VOL 4458.74 178349.65
+$
+$     Dimensões de pilares
+$
+  P5     R 15.000/30.000  ANG 35.000 BASE 7.499133,22.500646
+  P7     C 40.000 BASE 0.376916,-0.074240
+  P17    R 15.000/40.000  ANG 35.000 BASE 7.503241,16.575413
+  PSU 17  -2536.893612,860.968422; -2524.606331,869.572068; -
+         -2541.813624,894.146630; -2554.100905,885.542983; -
+         -2536.893612,860.968422;
+  P8001  R 110.000/110.000  BASE 55.000000,55.000000
+$
+$     Dimensões de lajes
+$
+  L1     10.000 DFS 83.000 LARM 1 1
+  L2     NERV CAPA 4.00 HN 8.00 ENCH 0.018 LNX 10.00 DNX 40.00 LSX 0.00 -
+         LNY 0.00 DNY 0.00 LSY 0.00 -
+         TRELICADA 'EPS Unidirecional' 'H08/40/120' 1 0.0 4.0 14.0 4.0 0 -
+         LARM 2 1
+  L3     15.000 BALANCO LARM 2 1
+FIM
+"""
+
+
+def test_ldf_vigas():
+    vigas = ler_ldf(LDF).vigas
+    assert vigas["V1"] == [Secao("R", (15.0, 45.0))]
+    assert vigas["V2"] == [Secao("R", (15.0, 115.0)), Secao("R", (15.0, 75.0))]
+    assert vigas["V3"] == [Secao("R", (20.0, 40.0))]  # a linha quebra entre S6 e a medida
+
+
+def test_ldf_usa_o_titulo_que_aparece_no_3d():
+    vigas = ler_ldf(LDF).vigas
+    assert vigas["V4"] == [Secao("R", (15.0, 60.0))]
+    assert "VT1 [B26 - B22]" in vigas
+    assert not {"V1004", "V9"} & set(vigas)
+
+
+def test_ldf_pilares():
+    # O PSU não troca a seção e a fundação (P8001, título S1) não é pilar.
+    assert ler_ldf(LDF).pilares == {
+        "P5": Secao("R", (15.0, 30.0)),
+        "P7": Secao("C", (40.0,)),
+        "P17": Secao("R", (15.0, 40.0)),
+    }
+
+
+def test_ldf_lajes():
+    assert ler_ldf(LDF).lajes == {
+        "L1": DadosLaje(10.0, False, None, 90.0),
+        "L2": DadosLaje(12.0, True, 4.0, -35.0),
+        "L3": DadosLaje(15.0, False, None, None),
+    }
+
+
+def test_ldf_perfil_metalico_nao_vira_retangulo():
+    ldf = ler_ldf(LDF)
+    assert "V22" not in ldf.vigas
+    assert ldf.nao_lidos == ["V22"]
+
+
+@pytest.mark.parametrize(
+    "certo, errado, tabela, nome",
+    [
+        ("S1 15.0/45.0 DFS 53.00 S2", "S1 15.0/45.0DFS 53.00 S2", "vigas", "V1"),
+        ("S1 15.0/45.0 DFS", "S115.0/45.0 DFS", "vigas", "V1"),
+        ("S2 15.0/45.0 DFS", "S215.0/45.0 DFS", "vigas", "V1"),
+        ("S1 15.0/45.0 DFS", "S1 15.0/45.015.0/45.0 DFS", "vigas", "V1"),
+        ("S1 15.0/45.0 DFS", "S1 0.0/45.0 DFS", "vigas", "V1"),
+        ("S1 15.0/45.0 DFS", "S1 ****/45.0 DFS", "vigas", "V1"),
+        ("S2 15.0/75.0", "S3 15.0/75.0", "vigas", "V2"),
+        ("S6 -\n         20.0/40.0", "S6 -\n         ", "vigas", "V3"),
+        ("S6 -\n         20.0/40.0 VOL 51332.00 2053280.00", "S6 20.0/40.0 -", "vigas", "V3"),
+        ("R 15.000/30.000  ANG", "R 15.000/30.00035.000  ANG", "pilares", "P5"),
+        ("R 15.000/30.000  ANG", "R 15.000/30.000ANG", "pilares", "P5"),
+        ("R 15.000/30.000  ANG", "U 15.000/30.000  ANG", "pilares", "P5"),
+        ("C 40.000 BASE", "C 0.000 BASE", "pilares", "P7"),
+        ("L1     10.000 DFS", "L1     10.00083.000 DFS", "lajes", "L1"),
+        ("CAPA 4.00 HN 8.00", "CAPA 4.00 HN 8.000.018", "lajes", "L2"),
+        ("CAPA 4.00 HN 8.00", "CAPA 4.00 HN 0.00", "lajes", "L2"),
+    ],
+)
+def test_ldf_fora_do_formato_fica_nao_lido(certo, errado, tabela, nome):
+    assert LDF.count(certo) == 1
+    antes, depois = ler_ldf(LDF), ler_ldf(LDF.replace(certo, errado))
+    esperado = getattr(antes, tabela)
+    del esperado[nome]
+    antes.nao_lidos = sorted([*antes.nao_lidos, nome])
+    assert depois == antes  # e o vizinho continua certo
+
+
+def test_ldf_nome_repetido_com_medidas_diferentes_fica_nao_lido():
+    ldf = ler_ldf(LDF.replace("  V3     S1", "  V1     S1"))
+    assert "V1" not in ldf.vigas and "V1" in ldf.nao_lidos
+
+
+def test_ldf_sem_secoes():
+    assert ler_ldf("") == LdfPavimento()
+    assert ler_ldf(LDF.replace("Dimensões de lajes", "Outra coisa")).lajes == {}
+
+
+GREFOR = """\
+fck definido no edifício
+=========================
+Valor =         30 MPa     
+
+fck do concreto, MPa     ........................             30         ( FCK   )
+Fator VEC p/cálculo de E em função do fck .......       13900.00         ( VEC   )
+"""
+
+
+def test_fck():
+    assert ler_fck(GREFOR) == 30.0
+    assert ler_fck(GREFOR.replace(" 30 ", " 35 ")) == 35.0
+
+
+@pytest.mark.parametrize(
+    "texto",
+    [
+        "",
+        GREFOR.replace("30 MPa", "35 MPa"),  # os dois não concordam
+        GREFOR.replace("30         ( FCK", "3013900.00( FCK"),
+        GREFOR.replace("30 MPa", "300 kgf/cm2"),
+        GREFOR.replace(" 30 ", " 0 "),
+    ],
+)
+def test_fck_nao_reconhecido(texto):
+    assert ler_fck(texto) is None
+
+
+ESTRIB = """\
+       VIGA=     2 - V2                                              -COBR.SUPER.DIFER.= 0.0 CM -COBR.= 2.5 CM
+-----------------------------------------------------------------------------------------------------
+       VIGA=     3 - V3                                              -COBR.SUPER.DIFER.= 0.0 CM -COBR.= 2.5 CM
+"""
+SELEC = """\
+  Cobr     : Cobrimento utilizado no lance
+-----------------------------------------------------------------------------------------------------------------------------------
+PILAR:P1                                                                                                  num:  1 Lances:  1 à  11
+-----------------------------------------------------------------------------------------------------------------------------------
+Lance  Título         Seção         Área   NFer  Bitola PDD      As   Taxa  Estr   C/  PP  fck   Cobr    T  Lbd    Ni  2OrdM
+                       [cm]         [cm2]         [mm]  x y    [cm2]   [%]  [mm]  [cm]    (MPa)  (cm)
+   9  Patamar2        15.x  35.     525.0    0    12.5  S S      4.9  0.93   6.3          35.0    2.5                               
+   8  Patamar1        15.x  35.     525.0    4    12.5  S S      4.9  0.93   6.3  15.0 N  35.0    2.5   9.5  74. 0.0381 ----        
+-----------------------------------------------------------------------------------------------------------------------------------
+"""
+DIMSAP = """\
+Cobrimento (cm) =   3.0
+Cobrimento do pilar (cm) =   2.5
+Diferença cobrimento entre Asx e Asy (cm) =   2.0
+"""
+
+
+def gravar(pasta: Path, **arquivos: str) -> Path:
+    for nome, texto in arquivos.items():
+        caminho = pasta / {
+            "ldf": "Térreo/Térreo.LDF", "grefor": "Térreo/GREFOR.LST", "estrib": "Térreo/VIGAS/ESTRIB.LST",
+            "selec": "PILAR/SELEC.LST", "velho": "PILAR/0038/SELEC.LST", "dimsap": "FUNDAC/DIMSAP.LST",
+            "s0001": "FUNDAC/S0001.DAT", "xml": "ESTRUTURAL.XML", "dentro": "Outro prédio/Térreo/Térreo.LDF",
+        }[nome]
+        caminho.parent.mkdir(parents=True, exist_ok=True)
+        caminho.write_bytes(texto.replace("\n", "\r\n").encode("utf-8" if nome == "xml" else "cp1252"))
+    return pasta
+
+
+def test_cobrimentos(tmp_path):
+    velho = SELEC.replace("  2.5", "  3.0")
+    gravar(tmp_path, grefor=GREFOR, estrib=ESTRIB, selec=SELEC, velho=velho, dimsap=DIMSAP)
+    assert ler_cobrimentos(tmp_path) == {"viga": {2.5}, "pilar": {2.5}, "sapata": {3.0}}
+
+
+def test_cobrimentos_diferentes_aparecem_todos(tmp_path):
+    gravar(tmp_path, grefor=GREFOR, estrib=ESTRIB.replace("COBR.= 2.5", "COBR.= 3.0", 1))
+    assert ler_cobrimentos(tmp_path) == {"viga": {2.5, 3.0}}
+
+
+@pytest.mark.parametrize(
+    "arquivo, texto",
+    [
+        ("estrib", ESTRIB.replace("COBR.= 2.5", "COBR.=12.55", 1)),
+        ("estrib", ESTRIB.replace("DIFER.= 0.0", "DIFER.= 1.0", 1)),
+        ("selec", SELEC.replace("35.0    2.5   9.5", "35.02.5   9.5")),
+        ("selec", SELEC.replace("35.0    2.5   9.5", "35.0          9.5")),
+        ("selec", SELEC.replace("2.5   9.5", "0.0   9.5")),
+        ("dimsap", DIMSAP.replace("3.0", "****")),
+    ],
+)
+def test_um_cobrimento_nao_reconhecido_tira_o_tipo(tmp_path, arquivo, texto):
+    # Sem isso os valores que sobram pareceriam os de todos os elementos.
+    assert ler_cobrimentos(gravar(tmp_path, grefor=GREFOR, **{arquivo: texto})) == {}
+
+
+LST = """\
+Quantitativos
+-------------
+
+Elemento     Área        Área de    Volume de     Comprimento     Comprimento
+           Estruturada    formas     concreto          linear      médio vãos
+              (m2)         (m2)         (m3)             (m)             (m)     
+   V1           .55         3.49          .25           3.675           3.675
+   V9          2.10        10.26         1.05          10.684           5.342
+   VT1 [B       .68         3.42          .27           3.416           3.416
+   VESC10       .68         3.42          .27           3.416           3.416
+   V12         1.2910       6.10
+          ---------    ---------    ---------   -------------   -------------
+              32.32       246.94        20.34         194.764           3.355
+   L2          5.54          .00          .31   H      12 (       8+       4) H08/40/120
+   L3         12.97          .00         1.95   H      15
+   L3          2.97          .00         1.95   H      15
+          ---------    ---------    ---------
+Total        272.92       348.85        40.82                              
+Espessura média das lajes =           15 cm                    
+
+
+Legenda
+--------
+"""
+
+
+def test_areas():
+    assert ler_areas(LST) == {"V1": 0.55, "V9": 2.1, "L2": 5.54, "Total": 272.92}
+    assert ler_areas(LST.replace("Quantitativos", "Outra coisa")) == {}
+
+
+S0001 = """\
+   1
+                                                                
+                                                                    0
+    1S1                                                    1   25    1    1    0
+     120.0     120.0      40.0      20.0      20.0      30.0      15.0
+      0.00      0.00      0.00      0.00      0.00      0.00   20    0
+      3.32     -0.07      0.06      0.00     -0.15      0.07
+   17S17                                                   1   25    1    1    1
+     110.0     145.0      45.0      20.0      20.0      14.0      35.0
+      0.00      0.00      0.00      0.00      0.00      0.00    4    0
+"""
+
+
+def test_sapatas():
+    assert ler_sapatas(S0001) == {
+        "S1": Sapata(120.0, 120.0, 40.0, 20.0, 30.0, 15.0),
+        "S17": Sapata(110.0, 145.0, 45.0, 20.0, 14.0, 35.0),
+    }
+
+
+@pytest.mark.parametrize(
+    "certo, errado",
+    [
+        ("     120.0     120.0", "   12120.012120.0"),
+        ("     120.0     120.0", "     120.0       0.0"),
+        ("     120.0     120.0", "     120.0"),
+        ("20.0      20.0      30.0", "20.0      25.0      30.0"),  # duas alturas de borda
+    ],
+)
+def test_sapata_fora_do_formato_fica_de_fora(certo, errado):
+    assert S0001.count(certo) == 1
+    assert list(ler_sapatas(S0001.replace(certo, errado))) == ["S17"]
+
+
+def elemento_xml(tipo, pavimento, titulo, fck, cobrimento):
+    return (
+        f"<RESInfoElm><m_itipo>{tipo}</m_itipo><m_titulo>{titulo}</m_titulo><m_nompav>{pavimento}</m_nompav>"
+        f"<m_fck>{fck}</m_fck><m_cobr>{cobrimento}</m_cobr></RESInfoElm>"
+    )
+
+
+TRINTA, DOIS_E_MEIO, ZERO = "3.00000000000000e+001", "2.50000000000000e+000", "0.00000000000000e+000"
+XML = "<?xml version='1.0'?><R>{}</R>"
+
+
+def test_xml(tmp_path):
+    texto = XML.format(
+        elemento_xml(2, "Térreo", "V1", TRINTA, DOIS_E_MEIO)
+        + elemento_xml(1, "", "P1", TRINTA, ZERO)
+        + elemento_xml(2, "Térreo", "V2", ZERO, ZERO)
+    )
+    gravar(tmp_path, xml=texto)
+    assert ler_xml(tmp_path / "ESTRUTURAL.XML") == {
+        "viga:Térreo:V1": Material(30.0, 2.5, "ESTRUTURAL.XML"),
+        "pilar::P1": Material(30.0, None, "ESTRUTURAL.XML"),  # zero no XML = não informado
+    }
+
+
+def test_listagens_ida_e_volta(tmp_path):
+    gravar(
+        tmp_path, ldf=LDF, grefor=GREFOR, estrib=ESTRIB.replace("COBR.= 2.5", "COBR.= 3.0", 1), s0001=S0001,
+        xml=XML.format(elemento_xml(2, "Térreo", "V1", TRINTA, DOIS_E_MEIO)), dentro=LDF,
+    )
+    lidas = ler_listagens(tmp_path)
+    assert list(lidas.ldf) == ["Térreo"]  # o prédio de dentro não entra
+    assert lidas.fck == {"Térreo": 30.0}
+    assert lidas.ausentes == []
+    cru = listagens_para_json(lidas)
+    assert cru["cobrimentos"]["viga"] == [2.5, 3.0]
+    assert listagens_de_json(json.loads(json.dumps(cru))) == lidas
+
+
+def test_ausentes(tmp_path):
+    lidas = ler_listagens(gravar(tmp_path, grefor=GREFOR))
+    assert lidas.ausentes == ["Falta Térreo/Térreo.LDF", "Falta FUNDAC/S0001.DAT"]
+    lidas = ler_listagens(gravar(tmp_path / "b", ldf=LDF.replace("FIM\n", ""), s0001=S0001))
+    assert lidas.ausentes == ["Incompleto: Térreo/Térreo.LDF", "Falta Térreo/GREFOR.LST"]
+    assert lidas.fck == {"Térreo": None} and lidas.ldf == {} and lidas.xml is None
+
+
+@pytest.mark.real
+@pytest.mark.parametrize(
+    "apelido, pavimentos, fck, cobrimento, sapatas",
+    [
+        ("2501", 8, 30.0, 3.0, 45), ("2579", 4, 30.0, 3.0, 88), ("418", 13, 35.0, 2.5, 0),
+        ("lote39", 5, 30.0, 2.5, 27), ("joao-aldeia", 6, 30.0, 3.0, 21),
+    ],
+)
+def test_listagens_reais(apelido, pavimentos, fck, cobrimento, sapatas):
+    lidas = ler_listagens(Path(os.environ["PRANCHAS_MODELOS"], apelido))
+    assert len(lidas.ldf) == pavimentos
+    assert lidas.fck == dict.fromkeys(lidas.ldf, fck)
+    # Vale para todo pavimento com LDF: os três tipos cobrem o que cada um tem.
+    assert lidas.cobrimentos == {t: {cobrimento} for t in ("viga", "pilar", "sapata")}
+    assert len(lidas.sapatas) == sapatas
+    assert lidas.ausentes == ([] if sapatas else ["Falta FUNDAC/S0001.DAT"])
+    assert all(areas["Total"] >= 0 for areas in lidas.areas.values())
+    perfis = {"1o Pavimento": ["V15", "V22", "V23", "V90", "V91"]} if apelido == "2501" else {}
+    assert {nome: p.nao_lidos for nome, p in lidas.ldf.items() if p.nao_lidos} == perfis
+    assert listagens_de_json(json.loads(json.dumps(listagens_para_json(lidas)))) == lidas
+
+
+@pytest.mark.real
+def test_lote39_confere_com_o_xml():
+    lidas = ler_listagens(Path(os.environ["PRANCHAS_MODELOS"], "lote39"))
+    vistos = set()
+    for chave, material in lidas.xml.items():
+        tipo, pavimento, nome = chave.split(":")
+        assert material.fck == lidas.fck.get(pavimento, 30.0)
+        if tipo in lidas.cobrimentos:
+            vistos.add(tipo)
+            assert {material.cobrimento} == lidas.cobrimentos[tipo], chave
+    assert vistos == {"viga", "pilar", "sapata"}
