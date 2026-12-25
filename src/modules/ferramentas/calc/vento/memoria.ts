@@ -49,6 +49,7 @@ import { LIMITE_ALTURA, LIMITE_T1 } from "./pendencias";
 import { calcularPressao, type EntradaPressao } from "./pressao";
 import { feicoesDoS1, FRASE_ENVOLTORIA, NOTA_TERRENO_GRADE, s1NoPonto, type ParametrosS1, type ParametrosS1Feicao } from "./s1";
 import { FR, PARAMS_S2, ROTULO_CATEGORIA, ROTULO_CT, ROTULO_GRUPO_S3, ROTULO_SISTEMA, ZG } from "./tabelas";
+import { dataHoraBR } from "./data-hora";
 import { blocoTqs, NOTA_COT_INI_TQS, notaDoAtritoNaDirecao } from "./tqs";
 import { DIRECOES, type Categoria, type Classe, type Direcao } from "./tipos";
 
@@ -91,12 +92,8 @@ const ROTULO_TURBULENCIA: Record<Turbulencia, string> = { baixa: "Baixa turbulê
 /** Número com casas fixas e vírgula; não finito vira "—". */
 const fx = (n: number, casas: number) => (Number.isFinite(n) ? fmtFixo(n, casas) : "—");
 
-/** Data e hora de São Paulo de um ISO (a das confirmações e da aprovação das leituras); ilegível volta como veio. */
-export const dataHoraBR = (iso: string) => {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" });
-};
+/** Data e hora de São Paulo de um ISO (a das confirmações e da aprovação das leituras): a mesma do cartão da tela. */
+export { dataHoraBR };
 
 /** Seções numeradas na ordem em que entram. */
 function numerar(secoes: MemoriaSecao[]): MemoriaSecao[] {

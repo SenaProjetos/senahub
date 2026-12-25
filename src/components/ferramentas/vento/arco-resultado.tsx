@@ -219,7 +219,7 @@ function CartaoCasoArco({
         <div className="grid gap-3 sm:grid-cols-[minmax(0,26rem)_repeat(3,minmax(0,10rem))]">
           <div className="min-w-0 space-y-1">
             <Label htmlFor={idCaso} className="text-xs text-muted-foreground">
-              Direção × cpi ({r.casos.length} casos)
+              Caso de carga ({r.casos.length} casos)
             </Label>
             <Select items={itens} value={caso.id} onValueChange={(v) => v && onCaso(v)}>
               <SelectTrigger id={idCaso} className="h-8 w-full rounded-sm">
@@ -240,12 +240,15 @@ function CartaoCasoArco({
         </div>
 
         {corte && (
-          <div
-            role="img"
-            aria-label={`Corte do pórtico mais carregado — ${titulo}`}
-            className="max-w-4xl [&>svg]:h-auto [&>svg]:w-full"
-            dangerouslySetInnerHTML={{ __html: corte }}
-          />
+          // No celular o desenho rola dentro da própria faixa, com largura mínima para os rótulos seguirem legíveis.
+          <div className="max-w-4xl overflow-x-auto">
+            <div
+              role="img"
+              aria-label={`Corte do pórtico mais carregado — ${titulo}`}
+              className="min-w-[640px] [&>svg]:h-auto [&>svg]:w-full"
+              dangerouslySetInnerHTML={{ __html: corte }}
+            />
+          </div>
         )}
 
         <Tabela

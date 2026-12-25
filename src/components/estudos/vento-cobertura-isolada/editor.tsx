@@ -7,6 +7,7 @@ import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { baixarArquivo } from "@/components/ferramentas/baixar-arquivo";
 import { Card } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { CollapsibleSection } from "@/components/ui/collapsible";
@@ -303,14 +304,14 @@ export function EstudoVentoCoberturaEditor(props: Props) {
             type="button"
             aria-current={etapa === e.id ? "step" : undefined}
             onClick={() => setEtapa(e.id)}
-            className="flex items-center gap-2 rounded-full border bg-card py-1.5 pr-4 pl-2 text-sm font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring aria-[current=step]:border-primary aria-[current=step]:bg-primary aria-[current=step]:text-primary-foreground"
+            className="group flex items-center gap-2 rounded-full border bg-card py-1.5 pr-4 pl-2 text-sm font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring aria-[current=step]:border-primary aria-[current=step]:bg-primary aria-[current=step]:text-primary-foreground"
           >
             <span aria-hidden className="grid size-6 place-items-center rounded-full bg-muted text-xs text-foreground">
               {i + 1}
             </span>
             {e.rotulo}
             {porEtapa[e.id] > 0 && (
-              <span className="rounded-full bg-warning/20 px-1.5 text-xs text-warning-text" title={`${porEtapa[e.id]} pendência(s) nesta etapa`}>
+              <span className="rounded-full bg-warning/20 px-1.5 text-xs text-warning-text group-aria-[current=step]:bg-card" title={`${porEtapa[e.id]} pendência(s) nesta etapa`}>
                 <span className="sr-only">, pendências: </span>
                 {porEtapa[e.id]}
               </span>
@@ -410,7 +411,7 @@ function EtapaGeometria(p: PropsCobertura) {
       <Card className="min-w-0 gap-0 py-0">
         <CabecalhoCartao n={1} titulo="Cobertura e dimensões" />
         <fieldset disabled={!podeEditar} className="min-w-0 space-y-3 p-4">
-          <div id={idDoAlvo("cobertura")} tabIndex={-1} className="space-y-1 outline-none">
+          <div id={idDoAlvo("cobertura")} tabIndex={-1} className="space-y-1 outline-none focus-visible:ring-2 focus-visible:ring-ring">
             <p className="text-xs text-muted-foreground">Cobertura</p>
             <Segmentado<CoberturaIsolada> opcoes={OPCOES_COBERTURA} valor={g.cobertura} onChange={(v) => setG({ cobertura: v })} rotulo="Cobertura" className="w-full" />
           </div>
@@ -469,7 +470,7 @@ function EtapaGeometria(p: PropsCobertura) {
           </fieldset>
         </Card>
 
-        <Card id={idDoAlvo("obstrucao")} tabIndex={-1} className="min-w-0 gap-0 py-0 outline-none">
+        <Card id={idDoAlvo("obstrucao")} tabIndex={-1} className="min-w-0 gap-0 py-0 outline-none focus-visible:ring-2 focus-visible:ring-ring">
           <CabecalhoCartao n={3} titulo="Obstrução (7.2.1)" />
           <div className="space-y-2 p-4">
             <label className="flex items-start gap-2 text-sm">
@@ -501,7 +502,7 @@ function EtapaEscolhas(p: PropsCobertura) {
   const set = <K extends keyof ConteudoCobertura>(k: K, v: ConteudoCobertura[K]) => atualizar((d) => ({ ...d, [k]: v }));
   return (
     <div className="grid items-start gap-4 xl:grid-cols-2">
-      <Card id={idDoAlvo("escolhas")} tabIndex={-1} className="min-w-0 gap-0 py-0 outline-none">
+      <Card id={idDoAlvo("escolhas")} tabIndex={-1} className="min-w-0 gap-0 py-0 outline-none focus-visible:ring-2 focus-visible:ring-ring">
         <CabecalhoCartao n={1} titulo="Escolhas" />
         <fieldset disabled={!podeEditar} className="grid min-w-0 grid-cols-2 gap-3 p-4">
           <CampoEscolha
@@ -637,7 +638,7 @@ function EtapaResultado({
                     variant={f === "pdf" ? "default" : "outline"}
                     disabled={!!motivoExportar}
                     title={motivoExportar}
-                    render={motivoExportar ? undefined : <a href={`/api/estudos/${estudoId}/memoria?formato=${f}`} download />}
+                    onClick={() => void baixarArquivo(`/api/estudos/${estudoId}/memoria?formato=${f}`, `memoria.${f}`)}
                   >
                     {f === "pdf" ? "Baixar PDF" : f === "docx" ? "Baixar Word" : "Baixar Excel"}
                   </Button>

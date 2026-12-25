@@ -1,13 +1,14 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { CircleCheck, TriangleAlert } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
-import { cn, formatarDataHora } from "@/lib/utils";
+import { cn } from "@/lib/utils";
+import { dataHoraBR } from "@/modules/ferramentas/calc/vento/data-hora";
 import {
   exigeJustificativa,
   motivoParaAprovarLeituras,
@@ -26,12 +27,18 @@ const LIMITE_JUSTIFICATIVA = 2000;
 /** Faixa "Resultados preliminares…": só enquanto há leituras e a aprovação não vale para a lista atual. */
 export function FaixaLeiturasPreliminares({ leituras, aprovacao }: { leituras: Leitura[]; aprovacao?: AprovacaoLeituras }) {
   const situacao = situacaoDasLeituras(leituras, aprovacao);
-  if (situacao === "aprovado" || situacao === "sem_leituras") return null;
+  const mostrar = situacao !== "aprovado" && situacao !== "sem_leituras";
+  // A região de aviso fica sempre montada (vazia e fora da tela quando não há faixa): o leitor de tela anuncia quando ela
+  // aparece ou some, o que não acontece com uma região que nasce junto com o texto.
   return (
-    <p role="status" className="flex items-start gap-2 rounded-md border border-warning/40 bg-warning/10 p-3 text-sm text-warning-text">
-      <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
-      <strong className="font-semibold">{FAIXA_RESULTADOS_PRELIMINARES}.</strong>
-    </p>
+    <div role="status" className={mostrar ? undefined : "sr-only"}>
+      {mostrar && (
+        <p className="flex items-start gap-2 rounded-md border border-warning/40 bg-warning/10 p-3 text-sm text-warning-text">
+          <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
+          <strong className="font-semibold">{FAIXA_RESULTADOS_PRELIMINARES}.</strong>
+        </p>
+      )}
+    </div>
   );
 }
 
@@ -57,13 +64,29 @@ export function CartaoLeituras({
 }) {
   // "Revisar aprovação": reabre a caixa e a justificativa sobre uma aprovação que ainda vale.
   const [revisando, setRevisando] = useState(false);
-  if (leituras.length === 0) return null;
+  // Aprovar ou cancelar a revisão desmonta o botão que tinha o foco: o foco vai para a frase da aprovação.
+  const confirmacaoRef = useRef<HTMLParagraphElement>(null);
+  const [focarConfirmacao, setFocarConfirmacao] = useState(false);
 
   const situacao = situacaoDasLeituras(leituras, aprovacao);
   const aprovado = situacao === "aprovado" && aprovacao !== undefined;
 
+  useEffect(() => {
+    if (!focarConfirmacao || !aprovado || revisando) return;
+    confirmacaoRef.current?.focus();
+    setFocarConfirmacao(false);
+  }, [focarConfirmacao, aprovado, revisando]);
+
+  if (leituras.length === 0) return null;
+
   return (
-    <Card id={id} tabIndex={id ? -1 : undefined} className="gap-0 py-0 outline-none">
+    <Card
+      id={id}
+      tabIndex={id ? -1 : undefined}
+      role="region"
+      aria-label="Leituras de tabela"
+      className="gap-0 py-0 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+    >
       <CabecalhoCartao titulo="Leituras de tabela" />
       <ul className="divide-y">
         {leituras.map((l) => {
@@ -97,9 +120,9 @@ export function CartaoLeituras({
       <div className="space-y-3 border-t px-4 py-3">
         {aprovado && (
           <div className="space-y-1">
-            <p className="flex items-start gap-1.5 text-sm text-success-text">
+            <p ref={confirmacaoRef} tabIndex={-1} className="flex items-start gap-1.5 rounded-sm text-sm text-success-text outline-none focus-visible:ring-2 focus-visible:ring-ring">
               <CircleCheck aria-hidden className="mt-0.5 size-4 shrink-0" />
-              Ciente e aprovado pelo responsável técnico: {aprovacao.por}, em {formatarDataHora(aprovacao.em)}.
+              Ciente e aprovado pelo responsável técnico: {aprovacao.por}, em {dataHoraBR(aprovacao.em)}.
             </p>
             {aprovacao.justificativa && <p className="text-xs text-muted-foreground">Justificativa: {aprovacao.justificativa}</p>}
             {podeEditar && !revisando && (
@@ -114,7 +137,7 @@ export function CartaoLeituras({
             {situacao === "mudou" && (
               <p className="flex items-start gap-1.5 text-xs text-warning-text">
                 <TriangleAlert aria-hidden className="mt-0.5 size-3.5 shrink-0" />
-                As leituras mudaram desde a aprovação{aprovacao ? ` de ${aprovacao.por} em ${formatarDataHora(aprovacao.em)}` : ""}: aprove de novo.
+                As leituras mudaram desde a aprovação{aprovacao ? ` de ${aprovacao.por} em ${dataHoraBR(aprovacao.em)}` : ""}: aprove de novo.
               </p>
             )}
             {situacao === "sem_justificativa" && (
@@ -129,11 +152,20 @@ export function CartaoLeituras({
               leituras={leituras}
               aprovacao={aprovacao}
               podeEditar={podeEditar}
+              focarAoAbrir={revisando}
               onAprovar={(j) => {
                 onAprovar(j);
                 setRevisando(false);
+                setFocarConfirmacao(true);
               }}
-              onCancelar={aprovado ? () => setRevisando(false) : undefined}
+              onCancelar={
+                aprovado
+                  ? () => {
+                      setRevisando(false);
+                      setFocarConfirmacao(true);
+                    }
+                  : undefined
+              }
             />
           </>
         )}
@@ -149,10 +181,13 @@ function FormularioAprovacao({
   podeEditar,
   onAprovar,
   onCancelar,
+  focarAoAbrir = false,
 }: {
   leituras: Leitura[];
   aprovacao?: AprovacaoLeituras;
   podeEditar: boolean;
+  /** "Revisar aprovação": o botão some ao abrir, então o foco vai para a justificativa. */
+  focarAoAbrir?: boolean;
   onAprovar: (justificativa: string) => void;
   /** Só ao revisar uma aprovação que ainda vale. */
   onCancelar?: () => void;
@@ -160,6 +195,13 @@ function FormularioAprovacao({
   const base = useId();
   const [ciente, setCiente] = useState(false);
   const [justificativa, setJustificativa] = useState(aprovacao?.justificativa ?? "");
+  const justificativaRef = useRef<HTMLTextAreaElement>(null);
+  // Só ao montar: o formulário é remontado (pela chave) a cada aprovação nova.
+  const focarAoMontar = useRef(focarAoAbrir);
+
+  useEffect(() => {
+    if (focarAoMontar.current) justificativaRef.current?.focus();
+  }, []);
 
   const exige = exigeJustificativa(leituras);
   const motivo = motivoParaAprovarLeituras(leituras, justificativa);
@@ -181,7 +223,9 @@ function FormularioAprovacao({
           Justificativa {exige ? "(obrigatória: há extrapolação ou extensão de norma)" : "(opcional)"}
         </Label>
         <textarea
+          ref={justificativaRef}
           id={`${base}-justificativa`}
+          aria-required={exige}
           rows={3}
           maxLength={LIMITE_JUSTIFICATIVA}
           disabled={!podeEditar}

@@ -52,7 +52,7 @@ export function BotaoConfirmar<D extends DocLocal>({
   const confirmar = () => atualizar((d) => confirmarNoDoc(d, item, quem, new Date().toISOString()));
   if (situacao === "confirmado" && c) {
     return (
-      <p id={id} tabIndex={-1} className="flex items-center gap-1.5 text-xs text-success-text outline-none">
+      <p id={id} tabIndex={-1} className="flex items-center gap-1.5 text-xs text-success-text outline-none focus-visible:ring-2 focus-visible:ring-ring">
         <CircleCheck aria-hidden className="size-3.5 shrink-0" />
         Confirmado por {c.por} em {formatarDataHora(c.em)}
       </p>

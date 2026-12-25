@@ -40,6 +40,8 @@ type Props = {
   tituloSugerido: string;
   entradas: Record<string, unknown>;
   onSalvo: (id: string) => void;
+  /** O resultado atual tem pendências: a memória e o DXF não vão para os arquivos da disciplina até resolvê-las. */
+  comPendencias?: boolean;
 };
 
 export function SalvarDialog({
@@ -49,6 +51,7 @@ export function SalvarDialog({
   tituloSugerido,
   entradas,
   onSalvo,
+  comPendencias = false,
 }: Props) {
   const [titulo, setTitulo] = useState(tituloSugerido);
   const [projetoId, setProjetoId] = useState("");
@@ -202,6 +205,12 @@ export function SalvarDialog({
               </SelectContent>
             </Select>
           </div>
+
+          {comPendencias && (
+            <p className="text-xs text-muted-foreground">
+              O cálculo tem pendências: a memória só vai para os arquivos depois de resolver as pendências.
+            </p>
+          )}
 
           {projetoId && (
             <div className="space-y-1.5">

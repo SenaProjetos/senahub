@@ -275,14 +275,14 @@ export function EstudoVentoEditor(props: Props) {
             type="button"
             aria-current={etapa === e.id ? "step" : undefined}
             onClick={() => setEtapa(e.id)}
-            className="flex items-center gap-2 rounded-full border bg-card py-1.5 pr-4 pl-2 text-sm font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring aria-[current=step]:border-primary aria-[current=step]:bg-primary aria-[current=step]:text-primary-foreground"
+            className="group flex items-center gap-2 rounded-full border bg-card py-1.5 pr-4 pl-2 text-sm font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring aria-[current=step]:border-primary aria-[current=step]:bg-primary aria-[current=step]:text-primary-foreground"
           >
             <span aria-hidden className="grid size-6 place-items-center rounded-full bg-muted text-xs text-foreground">
               {i + 1}
             </span>
             {e.rotulo}
             {porEtapa[e.id] > 0 && (
-              <span className="rounded-full bg-warning/20 px-1.5 text-xs text-warning-text" title={`${porEtapa[e.id]} pendência(s) nesta etapa`}>
+              <span className="rounded-full bg-warning/20 px-1.5 text-xs text-warning-text group-aria-[current=step]:bg-card" title={`${porEtapa[e.id]} pendência(s) nesta etapa`}>
                 <span className="sr-only">, pendências: </span>
                 {porEtapa[e.id]}
               </span>

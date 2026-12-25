@@ -247,6 +247,7 @@ export function CoberturaVentoForm({ initialEntradas, onSalvo, recentes, onAbrir
         open={salvarOpen}
         onOpenChange={setSalvarOpen}
         ferramenta={FERRAMENTA}
+        comPendencias={pendencias.length > 0}
         tituloSugerido={titulo}
         entradas={entradas}
         onSalvo={(id) => {
@@ -352,7 +353,7 @@ function CartaoGeometria({ st, set }: { st: EstadoCobertura; set: Setter }) {
     <Card className="gap-0 py-0">
       <CabecalhoCartao n={3} titulo="Geometria" />
       <div className="space-y-3 p-4">
-        <div id={idCampo.geral("cobertura")} tabIndex={-1} className="space-y-1 outline-none">
+        <div id={idCampo.geral("cobertura")} tabIndex={-1} className="space-y-1 outline-none focus-visible:ring-2 focus-visible:ring-ring">
           <p className="text-xs text-muted-foreground">Cobertura</p>
           <Segmentado<CoberturaIsolada> opcoes={OPCOES_COBERTURA} valor={st.cobertura} onChange={(v) => set("cobertura", v)} rotulo="Cobertura" className="w-full" />
         </div>
@@ -406,8 +407,9 @@ function CartaoEstrutura({ st, set }: { st: EstadoCobertura; set: Setter }) {
           onChange={(v) => set("tercas", v)}
           dica="Distância entre terças, ao longo da água"
         />
-        <label id={idCampo.geral("obstrucao")} tabIndex={-1} className="col-span-2 flex items-start gap-2 text-sm outline-none">
-          <Checkbox checked={st.obstrucao} onCheckedChange={(v) => set("obstrucao", v === true)} className="mt-0.5" />
+        <label className="col-span-2 flex items-start gap-2 text-sm">
+          {/* O "Ir para" da pendência foca a própria caixa (o id vai para a entrada dela, que passa o foco à caixa). */}
+          <Checkbox id={idCampo.geral("obstrucao")} checked={st.obstrucao} onCheckedChange={(v) => set("obstrucao", v === true)} className="mt-0.5" />
           Pode haver obstrução sob ou junto à cobertura (7.2.1): calcula como edificação fechada
         </label>
       </div>

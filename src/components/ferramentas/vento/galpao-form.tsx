@@ -326,6 +326,7 @@ export function GalpaoVentoForm({ initialEntradas, onSalvo, recentes, onAbrir, e
         open={salvarOpen}
         onOpenChange={setSalvarOpen}
         ferramenta={FERRAMENTA}
+        comPendencias={pendencias.length > 0}
         tituloSugerido={titulo}
         entradas={entradas}
         onSalvo={(id) => {
@@ -423,7 +424,7 @@ function CartaoEscolhas({ st, set }: { st: EstadoGalpao; set: Setter }) {
           <Checkbox checked={st.altaTurbulencia} onCheckedChange={(v) => set("altaTurbulencia", v === true)} className="mt-0.5" />
           Alta turbulência (6.1.3.1)
         </label>
-        <div id={idCampo.geral("modoQ")} tabIndex={-1} className="col-span-2 space-y-1 outline-none">
+        <div id={idCampo.geral("modoQ")} tabIndex={-1} className="col-span-2 space-y-1 outline-none focus-visible:ring-2 focus-visible:ring-ring">
           <p className="text-xs text-muted-foreground">q das paredes</p>
           <Segmentado opcoes={OPCOES_MODO_Q} valor={st.modoQ} onChange={(v) => set("modoQ", v)} rotulo="q das paredes" className="w-full max-w-sm" />
         </div>
@@ -451,7 +452,7 @@ function CartaoGeometria({ st, set }: { st: EstadoGalpao; set: Setter }) {
     <Card className="gap-0 py-0">
       <CabecalhoCartao n={3} titulo="Geometria" />
       <div className="space-y-3 p-4">
-        <div id={idCampo.geral("cobertura")} tabIndex={-1} className="space-y-1 outline-none">
+        <div id={idCampo.geral("cobertura")} tabIndex={-1} className="space-y-1 outline-none focus-visible:ring-2 focus-visible:ring-ring">
           <p className="text-xs text-muted-foreground">Cobertura</p>
           <Segmentado<Cobertura> opcoes={OPCOES_COBERTURA} valor={st.cobertura} onChange={(v) => set("cobertura", v)} rotulo="Cobertura" className="w-full" />
         </div>

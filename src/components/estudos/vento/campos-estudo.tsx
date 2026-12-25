@@ -129,7 +129,7 @@ export function CartaoCpiDoEstudo<D extends DocLocal & { cpi: CpiDoEstudo }>(p: 
   const c = doc.cpi;
   const setCpi = (cpi: CpiDoEstudo) => atualizar((d) => ({ ...d, cpi }));
   return (
-    <Card id={idDoAlvo("cpi")} tabIndex={-1} className="min-w-0 gap-0 py-0 outline-none">
+    <Card id={idDoAlvo("cpi")} tabIndex={-1} className="min-w-0 gap-0 py-0 outline-none focus-visible:ring-2 focus-visible:ring-ring">
       <CabecalhoCartao n={n} titulo="Pressão interna (cpi)" />
       <fieldset disabled={!podeEditar} className="min-w-0 space-y-3 p-4">
         <CampoEscolha<TipoCpi>

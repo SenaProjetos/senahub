@@ -5,7 +5,7 @@
  */
 
 import type { MemoriaSecao } from "../../../memoria";
-import { dataHoraBR } from "../memoria";
+import { dataHoraBR } from "../data-hora";
 import { ROTULO_TIPO_LEITURA, type Leitura } from "./leituras";
 
 export const TITULO_SECAO_LEITURAS = "Interpolações, extrapolações e extensões";

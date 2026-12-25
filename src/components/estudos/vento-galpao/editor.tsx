@@ -7,6 +7,7 @@ import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { baixarArquivo } from "@/components/ferramentas/baixar-arquivo";
 import { Card } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { CollapsibleSection } from "@/components/ui/collapsible";
@@ -308,14 +309,14 @@ export function EstudoVentoGalpaoEditor(props: Props) {
             type="button"
             aria-current={etapa === e.id ? "step" : undefined}
             onClick={() => setEtapa(e.id)}
-            className="flex items-center gap-2 rounded-full border bg-card py-1.5 pr-4 pl-2 text-sm font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring aria-[current=step]:border-primary aria-[current=step]:bg-primary aria-[current=step]:text-primary-foreground"
+            className="group flex items-center gap-2 rounded-full border bg-card py-1.5 pr-4 pl-2 text-sm font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring aria-[current=step]:border-primary aria-[current=step]:bg-primary aria-[current=step]:text-primary-foreground"
           >
             <span aria-hidden className="grid size-6 place-items-center rounded-full bg-muted text-xs text-foreground">
               {i + 1}
             </span>
             {e.rotulo}
             {porEtapa[e.id] > 0 && (
-              <span className="rounded-full bg-warning/20 px-1.5 text-xs text-warning-text" title={`${porEtapa[e.id]} pendência(s) nesta etapa`}>
+              <span className="rounded-full bg-warning/20 px-1.5 text-xs text-warning-text group-aria-[current=step]:bg-card" title={`${porEtapa[e.id]} pendência(s) nesta etapa`}>
                 <span className="sr-only">, pendências: </span>
                 {porEtapa[e.id]}
               </span>
@@ -384,7 +385,7 @@ function EtapaGeometria({ doc, atualizar, podeEditar }: PropsGalpao) {
       <Card className="min-w-0 gap-0 py-0">
         <CabecalhoCartao n={1} titulo="Cobertura e dimensões" />
         <fieldset disabled={!podeEditar} className="min-w-0 space-y-3 p-4">
-          <div id={idDoAlvo("cobertura")} tabIndex={-1} className="space-y-1 outline-none">
+          <div id={idDoAlvo("cobertura")} tabIndex={-1} className="space-y-1 outline-none focus-visible:ring-2 focus-visible:ring-ring">
             <p className="text-xs text-muted-foreground">Cobertura</p>
             <Segmentado<Cobertura> opcoes={OPCOES_COBERTURA} valor={g.cobertura} onChange={(v) => setG({ cobertura: v })} rotulo="Cobertura" className="w-full" />
           </div>
@@ -401,7 +402,7 @@ function EtapaGeometria({ doc, atualizar, podeEditar }: PropsGalpao) {
           </div>
           <p className="text-xs text-muted-foreground">a ao longo da cumeeira (a ≥ b). 0° = vento no sentido +X, ao longo de a.</p>
           {g.cobertura === "calha_central" && (
-            <div id={idDoAlvo("platibanda")} tabIndex={-1} className="max-w-xs space-y-1 outline-none">
+            <div id={idDoAlvo("platibanda")} tabIndex={-1} className="max-w-xs space-y-1 outline-none focus-visible:ring-2 focus-visible:ring-ring">
               <Label htmlFor={`${idDoAlvo("platibanda")}-campo`} className="text-xs text-muted-foreground">
                 h&apos;p — platibanda acima do beiral (m)
               </Label>
@@ -461,7 +462,7 @@ function EtapaEscolhas(p: PropsGalpao) {
   const set = <K extends keyof ConteudoGalpao>(k: K, v: ConteudoGalpao[K]) => atualizar((d) => ({ ...d, [k]: v }));
   return (
     <div className="grid items-start gap-4 xl:grid-cols-2">
-      <Card id={idDoAlvo("escolhas")} tabIndex={-1} className="min-w-0 gap-0 py-0 outline-none">
+      <Card id={idDoAlvo("escolhas")} tabIndex={-1} className="min-w-0 gap-0 py-0 outline-none focus-visible:ring-2 focus-visible:ring-ring">
         <CabecalhoCartao n={1} titulo="Escolhas" />
         <fieldset disabled={!podeEditar} className="grid min-w-0 grid-cols-2 gap-3 p-4">
           <CampoEscolha
@@ -513,7 +514,7 @@ function EtapaEscolhas(p: PropsGalpao) {
             <Checkbox checked={doc.altaTurbulencia} disabled={!podeEditar} onCheckedChange={(v) => set("altaTurbulencia", v === true)} className="mt-0.5" />
             Alta turbulência (6.1.3.1)
           </label>
-          <div id={idDoAlvo("modoQ")} tabIndex={-1} className="col-span-2 space-y-1 outline-none">
+          <div id={idDoAlvo("modoQ")} tabIndex={-1} className="col-span-2 space-y-1 outline-none focus-visible:ring-2 focus-visible:ring-ring">
             <p className="text-xs text-muted-foreground">q das paredes</p>
             <Segmentado opcoes={OPCOES_MODO_Q} valor={doc.modoQ} onChange={(v) => set("modoQ", v)} rotulo="q das paredes" className="w-full max-w-sm" />
           </div>
@@ -621,7 +622,7 @@ function EtapaResultado({
                     variant={f === "pdf" ? "default" : "outline"}
                     disabled={!!motivoExportar}
                     title={motivoExportar}
-                    render={motivoExportar ? undefined : <a href={`/api/estudos/${estudoId}/memoria?formato=${f}`} download />}
+                    onClick={() => void baixarArquivo(`/api/estudos/${estudoId}/memoria?formato=${f}`, `memoria.${f}`)}
                   >
                     {f === "pdf" ? "Baixar PDF" : f === "docx" ? "Baixar Word" : "Baixar Excel"}
                   </Button>

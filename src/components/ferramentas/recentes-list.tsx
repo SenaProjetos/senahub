@@ -2,6 +2,7 @@
 
 import { Clock } from "lucide-react";
 import type { RecenteCalculo, FormatoExport } from "@/modules/ferramentas/types";
+import { baixarArquivo } from "./baixar-arquivo";
 
 type Props = {
   recentes: (Omit<RecenteCalculo, "createdAt"> & { createdAt: string })[];
@@ -43,6 +44,11 @@ export function RecentesList({ recentes, onAbrir, exportaveis }: Props) {
                   key={fmt}
                   href={`/api/ferramentas/calculos/${r.id}/${fmt}`}
                   download
+                  onClick={(e) => {
+                    // Por fetch: a recusa da rota (ex.: memória com pendências) vira aviso na tela.
+                    e.preventDefault();
+                    void baixarArquivo(e.currentTarget.href, `calculo.${fmt}`);
+                  }}
                   className="text-[11px] text-muted-foreground hover:text-primary underline-offset-2 hover:underline"
                 >
                   {FORMATO_LABEL[fmt]}

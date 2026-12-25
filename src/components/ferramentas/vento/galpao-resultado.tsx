@@ -228,7 +228,8 @@ export function Tabela({ rotulo, colunas, linhas }: { rotulo: string; colunas: s
   return (
     <div className="min-w-0 space-y-1.5">
       <h3 className="text-xs font-bold tracking-wide text-muted-foreground uppercase">{rotulo}</h3>
-      <div className="overflow-x-auto rounded-sm border">
+      {/* Rolável por teclado (tabela larga no celular): a região tem nome e foco visível. */}
+      <div tabIndex={0} role="region" aria-label={rotulo} className="overflow-x-auto rounded-sm border outline-none focus-visible:ring-2 focus-visible:ring-ring">
         <table className="w-full text-sm">
           <thead className="bg-muted/40 text-left text-[11px] font-bold tracking-wide text-muted-foreground uppercase">
             <tr>

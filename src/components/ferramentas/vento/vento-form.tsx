@@ -422,6 +422,7 @@ export function VentoForm({ initialEntradas, onSalvo, recentes, onAbrir, exporta
         open={salvarOpen}
         onOpenChange={setSalvarOpen}
         ferramenta={FERRAMENTA}
+        comPendencias={pendencias.length > 0}
         tituloSugerido={titulo}
         entradas={entrada}
         onSalvo={(id) => {

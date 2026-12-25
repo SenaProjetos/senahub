@@ -229,6 +229,9 @@ export function ArcoVentoForm({ initialEntradas, onSalvo, recentes, onAbrir, exp
               />
             }
           />
+          {!resultado?.q && (
+            <p className="rounded-md border p-4 text-sm text-muted-foreground">O resultado aparece quando as pendências que impedem a conta estiverem resolvidas.</p>
+          )}
         </div>
       </div>
 
@@ -247,6 +250,7 @@ export function ArcoVentoForm({ initialEntradas, onSalvo, recentes, onAbrir, exp
         open={salvarOpen}
         onOpenChange={setSalvarOpen}
         ferramenta={FERRAMENTA}
+        comPendencias={pendencias.length > 0}
         tituloSugerido={titulo}
         entradas={entradas}
         onSalvo={(id) => {
@@ -356,7 +360,7 @@ function CartaoGeometria({ st, set }: { st: EstadoArco; set: Setter }) {
     <Card className="gap-0 py-0">
       <CabecalhoCartao n={3} titulo="Geometria" />
       <div className="space-y-3 p-4">
-        <div id={idCampo.geral("condicao")} tabIndex={-1} className="space-y-1 outline-none">
+        <div id={idCampo.geral("condicao")} tabIndex={-1} className="space-y-1 outline-none focus-visible:ring-2 focus-visible:ring-ring">
           <p className="text-xs text-muted-foreground">Condição</p>
           <Segmentado<CondicaoArco> opcoes={OPCOES_CONDICAO} valor={st.condicao} onChange={(v) => set("condicao", v)} rotulo="Condição" className="w-full" />
         </div>
