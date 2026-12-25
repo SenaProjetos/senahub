@@ -176,14 +176,18 @@ class Prancha:
             pontos += parte.exterior.coords[:-1]
         self._registrar(id, "hachura", pontos, papel)
 
-    def cota(self, id, a, b, afastamento, escala, texto=None):
-        """Cota alinhada, no modelo. A caixa registrada é a do número, não a das linhas."""
+    def cota(self, id, a, b, afastamento, escala, texto=None, numero=None):
+        """Cota alinhada, no modelo. A caixa registrada é a do número, não a das linhas.
+
+        `numero` é o centro dele, para a cota estreita em que ele não cabe; sem isso, fica no meio da linha."""
         if escala not in ESCALAS_DE_COTA:
             raise ValueError(f"não há estilo de cota para 1:{escala}")
         self._espaco("GER-COTA", False)
         cota = self._modelo.add_aligned_dim(
             p1=a, p2=b, distance=afastamento, text=para_mtext(texto) if texto else "<>", dimstyle=f"SENA-{escala}",
             dxfattribs={"layer": "GER-COTA"})
+        if numero:
+            cota.set_location(numero)
         cota.render()
         for t in cota.dimension.virtual_entities():
             if t.dxftype() == "MTEXT":
