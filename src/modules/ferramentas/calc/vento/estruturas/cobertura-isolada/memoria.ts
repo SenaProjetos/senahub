@@ -35,6 +35,7 @@ import { secaoEsforcosGalpao, secaoVkQGalpao } from "../galpao/memoria";
 import { posicoesDosPorticos } from "../galpao/porticos";
 import { rotuloBarra } from "../galpao/rotulos";
 import type { ResultadoCobertura } from "./calcular";
+import { gruposDoAtrito } from "./complementos";
 import type { CoberturaIsolada, EntradaCobertura } from "./entrada";
 import type { GrupoTabela } from "./metodo-tabelas";
 import { paraGalpao } from "./para-galpao";
@@ -326,16 +327,26 @@ function complementos(e: EntradaCobertura, r: ResultadoCobertura): Omit<MemoriaS
   if (r.atrito.length > 0) {
     tabelas.push({
       titulo: "Atrito (7.2.2) — vento paralelo à geratriz",
-      colunas: ["Vento", "q (kN/m²)", "a (m)", "b (m)", "Ft kN (tf)", "Pórticos", "Por pórtico kN (tf)"],
-      linhas: r.atrito.map((a) => [
-        `${a.direcao}°`,
-        fx(a.q / 1000, 3),
-        fx(e.a, 2),
-        fx(e.b, 2),
-        fmtKnTf(a.ft / 1000, 2, "kN"),
-        a.nPorticos,
-        fmtKnTf(a.porPortico / 1000, 2, "kN"),
-      ]),
+      colunas: [
+        "Vento",
+        "q (kN/m²)",
+        "Ft kN (tf)",
+        "Pórticos",
+        "Pórticos (nº e posição x)",
+        "Largura de influência (m)",
+        "Por pórtico kN (tf)",
+      ],
+      linhas: r.atrito.flatMap((a) =>
+        gruposDoAtrito(a.porPortico, e.a).map((g) => [
+          `${a.direcao}°`,
+          fx(a.q / 1000, 3),
+          fmtKnTf(a.ft / 1000, 2, "kN"),
+          g.rotulo,
+          g.porticos.map((k) => `${k + 1} (${fx(a.porPortico[k]!.x, 2)} m)`).join("; "),
+          fx(g.largura, 2),
+          fmtKnTf(g.ft / 1000, 2, "kN"),
+        ]),
+      ),
     });
     for (const a of r.atrito) {
       valores.push({
@@ -348,8 +359,9 @@ function complementos(e: EntradaCobertura, r: ResultadoCobertura): Omit<MemoriaS
     }
     paragrafos.push(
       "Atrito com o vento paralelo à geratriz (0° e 180°, 7.2.2): Ft = 0,5·q·a·b, com o coeficiente 0,5 como impresso na " +
-        "edição 2023, e o q da estrutura da direção; a parte de cada pórtico é Ft ÷ número de pórticos. Não está nas " +
-        "cargas dos pórticos nem nas pressões da cobertura: aplique-o à parte.",
+        "edição 2023, e o q da estrutura da direção; a parte de cada pórtico é Ft × largura de influência ÷ a, então o " +
+        "pórtico de extremidade leva meio vão. Não está nas cargas dos pórticos nem nas pressões da cobertura: aplique-o à " +
+        "parte.",
     );
   }
 

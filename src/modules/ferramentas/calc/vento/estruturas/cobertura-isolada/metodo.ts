@@ -15,10 +15,16 @@ export type Metodo = { tipo: "tabelas" | "galpao"; motivo: string; avisos: strin
 const EPS = 1e-9;
 
 /** Campo de tgθ de cada tabela (7.2.1). */
-const CAMPO_TG = {
+export const CAMPO_TG = {
   uma_agua: { min: 0, max: 0.7, tabela: 24 },
   duas_aguas: { min: 0.07, max: 0.6, tabela: 25 },
 } as const;
+
+/**
+ * O método 2 vem de θ fora da Tab. 24/25 com h dentro do campo: uma extensão da norma (decisão do dono 3 da fase 2), que
+ * vira aviso no resultado e leitura `extensao` (`leiturasDaCobertura`).
+ */
+export const metodoPorThetaFora = (m: Metodo) => m.tipo === "galpao" && m.motivo.startsWith("θ fora da Tab.");
 
 export function metodoDaCobertura(e: EntradaCobertura): Metodo {
   const g = geometriaGalpao(paraGalpao(e));

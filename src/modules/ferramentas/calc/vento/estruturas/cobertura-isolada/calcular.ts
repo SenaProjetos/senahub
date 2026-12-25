@@ -19,9 +19,9 @@ import { geometriaGalpao } from "../galpao/geometria";
 import { posicoesDosPorticos } from "../galpao/porticos";
 import { qEstrutura, qVedacao } from "../q";
 import type { FaixaQ } from "../tipos";
-import { abas, atrito722, vedacoes, type AbaDaDirecao } from "./complementos";
+import { abas, atrito722, vedacoes, type AbaDaDirecao, type AtritoDoPortico } from "./complementos";
 import type { EntradaCobertura } from "./entrada";
-import { metodoDaCobertura, type Metodo } from "./metodo";
+import { metodoDaCobertura, metodoPorThetaFora, type Metodo } from "./metodo";
 import {
   casosTabela,
   envoltoriaTabela,
@@ -48,8 +48,11 @@ export const PENDENCIA_A_MENOR_QUE_B =
 export const ROTULO_CPI_OBSTRUCAO_SOTAVENTO = "cpi +0,80 (obstrução na borda de sotavento)";
 export const ROTULO_CPI_OBSTRUCAO_BARLAVENTO = "cpi −0,30 (obstrução na borda de barlavento)";
 
-/** Atrito de 7.2.2 com o vento paralelo à geratriz (0° e 180°), cada um com o q da estrutura da sua direção. */
-export type AtritoCobertura = { direcao: 0 | 180; q: number; nPorticos: number; ft: number; porPortico: number };
+/**
+ * Atrito de 7.2.2 com o vento paralelo à geratriz (0° e 180°), cada um com o q da estrutura da sua direção; a parte de cada
+ * pórtico pela largura de influência (`atrito722`), em N.
+ */
+export type AtritoCobertura = { direcao: 0 | 180; q: number; ft: number; porPortico: AtritoDoPortico[] };
 
 export type ResultadoCobertura = {
   metodo: Metodo;
@@ -78,9 +81,6 @@ export type ResultadoCobertura = {
 
 /** A pendência que o galpão dá para a < b (`problemasDoGalpao`): campo `a`, frase da regra a ≥ b. */
 const ehPendenciaAMenorQueB = (p: Pendencia) => p.alvo === "a" && p.mensagem.includes("a ≥ b");
-
-/** Motivo do método que também vira aviso: θ fora da tabela com h dentro do campo (spec §6, decisão do dono 3). */
-const motivoViraAviso = (m: Metodo) => m.tipo === "galpao" && m.motivo.startsWith("θ fora da Tab.");
 
 function juntar(destino: string[], novos: string[]) {
   for (const a of novos) if (!destino.includes(a)) destino.push(a);
@@ -119,7 +119,7 @@ export function calcularCoberturaIsolada(e: EntradaCobertura): ResultadoCobertur
   const pendencias: Pendencia[] = [];
   const avisos: string[] = [];
   juntar(avisos, metodo.avisos);
-  if (motivoViraAviso(metodo)) juntar(avisos, [metodo.motivo]);
+  if (metodoPorThetaFora(metodo)) juntar(avisos, [metodo.motivo]);
 
   let galpao: ResultadoGalpao | null = null;
   let tabelas: ResultadoCobertura["tabelas"] = null;
@@ -144,10 +144,10 @@ export function calcularCoberturaIsolada(e: EntradaCobertura): ResultadoCobertur
     juntar(avisos, avisosTabela);
   }
 
-  const nPorticos = posicoesDosPorticos(e.a, e.espacamentoPorticos).length;
-  const atrito = ([0, 180] as const).map((direcao) => {
+  const posicoes = posicoesDosPorticos(e.a, e.espacamentoPorticos);
+  const atrito: AtritoCobertura[] = ([0, 180] as const).map((direcao) => {
     const qd = q[direcao].estrutura.q;
-    return { direcao, q: qd, nPorticos, ...atrito722(qd, e.a, e.b, nPorticos) };
+    return { direcao, q: qd, ...atrito722(qd, e.a, e.b, posicoes) };
   });
 
   const qPorDirecao = Object.fromEntries(DIRECOES.map((d) => [d, q[d].estrutura.q])) as Record<Direcao, number>;

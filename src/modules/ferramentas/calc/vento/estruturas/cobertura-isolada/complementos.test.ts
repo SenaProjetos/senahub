@@ -1,19 +1,53 @@
 import { describe, expect, it } from "vitest";
 import type { Direcao } from "../../tipos";
 import { coberturaDeReferencia } from "./cobertura-de-teste";
-import { abas, atrito722, vedacoes } from "./complementos";
+import { posicoesDosPorticos } from "../galpao/porticos";
+import { abas, atrito722, gruposDoAtrito, vedacoes } from "./complementos";
 
 const qIgual = (q: number): Record<Direcao, number> => ({ 0: q, 90: q, 180: q, 270: q });
 
 describe("atrito722 (7.2.2)", () => {
-  it("Ft = 0,5·q·a·b e a parte de cada pórtico", () => {
-    const r = atrito722(526.05, 40, 30, 9);
-    expect(r.ft / 1000).toBeCloseTo(315.63, 1);
-    expect(r.porPortico / 1000).toBeCloseTo(35.07, 2);
+  it("Ft = 0,5·q·a·b e cada pórtico com Ft × largura de influência ÷ a", () => {
+    const r = atrito722(526, 40, 30, posicoesDosPorticos(40, 5));
+    expect(r.ft).toBeCloseTo(315600, 6);
+    expect(r.porPortico).toHaveLength(9);
+    expect(r.porPortico[0]).toMatchObject({ x: 0, largura: 2.5 });
+    expect(r.porPortico[0]!.ft).toBeCloseTo((315600 * 2.5) / 40, 6);
+    expect(r.porPortico[8]!.ft).toBeCloseTo((315600 * 2.5) / 40, 6);
+    for (const p of r.porPortico.slice(1, 8)) expect(p.ft).toBeCloseTo((315600 * 5) / 40, 6);
+    expect(r.porPortico.reduce((s, p) => s + p.ft, 0)).toBeCloseTo(r.ft, 6);
   });
 
-  it("sem pórticos, a parte por pórtico é zero", () => {
-    expect(atrito722(500, 10, 10, 0).porPortico).toBe(0);
+  it("espaçamento 6 em a = 40 (último vão de 4 m): a soma das partes dá Ft", () => {
+    const r = atrito722(500, 40, 30, posicoesDosPorticos(40, 6));
+    expect(r.porPortico.map((p) => p.largura)).toEqual([3, 6, 6, 6, 6, 6, 5, 2]);
+    expect(r.porPortico.reduce((s, p) => s + p.ft, 0)).toBeCloseTo(r.ft, 6);
+  });
+
+  it("sem pórticos, nenhuma parte", () => {
+    expect(atrito722(500, 10, 10, []).porPortico).toEqual([]);
+  });
+});
+
+describe("gruposDoAtrito", () => {
+  it("vãos iguais: extremidades (meio vão) e intermediários, pela largura", () => {
+    const r = atrito722(526, 40, 30, posicoesDosPorticos(40, 5));
+    const g = gruposDoAtrito(r.porPortico, 40);
+    expect(g.map((x) => x.rotulo)).toEqual(["Pórticos de extremidade", "Pórticos intermediários"]);
+    expect(g[0]).toMatchObject({ largura: 2.5, porticos: [0, 8] });
+    expect(g[1]!.porticos).toEqual([1, 2, 3, 4, 5, 6, 7]);
+    expect(g[1]!.ft).toBeCloseTo((315600 * 5) / 40, 6);
+  });
+
+  it("vão final menor: cada largura num grupo", () => {
+    const r = atrito722(500, 40, 30, posicoesDosPorticos(40, 6));
+    const g = gruposDoAtrito(r.porPortico, 40);
+    expect(g.map((x) => [x.rotulo, x.largura])).toEqual([
+      ["Pórticos de extremidade", 3],
+      ["Pórticos intermediários", 6],
+      ["Pórticos intermediários", 5],
+      ["Pórticos de extremidade", 2],
+    ]);
   });
 });
 

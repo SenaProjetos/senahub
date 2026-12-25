@@ -6,6 +6,7 @@ import { Card } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { ResultadoCobertura } from "@/modules/ferramentas/calc/vento/estruturas/cobertura-isolada/calcular";
+import { gruposDoAtrito } from "@/modules/ferramentas/calc/vento/estruturas/cobertura-isolada/complementos";
 import type { CoberturaIsolada } from "@/modules/ferramentas/calc/vento/estruturas/cobertura-isolada/entrada";
 import type { CasoTabela } from "@/modules/ferramentas/calc/vento/estruturas/cobertura-isolada/metodo-tabelas";
 import {
@@ -252,15 +253,19 @@ function CartaoComplementos({ r }: { r: ResultadoCobertura }) {
       <div className="space-y-4 p-4">
         {r.atrito.length > 0 && (
           <Tabela
-            rotulo="Atrito (7.2.2), vento paralelo à geratriz: Ft = 0,5·q·a·b"
-            colunas={["Vento", "q (kN/m²)", "Ft", "Pórticos", "Por pórtico"]}
-            linhas={r.atrito.map((a) => [
-              `${a.direcao}°`,
-              fx(a.q / 1000, 3),
-              fmtKnTf(a.ft / 1000, 2, "kN"),
-              String(a.nPorticos),
-              fmtKnTf(a.porPortico / 1000, 2, "kN"),
-            ])}
+            rotulo="Atrito (7.2.2), vento paralelo à geratriz: Ft = 0,5·q·a·b; cada pórtico com Ft × largura de influência ÷ a"
+            colunas={["Vento", "q (kN/m²)", "Ft", "Pórticos", "Nº e x", "Largura (m)", "Por pórtico"]}
+            linhas={r.atrito.flatMap((a) =>
+              gruposDoAtrito(a.porPortico, r.geometria.a).map((g) => [
+                `${a.direcao}°`,
+                fx(a.q / 1000, 3),
+                fmtKnTf(a.ft / 1000, 2, "kN"),
+                g.rotulo,
+                g.porticos.map((k) => `${k + 1} (${fx(a.porPortico[k]?.x, 2)} m)`).join("; "),
+                fx(g.largura, 2),
+                fmtKnTf(g.ft / 1000, 2, "kN"),
+              ]),
+            )}
           />
         )}
         {r.abas.length > 0 ? (

@@ -107,6 +107,12 @@ const TAB7: Record<FaixaHb, Record<number, LinhaT7>> = {
   },
 };
 
+/** θ das linhas da Tabela 7 na faixa de h/b, em ordem (para quem descreve a leitura). h/b > 6: null. */
+export function linhasTab7(hb: number): number[] | null {
+  const faixa = faixaHb(hb);
+  return faixa === null ? null : Object.keys(TAB7[faixa]).map(Number).sort((a, b) => a - b);
+}
+
 export type CeDuasAguas = {
   a90: { EFI: number; GHJ: number };
   a0: { EG: number; FH: number; IJ: number };
@@ -168,6 +174,9 @@ const TAB8_CPE: Record<number, readonly number[]> = {
   25: [-1.8, -0.7, -0.9, -0.9, -2.0, -2.0],
   30: [-1.8, -0.5, -0.5, -0.5, -2.0, -2.0],
 };
+
+/** θ das linhas da Tabela 8, em ordem. */
+export const LINHAS_TAB8: readonly number[] = Object.keys(TAB8_CE).map(Number).sort((a, b) => a - b);
 
 export type CeUmaAgua = {
   a90: { HI: number; LJ: number };
@@ -273,6 +282,9 @@ export function locaisCalhaCentral(ab: number, thetaGraus: number, hpSobreH: num
 
 /** [proporção da área da abertura dominante / área das demais, cpi]; de 6 em diante vale 0,8. */
 const CPI_BARLAVENTO: readonly (readonly [number, number])[] = [[1, 0.1], [1.5, 0.3], [2, 0.5], [3, 0.6], [6, 0.8]];
+
+/** Proporções tabeladas do cpi de abertura dominante a barlavento, em ordem. */
+export const PROPORCOES_CPI_BARLAVENTO: readonly number[] = CPI_BARLAVENTO.map(([p]) => p);
 
 /** cpi com abertura dominante em face de barlavento, interpolado na proporção das áreas. Proporção < 1: null. */
 export function cpiAberturaBarlavento(proporcao: number): number | null {

@@ -61,7 +61,8 @@ describe("ficha §5 — duas águas, Tab. 25 (vento1 com h = 16 m)", () => {
       if (agua2) expect(terca.governa).toEqual({ baixo: "270|C1", cima: "90|C2" });
     }
     perto(r.atrito[0]!.ft / 1000, 353.77, 2);
-    perto(r.atrito[0]!.porPortico / 1000, 39.31, 2);
+    perto(r.atrito[0]!.porPortico[0]!.ft / 1000, 22.11, 2);
+    perto(r.atrito[0]!.porPortico[4]!.ft / 1000, 44.22, 2);
     perto(r.vedacoes!.pressao / 1000, 1.221, 3);
   });
 });

@@ -8,17 +8,64 @@
  */
 
 import { DIRECOES, type Direcao } from "../../tipos";
+import type { PosicaoPortico } from "../galpao/porticos";
 import type { EntradaCobertura } from "./entrada";
 
+/** A parte do atrito de um pórtico (N), pela largura de influência dele. */
+export type AtritoDoPortico = { x: number; largura: number; ft: number };
+
 /**
- * Atrito com o vento paralelo à geratriz (7.2.2): Ft = 0,5·q·a·b, em N, e a parte de cada pórtico (Ft ÷ nPorticos).
+ * Atrito com o vento paralelo à geratriz (7.2.2): Ft = 0,5·q·a·b, em N, e a parte de cada pórtico, Ft × largura de
+ * influência ÷ a (`posicoesDosPorticos`): o pórtico de extremidade leva meio vão, e a soma das partes é Ft (fase 3, D11; era
+ * Ft ÷ nº de pórticos).
  *
  * O coeficiente 0,5 é o impresso na edição 2023 (p. 49), o que o memorial `vento1` usa (decisão do dono 1, 2026-12-23).
  * Ao que consta, a edição de 1988 trazia 0,05 — dez vezes menos; a ficha de validação registra a diferença.
  */
-export function atrito722(q: number, a: number, b: number, nPorticos: number): { ft: number; porPortico: number } {
+export function atrito722(
+  q: number,
+  a: number,
+  b: number,
+  posicoes: PosicaoPortico[],
+): { ft: number; porPortico: AtritoDoPortico[] } {
   const ft = 0.5 * q * a * b;
-  return { ft, porPortico: nPorticos > 0 ? ft / nPorticos : 0 };
+  return {
+    ft,
+    porPortico: posicoes.map((p) => ({ x: p.x, largura: p.largura, ft: a > 0 ? (ft * p.largura) / a : 0 })),
+  };
+}
+
+const EPS = 1e-9;
+
+export type GrupoAtrito = {
+  rotulo: "Pórticos de extremidade" | "Pórticos intermediários";
+  largura: number;
+  /** Índices (base 0) em `porPortico`, em ordem. */
+  porticos: number[];
+  /** A parte de cada pórtico do grupo (N). */
+  ft: number;
+};
+
+/**
+ * Os pórticos agrupados pela largura de influência (mesma largura = mesma parte do Ft), na ordem do primeiro pórtico de
+ * cada grupo. "Pórticos de extremidade" quando o grupo só tem pórticos das pontas (x = 0 e x = a); senão, intermediários.
+ */
+export function gruposDoAtrito(porPortico: AtritoDoPortico[], a: number): GrupoAtrito[] {
+  const grupos: (GrupoAtrito & { soPontas: boolean })[] = [];
+  porPortico.forEach((p, i) => {
+    const ponta = p.x <= EPS || p.x >= a - EPS;
+    const grupo = grupos.find((g) => Math.abs(g.largura - p.largura) < EPS);
+    if (grupo) {
+      grupo.porticos.push(i);
+      grupo.soPontas &&= ponta;
+    } else {
+      grupos.push({ rotulo: "Pórticos intermediários", largura: p.largura, porticos: [i], ft: p.ft, soPontas: ponta });
+    }
+  });
+  return grupos.map(({ soPontas, ...g }) => ({
+    ...g,
+    rotulo: soPontas ? "Pórticos de extremidade" : "Pórticos intermediários",
+  }));
 }
 
 export type BordaAba = "y0" | "yb" | "x0" | "xa";

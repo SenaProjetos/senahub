@@ -198,6 +198,33 @@ function posicaoDoLimite(ate: "y" | "a/4" | "a/2", g: GeometriaGalpao): number {
 const THETA_CALHA_MIN = -15;
 const THETA_CALHA_MAX = -10;
 
+/** θ da figura das ações locais da calha: o digitado, preso entre −15° e −10° (a folga dos limites). */
+const thetaDasFiguras = (g: GeometriaGalpao) => Math.min(THETA_CALHA_MAX, Math.max(THETA_CALHA_MIN, g.theta));
+
+/** Aviso (e texto da leitura `tab9.locais`) de a/b entre as figuras de 1 e 2. */
+export const avisoTab9LocaisAb = (g: GeometriaGalpao) =>
+  `Tabela 9, ações locais: a/b = ${f2(g.ab)} fica entre as figuras de 1 e 2, e vale a de a/b = 2 (a mais severa).`;
+
+/** Aviso (e texto da leitura `tab9.locais.theta`) de θ entre as figuras de −10° e −15°. */
+export const avisoTab9LocaisTheta = (g: GeometriaGalpao) =>
+  `Tabela 9, ações locais: θ = ${f1(g.theta)}° fica entre as figuras de −10° e −15°, e vale a do θ mais próximo ` +
+  `(${thetaDasFiguras(g) <= -12.5 ? "−15°" : "−10°"}).`;
+
+/** As figuras das ações locais da calha central valem para esta geometria (a figura existe e traz valor). */
+export function calhaTemAcoesLocais(g: GeometriaGalpao): boolean {
+  if (Math.abs(g.hb - 0.5) > FOLGA_HB_CALHA + EPS) return false;
+  const hpSobreH = (g.hp ?? 0) / g.h;
+  if (!ceCalhaCentral(g.ab, hpSobreH)) return false;
+  if (g.theta < THETA_CALHA_MIN - FOLGA_GRAUS || g.theta > THETA_CALHA_MAX + FOLGA_GRAUS) return false;
+  return locaisCalhaCentral(g.ab, thetaDasFiguras(g), hpSobreH) !== null;
+}
+
+/** θ da calha fica entre as duas figuras (nem −10° nem −15°). */
+export const thetaEntreFigurasDaCalha = (g: GeometriaGalpao) => {
+  const t = thetaDasFiguras(g);
+  return Math.abs(t - THETA_CALHA_MIN) > EPS && Math.abs(t - THETA_CALHA_MAX) > EPS;
+};
+
 function calha(c: Coletor, g: GeometriaGalpao) {
   if (Math.abs(g.hb - 0.5) > FOLGA_HB_CALHA + EPS) return c.pendencia(textoForaTab9Hb(g));
   if (Math.abs(g.hb - 0.5) > EPS) c.aviso(avisoTab9Hb(g));
@@ -210,18 +237,11 @@ function calha(c: Coletor, g: GeometriaGalpao) {
         "Confira a inclinação.",
     );
   }
-  const theta = Math.min(THETA_CALHA_MAX, Math.max(THETA_CALHA_MIN, g.theta));
+  const theta = thetaDasFiguras(g);
   const locais = locaisCalhaCentral(g.ab, theta, hpSobreH);
   if (!locais) return; // a linha da tabela não traz ação local: só as paredes
-  if (g.ab > 1 && g.ab < 2) {
-    c.aviso(`Tabela 9, ações locais: a/b = ${f2(g.ab)} fica entre as figuras de 1 e 2, e vale a de a/b = 2 (a mais severa).`);
-  }
-  if (Math.abs(theta - THETA_CALHA_MIN) > EPS && Math.abs(theta - THETA_CALHA_MAX) > EPS) {
-    c.aviso(
-      `Tabela 9, ações locais: θ = ${f1(g.theta)}° fica entre as figuras de −10° e −15°, e vale a do θ mais próximo ` +
-        `(${theta <= -12.5 ? "−15°" : "−10°"}).`,
-    );
-  }
+  if (g.ab > 1 && g.ab < 2) c.aviso(avisoTab9LocaisAb(g));
+  if (thetaEntreFigurasDaCalha(g)) c.aviso(avisoTab9LocaisTheta(g));
   const origem = `Tab. 9 — cpe médio, a/b = ${f2(g.ab)}, θ = ${f1(g.theta)}°, h'p/h = ${f2(hpSobreH)}`;
   const { a, b, y } = g;
   const meio = b / 2;

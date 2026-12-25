@@ -58,12 +58,14 @@ describe("calcularCoberturaIsolada — memorial vento1 (método 2)", () => {
     expect(cargas.some((k) => Math.abs(k - -1.315) < 0.005)).toBe(true);
   });
 
-  it("atrito 7.2.2: Ft = 315,63 kN e 35,07 kN por pórtico (9 pórticos)", () => {
+  it("atrito 7.2.2: Ft = 315,63 kN, 19,73 kN nos pórticos de extremidade e 39,45 kN nos intermediários (9 pórticos)", () => {
     expect(r.atrito.map((a) => a.direcao)).toEqual([0, 180]);
     const a0 = r.atrito[0]!;
     expect(Math.abs(a0.ft / 1000 - 315.63)).toBeLessThan(0.1);
-    expect(a0.nPorticos).toBe(9);
-    expect(a0.porPortico / 1000).toBeCloseTo(35.07, 2);
+    expect(a0.porPortico).toHaveLength(9);
+    expect(a0.porPortico[0]!.ft / 1000).toBeCloseTo(19.73, 2);
+    expect(a0.porPortico[4]!.ft / 1000).toBeCloseTo(39.45, 2);
+    expect(a0.porPortico.reduce((s, p) => s + p.ft, 0)).toBeCloseTo(a0.ft, 6);
   });
 
   it("vedações ±2,0 × q vedação (classe A, o maior entre as direções) ≈ ±1,10 kN/m²", () => {

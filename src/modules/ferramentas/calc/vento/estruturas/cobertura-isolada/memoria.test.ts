@@ -81,6 +81,20 @@ describe("memoriaCoberturaIsolada — memorial vento1 (método 2)", () => {
     expect(t).toContain("Ft = 0,5·q·a·b");
   });
 
+  it("atrito por largura de influência: pórticos de extremidade (19,73 kN) e intermediários (39,45 kN)", () => {
+    const atrito = s5.tabelas!.find((tb) => tb.titulo?.startsWith("Atrito"))!;
+    const rotulos = atrito.linhas.map((l) => l[3]);
+    expect(rotulos).toEqual([
+      "Pórticos de extremidade",
+      "Pórticos intermediários",
+      "Pórticos de extremidade",
+      "Pórticos intermediários",
+    ]);
+    expect(String(atrito.linhas[0]![6])).toContain("19,73");
+    expect(String(atrito.linhas[1]![6])).toContain("39,45");
+    expect(texto(s5)).toContain("Ft × largura de influência ÷ a");
+  });
+
   it("Tabela 25 só na seção de limites", () => {
     for (const s of doc.secoes) {
       if (s.titulo.includes("Limites de validade")) continue;
