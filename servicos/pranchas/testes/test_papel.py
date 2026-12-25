@@ -386,3 +386,21 @@ def test_hachura_do_carimbo_sem_recorte_de_texto():
     # O AutoCAD deixa um buraco branco onde havia texto quando a hachura foi feita; o ezdxf não mostra.
     for h in Prancha("A1", carimbo(), PADRAO).doc.blocks.get(papel.CARIMBO).query("HATCH"):
         assert not [c for c in h.paths if c.path_type_flags & ezdxf.const.BOUNDARY_PATH_TEXTBOX]
+
+
+def test_cabecalho_do_quadro_em_cinza_opaco_por_baixo_do_texto():
+    # O AutoCAD não plota transparência por padrão: o cinza sairia escuro.
+    p = Prancha("A1", carimbo(), PADRAO)
+    p.tabela("q", 50, 300, [("Pilar", 20), ("Seção", 30)], [("P1", "20/50")])
+    entidades = list(_folha(p))
+    [fundo] = [e for e in entidades if e.dxftype() == "HATCH"]
+    assert fundo.rgb == (213, 213, 213) and fundo.dxf.solid_fill
+    quadro = [e for e in entidades if e.dxf.layer == "GER-TITULO" or e.dxftype() == "TEXT"]
+    assert len(quadro) > 5 and all(entidades.index(fundo) < entidades.index(e) for e in quadro)
+
+
+def test_nada_na_folha_e_transparente():
+    p = prancha_de_teste()
+    entidades = [e for espaco in (*p.doc.layouts, *p.doc.blocks) for e in espaco]
+    assert not [e for e in entidades if e.dxf.hasattr("transparency") and e.transparency]
+    assert not [l.dxf.name for l in p.doc.layers if l.transparency]

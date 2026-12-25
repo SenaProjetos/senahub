@@ -12,7 +12,6 @@ from pathlib import Path
 
 import ezdxf
 from ezdxf.addons.importer import Importer
-from ezdxf.colors import float2transparency
 from ezdxf.enums import TextEntityAlignment
 from ezdxf.fonts import fonts
 from ezdxf.math import Vec2
@@ -52,6 +51,7 @@ LARGURAS = {
 }
 FATOR_MINIMO = 0.7  # até aqui a letra só fica mais estreita; daí em diante ela também diminui
 ALTURA_MINIMA = 1.0  # mm no papel: abaixo disto ninguém lê
+CINZA_DO_CABECALHO = (213, 213, 213)  # opaco: o AutoCAD não plota transparência por padrão
 ALTURA_DE_AVISO = 1.8  # abaixo disto sai, com aviso
 # Como o campo aparece nas mensagens, pelos pedaços do nome dele; o que não está aqui sai igual.
 NOMES = {
@@ -157,14 +157,17 @@ class Prancha:
             pontos, format="xy", close=fechado, dxfattribs={"layer": layer, "ltscale": ltscale})
         self._registrar(id, "poligono", pontos, papel)
 
-    def hachura(self, id, area, layer="GER-HACHURA", padrao=None, escala=1.0, angulo=0, transparencia=None, papel=False):
-        """Preenche a área (shapely), com os vazios dela. Sem `padrao`, cor cheia."""
+    def hachura(self, id, area, layer="GER-HACHURA", padrao=None, escala=1.0, angulo=0, cor=None, papel=False):
+        """Preenche a área (shapely), com os vazios dela. Sem `padrao`, preenchimento cheio.
+
+        `cor` (r, g, b) vence a do layer e a pena do CTB. Tom claro se faz com ela: transparência não plota no AutoCAD.
+        """
         espaco = self._espaco(layer, papel)
         pontos = []
         for parte in poligonos(area):
             h = espaco.add_hatch(color=ezdxf.const.BYLAYER, dxfattribs={"layer": layer})
-            if transparencia is not None:
-                h.dxf.transparency = float2transparency(transparencia)
+            if cor:
+                h.rgb = cor
             if padrao:
                 h.set_pattern_fill(padrao, color=ezdxf.const.BYLAYER, scale=escala, angle=angulo)
             h.paths.add_polyline_path(parte.exterior.coords[:-1], flags=ezdxf.const.BOUNDARY_PATH_EXTERNAL)
@@ -194,7 +197,7 @@ class Prancha:
         base = y - (len(linhas) + 1) * altura_linha
         if titulo:
             self.texto(None, titulo, (x, y + 1.6), 2.8, "L", layer="GER-TITULO", papel=True)
-        self.hachura(None, box(x, y - altura_linha, x + largura, y), transparencia=0.6, papel=True)
+        self.hachura(None, box(x, y - altura_linha, x + largura, y), cor=CINZA_DO_CABECALHO, papel=True)
         self.poligono(id, [(x, y), (x + largura, y), (x + largura, base), (x, base)], "GER-TITULO", papel=True)
         if id is not None:
             self._registros[-1] = (id, "tabela", *self._registros[-1][2:])
