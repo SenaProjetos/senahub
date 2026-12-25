@@ -60,7 +60,7 @@ function pedacosDaParede(z: Zona, faixas: FaixaQ[], qTopo: number): { zona: Zona
 }
 
 /** cpi no identificador do caso: precisão fixa, sem resto de ponto flutuante (vira nome de camada no DXF). */
-const cpiNoId = (cpi: number) => String(Number(cpi.toFixed(3)));
+export const cpiNoId = (cpi: number) => String(Number(cpi.toFixed(3)));
 
 export function casosDeCarga(
   e: EntradaGalpao,
