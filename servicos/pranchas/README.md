@@ -223,3 +223,33 @@ instalados** no servidor.
 
 `pranchas/modelo.py`: comprimentos em cm. `gravar` devolve o SHA-256 do JSON; o mesmo modelo gera
 o mesmo arquivo.
+
+## Folha, carimbo e saída
+
+`pranchas/papel.py` monta a folha (moldura, carimbo, janelas e primitivas) e `pranchas/exportar.py` gera DXF, DWG, PDF e SVG.
+
+- **Padrão gráfico:** `padrao/2027-1/`. `carimbo.dxf` tem só o bloco `CARIMBO_SENA`, com os campos vazios e a origem no canto
+  inferior direito da moldura; `layers.dxf`, os layers `GER-*`, `EST-*` e `SENA_BASE`; `SENA-ESTRUTURAL.ctb`, as penas. Ao trocar o
+  carimbo, mantenha os nomes dos campos, o rótulo `REVISÃO:` (com dois-pontos, senão o SENAHub não lê a revisão) e um único
+  `QR-SENAHUB`. As larguras livres dos campos estão em `papel.LARGURAS`.
+- **Fonte:** o padrão usa Arial (`arial.ttf`), que vem com o Windows. As caixas dos textos e o encolhimento são medidos nela. Se ela
+  faltar no servidor, a geração para com uma frase: com outra letra as medidas sairiam erradas sem aviso.
+- **DWG:** precisa do ODA File Converter; o caminho é parâmetro de `exportar.dwg`. Os testes o leem de `PRANCHAS_ODA` e são pulados
+  sem ela. Nesta máquina:
+
+  ```powershell
+  $env:PRANCHAS_ODA = "$env:LOCALAPPDATA\Programs\ODA\ODAFileConverter 27.1.0\ODAFileConverter.exe"
+  ```
+
+- **PDF:** as letras vão como contorno e, por cima, o mesmo texto em Arial invisível, que é o que o SENAHub lê. Para conferir um PDF
+  com os leitores reais do SENAHub, na raiz (o último número é o da revisão no banco: 1 = R00):
+
+  ```powershell
+  npx tsx --tsconfig tsconfig.server.json scripts/verificar-pdf-prancha.ts folha.pdf 260000-SENA-EST-BAS-003-FOR 1
+  ```
+
+- **Mesmos dados, mesmo arquivo:** datas e identificadores do DXF e do PDF são fixos, então duas gerações iguais dão arquivos iguais
+  byte a byte. O DWG fica de fora: quem o escreve é o ODA. Compare os DXF.
+- **Quadro de revisão:** a linha 01 é a `EMISSÃO INICIAL` (R00), como nas folhas entregues. Se a R00 tiver outra descrição, o número
+  impresso passa a ser o da revisão (00, 01…), que é como `quadro-revisao.ts` lê sem essa linha. Com mais de cinco revisões ficam a
+  emissão inicial e as quatro últimas.
