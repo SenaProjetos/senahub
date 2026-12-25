@@ -11,6 +11,7 @@ from pranchas.listagens import (
     Sapata,
     ler_areas,
     ler_cobrimentos,
+    ler_cotas,
     ler_fck,
     ler_fundacoes,
     ler_ldf,
@@ -561,3 +562,23 @@ def test_lote39_confere_com_o_xml():
             vistos.add(tipo)
             assert {material.cobrimento} == lidas.cobrimentos[tipo], chave
     assert vistos == {"viga", "pilar", "sapata"}
+
+
+PISOS = """Definição de Pisos
+------------------
+
+Piso    Título           Cota        P.D.      Seção
+                          m           m       
+ 3     1o Pav             5.8         2.8      1    CON        
+ 4     2o Pav             8.6         2.8      1               
+ 5     Pav 2.5           -.26         2.8      1    CON  TERREO
+
+"""
+
+
+def test_cotas_dos_pisos():
+    assert ler_cotas(PISOS) == {"3": 580.0, "4": 860.0, "5": -26.0}
+    for ruim in ("5,8", "***", "   ", "."):  # uma linha ruim tira o quadro inteiro
+        assert ler_cotas(PISOS.replace("5.8", ruim, 1)) == {}
+    assert ler_cotas(PISOS.replace(" 4     2o", " 3     2o")) == {}
+    assert ler_cotas("") == {}

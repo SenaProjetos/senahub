@@ -75,6 +75,8 @@ class Listagens:
     ausentes: list[str]
     sem_cobrimento: list[str]  # pavimentos com viga no LDF e nenhum cobrimento de viga no ESTRIB.LST
     processado_em: str | None  # data-hora local do LDF mais novo, pelo cabeçalho
+    # nível (cm) por número do piso, que é o do 3D; pavimento repetido tem mais de um piso
+    cotas: dict[str, dict[str, float]] = field(default_factory=dict)
 
 
 def ler_listagens(pasta: Path) -> Listagens:
@@ -103,7 +105,9 @@ def ler_listagens(pasta: Path) -> Listagens:
         if texto is None:
             r.ausentes.append(f"Falta {nome}/GREFOR.LST")
         r.fck[nome] = ler_fck(texto or "")
-        r.areas[nome] = ler_areas(_texto(pavimento / f"{nome}.LST") or "")
+        texto = _texto(pavimento / f"{nome}.LST") or ""
+        r.areas[nome] = ler_areas(texto)
+        r.cotas[nome] = ler_cotas(texto)
     r.sapatas_nao_lidas = sorted(sapatas_ruins)
     r.sapatas_dimensionadas = ler_sapatas(_texto(pasta / "FUNDAC" / "S0001.DAT") or "")
     if datas and all(datas):  # sem uma das datas não se sabe qual é a mais nova
@@ -387,7 +391,20 @@ def _do_xml(texto: str) -> float | None:
     return float(texto) or None if re.fullmatch(r"\d\.\d{14}e[+-]\d{3}", texto) else None
 
 
-# Áreas e sapatas ------------------------------------------------------------------------------------
+# Níveis, áreas e sapatas ----------------------------------------------------------------------------
+
+
+def ler_cotas(lst: str) -> dict[str, float]:
+    """Quadro "Definição de Pisos". Uma linha não reconhecida tira o quadro inteiro."""
+    quadro = re.search(r"^Definição de Pisos\n-+\n\nPiso +Título +Cota +P\.D\. .*\n +m +m *\n(.*?)^ *$", lst, re.M | re.S)
+    cotas = {}
+    for linha in quadro[1].splitlines() if quadro else []:
+        numero = r"-?(?:\d+\.\d*|\.\d+)"
+        achado = re.fullmatch(rf" *(\d+) {{2,}}\S.*? {{2,}}({numero}) +{numero} +\d+(?: +[A-Z]+)* *", linha)
+        if not achado or achado[1] in cotas:
+            return {}
+        cotas[achado[1]] = round(float(achado[2]) * 100, 3)
+    return cotas
 
 
 def ler_areas(lst: str) -> dict[str, float]:
