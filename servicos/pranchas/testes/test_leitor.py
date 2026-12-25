@@ -13,14 +13,11 @@ from pathlib import Path
 import pytest
 
 from leitor.ler_e3d import discretizar, por_faces
+from leitor.sondar import ESPERADO
 from pranchas.listagens import ler_listagens
 
 LEITOR = Path(__file__).parents[1] / "leitor" / "ler_e3d.py"
 PYTHON_TQS = [p] if (p := os.environ.get("PRANCHAS_PYTHON_TQS")) else ["py", "-3.13"]
-CONTAGENS = {  # viga, pilar, laje
-    "2501": (224, 123, 89), "2579": (726, 308, 112), "418": (726, 1353, 223),
-    "joao-aldeia": (341, 96, 102), "lote39": (396, 103, 121),
-}
 
 
 @cache
@@ -77,7 +74,7 @@ def test_arquivo_que_nao_e_e3d(tmp_path):
 
 
 @pytest.mark.real
-@pytest.mark.parametrize("apelido", CONTAGENS)
+@pytest.mark.parametrize("apelido", ESPERADO)
 def test_le_os_cinco(apelido, tmp_path):
     pasta = Path(os.environ["PRANCHAS_MODELOS"], apelido)
     e3d = e3d_do_edificio(pasta)
@@ -86,7 +83,7 @@ def test_le_os_cinco(apelido, tmp_path):
     assert md5(e3d.read_bytes()).hexdigest() == antes
     assert cru["versao_tqs"] == "24.1"
     tipos = Counter(e["tipo"] for e in cru["elementos"])
-    assert tuple(tipos[t] for t in ("TIPOVIGA", "TIPOPILAR", "TIPOLAJE")) == CONTAGENS[apelido]
+    assert tuple(tipos[t] for t in ("TIPOVIGA", "TIPOPILAR", "TIPOLAJE")) == ESPERADO[apelido][1:]
     assert all(e["faces"] and all(e["faces"]) for e in cru["elementos"])
 
     ldf = ler_listagens(pasta).ldf

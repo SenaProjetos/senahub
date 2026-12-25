@@ -139,6 +139,16 @@ executável externo, **não** um pacote npm. Ele não vem com o projeto e precis
 
 ---
 
+## 4.2 Gerador de pranchas: TQS + Python 3.13 (em teste, ainda não usada pelo sistema)
+
+O gerador de pranchas de formas (`servicos/pranchas/`) vai precisar, no servidor, do **TQS** com licença e
+do **Python 3.13 instalado para todos os usuários** com o pacote `TQS` que o próprio TQS traz. Nada disso é
+usado pelo SENAHub em produção: não instale como parte de um deploy normal. Antes, o servidor precisa passar
+no teste descrito em [`servicos/pranchas/README.md`](../servicos/pranchas/README.md), "Teste do servidor
+(sonda)", rodado pela conta do serviço.
+
+---
+
 ## 5. Subir como serviço do Windows (NSSM)
 
 Em um PowerShell **como Administrador**:
