@@ -5,6 +5,7 @@ A janela não gira: um edifício girado ocupa o retângulo reto que o envolve.
 
 from bisect import bisect_left, bisect_right
 from dataclasses import dataclass, replace
+from math import ceil
 
 import numpy as np
 import shapely
@@ -21,7 +22,9 @@ PASSO = 10.0  # cm entre as posições de divisa tentadas
 RESPIRO = 10.0  # cm entre a divisa e a face de viga ou pilar
 AO_LONGO = 3  # a divisa corre dentro da viga quando o pedaço dentro dela passa de tantas larguras
 SEM_FIM = 1e7
-AVISO_DIVISA = "Não há por onde dividir a planta sem passar por dentro de viga ou pilar. Confira as divisas dos trechos."
+MAXIMO_ACEITO = 40  # mais trechos que isto é medida ou unidade errada
+AVISO_DIVISA = "Não há por onde passar as divisas {} sem cortar pilar ou correr dentro de viga. Confira as divisas dos trechos."
+MUITOS_TRECHOS = f"A planta precisaria de mais de {MAXIMO_ACEITO} trechos. Confira as medidas e a unidade do modelo."
 
 
 @dataclass(frozen=True)
@@ -60,13 +63,13 @@ class Trecho:
 def encaixar(contorno: Polygon | MultiPolygon, folha: str, escala: int, *, reservas: Reservas) -> Encaixe | None:
     """Lugar do contorno e das cotas na folha, ou None. O contorno tem de envolver tudo o que será desenhado."""
     if contorno.is_empty:
-        raise ValueError("contorno vazio")
+        raise ErroMostravel("O pavimento não tem viga, laje, pilar nem rampa para desenhar.")
     larg, alt = FOLHAS[folha]
     k, f = 10 / escala, reservas.cotas
     esq, base, dir_, topo = MARGEM_ESQUERDA, MARGEM + reservas.titulo, larg - MARGEM, alt - MARGEM
     # A coluna do carimbo fica no canto inferior direito: a área livre é um L.
     coluna_x = dir_ - reservas.carimbo[0]
-    coluna_y = MARGEM + reservas.carimbo[1] + reservas.notas + reservas.legenda
+    coluna_y = topo - _sobra_na_coluna(folha, reservas)
     x0, y0, x1, y1 = contorno.bounds
     w, h = (x1 - x0) * k + 2 * f, (y1 - y0) * k + 2 * f
     if coluna_y > topo or w > dir_ - esq or h > topo - base:
@@ -99,6 +102,11 @@ def encaixar(contorno: Polygon | MultiPolygon, folha: str, escala: int, *, reser
     return Encaixe(folha, escala, (px, py, px + w, py + h), ((x0 + x1) / 2, (y0 + y1) / 2))
 
 
+def _sobra_na_coluna(folha: str, reservas: Reservas) -> float:
+    """Altura livre acima da legenda, em mm; negativa quando a pilha não cabe na folha."""
+    return FOLHAS[folha][1] - 2 * MARGEM - reservas.carimbo[1] - reservas.notas - reservas.legenda
+
+
 def escolher(
     contorno: Polygon | MultiPolygon, *, reservas: Reservas, preferida: tuple[str, int] | None = None,
     elementos: list[Elemento] = (),
@@ -120,7 +128,10 @@ def escolher(
         usada = f"Ela foi dividida em {len(achado)} trechos, na {e.folha} em 1:{e.escala}."
     if preferida:
         folha, escala = preferida
-        nao_coube = f"A planta com as cotas não cabe na folha {folha} em 1:{escala}, que foi escolhida para ela. {usada}"
+        if _sobra_na_coluna(folha, reservas) < 0:
+            nao_coube = f"As notas e a legenda não cabem na folha {folha}, que foi escolhida para a planta. {usada}"
+        else:
+            nao_coube = f"A planta com as cotas não cabe na folha {folha} em 1:{escala}, que foi escolhida para ela. {usada}"
         aviso = f"{nao_coube} {aviso}" if aviso else nao_coube
     return achado, aviso
 
@@ -129,22 +140,32 @@ def escolher(
 
 def _dividir(contorno, elementos, reservas) -> tuple[list[Trecho], str | None]:
     reservas = replace(reservas, legenda=reservas.legenda + reservas.mapa_chave)
+    if max(_sobra_na_coluna(folha, reservas) for folha in FOLHAS) < 0:
+        raise ErroMostravel("As notas e a legenda são altas demais para a coluna acima do carimbo. Reduza as notas desta prancha.")
     x0, y0, x1, y1 = contorno.bounds
+    larg, alt = FOLHAS["A0"]
+    if ceil((x1 - x0) / (larg * 7.5)) * ceil((y1 - y0) / (alt * 7.5)) > MAXIMO_ACEITO:  # nem na A0 em 1:75
+        raise ErroMostravel(MUITOS_TRECHOS)
     obstaculos = _obstaculos(elementos)
     caixas = np.array([Polygon(e.contorno).bounds for e in elementos]).reshape(-1, 4)
-    for aviso in (None, AVISO_DIVISA):
-        # Primeiro só divisas livres; se nenhuma opção resolver com elas, qualquer uma.
-        xs = _posicoes(x0, x1, y0, y1, True, obstaculos if aviso is None else None)
-        ys = _posicoes(y0, y1, x0, x1, False, obstaculos if aviso is None else None)
+    xs, todos_x = (_posicoes(x0, x1, y0, y1, True, o) for o in (obstaculos, None))
+    ys, todos_y = (_posicoes(y0, y1, x0, x1, False, o) for o in (obstaculos, None))
+    # Só solta a direção que não tem saída: a outra continua desviando de viga e pilar.
+    for posicoes_x, posicoes_y, forcadas in (
+        (xs, ys, None), (xs, todos_y, "horizontais"), (todos_x, ys, "verticais"), (todos_x, todos_y, "verticais e horizontais"),
+    ):
         melhor = None
         for opcao in PARA_TRECHOS:
-            encaixes = _grade(contorno, caixas, opcao, reservas, xs, ys)
+            encaixes = _grade(contorno, caixas, opcao, reservas, posicoes_x, posicoes_y)
             if encaixes and (melhor is None or len(encaixes) < len(melhor)):
                 melhor = encaixes
             if encaixes and len(encaixes) <= MAXIMO_DE_TRECHOS:
                 break
+        if melhor and len(melhor) > MAXIMO_ACEITO:
+            raise ErroMostravel(MUITOS_TRECHOS)
         if melhor:
-            return [Trecho(i, len(melhor), recorte, e) for i, (recorte, e) in enumerate(melhor, 1)], aviso
+            trechos = [Trecho(i, len(melhor), recorte, e) for i, (recorte, e) in enumerate(melhor, 1)]
+            return trechos, forcadas and AVISO_DIVISA.format(forcadas)
     raise ErroMostravel("A planta não cabe em nenhuma folha, nem dividida em trechos. Confira as medidas do pavimento.")
 
 

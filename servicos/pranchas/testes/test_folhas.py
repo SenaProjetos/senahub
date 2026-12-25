@@ -7,7 +7,7 @@ from shapely import Polygon, affinity, box, unary_union
 from leitor.sondar import ESPERADO
 from pranchas.folhas import ORDEM, Encaixe, Reservas, encaixar, escolher
 from pranchas.geometria import NO_CONTORNO, contorno_pavimento
-from pranchas.modelo import Elemento
+from pranchas.modelo import Elemento, ErroMostravel
 from pranchas.papel import FOLHAS, MARGEM, MARGEM_ESQUERDA, Prancha
 from testes.fabrica_prancha import PADRAO, carimbo
 from testes.test_montagem import montado  # noqa: F401  (fixture)
@@ -208,7 +208,49 @@ def test_sem_divisa_livre_divide_e_avisa():
     contorno = box(0, 0, 15030, 9130)
     trechos, aviso = escolher(contorno, reservas=RESERVAS, elementos=elementos)
     assert len(trechos) >= 2 and not fora(trechos, elementos)
-    assert aviso == "Não há por onde dividir a planta sem passar por dentro de viga ou pilar. Confira as divisas dos trechos."
+    assert aviso == ("Não há por onde passar as divisas verticais e horizontais sem cortar pilar ou correr dentro de viga. "
+                     "Confira as divisas dos trechos.")
+
+
+@pytest.mark.parametrize("deitada", [True, False])
+def test_parede_bloqueia_uma_direcao_so(deitada):
+    """Pilar-parede de ponta a ponta: só a divisa que o atravessa é forçada; a outra continua livre."""
+    parede = elemento("pilar", "PAR", 20, 1290, 12580, 1310) if deitada else elemento("pilar", "PAR", 1290, 20, 1310, 12580)
+    # O resto do prédio: malha com a faixa da parede no meio de um vão.
+    nx, ny = (21, 14) if deitada else (14, 21)
+    elementos = [*malha(nx, ny), parede]
+    trechos, aviso = escolher(uniao(elementos), reservas=RESERVAS, elementos=elementos)
+    conferir_trechos(trechos, elementos)
+    assert aviso == ("Não há por onde passar as divisas " + ("verticais" if deitada else "horizontais")
+                     + " sem cortar pilar ou correr dentro de viga. Confira as divisas dos trechos.")
+    borda = uniao(elementos).bounds
+    i = 1 if deitada else 0  # a direção que continua livre
+    livres = {t.recorte.bounds[j] for t in trechos for j in (i, i + 2)} - {borda[i], borda[i + 2]}
+    assert livres and all(20 < v % 600 < 580 for v in livres)
+
+
+@pytest.mark.parametrize("contorno", [box(0, 0, 1e8, 1e8), box(0, 0, 1e9, 100)])
+def test_tamanho_absurdo(contorno):
+    inicio = time.perf_counter()
+    with pytest.raises(ErroMostravel, match="mais de 40 trechos.*unidade"):
+        escolher(contorno, reservas=RESERVAS)
+    assert time.perf_counter() - inicio < 1
+
+
+def test_contorno_vazio():
+    with pytest.raises(ErroMostravel, match="não tem viga, laje, pilar nem rampa"):
+        escolher(Polygon(), reservas=RESERVAS)
+
+
+def test_notas_altas_demais():
+    with pytest.raises(ErroMostravel, match="notas e a legenda são altas demais"):
+        escolher(box(0, 0, 1000, 1000), reservas=Reservas(notas=500, legenda=200))
+
+
+def test_notas_nao_cabem_na_preferida():
+    encaixe, aviso = escolher(box(0, 0, 1000, 1000), reservas=Reservas(notas=350, legenda=100), preferida=("A1", 50))
+    assert (encaixe.folha, encaixe.escala) == ("A0", 50)
+    assert aviso == "As notas e a legenda não cabem na folha A1, que foi escolhida para a planta. Foi usada a A0 em 1:50."
 
 
 def test_edificio_girado():
