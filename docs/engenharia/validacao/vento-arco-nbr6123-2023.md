@@ -49,9 +49,10 @@ Plano e decisões: `docs/superpowers/plans/2026-12-25-vento-arco-fase3.md` · sp
 
 ### 2. Tabelas (conferir na norma)
 
-Páginas do arquivo `docs/engenharia/referencias/NBR 6123-2023.pdf` (fora do git): 6.2.3, Fig. 7 e Tab. 15 = pág. 48 do arquivo
-(36 impressa); Tab. 16 e 17 = págs. 49–50 do arquivo (37–38 impressas); 7.2 e Tab. 25 = págs. 61–63 (49–51). Os valores abaixo
-são os de `arco/tabelas.ts`. Confira na página renderizada: o texto extraído do PDF embaralha as colunas.
+Páginas do arquivo `docs/engenharia/referencias/NBR 6123-2023.pdf` (fora do git), conferidas no PDF em 2026-12-25: 6.2.3
+começa na pág. 47 do arquivo (35 impressa); Fig. 7 e Tab. 15 = pág. 48 (36); Tab. 16 e 17 = pág. 49 (37); 7.2 e Tab. 25 =
+págs. 61–63 (49–51). Os valores abaixo são os de `arco/tabelas.ts`. Confira na página renderizada: o texto extraído do PDF
+embaralha as colunas.
 
 #### Tabela 15 — abóbada, vento perpendicular à geratriz (pág. 48 do arquivo)
 
@@ -73,13 +74,13 @@ cpe das seis partes iguais em ângulo, contadas a partir do barlavento.
 Leitura: ℓ2 = b (vão); f/ℓ2 entre 1/10 e 1/5 interpola; h/ℓ2 interpola dentro de cada linha de f/ℓ2 (D5). Fora da região
 tabelada vale a linha extrema mais próxima, com leitura de extrapolação (D6).
 
-#### Tabela 16 — abóbada, vento paralelo à geratriz (págs. 49–50 do arquivo)
+#### Tabela 16 — abóbada, vento paralelo à geratriz (pág. 49 do arquivo)
 
 | Faixa (de a/4, a partir do barlavento) | A1 + A2 | B | C | D1 + D2 | Conferido |
 |---|---|---|---|---|---|
 | cpe | −0,8 | −0,6 | −0,3 | −0,2 | ☐ |
 
-#### Tabela 17 — ações locais (págs. 49–50 do arquivo)
+#### Tabela 17 — ações locais (pág. 49 do arquivo)
 
 | Zona | cpe médio | Faixa | Conferido |
 |---|---|---|---|
