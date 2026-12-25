@@ -3,7 +3,8 @@
  * o banco de dev. O vitest cobre o motor e as regras puras; aqui vai o caminho com I/O de verdade:
  * - o estudo `vento_galpao` criado pelo serviço, o galpão do memorial vento0 gravado e relido;
  * - a memória montada pelo serviço, com os números do motor;
- * - a recusa com pendência (estudo em branco) e com confirmação caducada (escolhas e cpi mudados depois de confirmados);
+ * - a recusa com pendência (estudo em branco), sem a aprovação do RT nas leituras de tabela e com confirmação caducada
+ *   (escolhas e cpi mudados depois de confirmados); as leituras são aprovadas antes da memória e do PDF;
  * - com o motor em validação, o tipo fica invisível para quem não tem `ferramentas:gerir` (criar, gravar, memória);
  * - o PDF nos arquivos do projeto (pulado sem o Chrome; `--exigir-pdf` transforma o pulo em falha).
  *
@@ -28,12 +29,19 @@ import { memoriaDoEstudoVentoGalpao } from "../src/modules/estudos/memoria";
 import { estudoDoProjeto, tiposLiberadosParaPessoa } from "../src/modules/estudos/queries";
 import { criarEstudo, MOTIVO_NAO_LIBERADO, salvarEstudo } from "../src/modules/estudos/service";
 import type { ConteudoGalpao } from "../src/modules/estudos/vento-galpao/conteudo";
-import { calculoDoEstudo, confirmarItem, MOTIVO_PENDENCIAS_NA_MEMORIA } from "../src/modules/estudos/vento-galpao/entrada-do-estudo";
+import {
+  aprovarLeituras,
+  calculoDoEstudo,
+  confirmarItem,
+  leiturasDoEstudo,
+  MOTIVO_PENDENCIAS_NA_MEMORIA,
+} from "../src/modules/estudos/vento-galpao/entrada-do-estudo";
 import { salvarMemoriaVentoGalpaoNosArquivos } from "../src/modules/estudos/vento-galpao/salvar-memoria";
 import { CATEGORIA_MEMORIA } from "../src/modules/estudos/vento/salvar-memoria";
 import { ITENS_CONFIRMAVEIS } from "../src/modules/ferramentas/calc/vento/confirmacoes";
 import { calcularGalpao } from "../src/modules/ferramentas/calc/vento/estruturas/galpao/calcular";
 import { GALPAO_DE_TESTE } from "../src/modules/ferramentas/calc/vento/estruturas/galpao/galpao-de-teste";
+import { exigeJustificativa, PENDENCIA_LEITURAS } from "../src/modules/ferramentas/calc/vento/estruturas/leituras";
 import { MemoriaBloqueadaError } from "../src/modules/ferramentas/export-util";
 
 function garantirAmbienteDev() {
@@ -73,12 +81,15 @@ async function erroDe(p: Promise<unknown>): Promise<string | null> {
     return e instanceof Error ? e.message : String(e);
   }
 }
-async function bloqueada(p: Promise<unknown>): Promise<boolean> {
+/** A promessa lançou a `MemoriaBloqueadaError` com a frase das pendências (e, quando dado, também o trecho). */
+async function bloqueada(p: Promise<unknown>, trecho?: string): Promise<boolean> {
   try {
     await p;
     return false;
   } catch (e) {
-    return e instanceof MemoriaBloqueadaError && e.message.startsWith(MOTIVO_PENDENCIAS_NA_MEMORIA);
+    return (
+      e instanceof MemoriaBloqueadaError && e.message.startsWith(MOTIVO_PENDENCIAS_NA_MEMORIA) && (!trecho || e.message.includes(trecho))
+    );
   }
 }
 
@@ -185,14 +196,33 @@ async function main() {
     const aConfirmar = (doc: ConteudoGalpao) =>
       calculoDoEstudo(doc).pendencias.filter((p) => p.codigo === "nao_confirmado").map((p) => p.alvo);
     check(
-      "sem confirmar: V0, S1 das quatro direções, escolhas e cpi pedem confirmação",
-      aConfirmar(preenchido).join() === "v0,s1_0,s1_90,s1_180,s1_270,escolhas,cpi",
+      "sem confirmar: V0, S1 das quatro direções, escolhas, cpi e, por último, as leituras de tabela pedem confirmação",
+      aConfirmar(preenchido).join() === "v0,s1_0,s1_90,s1_180,s1_270,escolhas,cpi,leituras_tabela",
       aConfirmar(preenchido),
     );
     check("sem confirmar: a memória é recusada", await bloqueada(memoriaDoEstudoVentoGalpao(user, id)));
-    const pronto = await gravar(confirmarTudo(preenchido));
+    const confirmado = await gravar(confirmarTudo(preenchido));
+    const pendentes = calculoDoEstudo(confirmado).pendencias.map((p) => `${p.codigo}:${p.alvo}`);
+    check("tudo confirmado, gravado e relido: só falta a aprovação das leituras", pendentes.join() === "nao_confirmado:leituras_tabela", pendentes);
+    check(
+      "sem a aprovação das leituras: a memória é recusada, com a frase das leituras",
+      await bloqueada(memoriaDoEstudoVentoGalpao(user, id), PENDENCIA_LEITURAS),
+    );
+    const salvarSemAprovacao = await erroDe(salvarMemoriaVentoGalpaoNosArquivos(user, id));
+    check("sem a aprovação das leituras: salvar nos arquivos é recusado", salvarSemAprovacao === MOTIVO_PENDENCIAS_NA_MEMORIA, salvarSemAprovacao);
+    const leituras = leiturasDoEstudo(confirmado);
+    check(
+      "vento0: leituras da Tab. 6 (A3/B3) e da Tab. 7 (Ce, IJ, cpe médio), sem extrapolação: a justificativa não é exigida",
+      leituras.map((l) => l.chave).join() === "tab6.a3b3,tab7.ce,tab7.ij,tab7.cpe" && !exigeJustificativa(leituras),
+      leituras.map((l) => `${l.chave}:${l.tipo}`),
+    );
+    const pronto = await gravar(aprovarLeituras(confirmado, admin.name, em, ""));
     const pendencias = calculoDoEstudo(pronto).pendencias.map((p) => `${p.codigo}:${p.alvo}`);
-    check("tudo confirmado, gravado e relido: zero pendências", pendencias.length === 0, pendencias);
+    check(
+      "leituras aprovadas, gravadas e relidas: zero pendências, com o nome de quem aprovou",
+      pendencias.length === 0 && pronto.confirmacoes.leituras_tabela?.por === admin.name,
+      pendencias,
+    );
 
     // ─── O resultado do estudo é o do motor, com os números do memorial vento0 ───────────────────────────────────
     const calc = calculoDoEstudo(pronto);
@@ -220,6 +250,7 @@ async function main() {
       memoria?.doc.secoes.map((s) => s.titulo),
     );
     check("memória: traz as cargas do memorial (−1,276 e −2,755 kN/m)", texto.includes("1,276") && texto.includes("2,755"));
+    check("memória: traz a aprovação do RT nas leituras, com o nome", texto.includes(`Ciente e aprovado pelo responsável técnico: ${admin.name}`));
     const memoriaDele = await erroDe(memoriaDoEstudoVentoGalpao(pessoaSemGestao, id));
     check("sem ferramentas:gerir, a memória do estudo é recusada (motor em validação)", memoriaDele === MOTIVO_NAO_LIBERADO, memoriaDele);
     const { versao } = await ler();

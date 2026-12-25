@@ -38,6 +38,7 @@
     "smoke:vento": "tsx --tsconfig tsconfig.server.json scripts/smoke-vento.ts",
     "smoke:vento-galpao": "tsx --tsconfig tsconfig.server.json scripts/smoke-vento-galpao.ts",
     "smoke:vento-cobertura-isolada": "tsx --tsconfig tsconfig.server.json scripts/smoke-vento-cobertura-isolada.ts",
+    "smoke:vento-arco": "tsx --tsconfig tsconfig.server.json scripts/smoke-vento-arco.ts",
     "terreno:baixar": "tsx --tsconfig tsconfig.server.json scripts/terreno-baixar.ts",
     "smoke:formularios-lote4b": "tsx --tsconfig tsconfig.server.json scripts/smoke-formularios-lote4b.ts",
     "smoke:briefing-status": "tsx --tsconfig tsconfig.server.json scripts/smoke-briefing-status.ts",

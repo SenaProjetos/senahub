@@ -32,7 +32,7 @@ Plano e decisões: `docs/superpowers/plans/2026-12-23-vento-cobertura-isolada-fa
 | Método 1: pressão | p = cp · q, com o cp da tabela e o sinal da tabela (sem cpi: os coeficientes já englobam as duas faces). Positivo = ↓ comprime a cobertura, negativo = ↑ levanta (decisão do dono 2). A saída escreve o sentido em palavras | ☐ |
 | Método 1: direções | 90° e 270° (perpendiculares à geratriz) usam as tabelas, cada direção × carregamento é um caso; 0° e 180° só têm atrito (7.2.2) | ☐ |
 | Método 2: pressão | p = (Ce − cpi) · q (4.2.4), com cpi = +0,8 (obstrução na borda de sotavento) e −0,3 (obstrução na borda de barlavento), dois casos por direção | ☐ |
-| Atrito (7.2.2) | Ft = 0,5 · q · a · b nos dois métodos, nas direções 0° e 180°, com o q da estrutura; a força também sai dividida pelo número de pórticos | ☐ |
+| Atrito (7.2.2) | Ft = 0,5 · q · a · b nos dois métodos, nas direções 0° e 180°, com o q da estrutura; cada pórtico recebe Ft × largura de influência ÷ a (o de extremidade leva meio vão; D11 do parecer do arco, 2026-12-24 — antes era Ft ÷ número de pórticos) | ☐ |
 | Abas (7.2.5) | perpendicular ao vento: 1,3·q a barlavento e 0,8·q a sotavento; paralela: 0,05·q, a meia altura. Por metro de borda: coef · q · altura da aba (kN/m). q da estrutura da direção | ☐ |
 | Vedações (7.2.6) | cp = ±2,0 com o q da vedação (classe A), numa tabela própria, nos dois métodos | ☐ |
 | Pórticos, método 1 | carga linear em cada água = cp · q · largura de influência do pórtico; na uma água, trapezoidal (valor nas duas pontas da barra); grupos = pórticos de mesma largura | ☐ |
@@ -78,7 +78,7 @@ Leitura: em tgθ = 0,3 as duas bordas do carregamento 2 valem zero (6 − 6 e 0,
 |---|---|---|---|
 | D1 | Atrito 7.2.2: coeficiente 0,5 | Ft = **0,5**·q·a·b, como impresso na edição 2023 (p. 49 impressa) e como o memorial `vento1` usa. **A edição de 1988 trazia, ao que consta, 0,05 — dez vezes menos.** Fica o 0,5, a favor da segurança; o engenheiro confere qual vale | |
 | D2 | Sentido da Tab. 25 | positivo = ↓ comprime a cobertura, negativo = ↑ levanta, **nos dois carregamentos**, como o memorial `vento1` lê (carregamento 1: cpb 0,94 / cps −0,08 "↓ comprime"; carregamento 2: −0,66 / −1,0 "↑ levanta"). Assim o carregamento 1 é o caso para baixo e o 2 o de sucção. **Divergência com a figura:** nela, as setas do carregamento 1 apontam para baixo e as do carregamento 2 para cima; lida ao pé da letra, o carregamento 2 daria o contrário (negativo = ↓) e a cobertura ficaria sem caso de sucção. O motor guarda o cp com o sinal da tabela e o sentido numa constante só (`sentido` em `tabelas.ts`). A mesma regra vale na Tab. 24 | |
-| D3 | Duas águas com tgθ < 0,07 e h dentro do campo | método 2, com o aviso "θ fora da Tab. 25: calculado como edificação fechada (7.2.1), extensão a favor da segurança — confira". A norma não diz o que fazer; a alternativa seria pendência (a memória não sai). Vale igual na uma água fora de 0 ≤ tgθ ≤ 0,7 | |
+| D3 | Duas águas com tgθ < 0,07 e h dentro do campo | método 2, com o aviso "θ fora da Tab. 25: calculado como edificação fechada (7.2.1), extensão a favor da segurança — confira". A norma não diz o que fazer; a alternativa seria pendência (a memória não sai). Vale igual na uma água fora de 0 ≤ tgθ ≤ 0,7. Desde a fase 3 deixou de ser só aviso: é uma leitura de extensão de norma que pede a aprovação do RT com justificativa (§6) | |
 | D4 | Panos da uma água no método 1 | a água é cortada nas linhas das terças; cada faixa leva o valor no meio dela, para lançar como pano uniforme no CYPE. A tabela da memória traz também os dois valores de borda | |
 
 #### Decisões da spec aceitas pelo dono (spec §10)
@@ -130,7 +130,7 @@ reticulados fora (7.2.3, 7.2.4). Nove pórticos.
 | 0°, cpi −0,3: zona E/G (Ce −0,8) | −0,26 kN/m² · −1,315 kN/m | −0,263 kN/m² · −1,315 kN/m | | pórtico em x = 5 m |
 | 0°, cpi −0,3: F/H (Ce −0,52) · I/J (Ce −0,413) | — | −0,116 · −0,060 kN/m² | | |
 | 0°, cpi +0,8: E/G · F/H · I/J | — | −0,842 · −0,694 · −0,638 kN/m² | | |
-| Atrito 7.2.2 (0° e 180°) | Ft = 315,63 kN | 315,63 kN · 35,07 kN por pórtico (9) | | 0,5 × 0,526 × 40 × 30 |
+| Atrito 7.2.2 (0° e 180°) | Ft = 315,63 kN | 315,63 kN · 19,73 kN nos pórticos de extremidade e 39,45 kN nos intermediários (9) | | 0,5 × 0,526 × 40 × 30; Ft × largura ÷ a (2,5 m e 5 m) |
 | Vedações 7.2.6 | ±1,05 kN/m² | ±1,096 kN/m² | | decisão I1: o memorial usa o q classe B |
 | Tab. 25 nesse θ (só de conferência) | cpb 0,94 / cps −0,08 (C1) · −0,66 / −1,0 (C2) | 0,937 / −0,078 · −0,656 / −1,000 | | vale a norma (D2) |
 
@@ -151,7 +151,7 @@ reticulados fora (7.2.3, 7.2.4). Nove pórticos.
 | 270° | o espelho de 90° (água 2 a barlavento) | | |
 | Envoltória das duas águas | ↓ +2,763 kN/m · ↑ −2,948 kN/m | | |
 | Terças (15, todas iguais) | ↓ +1,430 kN/m · ↑ −1,526 kN/m; governam, na água 1, ↓ 90°/C1 e ↑ 270°/C2; na água 2, ↓ 270°/C1 e ↑ 90°/C2 | | 0,937 × 610,3 × 2,5 e 1,0 × 610,3 × 2,5; terça de borda com a largura inteira (I3) |
-| Atrito 7.2.2 | 353,77 kN · 39,31 kN por pórtico | | 0,5 × 589,6 × 40 × 30 |
+| Atrito 7.2.2 | 353,77 kN · 22,11 kN nos pórticos de extremidade e 44,22 kN nos intermediários | | 0,5 × 589,6 × 40 × 30; Ft × largura ÷ a |
 | Vedações | ±1,221 kN/m² | | |
 
 **Uma água, Tab. 24:** a = 20 m, b = 10 m, h = 6 m, θ = 10° (tgθ = 0,176), pórticos a 5 m, terças a 2,5 m, demais dados do `vento1`.
@@ -171,6 +171,33 @@ Onde cada caso roda:
   h = 16 m; o PDF nos arquivos sai só do `vento1`. A uma água não passa pelo smoke.
 - Testes de unidade em `cobertura-isolada/`: o `vento1` em `calcular.test.ts`; os números desta seção (duas águas h = 16 m e uma
   água h = 6 m), com o arredondamento da ficha, em `ficha.test.ts`.
+
+### 6. Leituras de tabela e aprovação do RT
+
+Regra do dono (2026-12-24, spec `docs/superpowers/specs/2026-12-24-vento-arco-design.md` §3), a mesma do galpão (§5 da ficha do
+galpão): toda interpolação, leitura entre linhas, extrapolação ou extensão de norma é listada, e o responsável técnico dá ciência e
+aprova — no cartão "Leituras de tabela" da calculadora (gravada no cálculo salvo) ou no item conferido "Interpolações,
+extrapolações e extensões — ciência e aprovação do responsável técnico" do estudo. Com extrapolação ou extensão, a aprovação pede
+justificativa de pelo menos 20 caracteres. Qualquer mudança na lista derruba a aprovação; sem ela, a memória e o DXF não saem, e o
+Resultado mostra "Resultados preliminares: falta a aprovação do RT para as leituras de tabela". Os números da cobertura não mudam
+(`versaoCalc` continua 1), salvo a repartição do atrito por pórtico (último parágrafo desta seção).
+
+O que gera leitura na cobertura isolada:
+
+| Chave | Tipo | Quando | Conferido |
+|---|---|---|---|
+| — | — | método 1 (Tabelas 24/25): nenhuma, as tabelas são fórmula contínua | ☐ |
+| `tab7.*`, `tab8.*`, `tab9.*`, `cpi.barlavento` | as do galpão | método 2: as leituras do galpão sem a Tabela 6 (não há paredes) | ☐ |
+| `cob.tg007` / `cob.tg.acima` | extensão | método 2 escolhido porque tgθ está abaixo / acima do campo da Tab. 24/25 com h dentro do campo (D3; antes só aviso), com o motivo por extenso | ☐ |
+
+No `vento1` (§4, método 2 por h < 0,5·ℓ2) a lista é a da Tab. 7: `tab7.ce` (EFI −1,08; FH −0,52, θ = 8°), `tab7.ij` (−0,41) e
+`tab7.cpe` (canto do beiral −1,40; beiral −1,20; cumeeira −1,20), sem extensão: a aprovação não pede justificativa. A duas águas
+com h = 16 m (§5, método 1) não tem leitura. O smoke confere a recusa da memória sem a aprovação e aprova antes do PDF.
+
+**Atrito por largura de influência (mudança da fase 3, D11 do parecer do arco):** o Ft de 7.2.2 deixou de ser dividido igualmente
+pelos pórticos. Cada pórtico recebe Ft × largura de influência ÷ a, então o de extremidade leva meio vão. Ft não muda. No
+`vento1`: 19,73 kN nas extremidades e 39,45 kN nos intermediários (antes 35,07 kN em todos); na duas águas com h = 16 m: 22,11 e
+44,22 kN (antes 39,31 kN).
 
 ## Limites conhecidos
 

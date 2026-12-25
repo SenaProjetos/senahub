@@ -165,7 +165,7 @@ As decisões 1 a 11 são do plano. As outras foram tomadas durante a implementa�
 |---|---|---|---|
 | 1 | cpe médio entre dois θ tabelados | o mais desfavorável (o mais negativo) das duas linhas vizinhas, sem interpolar; célula vazia de um lado = vale o outro; as duas vazias = a faixa não existe nesse θ. Os Ce interpolam. O memorial vento0 faz igual (θ = 8°: oitão −1,4, canto −1,4, beiral −1,2, cumeeira −1,2) | |
 | 2 | Ação local com cpi | p = (cpe médio − cpi)·q da vedação, um valor por caso, na parede **e** no telhado. O memorial vento0 aplica o cpi só na parede | |
-| 3 | Fora do campo de uma tabela | h/b, θ ou a/b sem valor na norma é pendência e a memória não sai; nunca se extrapola. Só viram aviso: Tab. 6 com a/b > 4 (usa a linha 2 a 4) e uma água com θ < 5° (Tab. 7, Nota 2 da Tab. 8) | |
+| 3 | Fora do campo de uma tabela | h/b, θ ou a/b sem valor na norma é pendência e a memória não sai; nunca se extrapola. Só viram aviso: Tab. 6 com a/b > 4 (usa a linha 2 a 4) e uma água com θ < 5° (Tab. 7, Nota 2 da Tab. 8). Desde a fase 3 esses dois casos são leituras de tabela que pedem a aprovação do RT com justificativa (§5) | |
 | 4 | Grupo de pórticos | pórticos com a mesma carga em todas as barras (0,001 kN/m); um pórtico entre duas zonas recebe a média ponderada na largura de influência | |
 | 5 | cpi da condição a) | depende da direção: um caso por direção (+0,2 ou −0,3), não dois | |
 | 6 | Abertura dominante a barlavento | interpolação linear na proporção; < 1 é pendência; as outras situações de c) são cpi informado com justificativa | |
@@ -231,6 +231,49 @@ Pressões por zona do caso 0° com cpi −0,3 (q = 510,2 N/m²), para conferir a
 
 O mesmo caso roda no `npm run smoke:vento-galpao` (estudo gravado no banco, memória pelo serviço) e no
 `estruturas/galpao/calcular.test.ts`.
+
+### 5. Leituras de tabela e aprovação do RT
+
+Regra do dono (2026-12-24, spec `docs/superpowers/specs/2026-12-24-vento-arco-design.md` §3): toda interpolação, leitura entre
+linhas, extrapolação ou extensão de norma que o motor faz é listada, e o responsável técnico dá ciência e aprova. Os números do
+galpão não mudam (`versaoCalc` continua 1): a lista é calculada à parte (`estruturas/galpao/leituras.ts`), da mesma entrada que o
+motor lê.
+
+- **Na calculadora:** cartão "Leituras de tabela" no Resultado, com a caixa "Ciente e aprovo como responsável técnico" e a
+  justificativa; a aprovação fica gravada no cálculo salvo, com o nome de quem salvou.
+- **No estudo:** item conferido "Interpolações, extrapolações e extensões — ciência e aprovação do responsável técnico", no fim
+  da lista; aprova quem pode escrever no estudo.
+- **Justificativa:** obrigatória, com pelo menos 20 caracteres (até 2000), quando a lista tem extrapolação ou extensão.
+- **Caduca:** qualquer mudança na lista (chave, tipo, entrada ou resultado) derruba a aprovação.
+- **Sem aprovação:** a memória e o DXF não saem (também no servidor), e o Resultado mostra a faixa "Resultados preliminares:
+  falta a aprovação do RT para as leituras de tabela". Estudos já gravados ganham a pendência quando forem abertos; memórias já
+  exportadas ficam como estão.
+- **Na memória:** seção "Interpolações, extrapolações e extensões", com a tabela das leituras, "Ciente e aprovado pelo
+  responsável técnico: <nome>, em <data>" e a justificativa.
+
+O que gera leitura no galpão (uma entrada em linha tabelada não gera; numa interpolação só entram as colunas cujas duas linhas
+vizinhas diferem):
+
+| Chave | Tabela | Tipo | Quando | Conferido |
+|---|---|---|---|---|
+| `tab6.ab` | Tab. 6 | interpolação | 3/2 < a/b < 2 (Nota 2) | ☐ |
+| `tab6.a3b3` | Tab. 6 | interpolação | A3 e B3 pela Nota 3, com 1 < a/b < 2 | ☐ |
+| `tab6.ab4` | Tab. 6 | extrapolação | a/b > 4: usa a linha 2 ≤ a/b ≤ 4 (antes só aviso, decisão 3) | ☐ |
+| `tab7.ce` | Tab. 7 | interpolação | Ce com θ entre duas linhas | ☐ |
+| `tab7.ij` | Tab. 7 | interpolação | I e J pela Nota 3, com 1 < a/b < 2 | ☐ |
+| `tab7.cpe` | Tab. 7 | entre linhas | cpe médio pelo pior das duas linhas (decisão 1) | ☐ |
+| `tab8.nota2` | Tab. 8 | extensão | uma água com θ < 5°, pela Tab. 7 (Nota 2; antes só aviso, decisões 3 e 19), mais as leituras da Tab. 7 | ☐ |
+| `tab8.ce`, `tab8.ij`, `tab8.cpe` | Tab. 8 | interpolação / entre linhas | como na Tab. 7 (IJ pela Nota 1) | ☐ |
+| `tab9.hb` | Tab. 9 | extrapolação | calha com h/b ≠ 0,5 dentro da folga de 0,05 (decisão 15) | ☐ |
+| `tab9.hp` | Tab. 9 | entre linhas | 0,05 < h'p/h < 0,1: vale a linha "0,1 a 0,2" | ☐ |
+| `tab9.ab` | Tab. 9 | interpolação | 1 < a/b < 2 | ☐ |
+| `tab9.locais` | Tab. 9 | extrapolação | ações locais com 1 < a/b < 2: figura de a/b = 2 (decisão 9) | ☐ |
+| `tab9.locais.theta` | Tab. 9 | entre linhas | θ entre −10° e −15°: figura do θ mais próximo | ☐ |
+| `cpi.barlavento` | 6.3.2 | interpolação | abertura dominante a barlavento com a proporção entre duas linhas (decisão 6) | ☐ |
+
+No `vento0` (§4) a lista é: `tab6.a3b3` (−0,40, a/b = 1,33), `tab7.ce` (EFI −1,08; FH −0,52, θ = 8°), `tab7.ij` (−0,41) e
+`tab7.cpe` (canto do beiral −1,40; beiral −1,20; cumeeira −1,20), todas interpolação ou entre linhas: a aprovação não pede
+justificativa. O smoke confere a recusa da memória sem a aprovação e aprova antes do PDF.
 
 ## Limites conhecidos
 

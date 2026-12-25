@@ -7,8 +7,9 @@
  * - a cobertura do memorial `vento1` (método 2, edificação fechada com cpi de obstrução) gravada e relida, e um caso dentro
  *   do campo das Tabelas 24/25 (método 1) gravado e relido;
  * - a memória montada pelo serviço, com os números do motor;
- * - a recusa com pendência (estudo em branco) e com confirmação caducada (escolhas e obstrução mudadas depois de
- *   confirmadas);
+ * - a recusa com pendência (estudo em branco), sem a aprovação do RT nas leituras de tabela (método 2; o método 1 não tem
+ *   leitura) e com confirmação caducada (escolhas e obstrução mudadas depois de confirmadas); as leituras são aprovadas
+ *   antes da memória e do PDF;
  * - o PDF nos arquivos do projeto (pulado sem o Chrome; `--exigir-pdf` transforma o pulo em falha).
  *
  * Os serviços usam o cliente global do Prisma e o disco, então tudo é criado com um prefixo único e apagado no `finally`
@@ -37,8 +38,10 @@ import { estudoDoProjeto, tiposLiberadosParaPessoa } from "../src/modules/estudo
 import { criarEstudo, MOTIVO_NAO_LIBERADO, salvarEstudo } from "../src/modules/estudos/service";
 import type { ConteudoCobertura } from "../src/modules/estudos/vento-cobertura-isolada/conteudo";
 import {
+  aprovarLeituras,
   calculoDoEstudo,
   confirmarItem,
+  leiturasDoEstudo,
   MOTIVO_PENDENCIAS_NA_MEMORIA,
 } from "../src/modules/estudos/vento-cobertura-isolada/entrada-do-estudo";
 import { salvarMemoriaVentoCoberturaNosArquivos } from "../src/modules/estudos/vento-cobertura-isolada/salvar-memoria";
@@ -46,6 +49,7 @@ import { CATEGORIA_MEMORIA } from "../src/modules/estudos/vento/salvar-memoria";
 import { ITENS_CONFIRMAVEIS } from "../src/modules/ferramentas/calc/vento/confirmacoes";
 import { calcularCoberturaIsolada } from "../src/modules/ferramentas/calc/vento/estruturas/cobertura-isolada/calcular";
 import { COBERTURA_DE_TESTE } from "../src/modules/ferramentas/calc/vento/estruturas/cobertura-isolada/cobertura-de-teste";
+import { exigeJustificativa, PENDENCIA_LEITURAS } from "../src/modules/ferramentas/calc/vento/estruturas/leituras";
 import { MemoriaBloqueadaError } from "../src/modules/ferramentas/export-util";
 
 function garantirAmbienteDev() {
@@ -85,13 +89,15 @@ async function erroDe(p: Promise<unknown>): Promise<string | null> {
     return e instanceof Error ? e.message : String(e);
   }
 }
-/** A promessa lançou a `MemoriaBloqueadaError` com a frase das pendências. */
-async function bloqueada(p: Promise<unknown>): Promise<boolean> {
+/** A promessa lançou a `MemoriaBloqueadaError` com a frase das pendências (e, quando dado, também o trecho). */
+async function bloqueada(p: Promise<unknown>, trecho?: string): Promise<boolean> {
   try {
     await p;
     return false;
   } catch (e) {
-    return e instanceof MemoriaBloqueadaError && e.message.startsWith(MOTIVO_PENDENCIAS_NA_MEMORIA);
+    return (
+      e instanceof MemoriaBloqueadaError && e.message.startsWith(MOTIVO_PENDENCIAS_NA_MEMORIA) && (!trecho || e.message.includes(trecho))
+    );
   }
 }
 
@@ -203,14 +209,33 @@ async function main() {
     const aConfirmar = (doc: ConteudoCobertura) =>
       calculoDoEstudo(doc).pendencias.filter((p) => p.codigo === "nao_confirmado").map((p) => p.alvo);
     check(
-      "sem confirmar: V0, S1 das quatro direções, escolhas e obstrução pedem confirmação (cpi não)",
-      aConfirmar(preenchido).join() === "v0,s1_0,s1_90,s1_180,s1_270,escolhas,obstrucao",
+      "sem confirmar: V0, S1 das quatro direções, escolhas, obstrução e as leituras de tabela pedem confirmação (cpi não)",
+      aConfirmar(preenchido).join() === "v0,s1_0,s1_90,s1_180,s1_270,escolhas,obstrucao,leituras_tabela",
       aConfirmar(preenchido),
     );
     check("sem confirmar: a memória é recusada", await bloqueada(memoriaDoEstudoVentoCobertura(user, id)));
-    const pronto = await gravar(confirmarTudo(preenchido));
+    const confirmado = await gravar(confirmarTudo(preenchido));
+    const pendentes = calculoDoEstudo(confirmado).pendencias.map((p) => `${p.codigo}:${p.alvo}`);
+    check("vento1 confirmado, gravado e relido: só falta a aprovação das leituras", pendentes.join() === "nao_confirmado:leituras_tabela", pendentes);
+    check(
+      "sem a aprovação das leituras: a memória é recusada, com a frase das leituras",
+      await bloqueada(memoriaDoEstudoVentoCobertura(user, id), PENDENCIA_LEITURAS),
+    );
+    const salvarSemAprovacao = await erroDe(salvarMemoriaVentoCoberturaNosArquivos(user, id));
+    check("sem a aprovação das leituras: salvar nos arquivos é recusado", salvarSemAprovacao === MOTIVO_PENDENCIAS_NA_MEMORIA, salvarSemAprovacao);
+    const leituras = leiturasDoEstudo(confirmado);
+    check(
+      "vento1 (método 2): as leituras da Tab. 7 do galpão (Ce, IJ, cpe médio), sem a Tab. 6 nem extensão: justificativa não exigida",
+      leituras.map((l) => l.chave).join() === "tab7.ce,tab7.ij,tab7.cpe" && !exigeJustificativa(leituras),
+      leituras.map((l) => `${l.chave}:${l.tipo}`),
+    );
+    const pronto = await gravar(aprovarLeituras(confirmado, admin.name, em, ""));
     const pendencias = calculoDoEstudo(pronto).pendencias.map((p) => `${p.codigo}:${p.alvo}`);
-    check("vento1 confirmado, gravado e relido: zero pendências", pendencias.length === 0, pendencias);
+    check(
+      "leituras aprovadas, gravadas e relidas: zero pendências, com o nome de quem aprovou",
+      pendencias.length === 0 && pronto.confirmacoes.leituras_tabela?.por === admin.name,
+      pendencias,
+    );
 
     // ─── Método 2: o resultado do estudo é o do motor, com os números do memorial vento1 ─────────────────────────
     const calc = calculoDoEstudo(pronto);
@@ -226,8 +251,15 @@ async function main() {
     check("vento1: 90° com cpi +0,8, água de sotavento −3,156 kN/m", perto(kNm("agua_2"), -3.156, 0.0005), kNm("agua_2"));
     const e0 = r?.galpao?.porticos.find((p) => p.caso === "0|-0.3")?.grupos.map((g) => g.cargas.find((c) => c.barra === "agua_1")?.trechos[0]?.kNm ?? NaN) ?? [];
     check("vento1: 0° com cpi −0,3, zona E/G −1,315 kN/m", e0.some((k) => perto(k, -1.315, 0.0005)), e0);
-    const ft = (r?.atrito.find((a) => a.direcao === 0)?.ft ?? NaN) / 1000;
+    const atrito0 = r?.atrito.find((a) => a.direcao === 0);
+    const ft = (atrito0?.ft ?? NaN) / 1000;
     check("vento1: atrito 7.2.2 Ft = 315,63 kN", perto(ft, 315.63, 0.01), ft);
+    const porPortico = atrito0?.porPortico.map((p) => p.ft / 1000) ?? [];
+    check(
+      "vento1: atrito pela largura de influência, 19,73 kN nas extremidades e 39,45 kN nos intermediários",
+      porPortico.length === 9 && perto(porPortico[0]!, 19.73, 0.01) && perto(porPortico[8]!, 19.73, 0.01) && perto(porPortico[4]!, 39.45, 0.01),
+      porPortico,
+    );
 
     // ─── Memória pelo serviço ────────────────────────────────────────────────────────────────────────────────────
     const memoria = await memoriaDoEstudoVentoCobertura(user, id);
@@ -239,6 +271,7 @@ async function main() {
     );
     check("memória: traz as cargas do memorial (−4,945 e −3,156 kN/m)", texto.includes("4,945") && texto.includes("3,156"));
     check("memória: diz o método e o motivo", texto.includes("0,5·ℓ2 = 15 m"));
+    check("memória: traz a aprovação do RT nas leituras, com o nome", texto.includes(`Ciente e aprovado pelo responsável técnico: ${admin.name}`));
     const memoriaDele = await erroDe(memoriaDoEstudoVentoCobertura(pessoaSemGestao, id));
     check("sem ferramentas:gerir, a memória do estudo é recusada (motor em validação)", memoriaDele === MOTIVO_NAO_LIBERADO, memoriaDele);
     const salvarDele = await erroDe(salvarMemoriaVentoCoberturaNosArquivos(pessoaSemGestao, id));
@@ -277,7 +310,11 @@ async function main() {
     const alta: ConteudoCobertura = { ...preenchido, confirmacoes: base1.confirmacoes, geometria: { ...preenchido.geometria, h: 16 } };
     const pronto1 = await gravarEm(id1, nome1, confirmarTudo(alta));
     const calc1 = calculoDoEstudo(pronto1);
-    check("método 1 gravado e relido: zero pendências", calc1.pendencias.length === 0, calc1.pendencias);
+    check(
+      "método 1 gravado e relido: zero pendências, sem leituras de tabela (as Tabelas 24/25 são fórmula) e sem aprovação a pedir",
+      calc1.pendencias.length === 0 && leiturasDoEstudo(pronto1).length === 0,
+      calc1.pendencias,
+    );
     const r1 = calc1.resultado;
     check("método 1: h = 16 m ≥ 15 m, Tabela 25", r1?.metodo.tipo === "tabelas" && r1.metodo.motivo.includes("Tabela 25"), r1?.metodo);
     const c1 = r1?.tabelas?.casos.find((c) => c.id === "90|C1");
