@@ -125,20 +125,19 @@ algo falha. Pode ser colado de novo quantas vezes precisar.
   Stop-ScheduledTask -TaskName $tarefa -ErrorAction SilentlyContinue
   Unregister-ScheduledTask -TaskName $tarefa -Confirm:$false -ErrorAction SilentlyContinue
   foreach ($velho in "$d\sonda.log", "$d\resultado.json") { if (Test-Path $velho) { Remove-Item $velho } }
-
   $linha = "/c `"`"$py`" `"$d\leitor\sondar.py`" `"$d\modelos`" `"$d\resultado.json`" > `"$d\sonda.log`" 2>&1`""
   $acao = New-ScheduledTaskAction -Execute "cmd.exe" -Argument $linha -WorkingDirectory $d
   try {
     $conta = New-ScheduledTaskPrincipal -UserId "SYSTEM" -LogonType ServiceAccount -RunLevel Highest
-    Register-ScheduledTask -TaskName $tarefa -Action $acao -Principal $conta | Out-Null
-    Start-ScheduledTask -TaskName $tarefa
+    Register-ScheduledTask -TaskName $tarefa -Action $acao -Principal $conta -ErrorAction Stop | Out-Null
+    Start-ScheduledTask -TaskName $tarefa -ErrorAction Stop
     $fim = (Get-Date).AddMinutes($minutos)
     do {
       Start-Sleep 10
       Write-Host "rodando..."
-      $rodando = (Get-ScheduledTask -TaskName $tarefa).State -in "Running", "Queued"
+      $rodando = (Get-ScheduledTask -TaskName $tarefa -ErrorAction Stop).State -in "Running", "Queued"
     } while ($rodando -and (Get-Date) -lt $fim)
-    if ($rodando) { Write-Warning "A sonda passou de $minutos minutos e foi interrompida. Mande o que aparece abaixo e avise que estourou o tempo." }
+    if ($rodando) { Write-Warning "A sonda passou de $minutos minutos. Ela pode seguir por alguns minutos em segundo plano e termina sozinha. Mande o que aparece abaixo e avise que estourou o tempo." }
     else { "Código de saída da tarefa: " + (Get-ScheduledTaskInfo -TaskName $tarefa).LastTaskResult }
     if (Test-Path "$d\sonda.log") { Get-Content "$d\sonda.log" -Encoding utf8 }
     else { Write-Warning "Não há sonda.log: a sonda nem começou. Mande o que apareceu nesta tela." }
@@ -166,19 +165,18 @@ algo falha. Pode ser colado de novo quantas vezes precisar.
   Stop-ScheduledTask -TaskName $tarefa -ErrorAction SilentlyContinue
   Unregister-ScheduledTask -TaskName $tarefa -Confirm:$false -ErrorAction SilentlyContinue
   foreach ($velho in "$d\sonda.log", "$d\resultado.json") { if (Test-Path $velho) { Remove-Item $velho } }
-
   $linha = "/c `"`"$py`" `"$d\leitor\sondar.py`" `"$d\modelos`" `"$d\resultado.json`" > `"$d\sonda.log`" 2>&1`""
   $acao = New-ScheduledTaskAction -Execute "cmd.exe" -Argument $linha -WorkingDirectory $d
   try {
-    Register-ScheduledTask -TaskName $tarefa -Action $acao -User $login.UserName -Password $login.GetNetworkCredential().Password -RunLevel Highest | Out-Null
-    Start-ScheduledTask -TaskName $tarefa
+    Register-ScheduledTask -TaskName $tarefa -Action $acao -User $login.UserName -Password $login.GetNetworkCredential().Password -RunLevel Highest -ErrorAction Stop | Out-Null
+    Start-ScheduledTask -TaskName $tarefa -ErrorAction Stop
     $fim = (Get-Date).AddMinutes($minutos)
     do {
       Start-Sleep 10
       Write-Host "rodando..."
-      $rodando = (Get-ScheduledTask -TaskName $tarefa).State -in "Running", "Queued"
+      $rodando = (Get-ScheduledTask -TaskName $tarefa -ErrorAction Stop).State -in "Running", "Queued"
     } while ($rodando -and (Get-Date) -lt $fim)
-    if ($rodando) { Write-Warning "A sonda passou de $minutos minutos e foi interrompida. Mande o que aparece abaixo e avise que estourou o tempo." }
+    if ($rodando) { Write-Warning "A sonda passou de $minutos minutos. Ela pode seguir por alguns minutos em segundo plano e termina sozinha. Mande o que aparece abaixo e avise que estourou o tempo." }
     else { "Código de saída da tarefa: " + (Get-ScheduledTaskInfo -TaskName $tarefa).LastTaskResult }
     if (Test-Path "$d\sonda.log") { Get-Content "$d\sonda.log" -Encoding utf8 }
     else { Write-Warning "Não há sonda.log: a sonda nem começou. Mande o que apareceu nesta tela." }
