@@ -375,6 +375,22 @@ export const GUIAS: Record<string, GuiaMeta> = {
     ],
     dica: "Com h ≥ 0,5·ℓ2, sem obstrução e tgθ no campo da tabela, valem as Tabelas 24 e 25 (positivo ↓ comprime, negativo ↑ levanta); senão, edificação fechada com cpi +0,8 e −0,3. O cartão Método diz qual vale e por quê. A memória e o DXF só exportam sem pendências.",
   },
+  "vento-arco-nbr6123-2023": {
+    subtitulo: "Guia dos dados de entrada para o vento em cobertura em arco (NBR 6123:2023, 6.2.3).",
+    grupos: [
+      { n: 1, titulo: "Vento e terreno", descricao: "V0 pela isopleta da Figura 1 e o S1 de cada direção: plano (1,0), talude ou morro (dt, θ, distância A–B e posição da edificação), vale protegido (0,9) ou o valor direto." },
+      { n: 2, titulo: "Escolhas", descricao: "Categoria de rugosidade (S2), classe pela maior dimensão (A até 20 m, B de 20 a 50 m, C acima), grupo do S3 (Tabela 4), 0,92·S3 só nas telhas e terças e, no fechado, o Ct do atrito (6.1.5). O q é sempre o do topo, z = h + f." },
+      { n: 3, titulo: "Geometria", descricao: "Fechado (com paredes, 6.2.3) ou aberto (sem fechamento lateral, extensão de 7.2); comprimento a ao longo da geratriz, vão b = ℓ2, altura h do apoio até o arranque (0 é aceito) e a flecha f, com 0 < f ≤ b/2. O raio, o comprimento do arco, f/b e h/b aparecem ao lado." },
+      { n: 4, titulo: "Estrutura", descricao: "Espaçamento entre pórticos, distância entre terças da cobertura (ao longo do arco, a partir do arranque) e, no fechado, entre terças de fechamento." },
+      { n: 5, titulo: "Pressão interna ou caso para baixo", descricao: "Fechado: a permeabilidade de 6.3.2 dá os cpi. Aberto: cpi +0,8 e −0,3 fixos; o caso para baixo é escolha do RT (Tab. 25 equivalente, dois coeficientes informados para as partes 1–3 e 4–6, ou nenhum) e as abas nas bordas (0 = sem aba)." },
+    ],
+    unidades: [
+      "Medidas: m · V0: m/s",
+      "q e pressões: kN/m² (tf/m²)",
+      "Cargas nos pórticos e terças: kN/m (tf/m) · Nós e atrito: kN (tf)",
+    ],
+    dica: "As leituras da Tabela 15 fora das linhas da norma, o campo dos ensaios, a extensão do aberto e o caso para baixo pedem a aprovação do RT (com justificativa) no cartão das leituras de tabela; trocar a geometria ou o caso para baixo derruba a aprovação. A memória e o DXF só exportam sem pendências.",
+  },
 };
 
 export function getGuia(slug: string): GuiaMeta | undefined {

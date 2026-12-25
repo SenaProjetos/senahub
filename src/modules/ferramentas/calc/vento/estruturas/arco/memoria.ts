@@ -36,28 +36,29 @@ import { gruposDoAtrito } from "../cobertura-isolada/complementos";
 import { avisosSemLeituras } from "../galpao/leituras";
 import { descricaoCpi, secaoVkQGalpao } from "../galpao/memoria";
 import { posicoesDosPorticos } from "../galpao/porticos";
-import { ROTULO_SUPERFICIE, rotuloBarra, rotuloSuperficie, textoDoRet } from "../galpao/rotulos";
-import type { Ret, Superficie } from "../galpao/zonas";
+import { ROTULO_SUPERFICIE, rotuloBarra, rotuloSuperficie } from "../galpao/rotulos";
 import type { Leitura } from "../leituras";
 import { secoesDasLeituras } from "../memoria-leituras";
 import type { FaixaQ } from "../tipos";
 import { fmtKnTf, fmtSinal } from "../unidades";
 import type { ResultadoArco } from "./calcular";
-import type { CasoArco, PanoArco } from "./casos";
 import type { EntradaArco } from "./entrada";
 import { galpaoNosEixosDoArco, geometriaDasColunas, paraGalpaoDasParedes } from "./paredes";
-import type { CargaArco } from "./porticos";
 import {
   descricaoCasoParaBaixo,
+  grupoMaisCarregado,
+  linhasDosPanos,
   linhasDoMetodoArco,
+  retDoArco,
   ROTULO_CONDICAO,
+  sentidoDaParede,
   sentidoDaTerca,
   sentidoFh,
   sentidoFv,
   sentidoNoArco,
   tituloDoCasoArco,
 } from "./rotulos";
-import { TAB16, tab15, TAB17_LOCAL, type Parte } from "./tabelas";
+import { TAB16, tab15, TAB17_LOCAL } from "./tabelas";
 
 const NORMA = "ABNT NBR 6123:2023";
 const DIGITADO = "Digitado";
@@ -230,51 +231,6 @@ function secaoVkQ(e: EntradaArco, r: ResultadoArco): MemoriaSecao {
 
 // ---------------------------------------------------------------------------------------------------------------
 // 5 (6 com a seção das leituras): coeficientes, pressões e esforços
-
-const rotuloPartes = (partes: Parte[]) => (partes.length === 1 ? `${partes[0]}` : `${partes[0]}–${partes[partes.length - 1]}`);
-
-/** Linhas dos panos: uma por parte em 90°/270°; em 0°/180° as seis partes de uma faixa (mesmo c) numa linha só. */
-function linhasDosPanos(caso: CasoArco): (string | number)[][] {
-  const paralelo = caso.direcao === 0 || caso.direcao === 180;
-  const grupos: { partes: Parte[]; pano: PanoArco }[] = [];
-  for (const p of caso.panos) {
-    const ultimo = grupos[grupos.length - 1];
-    if (paralelo && ultimo && ultimo.pano.x0 === p.x0 && ultimo.pano.x1 === p.x1 && Math.abs(ultimo.pano.c - p.c) < EPS) {
-      ultimo.partes.push(p.parte);
-    } else {
-      grupos.push({ partes: [p.parte], pano: p });
-    }
-  }
-  return grupos.map(({ partes, pano }) => [
-    rotuloPartes(partes),
-    `${fx(pano.x0, 2)}–${fx(pano.x1, 2)}`,
-    fmtSinal(pano.c, 2),
-    sentidoNoArco(pano.c, caso.tipo),
-    fx(caso.q / 1000, 3),
-    kNm2(pano.pressao),
-  ]);
-}
-
-/** Grupo de pórticos mais carregado do caso (maior |w| numa corda): é o desenhado no corte. */
-function grupoMaisCarregado(grupos: { cargas: CargaArco[] }[]): number {
-  let melhor = -1;
-  let maior = -Infinity;
-  grupos.forEach((g, i) => {
-    const m = Math.max(0, ...g.cargas.map((c) => Math.abs(c.w)));
-    if (m > maior) {
-      maior = m;
-      melhor = i;
-    }
-  });
-  return melhor;
-}
-
-/** Retângulo de uma zona ou ação local de parede/empena; a empena sobe ao topo do arco e é recortada pelo perfil. */
-const retDoArco = (s: Superficie, ret: Ret) =>
-  s.startsWith("empena") ? `${textoDoRet(s, ret)} (recortado pelo perfil do arco)` : textoDoRet(s, ret);
-
-const sentidoDaParede = (p: number) =>
-  Math.abs(p) < EPS ? "sem carga" : p > 0 ? "sobrepressão, empurra a superfície" : "sucção, puxa a superfície";
 
 function tabelasDasTabelas15e16(e: EntradaArco, r: ResultadoArco): { tabelas: MemoriaTabela[]; paragrafos: string[] } {
   const g = r.geometria;

@@ -240,6 +240,20 @@ export const FERRAMENTAS: FerramentaMeta[] = [
     icon: Wind,
   },
   {
+    key: "vento-arco-nbr6123-2023",
+    nome: "Vento em cobertura em arco — NBR 6123:2023",
+    descricao:
+      "Abóbada circular fechada (6.2.3, Tabelas 15 a 17, paredes pela Tabela 6) ou aberta (extensão de 7.2, com o caso para baixo escolhido pelo RT): panos, pórticos com Fh e Fv, nós, terças, telhas, atrito e abas, com memória e DXF.",
+    disciplina: "Estrutural",
+    tipo: "completa",
+    norma: "NBR 6123:2023",
+    exportaveis: ["pdf", "docx", "xlsx", "dxf"],
+    versaoCalc: 1,
+    exigeValidacao: true,
+    assunto: "Vento",
+    icon: Wind,
+  },
+  {
     key: "combinacoes-acoes",
     nome: "Combinações de Ações",
     descricao: "Combinações últimas (normal, especial, excepcional) e de serviço (quase-permanente, frequente, rara) a partir das ações permanentes e variáveis.",

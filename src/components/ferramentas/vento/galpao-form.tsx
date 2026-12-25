@@ -39,6 +39,7 @@ import {
   ID_CARTAO_LEITURAS,
   inclinacaoLigada,
   tituloSugeridoGalpao,
+  type CpiTela,
   type EstadoGalpao,
   type TipoCpi,
 } from "@/modules/ferramentas/vento-galpao-tela";
@@ -292,7 +293,7 @@ export function GalpaoVentoForm({ initialEntradas, onSalvo, recentes, onAbrir, e
           <CartaoEscolhas st={st} set={set} />
           <CartaoGeometria st={st} set={set} />
           <CartaoEstrutura st={st} set={set} />
-          <CartaoCpi st={st} setCpi={setCpi} />
+          <CartaoCpi cpi={st.cpi} setCpi={setCpi} />
         </div>
         <div className="min-w-0 space-y-4">
           <FaixaLeiturasPreliminares leituras={leituras} aprovacao={st.aprovacaoLeituras ?? undefined} />
@@ -517,11 +518,11 @@ function CartaoEstrutura({ st, set }: { st: EstadoGalpao; set: Setter }) {
   );
 }
 
-function CartaoCpi({ st, setCpi }: { st: EstadoGalpao; setCpi: (p: Partial<EstadoGalpao["cpi"]>) => void }) {
-  const c = st.cpi;
+/** Pressão interna por 6.3.2 (galpão e arco fechado): a permeabilidade e o que cada tipo pede. */
+export function CartaoCpi({ cpi: c, setCpi, n = 5 }: { cpi: CpiTela; setCpi: (p: Partial<CpiTela>) => void; n?: number }) {
   return (
     <Card className="gap-0 py-0">
-      <CabecalhoCartao n={5} titulo="Pressão interna (cpi)" />
+      <CabecalhoCartao n={n} titulo="Pressão interna (cpi)" />
       <div className="space-y-3 p-4">
         <CampoEscolha<TipoCpi>
           id={idCampo.geral("cpi")}

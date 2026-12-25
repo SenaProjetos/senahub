@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { predioComEmbasamento } from "./calc/vento/predio-de-teste";
+import { ARCO_ABERTO_DE_TESTE } from "./calc/vento/estruturas/arco/arco-de-teste";
 import { COBERTURA_DE_TESTE } from "./calc/vento/estruturas/cobertura-isolada/cobertura-de-teste";
 import { GALPAO_DE_TESTE } from "./calc/vento/estruturas/galpao/galpao-de-teste";
 import { serializar, parse } from "./savefile";
@@ -158,5 +159,27 @@ describe("savefile — vento-cobertura-isolada-nbr6123-2023", () => {
     expect(r.ok).toBe(false);
     if (r.ok) return;
     expect(r.erro).toContain("O espaçamento das terças deve ser maior que zero.");
+  });
+});
+
+describe("savefile — vento-arco-nbr6123-2023", () => {
+  const arco = JSON.parse(
+    JSON.stringify({ ...ARCO_ABERTO_DE_TESTE, casoParaBaixo: { tipo: "informado", partes1a3: 0.5, partes4a6: 0.2 } }),
+  ) as Record<string, unknown>;
+
+  it("o arco de teste vai e volta igual", () => {
+    const json = serializar({ ferramenta: "vento-arco-nbr6123-2023", versaoCalc: 1, titulo: "Arco", entradas: arco });
+    const r = parse(json, "vento-arco-nbr6123-2023");
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.data.entradas).toEqual(arco);
+  });
+
+  it("entrada que o motor recusa vem com a frase do esquema", () => {
+    const json = serializar({ ferramenta: "vento-arco-nbr6123-2023", versaoCalc: 1, titulo: "Arco", entradas: { ...arco, f: 20 } });
+    const r = parse(json);
+    expect(r.ok).toBe(false);
+    if (r.ok) return;
+    expect(r.erro).toContain("A flecha f não pode passar de b/2");
   });
 });

@@ -6,6 +6,8 @@
  */
 
 import type { DxfDocumento } from "@/lib/dxf";
+import { calcularArco } from "../calc/vento/estruturas/arco/calcular";
+import { entradaArcoSchema } from "../calc/vento/estruturas/arco/entrada-schema";
 import { calcularCoberturaIsolada } from "../calc/vento/estruturas/cobertura-isolada/calcular";
 import { entradaCoberturaSchema } from "../calc/vento/estruturas/cobertura-isolada/entrada-schema";
 import { leiturasDaCobertura } from "../calc/vento/estruturas/cobertura-isolada/leituras";
@@ -14,6 +16,7 @@ import { entradaGalpaoSchema } from "../calc/vento/estruturas/galpao/entrada-sch
 import { leiturasDoGalpao } from "../calc/vento/estruturas/galpao/leituras";
 import { exigirLeiturasAprovadas } from "../export-util";
 import { documentoDxfDaTela } from "./preview";
+import { desenharArco } from "./vento-arco";
 import { desenharCoberturaIsolada } from "./vento-cobertura-isolada";
 import { desenharGalpaoVento } from "./vento-galpao";
 
@@ -31,6 +34,12 @@ export function documentoDxf(ferramenta: string, entradas: unknown): DxfDocument
     const r = calcularCoberturaIsolada(e);
     exigirLeiturasAprovadas(entradas, r.pendencias, leiturasDaCobertura(e));
     return desenharCoberturaIsolada(e, r);
+  }
+  if (ferramenta === "vento-arco-nbr6123-2023") {
+    const e = entradaArcoSchema.parse(entradas);
+    const r = calcularArco(e);
+    exigirLeiturasAprovadas(entradas, r.pendencias, r.leituras);
+    return desenharArco(e, r);
   }
   return documentoDxfDaTela(ferramenta, entradas);
 }

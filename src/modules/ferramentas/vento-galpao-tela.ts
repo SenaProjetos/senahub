@@ -121,7 +121,8 @@ const ehObjeto = (v: unknown): v is Record<string, unknown> => typeof v === "obj
 const umDe = <T extends string>(v: unknown, opcoes: readonly T[], padrao: T): T =>
   opcoes.includes(v as T) ? (v as T) : padrao;
 
-function cpiDaEntrada(v: unknown): CpiTela {
+/** O cpi da tela a partir do salvo (leitura tolerante); também o do arco fechado. */
+export function cpiDaEntrada(v: unknown): CpiTela {
   const base = estadoInicialGalpao().cpi;
   if (!ehObjeto(v)) return base;
   const tipo = umDe(v.tipo, TIPOS_CPI, base.tipo);
@@ -187,7 +188,8 @@ export function entradasSalvasGalpao(st: EstadoGalpao): Record<string, unknown> 
   return st.aprovacaoLeituras ? { ...e, aprovacaoLeituras: st.aprovacaoLeituras } : e;
 }
 
-function cpiParaEntrada(c: CpiTela): CondicaoCpi {
+/** O cpi do motor a partir da tela; também o do arco fechado. */
+export function cpiParaEntrada(c: CpiTela): CondicaoCpi {
   switch (c.tipo) {
     case "duas_faces":
       return { tipo: "duas_faces", facesPermeaveis: c.faces };

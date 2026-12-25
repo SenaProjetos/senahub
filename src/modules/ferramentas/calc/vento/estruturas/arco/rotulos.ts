@@ -1,14 +1,20 @@
 /**
  * Nomes e frases do arco comuns à memória (`memoria.ts`) e à tela da calculadora: a condição, o título de um caso, o sentido
- * escrito em palavras, o caso para baixo da entrada e o cartão "Método" (spec do arco §6). Puro, sem Zod.
+ * escrito em palavras, o caso para baixo da entrada, o cartão "Método" (spec do arco §6), as linhas dos panos e o grupo
+ * desenhado no corte. Puro, sem Zod.
  *
  * Sentido (spec do arco, Global Constraints): com cpi, positivo = sobrepressão, empurra a superfície (4.2.4), negativo =
  * sucção; no caso para baixo, positivo = ↓ comprime a cobertura, negativo = ↑ levanta. A saída sempre escreve o sentido.
  */
 
-import { fmtSinal } from "../unidades";
-import { TEXTO_EXTENSAO_ABERTO, type CasoArco } from "./casos";
+import { fmtFixo } from "../../../../memoria";
+import { textoDoRet } from "../galpao/rotulos";
+import type { Ret, Superficie } from "../galpao/zonas";
+import { fmtKnTf, fmtSinal } from "../unidades";
+import { TEXTO_EXTENSAO_ABERTO, type CasoArco, type PanoArco } from "./casos";
 import type { CasoParaBaixo, EntradaArco } from "./entrada";
+import type { CargaArco } from "./porticos";
+import type { Parte } from "./tabelas";
 
 const EPS = 1e-9;
 
@@ -74,3 +80,55 @@ export function linhasDoMetodoArco(condicao: EntradaArco["condicao"], comCasoPar
       `borda de barlavento)${comCasoParaBaixo ? ", e o caso para baixo em 90°/270° pela opção do RT" : ""}, todos independentes.`,
   ];
 }
+
+const fx = (n: number, casas: number) => (Number.isFinite(n) ? fmtFixo(n, casas) : "—");
+const kNm2 = (nPorM2: number) => fmtKnTf(nPorM2 / 1000, 2, "kN/m²");
+
+const rotuloPartes = (partes: Parte[]) => (partes.length === 1 ? `${partes[0]}` : `${partes[0]}–${partes[partes.length - 1]}`);
+
+/**
+ * Linhas dos panos (memória e tela): uma por parte em 90°/270°; em 0°/180° as seis partes de uma faixa (mesmo c) numa linha
+ * só. Colunas: partes, trecho x (m), c, sentido, q (kN/m²), pressão kN/m² (tf/m²).
+ */
+export function linhasDosPanos(caso: Pick<CasoArco, "direcao" | "tipo" | "q" | "panos">): string[][] {
+  const paralelo = caso.direcao === 0 || caso.direcao === 180;
+  const grupos: { partes: Parte[]; pano: PanoArco }[] = [];
+  for (const p of caso.panos) {
+    const ultimo = grupos[grupos.length - 1];
+    if (paralelo && ultimo && ultimo.pano.x0 === p.x0 && ultimo.pano.x1 === p.x1 && Math.abs(ultimo.pano.c - p.c) < EPS) {
+      ultimo.partes.push(p.parte);
+    } else {
+      grupos.push({ partes: [p.parte], pano: p });
+    }
+  }
+  return grupos.map(({ partes, pano }) => [
+    rotuloPartes(partes),
+    `${fx(pano.x0, 2)}–${fx(pano.x1, 2)}`,
+    fmtSinal(pano.c, 2),
+    sentidoNoArco(pano.c, caso.tipo),
+    fx(caso.q / 1000, 3),
+    kNm2(pano.pressao),
+  ]);
+}
+
+/** Grupo de pórticos mais carregado do caso (maior |w| numa corda): é o desenhado no corte (memória e tela). */
+export function grupoMaisCarregado(grupos: { cargas: CargaArco[] }[]): number {
+  let melhor = -1;
+  let maior = -Infinity;
+  grupos.forEach((g, i) => {
+    const m = Math.max(0, ...g.cargas.map((c) => Math.abs(c.w)));
+    if (m > maior) {
+      maior = m;
+      melhor = i;
+    }
+  });
+  return melhor;
+}
+
+/** Retângulo de uma zona ou ação local de parede/empena; a empena sobe ao topo do arco e é recortada pelo perfil. */
+export const retDoArco = (s: Superficie, ret: Ret) =>
+  s.startsWith("empena") ? `${textoDoRet(s, ret)} (recortado pelo perfil do arco)` : textoDoRet(s, ret);
+
+/** Sentido de uma pressão ou carga de parede (fechado), em palavras. */
+export const sentidoDaParede = (p: number) =>
+  Math.abs(p) < EPS ? "sem carga" : p > 0 ? "sobrepressão, empurra a superfície" : "sucção, puxa a superfície";

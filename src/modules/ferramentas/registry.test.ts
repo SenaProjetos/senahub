@@ -156,3 +156,20 @@ describe("vento-cobertura-isolada-nbr6123-2023", () => {
     expect(f!.exportaveis).toEqual(["pdf", "docx", "xlsx", "dxf"]);
   });
 });
+
+describe("vento-arco-nbr6123-2023", () => {
+  it("está no catálogo, em validação, no assunto Vento, exporta memória e DXF", () => {
+    const f = getFerramenta("vento-arco-nbr6123-2023");
+    expect(f).toBeDefined();
+    expect(f!.nome).toBe("Vento em cobertura em arco — NBR 6123:2023");
+    expect(f!.disciplina).toBe("Estrutural");
+    expect(f!.tipo).toBe("completa");
+    expect(f!.norma).toBe("NBR 6123:2023");
+    expect(f!.versaoCalc).toBe(1);
+    expect(f!.exigeValidacao).toBe(true);
+    expect(f!.assunto).toBe("Vento");
+    expect(f!.soEstudo).toBeFalsy();
+    expect(situacaoValidacao(f!)).toBe("em_validacao");
+    expect(f!.exportaveis).toEqual(["pdf", "docx", "xlsx", "dxf"]);
+  });
+});

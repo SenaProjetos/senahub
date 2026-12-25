@@ -64,6 +64,10 @@ import type { DimensionamentoMotor, TrechoResultado } from "./calc/hidraulica";
 import { calcularEdificio, type EntradaEdificio, type ResultadoEdificio } from "./calc/vento/edificio";
 import { entradaFerramentaSchema as ventoSchema } from "./calc/vento/entrada";
 import { esforcosAcumulados } from "./calc/vento/esforcos";
+import { calcularArco } from "./calc/vento/estruturas/arco/calcular";
+import { entradaArcoSchema } from "./calc/vento/estruturas/arco/entrada-schema";
+import { memoriaArco } from "./calc/vento/estruturas/arco/memoria";
+import { ROTULO_CONDICAO } from "./calc/vento/estruturas/arco/rotulos";
 import { calcularCoberturaIsolada } from "./calc/vento/estruturas/cobertura-isolada/calcular";
 import { entradaCoberturaSchema } from "./calc/vento/estruturas/cobertura-isolada/entrada-schema";
 import { memoriaCoberturaIsolada } from "./calc/vento/estruturas/cobertura-isolada/memoria";
@@ -421,6 +425,8 @@ export function calcular(ferramenta: string, entradas: Record<string, unknown>):
       return resultadoVentoGalpao(entradas);
     case "vento-cobertura-isolada-nbr6123-2023":
       return resultadoVentoCobertura(entradas);
+    case "vento-arco-nbr6123-2023":
+      return resultadoVentoArco(entradas);
     default:
       throw new Error(`Ferramenta desconhecida: "${ferramenta}"`);
   }
@@ -579,6 +585,41 @@ function memoriaVentoCobertura(entradas: Record<string, unknown>, base: BaseArgs
   return aviso ? { ...doc, subtitulo: `${doc.subtitulo ?? ""}${aviso}` } : doc;
 }
 
+/**
+ * Resultado do arco para o painel e o snapshot: a condição, o q da estrutura e o da vedação (no topo, z = h + f) e o número
+ * de casos de carga. Pendências e avisos vão como alertas.
+ */
+function resultadoVentoArco(entradas: Record<string, unknown>): ResultadoBase {
+  const e = entradaArcoSchema.parse(entradas);
+  const r = calcularArco(e);
+  const condicao = ROTULO_CONDICAO[e.condicao];
+  return {
+    campos: {
+      Condição: condicao.charAt(0).toUpperCase() + condicao.slice(1),
+      "q estrutura (kN/m²)": faixaKnM2(r.q ? DIRECOES.map((d) => r.q![d].estrutura.q) : []),
+      "q vedação (kN/m²)": faixaKnM2(r.q ? DIRECOES.map((d) => r.q![d].vedacao.q) : []),
+      "Casos de carga": r.casos.length,
+    },
+    alertas: [...r.pendencias.map((p) => p.mensagem), ...r.avisos],
+  };
+}
+
+/** Memória do arco. Com pendência (também a das leituras) não sai, com a mesma frase do DXF (`dxf/index.ts`). */
+function memoriaVentoArco(entradas: Record<string, unknown>, base: BaseArgs, aviso: string): MemoriaDoc {
+  const e = entradaArcoSchema.parse(entradas);
+  const r = calcularArco(e);
+  const leituras = exigirLeiturasAprovadas(entradas, r.pendencias, r.leituras);
+  const doc = memoriaArco(e, r, { origem: {}, confirmacoes: [], leituras }, {
+    ferramenta: base.ferramenta,
+    titulo: base.titulo,
+    geradoEm: base.geradoEm ?? new Date().toISOString(),
+    autor: base.autor,
+    projeto: base.projeto,
+    identificacao: base.identificacao,
+  });
+  return aviso ? { ...doc, subtitulo: `${doc.subtitulo ?? ""}${aviso}` } : doc;
+}
+
 /** Monta o snapshot pronto para persistir em CalculoFerramenta. */
 export function snapshotParaSalvar(
   ferramenta: string,
@@ -688,6 +729,8 @@ export function montarMemoria(
       return memoriaVentoGalpao(entradas, base, `${emValidacao ? " — EM VALIDAÇÃO, não usar em projeto" : ""}${refeito}`);
     case "vento-cobertura-isolada-nbr6123-2023":
       return memoriaVentoCobertura(entradas, base, `${emValidacao ? " — EM VALIDAÇÃO, não usar em projeto" : ""}${refeito}`);
+    case "vento-arco-nbr6123-2023":
+      return memoriaVentoArco(entradas, base, `${emValidacao ? " — EM VALIDAÇÃO, não usar em projeto" : ""}${refeito}`);
     default:
       throw new Error(`Ferramenta sem memória: "${ferramenta}"`);
   }
