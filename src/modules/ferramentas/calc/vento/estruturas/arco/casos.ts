@@ -116,7 +116,7 @@ export function avisosDoCarregamento2(cMais08: Cpe6, tg: number): string[] {
     const cp2 = i < 3 ? t.cpb : t.cps;
     if (cp2 < -EPS && c > cp2 + EPS) {
       avisos.push(
-        `Tab. 25, carregamento 2 (não considerado, D4): na parte ${i + 1}, o caso cpi +0,8 (c = ${fmtSinal(c, 2)}) não ` +
+        `Tab. 25, carregamento 2 (não considerado, D4): na parte ${i + 1}, contada a partir do barlavento, o caso cpi +0,8 (c = ${fmtSinal(c, 2)}) não ` +
           `envolve a sucção do carregamento 2 (${fmtSinal(cp2, 2)}).`,
       );
     }
@@ -165,7 +165,7 @@ function casoParaBaixo(e: EntradaArco, g: GeometriaArco, cMais08: Cpe6): CasoPar
       leitura: leitura(
         "7.2",
         "coeficientes do RT (estudo, ensaio ou critério na justificativa)",
-        "coeficientes informados pelo RT",
+        `coeficientes informados pelo RT: partes 1–3 = ${String(x)}; partes 4–6 = ${String(y)}`,
         `partes 1–3 = ${fmtSinal(x, 2)}; partes 4–6 = ${fmtSinal(y, 2)}`,
         textoInformado(x, y),
       ),

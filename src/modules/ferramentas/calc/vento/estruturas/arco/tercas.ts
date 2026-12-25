@@ -12,6 +12,7 @@
  */
 
 import type { CasoArco } from "./casos";
+import { posicoesAoLongoDoArco, TOL_ARCO } from "./porticos";
 import type { EntradaArco } from "./entrada";
 import type { GeometriaArco } from "./geometria";
 import { TAB17_LOCAL, type Parte } from "./tabelas";
@@ -31,24 +32,17 @@ export type TercaArco = {
   governa: { baixo: string; cima: string };
 };
 
-const TOL = 1e-6;
-
 const semMenosZero = (n: number) => n + 0;
 
 /** As partes que contêm s (uma, ou as duas da divisa). */
 function partesEm(s: number, g: GeometriaArco): Parte[] {
-  return g.partes.filter((p) => s >= p.s0 - TOL && s <= p.s1 + TOL).map((p) => p.parte);
+  return g.partes.filter((p) => s >= p.s0 - TOL_ARCO && s <= p.s1 + TOL_ARCO).map((p) => p.parte);
 }
 
 export function tercasDoArco(casos: CasoArco[], g: GeometriaArco, e: EntradaArco): TercaArco[] {
   const esp = e.tercasCobertura;
   if (!(esp > 0) || !Number.isFinite(esp)) return [];
-  const L = g.comprimentoArco;
-  const posicoes: number[] = [0];
-  for (let k = 1; k * esp < L - TOL; k++) posicoes.push(k * esp);
-  posicoes.push(L);
-
-  return posicoes.map((s) => {
+  return posicoesAoLongoDoArco(g.comprimentoArco, esp).map((s) => {
     const partes = partesEm(s, g);
     const terca: TercaArco = {
       s,

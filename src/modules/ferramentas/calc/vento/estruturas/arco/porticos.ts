@@ -25,6 +25,20 @@ export type NoArco = { s: number; kN: number; fh: number; fv: number };
 
 const EPS = 1e-9;
 
+/** Tolerância (m) das posições ao longo do arco: a mesma para os nós e as terças, que precisam coincidir. */
+export const TOL_ARCO = 1e-6;
+
+/**
+ * Posições ao longo do arco a cada `esp` desde o arranque de y = 0: s = 0, esp, 2·esp… e o outro arranque (s = L). Uma posição
+ * a menos de `TOL_ARCO` de L não entra (o arranque já está). Nós e terças usam esta lista.
+ */
+export function posicoesAoLongoDoArco(L: number, esp: number): number[] {
+  const posicoes: number[] = [0];
+  for (let k = 1; k * esp < L - TOL_ARCO; k++) posicoes.push(k * esp);
+  posicoes.push(L);
+  return posicoes;
+}
+
 const semMenosZero = (n: number) => n + 0;
 
 const componentes = (w: number, phi: number) => ({ fh: semMenosZero(-w * Math.sin(phi)), fv: semMenosZero(w * Math.cos(phi)) });
@@ -108,9 +122,7 @@ export function envoltoriaArco(
 export function nosDoArco(cargas: CargaArco[], g: GeometriaArco, espTercas: number): NoArco[] {
   if (!(espTercas > 0) || !Number.isFinite(espTercas)) return [];
   const L = g.comprimentoArco;
-  const nos: number[] = [0];
-  for (let k = 1; k * espTercas < L - EPS; k++) nos.push(k * espTercas);
-  nos.push(L);
+  const nos = posicoesAoLongoDoArco(L, espTercas);
 
   const porParte = new Map<Parte, ParteGeo>(g.partes.map((p) => [p.parte, p]));
   return nos.map((s, i) => {

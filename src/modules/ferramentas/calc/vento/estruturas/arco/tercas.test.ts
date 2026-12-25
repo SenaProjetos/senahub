@@ -3,6 +3,8 @@ import { ARCO_ABERTO_DE_TESTE, ARCO_DE_TESTE } from "./arco-de-teste";
 import { casosDaCobertura } from "./casos";
 import type { EntradaArco } from "./entrada";
 import { geometriaArco } from "./geometria";
+import { cargasDoPorticoArco, nosDoArco } from "./porticos";
+import { posicoesDosPorticos } from "../galpao/porticos";
 import { tercasDoArco } from "./tercas";
 
 const montar = (e: EntradaArco) => {
@@ -66,6 +68,16 @@ describe("tercasDoArco", () => {
     const qv = casos.find((c) => c.id === "0|0")!.qVedacao;
     // Em todas as terças a local −1,8 (cpi 0) é mais severa que a Tab. 15 (≥ −1,12).
     for (const t of tercas) expect(t.cimaExtremo).toBeCloseTo((-1.8 * qv * 2.5) / 1000, 9);
+  });
+
+  it("terças e nós nas mesmas posições, também com L − k·e entre 1e-9 e 1e-6", () => {
+    const { g, casos } = montar(ARCO_DE_TESTE);
+    const esp = (g.comprimentoArco - 5e-7) / 12;
+    const tercas = tercasDoArco(casos, g, { ...ARCO_DE_TESTE, tercasCobertura: esp });
+    const cargas = cargasDoPorticoArco(casos[0]!, posicoesDosPorticos(40, 5)[1]!, g);
+    const nos = nosDoArco(cargas, g, esp);
+    expect(tercas).toHaveLength(13);
+    expect(tercas.map((t) => t.s)).toEqual(nos.map((n) => n.s));
   });
 
   it("espaçamento não positivo: sem terças", () => {

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { assinaturaDasLeituras } from "../leituras";
 import { ARCO_ABERTO_DE_TESTE, ARCO_DE_TESTE, arcoDeReferencia } from "./arco-de-teste";
 import { avisosDoCarregamento2, casosDaCobertura, type CasoArco } from "./casos";
 import type { EntradaArco } from "./entrada";
@@ -141,10 +142,10 @@ describe("casosDaCobertura — aberto", () => {
     // tgθeq 0,2: carregamento 2 = cpb −0,62 (partes 1–3) e cps −1,0 (4–6).
     const avisos = avisosDoCarregamento2([-0.5, -1.26, -1.2, -0.9, -1.2, -1.1], 0.2);
     expect(avisos).toHaveLength(2);
-    expect(avisos[0]).toContain("parte 1");
+    expect(avisos[0]).toContain("parte 1, contada a partir do barlavento");
     expect(avisos[0]).toContain("−0,50");
     expect(avisos[0]).toContain("−0,62");
-    expect(avisos[1]).toContain("parte 4");
+    expect(avisos[1]).toContain("parte 4, contada a partir do barlavento");
     expect(avisos[1]).toContain("−1,00");
     // Carregamento 2 que comprime (tgθeq 0,6: cpb +0,8, cps 0) não é sucção: sem aviso.
     expect(avisosDoCarregamento2([0.5, 0.5, 0.5, 0.5, 0.5, 0.5], 0.6)).toEqual([]);
@@ -180,6 +181,12 @@ describe("casosDaCobertura — aberto", () => {
     };
     expect(chave(um)).not.toBe(chave(outro));
     expect(chave(um)).not.toBe(chave(r));
+  });
+
+  it("informado: coeficientes que só diferem na 3ª casa mudam a assinatura das leituras", () => {
+    const com = (x: number) =>
+      calcular(arcoDeReferencia({ condicao: "aberto", casoParaBaixo: { tipo: "informado", partes1a3: x, partes4a6: 0.2 } }));
+    expect(assinaturaDasLeituras(com(0.5).leituras)).not.toBe(assinaturaDasLeituras(com(0.504).leituras));
   });
 
   it("tab25 com tgθeq fora de 0,07–0,6 (f = 0,9, tg 0,06): pendência, sem caso para baixo", () => {
